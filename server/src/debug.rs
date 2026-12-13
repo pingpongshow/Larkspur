@@ -8,6 +8,7 @@
 //! `blur` (materials, with a picture, updates so far, and their cost if timed),
 //! `blur-timing on|off` (slow; waits for the GPU), `blur-forget` (redo every material).
 //! `focus` prints the titles of the window with the keyboard, the main one, blocked ones, and all from back to front.
+//! `layers` prints `x y width height name` of every part of the shell on a screen.
 //! `popup-frames` prints `x y width height` of every open menu, `shell` the app in use, hidden ones and the height of each menu bar, `spaces` the desktops and `overview` where windows are drawn in it.
 //! `windows` prints `x y width height state app-id` from back to front.
 
@@ -199,6 +200,13 @@ impl Larkspur {
                 let layers = (0..self.screens.len()).flat_map(|i| self.layers_on(i)).map(|(l, _)| l.wl_surface().clone());
                 format!("{}\n", windows.chain(layers).map(|s| PopupManager::popups_for_surface(&s).count()).sum::<usize>())
             }
+            ("layers", _) => (0..self.screens.len())
+                .flat_map(|i| self.layers_on(i))
+                .map(|(l, at)| {
+                    let (at, size) = (at.to_i32_round::<i32>(), l.bbox().size);
+                    format!("{} {} {} {} {}\n", at.x, at.y, size.w, size.h, l.namespace())
+                })
+                .collect(),
             ("popup-frames", _) => {
                 let mut out = String::new();
                 let windows = self.space.elements().filter_map(|w| Some((w.surface().wl_surface().clone(), self.space.element_geometry(w)?.loc + Point::from((0, w.bar())))));

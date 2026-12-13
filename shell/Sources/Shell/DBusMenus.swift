@@ -90,6 +90,15 @@ final class DBusMenus: MenuSource {
         titles.map { (MenuText.plain($0.properties["label"]?.string ?? ""), menu($0)) }
     }
 
+    /// All of it as one menu, as the icon of an app in the menu bar has it.
+    func prepareWhole(_ ready: @escaping (Menu) -> Void) {
+        var isReady = false
+        let once = { [self] in if !isReady { isReady = true; ready(menu(root)) } }
+        open(0, once)
+        Application.shared.loop.schedule(after: root.children.isEmpty ? 1 : 0.2, once)
+    }
+    var whole: Menu { menu(root) }
+
     private func menu(_ node: Node, depth: Int = 0) -> Menu {
         var items: [MenuItem] = []
         guard depth <= MenuDescription.depth else { return Menu([]) }

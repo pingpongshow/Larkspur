@@ -70,6 +70,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     session::raise_file_limit();
+    // Tells parts of the desktop whether what they kept is from this session.
+    let began = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_millis());
+    std::env::set_var("LARKSPUR_SESSION", format!("{}-{began}", std::process::id()));
     // Must happen before any thread starts, so every thread blocks the signals.
     let signals = Signals::new(&[Signal::SIGTERM, Signal::SIGINT])?;
 

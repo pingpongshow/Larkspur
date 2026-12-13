@@ -165,6 +165,38 @@
     <event name="search">
       <description summary="the shortcut to open the search, or to close it again"/>
     </event>
+    <enum name="status_part">
+      <description summary="what is at the other end of the menu bar"/>
+      <entry name="menus" value="0" summary="to go through all of it with the keyboard"/>
+      <entry name="notifications" value="1"/>
+      <entry name="control_center" value="2"/>
+      <entry name="focus" value="3" summary="turn notifications on or off"/>
+    </enum>
+    <event name="status">
+      <description summary="the shortcut for something at the end of the menu bar"/>
+      <arg name="part" type="uint" enum="status_part"/>
+    </event>
+    <enum name="media_key">
+      <entry name="volume_up" value="0"/>
+      <entry name="volume_down" value="1"/>
+      <entry name="mute" value="2"/>
+      <entry name="mute_microphone" value="3"/>
+      <entry name="brightness_up" value="4"/>
+      <entry name="brightness_down" value="5"/>
+      <entry name="play" value="6" summary="play, or pause"/>
+      <entry name="stop" value="7"/>
+      <entry name="next" value="8"/>
+      <entry name="previous" value="9"/>
+    </enum>
+    <event name="media_key">
+      <description summary="a key for sound, light or music">
+        These keys work whatever is in use, and no app gets them. `pressed` is 0
+        once the key is let go, which is always sent.
+      </description>
+      <arg name="key" type="uint" enum="media_key"/>
+      <arg name="pressed" type="uint"/>
+      <arg name="fine" type="uint" summary="1 for small steps, with Shift and Option"/>
+    </event>
     <event name="move_dock">
       <description summary="the user wants the Dock on another screen">
         The mouse was pushed against the edge there. The Dock is out of sight

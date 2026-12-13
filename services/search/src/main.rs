@@ -97,6 +97,20 @@ fn folder(variable: &str, usual: &str) -> PathBuf {
     std::env::var_os(variable).filter(|v| !v.is_empty()).map_or_else(|| home.join(usual), PathBuf::from)
 }
 
+/// Two would spoil each other's index. One that is just ending gets a moment.
+/// The lock goes with the file, also after a crash.
+fn only_one(cache: &std::path::Path) -> std::io::Result<Option<std::fs::File>> {
+    use std::os::fd::AsRawFd;
+    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(cache.join("lock"))?;
+    for _ in 0..30 {
+        if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+            return Ok(Some(file));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Ok(None)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     if reader::run_if_asked() {
         return Ok(());
@@ -109,6 +123,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     unsafe { libc::umask(0o077) };
     let cache = folder("XDG_CACHE_HOME", ".cache").join("larkspur/search");
     std::fs::create_dir_all(&cache)?;
+    let Some(_alone) = only_one(&cache)? else {
+        tracing::info!("another one is already at work");
+        return Ok(());
+    };
     let file = cache.join("index.db");
     let index = index::open(&file)?;
     let readers = (0..2).map(|_| -> rusqlite::Result<_> {
@@ -123,6 +141,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let connection = zbus::blocking::connection::Builder::session()?
         .serve_at("/org/larkspur/Search", search)?
         .name("org.larkspur.Search")?
+        .allow_name_replacements(false)
+        .replace_existing_names(false)
         .build()?;
     let service = connection.object_server().interface::<_, Search>("/org/larkspur/Search")?;
     std::thread::spawn(move || {

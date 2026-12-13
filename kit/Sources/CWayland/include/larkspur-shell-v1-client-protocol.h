@@ -151,6 +151,45 @@ enum larkspur_shell_v1_overview {
 };
 #endif /* LARKSPUR_SHELL_V1_OVERVIEW_ENUM */
 
+#ifndef LARKSPUR_SHELL_V1_STATUS_PART_ENUM
+#define LARKSPUR_SHELL_V1_STATUS_PART_ENUM
+/**
+ * @ingroup iface_larkspur_shell_v1
+ * what is at the other end of the menu bar
+ */
+enum larkspur_shell_v1_status_part {
+	/**
+	 * to go through all of it with the keyboard
+	 */
+	LARKSPUR_SHELL_V1_STATUS_PART_MENUS = 0,
+	LARKSPUR_SHELL_V1_STATUS_PART_NOTIFICATIONS = 1,
+	LARKSPUR_SHELL_V1_STATUS_PART_CONTROL_CENTER = 2,
+	/**
+	 * turn notifications on or off
+	 */
+	LARKSPUR_SHELL_V1_STATUS_PART_FOCUS = 3,
+};
+#endif /* LARKSPUR_SHELL_V1_STATUS_PART_ENUM */
+
+#ifndef LARKSPUR_SHELL_V1_MEDIA_KEY_ENUM
+#define LARKSPUR_SHELL_V1_MEDIA_KEY_ENUM
+enum larkspur_shell_v1_media_key {
+	LARKSPUR_SHELL_V1_MEDIA_KEY_VOLUME_UP = 0,
+	LARKSPUR_SHELL_V1_MEDIA_KEY_VOLUME_DOWN = 1,
+	LARKSPUR_SHELL_V1_MEDIA_KEY_MUTE = 2,
+	LARKSPUR_SHELL_V1_MEDIA_KEY_MUTE_MICROPHONE = 3,
+	LARKSPUR_SHELL_V1_MEDIA_KEY_BRIGHTNESS_UP = 4,
+	LARKSPUR_SHELL_V1_MEDIA_KEY_BRIGHTNESS_DOWN = 5,
+	/**
+	 * play, or pause
+	 */
+	LARKSPUR_SHELL_V1_MEDIA_KEY_PLAY = 6,
+	LARKSPUR_SHELL_V1_MEDIA_KEY_STOP = 7,
+	LARKSPUR_SHELL_V1_MEDIA_KEY_NEXT = 8,
+	LARKSPUR_SHELL_V1_MEDIA_KEY_PREVIOUS = 9,
+};
+#endif /* LARKSPUR_SHELL_V1_MEDIA_KEY_ENUM */
+
 /**
  * @ingroup iface_larkspur_shell_v1
  * @struct larkspur_shell_v1_listener
@@ -290,6 +329,26 @@ struct larkspur_shell_v1_listener {
 	void (*search)(void *data,
 		       struct larkspur_shell_v1 *larkspur_shell_v1);
 	/**
+	 * the shortcut for something at the end of the menu bar
+	 *
+	 * 
+	 */
+	void (*status)(void *data,
+		       struct larkspur_shell_v1 *larkspur_shell_v1,
+		       uint32_t part);
+	/**
+	 * a key for sound, light or music
+	 *
+	 * These keys work whatever is in use, and no app gets them.
+	 * `pressed` is 0 once the key is let go, which is always sent.
+	 * @param fine 1 for small steps, with Shift and Option
+	 */
+	void (*media_key)(void *data,
+			  struct larkspur_shell_v1 *larkspur_shell_v1,
+			  uint32_t key,
+			  uint32_t pressed,
+			  uint32_t fine);
+	/**
 	 * the user wants the Dock on another screen
 	 *
 	 * The mouse was pushed against the edge there. The Dock is out
@@ -415,6 +474,14 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_SEARCH_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_STATUS_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_MEDIA_KEY_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
  */

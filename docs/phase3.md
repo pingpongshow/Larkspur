@@ -7,8 +7,8 @@
 | 1. Files | **Built**, see below |
 | 2. Search | **Built**, see below |
 | 3. Mission Control and Spaces | **Built**, see below |
-| 4. Notifications, Control Center, menu bar extras | Next |
-| 5. Settings | |
+| 4. Notifications, Control Center, menu bar extras | **Built**, see below |
+| 5. Settings | Next |
 | 6. Login and lock screen | |
 | 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | |
 | 8. App bundles and launch service | |
@@ -103,6 +103,28 @@ All of these can be changed in the keyboard settings, on the page "Desktops".
 Not done: giving an app a fixed desktop or all of them (the window server can, the Dock's menu does not offer it yet), a wallpaper
 for each desktop, hot corners, and two windows side by side in full screen. The gestures have only been
 tried with a pretend trackpad; how they feel can only be judged on a laptop.
+
+## Notifications, Control Center and the menu bar's far end
+
+![Control Center, open below its icon in the menu bar](phase3-control-center.png)
+
+- **Notifications** of all Linux apps come in as banners at the top corner and go again after five seconds, unless the mouse is at
+  them or they are urgent. Buttons, answers typed right in the banner, progress and pictures work. Throw one out at the
+  side to be rid of it. Only the app that sent a notification can change it or take it back.
+- **The clock** opens the list of all of them, by app, below a calendar. They outlive a crash of the shell, but not the session.
+- **A right click** on one chooses banners, quiet delivery or nothing for its app.
+- **Do Not Disturb** is on until you turn it off, or for an hour, until the evening or the next morning. Urgent ones still come through.
+- **Control Center** has Wi-Fi, Bluetooth, Do Not Disturb, battery, light, sound and what plays now, with a page for each that needs more:
+  join networks, connect devices, choose speakers and microphone, and choose how much energy to use. A wrong password is told, and not kept.
+- **An orange dot** beside its icon shows that an app uses the microphone.
+- **Icons of apps** that Linux apps put beside the clock appear there too, with their menus.
+- **The keys** for sound, light, microphone and music work everywhere, in sixteen steps, or quarters of them with Shift and Option.
+- **The mouse** moves from one open panel to the next, as with menus; Control-F8 and the arrows do it with the keyboard. A right click
+  chooses what the bar shows.
+
+Not done: networks that need a name and a certificate, pairing new Bluetooth devices, VPN (all three come with Settings),
+and showing a lasting indicator for the camera or a shared screen. Wi-Fi, Bluetooth, battery and
+screen light have only been tried with a pretended computer; real devices wait for the laptop.
 
 ## The parts behind it
 

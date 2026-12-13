@@ -63,6 +63,7 @@ final class SystemMenu {
         ]
     }
 
+    func showSound() { sound.show() }
     func showForceQuit() { forceQuit.show() }
 
     /// The same for the search, with other words for each.
@@ -74,6 +75,7 @@ final class SystemMenu {
             SystemAction(title: "Wallpaper", symbol: .picture, keywords: ["Background", "Desktop Picture", "Settings"]) { [unowned self] in wallpaper.show() },
             SystemAction(title: "Sound", symbol: .speaker, keywords: ["Alert Sound", "Volume", "Audio", "Settings"]) { [unowned self] in sound.show() },
             SystemAction(title: "Keyboard", symbol: .keyboard, keywords: ["Shortcuts", "Modifier Keys", "Settings"]) { [unowned self] in keyboard.show() },
+            SystemAction(title: "Do Not Disturb", symbol: .moon, keywords: ["Focus", "Notifications", "Quiet"]) { Notifications.shared.setFocused(!Notifications.shared.isFocused) },
             SystemAction(title: "About This Computer", symbol: .computer, keywords: ["System Information", "Version", "Memory", "Processor"]) { [unowned self] in showAbout() },
             SystemAction(title: "Force Quit", symbol: .cross, keywords: ["Kill", "Not Responding"]) { [unowned self] in showForceQuit() },
         ] + power(.sleep, .moon, ["Suspend", "Standby"]) { [unowned self] in carryOut(.sleep) }

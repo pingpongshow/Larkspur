@@ -22,7 +22,7 @@ use crate::{
     apps::Keys,
     grabs::{Action, WindowGrab},
     overview::Kind,
-    protocols::window::larkspur_window_v1::Buttons,
+    protocols::{shell::larkspur_shell_v1::{MediaKey, StatusPart}, window::larkspur_window_v1::Buttons},
     rules::rules,
     keys::{kernel_code, letter, translate, Chord, Translation},
     state::Larkspur,
@@ -49,6 +49,8 @@ enum Shortcut {
     FocusDock,
     ToggleDockHiding,
     Search,
+    Status(StatusPart),
+    Media(MediaKey, bool),
     CancelDrag,
     ShowForceQuit,
     /// Keys an app expects in place of the ones pressed.
@@ -64,6 +66,23 @@ enum Shortcut {
     Desktop(usize),
     SwitchWindow { back: bool },
     SwitchVt(i32),
+}
+
+/// The keys for sound, light and music, which are the system's.
+fn media_key(symbol: u32) -> Option<MediaKey> {
+    Some(match symbol {
+        keysyms::KEY_XF86AudioRaiseVolume => MediaKey::VolumeUp,
+        keysyms::KEY_XF86AudioLowerVolume => MediaKey::VolumeDown,
+        keysyms::KEY_XF86AudioMute => MediaKey::Mute,
+        keysyms::KEY_XF86AudioMicMute => MediaKey::MuteMicrophone,
+        keysyms::KEY_XF86MonBrightnessUp => MediaKey::BrightnessUp,
+        keysyms::KEY_XF86MonBrightnessDown => MediaKey::BrightnessDown,
+        keysyms::KEY_XF86AudioPlay | keysyms::KEY_XF86AudioPause => MediaKey::Play,
+        keysyms::KEY_XF86AudioStop => MediaKey::Stop,
+        keysyms::KEY_XF86AudioNext => MediaKey::Next,
+        keysyms::KEY_XF86AudioPrev => MediaKey::Previous,
+        _ => return None,
+    })
 }
 
 impl Larkspur {
@@ -108,6 +127,9 @@ impl Larkspur {
         }
         if !pressed {
             self.stop_repeating(Some(code));
+            if let Some((_, key)) = self.media_key.take_if(|(held, _)| *held == code) {
+                self.shell.media_key(key, false, false);
+            }
         }
         let switching = self.switcher.is_open();
         let keyboard = self.seat.get_keyboard().unwrap();
@@ -136,6 +158,10 @@ impl Larkspur {
                         return FilterResult::Intercept(Shortcut::SwitchVt(vt as i32));
                     }
                     _ => {}
+                }
+                // With Shift some of them have no meaning of their own.
+                if let Some(media) = key.raw_syms().iter().chain([&key.modified_sym()]).find_map(|s| media_key(s.raw())) {
+                    return FilterResult::Intercept(Shortcut::Media(media, mods.shift && mods.alt));
                 }
                 if data.dragging.is_some() && key.modified_sym().raw() == keysyms::KEY_Escape {
                     return FilterResult::Intercept(Shortcut::CancelDrag);
@@ -168,6 +194,10 @@ impl Larkspur {
                         System::Dock => Shortcut::FocusDock,
                         System::DockHiding => Shortcut::ToggleDockHiding,
                         System::Search => Shortcut::Search,
+                        System::StatusMenus => Shortcut::Status(StatusPart::Menus),
+                        System::Notifications => Shortcut::Status(StatusPart::Notifications),
+                        System::ControlCenter => Shortcut::Status(StatusPart::ControlCenter),
+                        System::Focus => Shortcut::Status(StatusPart::Focus),
                         System::MissionControl => Shortcut::Overview(Kind::Windows),
                         System::ShowDesktop => Shortcut::Overview(Kind::Desktop),
                         System::AppWindows => Shortcut::AppOverview,
@@ -258,6 +288,16 @@ impl Larkspur {
             Some(Shortcut::Search) => {
                 self.close_overview();
                 self.shell.search()
+            }
+            Some(Shortcut::Status(part)) => {
+                self.close_overview();
+                self.shell.status(part)
+            }
+            Some(Shortcut::Media(key, fine)) => {
+                if let Some((_, old)) = self.media_key.replace((code, key)) {
+                    self.shell.media_key(old, false, false);
+                }
+                self.shell.media_key(key, true, fine)
             }
             Some(Shortcut::Overview(kind)) => self.toggle_overview(kind),
             Some(Shortcut::AppOverview) => match self.app_overview() {

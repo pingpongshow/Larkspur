@@ -5,9 +5,9 @@
 cd "$(dirname "$0")"; failed=0
 run() { echo "== $1"; shift; env "$@" 2>&1 | grep -E "^FAIL|PASSED|FAILED|^round|rror|panic"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1; }
 echo "== unit tests"
-./swift.sh kit test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
-./swift.sh system test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
-./swift.sh shell test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
+./swift.sh kit test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "KIT: UNIT TESTS FAILED"; failed=1; }
+./swift.sh system test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SYSTEM: UNIT TESTS FAILED"; failed=1; }
+./swift.sh shell test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SHELL: UNIT TESTS FAILED"; failed=1; }
 ./ssh.sh 'cd larkspur/server && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
 ./ssh.sh 'cd larkspur/services/search && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
 run "session, 1x" ./test.sh
@@ -72,6 +72,10 @@ run "Mission Control, reduced motion" SHELL_BAR=1 LARKSPUR_REDUCE_MOTION=1 APP_K
 run "Mission Control, several screens" SHELL_BAR=1 APP="$menus" ./test.sh spaces_screens_test
 run "wallpaper" SHELL_BAR=1 APP="sleep infinity" ./test.sh wallpaper_test
 run "wallpaper, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh wallpaper_test wallpaper_dark
+run "notifications" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh notifications_test
+run "notifications, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh notifications_test notifications_dark
+run "Control Center" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh control_center_test
+run "Control Center, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh control_center_test control_center_dark
 run "sounds" SHELL_BAR=1 APP="sleep infinity" ./test.sh sound_test
 run "Files" SHELL_BAR=1 FILES=1 ./test.sh files_test
 run "Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh files_test files_dark

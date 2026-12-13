@@ -30,7 +30,7 @@ use crate::{
     protocols::{
         shell::{
             larkspur_shell_app_v1::{self, Command, Kind, LarkspurShellAppV1},
-            larkspur_shell_v1::{self, LarkspurShellV1, WindowState},
+            larkspur_shell_v1::{self, LarkspurShellV1, MediaKey, StatusPart, WindowState},
             larkspur_shell_window_v1::{LarkspurShellWindowV1, State as DockWindowState},
         },
         window::larkspur_window_v1::Buttons,
@@ -163,6 +163,18 @@ impl Shell {
     pub fn search(&self) {
         if let Some(object) = &self.object {
             object.search();
+        }
+    }
+
+    pub fn status(&self, part: StatusPart) {
+        if let Some(object) = &self.object {
+            object.status(part);
+        }
+    }
+
+    pub fn media_key(&self, key: MediaKey, pressed: bool, fine: bool) {
+        if let Some(object) = &self.object {
+            object.media_key(key, pressed as u32, fine as u32);
         }
     }
 

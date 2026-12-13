@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import LarkspurSystem
 @testable import larkspur_shell
 
 @Suite struct SearchTests {

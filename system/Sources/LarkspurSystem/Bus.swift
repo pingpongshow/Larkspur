@@ -8,6 +8,8 @@ public indirect enum BusValue: Equatable {
     case double(Double), string(String), path(String), signature(String)
     /// With the signature of an element, as an array may be empty.
     case array(String, [BusValue])
+    /// An array of bytes, such as a picture.
+    case bytes(Data)
     case structure([BusValue])
     case entry(BusValue, BusValue)
     case variant(BusValue)
@@ -27,6 +29,7 @@ public indirect enum BusValue: Equatable {
         case .path: "o"
         case .signature: "g"
         case .array(let element, _): "a" + element
+        case .bytes: "ay"
         case .structure(let fields): "(" + fields.map(\.type).joined() + ")"
         case .entry(let key, let value): "{" + key.type + value.type + "}"
         case .variant: "v"
@@ -54,8 +57,13 @@ public indirect enum BusValue: Equatable {
     }
     /// The elements of an array or the fields of a structure.
     public var items: [BusValue] {
-        switch plain { case .array(_, let items), .structure(let items): items; default: [] }
+        switch plain {
+        case .array(_, let items), .structure(let items): items
+        case .bytes(let data): data.map(BusValue.byte)
+        default: []
+        }
     }
+    public var data: Data? { if case .bytes(let data) = plain { data } else { nil } }
     /// The entries of a dictionary with text as keys.
     public var dictionary: [String: BusValue] {
         var out: [String: BusValue] = [:]
@@ -205,6 +213,17 @@ public final class Bus {
         processSoon()
     }
 
+    /// Tells everyone who listens, or only one of them.
+    public func emit(_ path: String, _ interface: String, _ member: String, _ arguments: [BusValue] = [], to receiver: String? = nil) {
+        var message: OpaquePointer?
+        guard let bus, sd_bus_message_new_signal(bus, &message, path, interface, member) >= 0, let message else { return }
+        defer { sd_bus_message_unref(message) }
+        if let receiver { sd_bus_message_set_destination(message, receiver) }
+        for argument in arguments where Self.append(argument, to: message) < 0 { return }
+        sd_bus_send(bus, message, nil)
+        processSoon()
+    }
+
     // MARK: Reading and writing
 
     private static func text(_ s: UnsafePointer<CChar>?) -> String { s.map { String(cString: $0) } ?? "" }
@@ -227,6 +246,12 @@ public final class Bus {
             if "avre".contains(letter) {
                 // The contents' signature lives in the message until it is left.
                 let inner = text(contents)
+                if letter == "a", inner == "y" {
+                    var bytes: UnsafeRawPointer?, count = 0
+                    guard sd_bus_message_read_array(m, CChar(UInt8(ascii: "y")), &bytes, &count) >= 0 else { return nil }
+                    out.append(.bytes(bytes.map { Data(bytes: $0, count: count) } ?? Data()))
+                    continue
+                }
                 guard sd_bus_message_enter_container(m, type, contents) >= 0, let values = read(m),
                       sd_bus_message_exit_container(m) >= 0 else { return nil }
                 switch letter {
@@ -294,6 +319,7 @@ public final class Bus {
         case .path(let v): return text("o", v)
         case .signature(let v): return text("g", v)
         case .array(let element, let values): return container("a", element, values)
+        case .bytes(let data): return data.withUnsafeBytes { sd_bus_message_append_array(m, CChar(UInt8(ascii: "y")), $0.baseAddress, data.count) }
         case .structure(let values): return container("r", values.map(\.type).joined(), values)
         case .entry(let key, let value): return container("e", key.type + value.type, [key, value])
         case .variant(let value): return container("v", value.type, [value])

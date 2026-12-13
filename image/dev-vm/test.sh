@@ -12,6 +12,13 @@ if [ -n "$SHELL_BAR" ]; then
   export LARKSPUR_CONFIG=/tmp/shell/config/larkspur
   export LARKSPUR_SHELL='env XDG_CONFIG_HOME=/tmp/shell/config XDG_DATA_HOME=/tmp/shell/data $HOME/larkspur/shell/.build/release/larkspur-shell'
   "$here/ssh.sh" 'rm -rf /tmp/shell; mkdir -p /tmp/shell/config/larkspur /tmp/shell/data; python3 larkspur/tests/apps/shell_setup.py'
+  # SHELL_ENV adds variables for the shell, such as WAYLAND_DEBUG=1.
+  LARKSPUR_SHELL="env $SHELL_ENV ${LARKSPUR_SHELL#env }"
+  # STATUS=1 gives the shell a pretended computer with Wi-Fi, Bluetooth, a battery and so on.
+  if [ -n "$STATUS" ]; then
+    "$here/ssh.sh" 'bash larkspur/tests/apps/status_setup.sh' || exit 1
+    LARKSPUR_SHELL="env DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/shell/system-bus LARKSPUR_BACKLIGHT=/tmp/shell/backlight ${LARKSPUR_SHELL#env }"
+  fi
 fi
 # FILES=1 starts Files with a home folder for testing.
 if [ -n "$FILES" ]; then

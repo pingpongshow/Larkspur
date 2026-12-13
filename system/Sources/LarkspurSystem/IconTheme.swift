@@ -6,6 +6,7 @@ public final class IconTheme {
 
     public struct Folder: Equatable {
         public var path: String, size: Int, isScalable: Bool
+        public init(path: String, size: Int, isScalable: Bool) { (self.path, self.size, self.isScalable) = (path, size, isScalable) }
     }
     private let roots: [String]
     private var folders: [String: [Folder]] = [:]

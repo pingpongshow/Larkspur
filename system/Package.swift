@@ -10,8 +10,10 @@ let package = Package(
     targets: [
         .systemLibrary(name: "CSystemd", pkgConfig: "libsystemd"),
         .target(name: "CFiles"),
+        .systemLibrary(name: "CPulse", pkgConfig: "libpulse"),
+        .target(name: "CAudio", dependencies: ["CPulse"]),
         .target(name: "LarkspurSystem", dependencies: [
-            "CFiles", "CSystemd", .product(name: "LarkspurKit", package: "LarkspurKit"), .product(name: "CWayland", package: "LarkspurKit"),
+            "CAudio", "CFiles", "CSystemd", .product(name: "LarkspurKit", package: "LarkspurKit"), .product(name: "CWayland", package: "LarkspurKit"),
         ]),
         .testTarget(name: "LarkspurSystemTests", dependencies: ["LarkspurSystem"]),
     ],

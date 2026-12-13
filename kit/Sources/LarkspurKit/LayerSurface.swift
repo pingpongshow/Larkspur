@@ -151,6 +151,15 @@ import CWayland
         super.init(title, on: screen, size: size, anchors: fromTop == nil ? Self.anchors() : Self.anchors(ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP), exclusive: -1, content: content, isLoose: true)
         if let fromTop { setMargin(top: fromTop, bottom: 0) }
     }
+    /// In a corner at the top: where languages that run from left to right end,
+    /// or the other one. A height of 0 reaches down to the bottom.
+    public init?(_ title: String, atEndOf screen: Screen, size: Size, fromTop: Double, fromSide: Double = 0, content: View) {
+        let side = Theme.isRightToLeft ? ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT : ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT
+        let anchors = size.height > 0 ? Self.anchors(ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP, side)
+            : Self.anchors(ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP, side, ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM)
+        super.init(title, on: screen, size: size, anchors: anchors, exclusive: -1, content: content, isLoose: true)
+        setMargin(top: fromTop, left: Theme.isRightToLeft ? fromSide : 0, right: Theme.isRightToLeft ? 0 : fromSide, bottom: 0)
+    }
     /// Shows it. Say first which parts the mouse meets.
     public func show() { begin() }
 }

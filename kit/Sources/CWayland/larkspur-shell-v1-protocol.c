@@ -81,6 +81,8 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 	{ "focus_dock", "", larkspur_shell_v1_types + 0 },
 	{ "toggle_dock_hiding", "", larkspur_shell_v1_types + 0 },
 	{ "search", "", larkspur_shell_v1_types + 0 },
+	{ "status", "u", larkspur_shell_v1_types + 0 },
+	{ "media_key", "uuu", larkspur_shell_v1_types + 0 },
 	{ "move_dock", "s", larkspur_shell_v1_types + 0 },
 	{ "bell", "", larkspur_shell_v1_types + 0 },
 	{ "switcher_app", "o", larkspur_shell_v1_types + 20 },
@@ -91,7 +93,7 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
 	"larkspur_shell_v1", 1,
 	8, larkspur_shell_v1_requests,
-	20, larkspur_shell_v1_events,
+	22, larkspur_shell_v1_events,
 };
 
 static const struct wl_message larkspur_shell_app_v1_requests[] = {

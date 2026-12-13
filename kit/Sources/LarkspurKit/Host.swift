@@ -248,6 +248,7 @@ public class SurfaceHost {
             target?.mouseEntered()
         }
         var view = root.deepestView(at: p)
+        passInside(view)
         while let v = view {
             v.mouseMoved(event(v, p, modifiers, 0))
             view = v.superview
@@ -322,6 +323,17 @@ public class SurfaceHost {
         hovered?.mouseExited()
         hovered = nil
         pressed = nil
+        passInside(nil)
+    }
+    /// The view under the mouse and all that it lies in.
+    private var inside: [View] = []
+    private func passInside(_ deepest: View?) {
+        let new = Array(sequence(state: deepest) { view in defer { view = view?.superview }; return view })
+        guard new.count != inside.count || zip(new, inside).contains(where: { $0 !== $1 }) else { return }
+        let old = inside
+        inside = new
+        for view in old where !new.contains(where: { $0 === view }) { view.mouseInside(false) }
+        for view in new where !old.contains(where: { $0 === view }) { view.mouseInside(true) }
     }
 
     func pointerButton(pressed isDown: Bool, at p: Point, _ modifiers: Modifiers, clickCount: Int) {
@@ -341,6 +353,7 @@ public class SurfaceHost {
 
     func viewWillDisappear(_ view: View) {
         if hovered?.isDescendant(of: view) == true { hovered = nil }
+        inside.removeAll { $0.isDescendant(of: view) }
         if pressed?.isDescendant(of: view) == true { pressed = nil }
         if scrolling?.isDescendant(of: view) == true { scrolling = nil }
         if magnifying?.isDescendant(of: view) == true { magnifying = nil }

@@ -33,7 +33,7 @@ def start():
         env={**os.environ, "HOME": HOME, "XDG_CACHE_HOME": "", "XDG_CONFIG_HOME": "", "LARKSPUR_POWER": POWER})
 atexit.register(lambda: service.kill())
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-def call(method, args=None): return bus.call_sync("org.larkspur.Search", "/org/larkspur/Search", "org.larkspur.Search", method, args, None, 0, 20000, None).unpack()
+def call(method, args=None): return bus.call_sync("org.larkspur.Search", "/org/larkspur/Search", "org.larkspur.Search", method, args, None, Gio.DBusCallFlags.NO_AUTO_START, 20000, None).unpack()
 def status(): return call("Status")
 def ready(t=20): return wait(lambda: not status()[2] and status()[1] == 0, t)
 def rows(text, **o):
@@ -60,6 +60,9 @@ put("Deep/er/and/deeper.txt", "x"); check("folders in new folders", wait(lambda:
 put("Shallow/er/and/later.txt"); check("is still watched", wait(lambda: find("later") == ["Shallow/er/and/later.txt"], 4), find("later"))
 os.setxattr(HOME + "/note.txt", "user.xdg.tags", b"Red,Work"); check("tags", wait(lambda: find("", tag="Work") == ["note.txt"], 4)); check("only whole ones", not find("", tag="Wor"))
 shutil.rmtree(HOME + "/Shallow"); check("deleted", wait(lambda: not find("deeper"), 4))
+
+second = subprocess.run([HERE + "/../services/search/target/release/larkspur-search"], stderr=subprocess.DEVNULL, timeout=10, env={**os.environ, "HOME": HOME, "XDG_CACHE_HOME": "", "XDG_CONFIG_HOME": "", "LARKSPUR_POWER": POWER})
+check("a second one leaves the first alone", second.returncode == 0 and service.poll() is None and find("plan") == ["Documents/Plan.md"], second.returncode)
 
 battery(20); time.sleep(0.1); put("low.txt", "pelican"); check("with little power names go on", wait(lambda: find("low"), 4)); time.sleep(3); check("but reading waits", not find("pelican", contents=True) and status()[3], status())
 plug(); check("until there is power", wait(lambda: find("pelican", contents=True), 12))

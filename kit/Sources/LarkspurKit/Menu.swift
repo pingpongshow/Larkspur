@@ -118,6 +118,10 @@ public final class Menu {
         return true
     }
 
+    /// The same for a menu that comes from elsewhere. One that has other items
+    /// than before shows them when it opens again.
+    @_spi(Shell) public func take(_ new: Menu) { if update(from: new) { MenuSession.current?.itemsChanged() } }
+
     /// Opens with its corner at a point of a view.
     public func open(at p: Point, in view: View) {
         let origin = view.convertToWindow(p)
@@ -133,6 +137,12 @@ public final class Menu {
     @_spi(Shell) public func open(off rect: Rect, of view: View, edge: ScreenEdge, keys: Bool = false, onClose: @escaping () -> Void = {}) {
         let origin = view.convertToWindow(Point(0, 0))
         open(from: view, .off(rect.offsetBy(origin.x, origin.y), edge), onClose: onClose)
+        if keys { MenuSession.current?.highlightFirst() }
+    }
+    /// Opens right below a view in the menu bar.
+    @_spi(Shell) public func open(hangingFrom view: View, keys: Bool = false, onClose: @escaping () -> Void = {}) {
+        let origin = view.convertToWindow(Point(0, 0))
+        open(from: view, .hanging(view.bounds.offsetBy(origin.x, origin.y)), onClose: onClose)
         if keys { MenuSession.current?.highlightFirst() }
     }
     /// Closes whatever menu is open.

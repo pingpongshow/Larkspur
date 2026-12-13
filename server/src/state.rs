@@ -2,7 +2,7 @@ use std::{ffi::OsString, path::PathBuf, sync::Arc, time::Instant};
 
 use calloop::{generic::Generic, EventLoop, Interest, LoopHandle, LoopSignal, Mode, PostAction, RegistrationToken};
 use smithay::{
-    backend::renderer::ImportDma,
+    backend::{input::Keycode, renderer::ImportDma},
     desktop::{PopupGrab, PopupManager, Space},
     input::{
         pointer::{CursorIcon, CursorImageStatus},
@@ -46,7 +46,7 @@ use crate::{
         app::larkspur_app_manager_v1::LarkspurAppManagerV1,
         appmenu::org_kde_kwin_appmenu_manager::OrgKdeKwinAppmenuManager,
         gtk::gtk_shell1::GtkShell1,
-        shell::larkspur_shell_v1::LarkspurShellV1,
+        shell::larkspur_shell_v1::{LarkspurShellV1, MediaKey},
         material::larkspur_material_manager_v1::LarkspurMaterialManagerV1,
         window::{larkspur_window_manager_v1::LarkspurWindowManagerV1, larkspur_window_v1::Buttons},
     },
@@ -109,6 +109,8 @@ pub struct Larkspur {
     pub shortcuts: crate::shortcuts::Shortcuts,
     /// The shell records a shortcut, so every key goes to it.
     pub capturing_keys: bool,
+    /// The key for sound, light or music that is held, and what it is for.
+    pub media_key: Option<(Keycode, MediaKey)>,
     /// The left button is down, but counts as the right one.
     pub right_click: bool,
     /// The last press in a title bar, to notice double-clicks.
@@ -224,6 +226,7 @@ impl Larkspur {
             switcher: Default::default(),
             shortcuts: crate::shortcuts::Shortcuts::load(),
             capturing_keys: false,
+            media_key: None,
             right_click: false,
             title_click: None,
             held_button: None,

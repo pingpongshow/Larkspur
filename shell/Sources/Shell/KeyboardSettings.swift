@@ -8,7 +8,7 @@ struct KeyboardSettings: Codable, Equatable {
     enum Action: String, CaseIterable {
         case search, missionControl, appWindows, showDesktop, previousSpace, nextSpace
         case desktop1, desktop2, desktop3, desktop4, desktop5, desktop6, desktop7, desktop8, desktop9
-        case switchApps, switchWindows, menuBar, dock, dockHiding
+        case switchApps, switchWindows, menuBar, statusMenus, notifications, controlCenter, focus, dock, dockHiding
         static let desktops: [Action] = [.desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9]
         var isForDesktops: Bool {
             switch self {
@@ -29,6 +29,10 @@ struct KeyboardSettings: Codable, Equatable {
             case .switchApps: "Switch between apps"
             case .switchWindows: "Switch between windows of an app"
             case .menuBar: "Use the menu bar with the keyboard"
+            case .statusMenus: "Use the status menus with the keyboard"
+            case .notifications: "Show or hide notifications"
+            case .controlCenter: "Show or hide Control Center"
+            case .focus: "Turn Do Not Disturb on or off"
             case .dock: "Use the Dock with the keyboard"
             case .dockHiding: "Turn Dock hiding on or off"
             }
@@ -46,6 +50,8 @@ struct KeyboardSettings: Codable, Equatable {
             case .switchApps: Shortcut(.tab)
             case .switchWindows: Shortcut("`")
             case .menuBar: Shortcut(.function(2), .control)
+            case .statusMenus: Shortcut(.function(8), .control)
+            case .notifications, .controlCenter, .focus: nil
             case .dock: Shortcut(.function(3), .control)
             case .dockHiding: Shortcut("d", [.command, .option])
             }

@@ -1,0 +1,4 @@
+module CPulse {
+    header "cpulse.h"
+    link "pulse"
+}

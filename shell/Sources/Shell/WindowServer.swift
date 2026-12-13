@@ -133,6 +133,11 @@ final class WindowServer {
     var onFocusDock: () -> Void = {}
     var onToggleDockHiding: () -> Void = {}
     var onSearch: () -> Void = {}
+    /// As in the protocol.
+    enum StatusPart: UInt32 { case menus, notifications, controlCenter, focus }
+    enum MediaKey: UInt32 { case volumeUp, volumeDown, mute, muteMicrophone, brightnessUp, brightnessDown, play, stop, next, previous }
+    var onStatus: (StatusPart) -> Void = { _ in }
+    var onMediaKey: (MediaKey, _ pressed: Bool, _ fine: Bool) -> Void = { _, _, _ in }
     var onMoveDock: (_ screen: String) -> Void = { _ in }
     private var object: OpaquePointer?
 
@@ -233,6 +238,8 @@ final class WindowServer {
         focus_dock: { data, _ in from(data).onFocusDock() },
         toggle_dock_hiding: { data, _ in from(data).onToggleDockHiding() },
         search: { data, _ in from(data).onSearch() },
+        status: { data, _, part in StatusPart(rawValue: part).map(from(data).onStatus) },
+        media_key: { data, _, key, pressed, fine in if let key = MediaKey(rawValue: key) { from(data).onMediaKey(key, pressed != 0, fine != 0) } },
         move_dock: { data, _, screen in from(data).onMoveDock(text(screen)) },
         bell: { _, _ in Sound.alert() },
         switcher_app: { data, _, app in if let app = from(data).app(app) { from(data).nextRow.append(app) } },

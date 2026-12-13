@@ -21,6 +21,14 @@ let search = SearchPanel(server)
 let missionControl = MissionControl(server)
 missionControl.measure = { menuBar.measure($0) }
 missionControl.announce = { menuBar.announce($0) }
+Notifications.shared.openApp = { id in
+    guard !id.isEmpty else { return }
+    if let app = server.apps.first(where: { $0.id == id }) ?? server.apps.first(where: { $0.id.lowercased() == id.lowercased() }) { return app.perform(.activate) }
+    if let entry = DesktopEntry.find(id) { Launcher.open(entry) }
+}
+Notifications.shared.start()
+Levels.shared.screen = { app.screens.first { $0.name == server.screen } ?? app.screens.first }
+server.onMediaKey = { Levels.shared.key($0, pressed: $1, fine: $2) }
 search.measure = { menuBar.measure($0) }
 search.announce = { menuBar.announce($0) }
 search.actions = { menuBar.systemActions }

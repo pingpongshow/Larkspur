@@ -102,6 +102,8 @@ open class View {
     open var cursor: CursorShape { .arrow }
     open func mouseEntered() {}
     open func mouseExited() {}
+    /// The mouse came to this view or one within it, or left all of them.
+    open func mouseInside(_ isInside: Bool) {}
     open func mouseDown(_ event: MouseEvent) {}
     open func mouseDragged(_ event: MouseEvent) {}
     open func mouseUp(_ event: MouseEvent) {}

@@ -12,6 +12,7 @@ final class MenuBar {
     private let registrar = MenuRegistrar()
     private let clock = Clock()
     private let system: SystemMenu
+    private let status: StatusArea
     private var bars: [(bar: ScreenBar, view: BarView)] = []
     private var source: (key: SourceKey, menus: MenuSource)?
 
@@ -22,13 +23,18 @@ final class MenuBar {
     init(_ server: WindowServer) {
         self.server = server
         system = SystemMenu(server)
+        status = StatusArea(server)
+        status.measure = { [unowned self] in measure($0) }
+        status.openSound = { [unowned self] in system.showSound() }
+        status.banners.announce = { [unowned self] in announce($0) }
+        Levels.shared.announce = { [unowned self] in announce($0) }
         server.onFocusMenuBar = { [unowned self] in
             let active = bars.first { $0.bar.screen.name == server.screen } ?? bars.first
             active?.view.menus.openFirst()
         }
         server.onForceQuit = { [unowned self] in system.showForceQuit() }
         registrar.onChange = { [unowned self] in refresh() }
-        clock.onChange = { [unowned self] in for (_, view) in bars { view.time = $0 } }
+        clock.onChange = { [unowned self] in for (_, view) in bars { view.status.time = $0 } }
         updateScreens()
         clock.start()
     }
@@ -40,12 +46,14 @@ final class MenuBar {
         bars.removeAll { entry in !screens.contains { $0 === entry.bar.screen } }
         for screen in screens where !bars.contains(where: { $0.bar.screen === screen }) {
             let view = BarView()
-            view.time = clock.text
+            view.status.time = clock.text
             guard let bar = ScreenBar("Menu Bar", on: screen, height: Self.height, content: view) else { continue }
             view.menus.prepare = { [unowned self] in prepare($0, $1) }
             view.menus.didClose = { [unowned self] in if let i = sourceIndex($0) { source?.menus.didClose(i) } }
             bars.append((bar, view))
+            status.add(view.status, bar)
         }
+        status.updateScreens()
         refresh()
     }
 
@@ -143,27 +151,25 @@ final class MenuBar {
     }
 }
 
-/// The menus at one side and the time at the other.
+/// The menus at one side; the time and how the computer stands at the other.
 final class BarView: View {
     private let background = MaterialView(.menuBar)
     let menus = MenuBarView(), announcer = Announcer()
-    private let clock = Label("", font: Font(size: 13, weight: 500), alignment: .trailing)
-    var time = "" { didSet { clock.text = time; setNeedsLayout() } }
-    var isDimmed = false { didSet { menus.isDimmed = isDimmed; clock.isSecondary = isDimmed } }
+    let status = StatusView()
+    var isDimmed = false { didSet { (menus.isDimmed, status.isDimmed) = (isDimmed, isDimmed) } }
 
     init() {
         super.init()
         addSubview(background)
         addSubview(announcer)
         background.addSubview(menus)
-        background.addSubview(clock)
+        background.addSubview(status)
     }
     override func layout() {
         background.frame = bounds
-        let width = clock.naturalSize().width, side = 12.0, gap = 24.0
+        let width = status.naturalSize().width, side = 4.0, gap = 16.0
         let rtl = Theme.isRightToLeft
-        let height = clock.naturalSize().height
-        clock.frame = Rect(rtl ? side : bounds.width - side - width, ((bounds.height - height) / 2).rounded(), width, height)
+        status.frame = Rect(rtl ? side : bounds.width - side - width, 0, width, bounds.height)
         let room = bounds.width - side - width - gap - 8
         menus.frame = Rect(rtl ? bounds.width - 8 - room : 8, 0, room, bounds.height)
     }
