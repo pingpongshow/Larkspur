@@ -16,6 +16,10 @@ final class RunningApp {
     fileprivate(set) var menu = MenuDescription()
     var onMenu: (_ serial: UInt32) -> Void = { _ in }
     var onMenuUsed: (_ item: UInt32) -> Void = { _ in }
+    /// A short text for its icon.
+    fileprivate(set) var badge = ""
+    /// It asked to be noticed since it was last in use.
+    fileprivate(set) var wantsAttention = false
 
     fileprivate init(_ object: OpaquePointer) { self.object = object }
 
@@ -38,6 +42,28 @@ final class RunningApp {
     }
 }
 
+/// An open window, as the window server tells it.
+final class ShellWindow {
+    fileprivate let object: OpaquePointer
+    fileprivate(set) weak var app: RunningApp?
+    fileprivate(set) var title = "", isMinimized = false, isMain = false
+    /// Only known while it is minimized.
+    fileprivate(set) var size = Size(4, 3)
+    fileprivate var placed: Rect?
+
+    fileprivate init(_ object: OpaquePointer) { self.object = object }
+    func activate() { larkspur_shell_window_v1_activate(object) }
+    /// The Dock has a new surface.
+    func forgetPlace() { placed = nil }
+    /// Where its picture goes on the surface of the Dock, with its next frame.
+    func place(_ r: Rect?) {
+        guard r != placed else { return }
+        placed = r
+        let r = r ?? Rect(0, 0, 0, 0), fixed = { (v: Double) in wl_fixed_from_double(v) }
+        larkspur_shell_window_v1_place(object, fixed(r.x), fixed(r.y), fixed(r.width), fixed(r.height))
+    }
+}
+
 /// The connection to the window server for what only the shell may know and do.
 final class WindowServer {
     struct Window: Equatable {
@@ -51,6 +77,8 @@ final class WindowServer {
     }
 
     private(set) var apps: [RunningApp] = []
+    /// The oldest first.
+    private(set) var windows: [ShellWindow] = []
     /// The app in use. Without one it is the shell itself.
     private(set) var front: RunningApp?
     private(set) var window = Window()
@@ -60,6 +88,9 @@ final class WindowServer {
     var onChange: () -> Void = {}
     var onFocusMenuBar: () -> Void = {}
     var onForceQuit: () -> Void = {}
+    var onFocusDock: () -> Void = {}
+    var onToggleDockHiding: () -> Void = {}
+    var onMoveDock: (_ screen: String) -> Void = { _ in }
     private var object: OpaquePointer?
 
     func connect() {
@@ -90,6 +121,12 @@ final class WindowServer {
         app.onMenu(serial)
     }
 
+    func setDock(_ strip: ScreenStrip, thickness: Double, hides: Bool) {
+        larkspur_shell_v1_set_dock(object, strip.wlSurface, strip.edge.rawValue, UInt32(thickness.rounded(.up)), hides ? 1 : 0)
+    }
+
+    private func window(_ object: OpaquePointer?) -> ShellWindow? { object.flatMap { object in windows.first { $0.object == object } } }
+
     private static func from(_ data: UnsafeMutableRawPointer?) -> WindowServer {
         Unmanaged<WindowServer>.fromOpaque(data!).takeUnretainedValue()
     }
@@ -101,7 +138,10 @@ final class WindowServer {
             from(data).apps.append(app)
             larkspur_shell_app_v1_add_listener(id, appListener, data)
         },
-        front: { data, _, app in from(data).front = from(data).app(app) },
+        front: { data, _, app in
+            from(data).front = from(data).app(app)
+            from(data).front?.wantsAttention = false
+        },
         window: { data, _, title, state in
             func has(_ flag: larkspur_shell_v1_window_state) -> Bool { state & flag.rawValue != 0 }
             from(data).window = Window(
@@ -118,7 +158,28 @@ final class WindowServer {
         screen: { data, _, name in from(data).screen = text(name) },
         focus_menu_bar: { data, _ in from(data).onFocusMenuBar() },
         show_force_quit: { data, _ in from(data).onForceQuit() },
+        window_added: { data, _, id in
+            from(data).windows.append(ShellWindow(id!))
+            larkspur_shell_window_v1_add_listener(id, windowListener, data)
+        },
+        focus_dock: { data, _ in from(data).onFocusDock() },
+        toggle_dock_hiding: { data, _ in from(data).onToggleDockHiding() },
+        move_dock: { data, _, screen in from(data).onMoveDock(text(screen)) },
         done: { data, _ in from(data).onChange() }))
+
+    private static let windowListener = Listeners.make(larkspur_shell_window_v1_listener(
+        app: { data, object, app in from(data).window(object)?.app = from(data).app(app) },
+        title: { data, object, title in from(data).window(object)?.title = text(title) },
+        state: { data, object, state in
+            guard let window = from(data).window(object) else { return }
+            window.isMinimized = state & LARKSPUR_SHELL_WINDOW_V1_STATE_MINIMIZED.rawValue != 0
+            window.isMain = state & LARKSPUR_SHELL_WINDOW_V1_STATE_MAIN.rawValue != 0
+        },
+        size: { data, object, width, height in from(data).window(object)?.size = Size(Double(max(1, width)), Double(max(1, height))) },
+        closed: { data, object in
+            from(data).windows.removeAll { $0.object == object }
+            larkspur_shell_window_v1_destroy(object)
+        }))
 
     private static let appListener = Listeners.make(larkspur_shell_app_v1_listener(
         identity: { data, object, kind, id, name, pid in
@@ -132,6 +193,8 @@ final class WindowServer {
         },
         menu: { data, object, fd, size, serial in from(data).readMenu(object, fd, size, serial) },
         menu_used: { data, object, item in from(data).app(object)?.onMenuUsed(item) },
+        badge: { data, object, badge in from(data).app(object)?.badge = String(text(badge).prefix(12)) },
+        attention: { data, object in from(data).app(object)?.wantsAttention = true },
         closed: { data, object in
             let server = from(data)
             if server.front?.object == object { server.front = nil }

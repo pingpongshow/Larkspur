@@ -5,6 +5,7 @@
 #include "include/core/SkBlurTypes.h"
 #include "include/core/SkMaskFilter.h"
 #include "include/core/SkPath.h"
+#include "include/effects/SkGradient.h"
 #include "include/utils/SkParsePath.h"
 
 static SkPaint paint_for(mg_color color) {
@@ -84,4 +85,23 @@ void mg_canvas_stroke_path(mg_canvas *c, const mg_path *p, float width, mg_color
     paint.setStrokeCap(SkPaint::kRound_Cap);
     paint.setStrokeJoin(SkPaint::kRound_Join);
     c->sk()->drawPath(p->path, paint);
+}
+
+static SkPaint gradient(SkRect area, mg_color top, mg_color bottom) {
+    SkPaint paint;
+    paint.setAntiAlias(true);
+    paint.setDither(true);
+    const SkPoint ends[2] = {{area.left(), area.top()}, {area.left(), area.bottom()}};
+    const SkColor4f colors[2] = {to_sk(top), to_sk(bottom)};
+    paint.setShader(SkShaders::LinearGradient(ends, SkGradient({colors, SkTileMode::kClamp}, {})));
+    return paint;
+}
+void mg_canvas_fill_gradient(mg_canvas *c, mg_rect rect, float radius, mg_color top, mg_color bottom) {
+    c->sk()->drawRRect(rounded(to_sk(rect), radius), gradient(to_sk(rect), top, bottom));
+}
+void mg_canvas_fill_path_gradient(mg_canvas *c, const mg_path *p, mg_color top, mg_color bottom) {
+    c->sk()->drawPath(p->path, gradient(p->path.getBounds(), top, bottom));
+}
+void mg_canvas_save_group(mg_canvas *c, float opacity) {
+    c->sk()->saveLayerAlphaf(nullptr, std::clamp(opacity, 0.f, 1.f));
 }

@@ -2,6 +2,7 @@
 #include "cwayland.h"
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 int cwl_shared_memory(size_t size) {
@@ -16,3 +17,6 @@ int cwl_shared_memory(size_t size) {
 }
 
 int cwl_pipe(int fds[2]) { return pipe2(fds, O_CLOEXEC); }
+
+// Closes by itself in programs that are started later.
+int cwl_process_watch(int pid) { return (int)syscall(SYS_pidfd_open, pid, 0); }

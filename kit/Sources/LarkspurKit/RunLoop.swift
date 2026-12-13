@@ -1,3 +1,4 @@
+import CWayland
 import Foundation
 
 /// Waits for the window server, timers and other files at once.
@@ -15,6 +16,37 @@ import Foundation
 
     private var timers: [Timer] = []
     private var readers: [Int32: () -> Void] = [:]
+
+    // What other threads want done here.
+    private let lock = NSLock()
+    private var posted: [() -> Void] = []
+    private lazy var wake: (read: Int32, write: Int32) = {
+        var ends: [Int32] = [-1, -1]
+        guard cwl_pipe(&ends) == 0 else { fatalError("Out of files") }
+        for end in ends { _ = fcntl(end, F_SETFL, O_NONBLOCK) }
+        whenReadable(ends[0]) { [unowned self] in runPosted(ends[0]) }
+        return (ends[0], ends[1])
+    }()
+    private func runPosted(_ fd: Int32) {
+        var bytes = [UInt8](repeating: 0, count: 64)
+        while read(fd, &bytes, bytes.count) > 0 {}
+        let actions = lock.withLock { () -> [() -> Void] in
+            defer { posted = [] }
+            return posted
+        }
+        for action in actions { action() }
+    }
+
+    /// Runs `work` on another thread and then `done` with its result here.
+    public func inBackground<T>(_ work: @escaping () -> T, then done: @escaping (T) -> Void) {
+        let end = wake.write
+        DispatchQueue.global().async { [self] in
+            let result = work()
+            lock.withLock { posted.append { done(result) } }
+            var byte: UInt8 = 1
+            _ = write(end, &byte, 1)
+        }
+    }
 
     public static var now: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
 

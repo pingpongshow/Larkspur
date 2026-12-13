@@ -3,7 +3,7 @@ import Foundation
 
 /// A surface that opens from a window or another pop-up, such as a menu. The
 /// window server keeps it on the screen.
-class Popup: SurfaceHost {
+@_spi(Shell) public class Popup: SurfaceHost {
     enum Place {
         /// With its corner at a point.
         case at(Point)
@@ -13,6 +13,8 @@ class Popup: SurfaceHost {
         case beside(Rect)
         /// Right below something, as from the menu bar.
         case hanging(Rect)
+        /// Centred next to something at the edge of the screen, on its inner side.
+        case off(Rect, ScreenEdge)
         /// On top of something, moved by an offset.
         case over(Rect, Point)
     }
@@ -34,7 +36,7 @@ class Popup: SurfaceHost {
         xdg_positioner_set_size(positioner, Int32(self.size.width), Int32(self.size.height))
         let rtl = Theme.isRightToLeft
         let start = rtl ? XDG_POSITIONER_ANCHOR_TOP_RIGHT : XDG_POSITIONER_ANCHOR_TOP_LEFT
-        let grow = rtl ? XDG_POSITIONER_GRAVITY_BOTTOM_LEFT : XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT
+        var grow = rtl ? XDG_POSITIONER_GRAVITY_BOTTOM_LEFT : XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT
         var (anchor, rect, offset) = (start, Rect(0, 0, 1, 1), Point(0, 0))
         var adjust = XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_RESIZE_Y.rawValue
         switch place {
@@ -55,6 +57,15 @@ class Popup: SurfaceHost {
             anchor = rtl ? XDG_POSITIONER_ANCHOR_TOP_LEFT : XDG_POSITIONER_ANCHOR_TOP_RIGHT
             offset.y = -MenuPopup.padding
             adjust |= XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X.rawValue | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y.rawValue
+        case .off(let r, let edge):
+            rect = r
+            let slide = XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X.rawValue | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y.rawValue
+            switch edge {
+            case .bottom: (anchor, grow) = (XDG_POSITIONER_ANCHOR_TOP, XDG_POSITIONER_GRAVITY_TOP)
+            case .left: (anchor, grow, adjust) = (XDG_POSITIONER_ANCHOR_RIGHT, XDG_POSITIONER_GRAVITY_RIGHT, slide)
+            case .right: (anchor, grow, adjust) = (XDG_POSITIONER_ANCHOR_LEFT, XDG_POSITIONER_GRAVITY_LEFT, slide)
+            }
+            if edge == .bottom { adjust |= XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X.rawValue }
         case .over(let r, let by):
             (rect, offset) = (r, by)
             adjust |= XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X.rawValue | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y.rawValue
@@ -68,14 +79,14 @@ class Popup: SurfaceHost {
         xdg_positioner_set_offset(positioner, Int32(offset.x.rounded()), Int32(offset.y.rounded()))
         popup = xdg_surface_get_popup(xdgSurface, parent.xdgSurface, positioner)
         xdg_positioner_destroy(positioner)
-        if let bar = parent as? ScreenBar { bar.adopt(popup) }
+        if let bar = parent as? LayerSurface { bar.adopt(popup) }
         xdg_popup_add_listener(popup, Self.listener, Unmanaged.passUnretained(self).toOpaque())
         xdg_popup_grab(popup, Application.shared.seat, Application.shared.lastSerial)
         wl_surface_commit(surface)
         base?.popups.append(self)
     }
 
-    func close() {
+    public func close() {
         guard !isClosed else { return }
         base?.popups.removeAll { $0 === self }
         destroy { xdg_popup_destroy(popup) }
@@ -94,4 +105,34 @@ class Popup: SurfaceHost {
         },
         popup_done: { data, _ in Unmanaged<Popup>.fromOpaque(data!).takeUnretainedValue().dismissed() },
         repositioned: { _, _, _ in }))
+}
+
+/// Views of the shell in a pop-up, such as the contents of a folder in the Dock.
+@_spi(Shell) public final class FloatingPanel: Popup {
+    private let content: View
+    private let background: MaterialView?
+    private let onClose: () -> Void
+    public var onKeyDown: (KeyEvent) -> Void = { _ in }
+    override var isTransparent: Bool { background == nil }
+    override var cornerRadius: Double { background == nil ? 0 : 14 }
+
+    /// Opens next to a part of a view, and closes after a click elsewhere.
+    public init(_ content: View, size: Size, off rect: Rect, of view: View, edge: ScreenEdge, isTransparent: Bool = false, onClose: @escaping () -> Void) {
+        MenuSession.current?.close()
+        (self.content, self.onClose) = (content, onClose)
+        background = isTransparent ? nil : MaterialView(.menu)
+        let origin = view.convertToWindow(Point(0, 0))
+        super.init(parent: view.host!, size: size, place: .off(rect.offsetBy(origin.x, origin.y), edge))
+        if let background { root.addSubview(background); background.addSubview(content) } else { root.addSubview(content) }
+    }
+    public override func close() {
+        guard !isClosed else { return }
+        super.close()
+        onClose()
+    }
+    override func placeViews() {
+        background?.frame = Rect(size: size)
+        content.frame = Rect(size: size)
+    }
+    override func keyDown(_ event: KeyEvent) { onKeyDown(event) }
 }

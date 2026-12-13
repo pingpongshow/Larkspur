@@ -1,0 +1,87 @@
+import CWayland
+import Foundation
+@_spi(Shell) import LarkspurKit
+
+/// Starts programs as apps of their own, which go on when the shell ends.
+enum Launcher {
+    struct Failure: Error { var message: String }
+
+    /// Starts an app, for one of its actions if given. `ended` runs when the
+    /// process it was started with is gone, which may be at once for an app that
+    /// passes the request on to another process.
+    static func open(_ entry: DesktopEntry, action: DesktopEntry.Action? = nil, files: [String] = [],
+                     started: @escaping (Result<pid_t, Failure>) -> Void = { _ in }, ended: @escaping () -> Void = {}) {
+        guard var words = entry.arguments(action?.command, files: files) else {
+            return started(.failure(Failure(message: "Its description is damaged.")))
+        }
+        if entry.needsTerminal {
+            guard let terminal = ["foot", "x-terminal-emulator", "xterm"].first(where: { find($0) != nil }) else {
+                return started(.failure(Failure(message: "It needs a terminal, and none is installed.")))
+            }
+            words = [terminal] + (terminal == "foot" ? [] : ["-e"]) + words
+        }
+        Application.shared.activationToken(for: entry.id) { token in
+            var extra: [String: String] = [:]
+            if let token { (extra["XDG_ACTIVATION_TOKEN"], extra["DESKTOP_STARTUP_ID"]) = (token, token) }
+            started(run(words, in: entry.folder, extra, ended: ended))
+        }
+    }
+
+    /// Opens files with the app for their kind.
+    static func openFiles(_ files: [String]) {
+        for file in files {
+            Application.shared.activationToken { token in
+                _ = run(["xdg-open", file], token.map { ["XDG_ACTIVATION_TOKEN": $0] } ?? [:])
+            }
+        }
+    }
+
+    static func find(_ program: String) -> String? {
+        if program.contains("/") { return access(program, X_OK) == 0 ? program : nil }
+        let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/local/bin:/usr/bin:/bin"
+        return path.split(separator: ":").lazy.map { "\($0)/\(program)" }.first { access($0, X_OK) == 0 }
+    }
+
+    @discardableResult
+    static func run(_ words: [String], in folder: String = "", _ extra: [String: String] = [:], ended: @escaping () -> Void = {}) -> Result<pid_t, Failure> {
+        guard let program = find(words[0]) else { return .failure(Failure(message: "“\(words[0])” is not installed.")) }
+        var attributes = posix_spawnattr_t(), actions = posix_spawn_file_actions_t()
+        posix_spawnattr_init(&attributes)
+        posix_spawn_file_actions_init(&actions)
+        defer { posix_spawnattr_destroy(&attributes); posix_spawn_file_actions_destroy(&actions) }
+        // We ignore writes to closed pipes; other programs expect to end then.
+        var signals = sigset_t()
+        sigemptyset(&signals)
+        sigaddset(&signals, SIGPIPE)
+        posix_spawnattr_setsigdefault(&attributes, &signals)
+        let newSession: Int16 = 0x80 // POSIX_SPAWN_SETSID
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSIGDEF) | newSession)
+        var isFolder: ObjCBool = false
+        let exists = !folder.isEmpty && FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder) && isFolder.boolValue
+        posix_spawn_file_actions_addchdir_np(&actions, exists ? folder : NSHomeDirectory())
+        posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
+
+        let environment = ProcessInfo.processInfo.environment
+            .filter { $0.key != "LARKSPUR_SHELL" && $0.key != "XDG_ACTIVATION_TOKEN" && $0.key != "DESKTOP_STARTUP_ID" }
+            .merging(extra) { $1 }
+        var arguments: [UnsafeMutablePointer<CChar>?] = words.map { strdup($0) } + [nil]
+        var variables: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
+        defer { for p in arguments + variables { free(p) } }
+        var pid: pid_t = 0
+        let result = posix_spawn(&pid, program, &actions, &attributes, &arguments, &variables)
+        guard result == 0 else { return .failure(Failure(message: String(cString: strerror(result)))) }
+        // Becomes readable when the process ends. It must be collected then.
+        let watch = cwl_process_watch(pid)
+        if watch >= 0 {
+            let loop = Application.shared.loop
+            loop.whenReadable(watch) {
+                loop.stopReading(watch)
+                close(watch)
+                var status: Int32 = 0
+                waitpid(pid, &status, WNOHANG)
+                ended()
+            }
+        }
+        return .success(pid)
+    }
+}

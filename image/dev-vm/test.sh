@@ -7,8 +7,11 @@ here="$(cd "$(dirname "$0")" && pwd)"; . "$here/vm.sh"; test=${1:-session_test};
 if [ -z "$SKIP_BUILD" ]; then
   log=$("$here/build.sh") || { echo "$log" | tail -40; echo "BUILD FAILED, nothing was tested"; exit 1; }
 fi
-# SHELL_BAR=1 shows the menu bar.
-[ -z "$SHELL_BAR" ] || export LARKSPUR_SHELL='$HOME/larkspur/shell/.build/release/larkspur-shell'
+# SHELL_BAR=1 shows the menu bar and the Dock, with settings and a trash of their own.
+if [ -n "$SHELL_BAR" ]; then
+  export LARKSPUR_SHELL='env XDG_CONFIG_HOME=/tmp/shell/config XDG_DATA_HOME=/tmp/shell/data $HOME/larkspur/shell/.build/release/larkspur-shell'
+  "$here/ssh.sh" 'rm -rf /tmp/shell; mkdir -p /tmp/shell/config/larkspur /tmp/shell/data; python3 larkspur/tests/apps/shell_setup.py'
+fi
 "$here/run-server.sh" "${APP:-LARKSPUR_KIT_STATS=1 exec \$HOME/larkspur/apps/Hello/.build/release/Hello} >/tmp/hello.log 2>&1" >/dev/null
 "$here/ssh.sh" "mkdir -p /tmp/shots && rm -f /tmp/shots/*.png; ${LARKSPUR_SOFTWARE:+EXPECT=software} ${LAYOUT:+LAYOUT=$LAYOUT} ${APP_KIND:+APP_KIND=$APP_KIND} ${COST:+COST=$COST} ${LARKSPUR_APPEARANCE:+LARKSPUR_APPEARANCE=$LARKSPUR_APPEARANCE} ${LOAD:+bash larkspur/tests/under_load.sh} python3 larkspur/tests/$test.py /tmp/shots"; status=$?
 "$here/ssh.sh" 'tail -3 /tmp/hello.log | grep "app draw"; journalctl --user -u larkspur --no-pager -o cat --since -120s | grep -E "ERROR|panic" | grep -v "restore previous state" | tail -5; systemctl --user show larkspur -p Result'

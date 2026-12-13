@@ -27,6 +27,7 @@ pub struct App {
     pub id: String,
     pub name: String,
     pub menu: Option<MenuFile>,
+    pub badge: String,
 }
 
 /// Which shortcuts an app understands.
@@ -100,6 +101,13 @@ impl Larkspur {
         }
     }
 
+    /// Lets the icon of an app jump in the Dock, unless it is in use.
+    pub fn ask_for_attention(&self, key: &AppKey) {
+        if self.front_app.as_ref() != Some(key) {
+            self.shell.attention(key);
+        }
+    }
+
     /// Nothing has the keyboard, but a native app in use still gets shortcuts.
     pub fn send_shortcut(&self, code: Keycode, mods: ModifiersState) {
         let app = self.front_app.as_ref().and_then(|key| self.app_object(key));
@@ -136,7 +144,7 @@ impl Dispatch<LarkspurAppManagerV1, ()> for Larkspur {
             } else if !(1..=255).contains(&app_id.len()) {
                 manager.post_error(Error::InvalidId, "an app identifier has 1 to 255 bytes");
             } else {
-                state.apps.push(App { object, id: app_id, name, menu: None });
+                state.apps.push(App { object, id: app_id, name, menu: None, badge: String::new() });
             }
         }
     }
@@ -163,6 +171,12 @@ impl Dispatch<LarkspurAppV1, ()> for Larkspur {
                     None => object.post_error(Error::InvalidMenu, "a menu must be a regular file of at most 1 MiB"),
                 }
             }
+            Request::SetBadge { text } => {
+                if let Some(app) = state.apps.iter_mut().find(|app| app.object == *object) {
+                    app.badge = text.chars().filter(|c| !c.is_control()).take(16).collect();
+                }
+            }
+            Request::RequestAttention => state.ask_for_attention(&(client.id(), None)),
             Request::MenuUsed { item } => state.shell.menu_used(&(client.id(), None), item),
             _ => {}
         }

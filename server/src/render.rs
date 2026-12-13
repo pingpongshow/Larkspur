@@ -333,22 +333,42 @@ impl Larkspur {
         };
         let mut stack = Stack { elements: self.cursor_elements(view)?, sheets: Vec::new() };
         let pointer = stack.elements.len();
-        let shelf_visible = !self.shelf_is_hidden();
+        let is_missing = self.shell.dock.is_missing();
+        let shelf_visible = is_missing && !self.shelf_is_hidden();
+        let mut dock_is_drawn = false;
         let layers = self.layers_on(i);
         let renderer = &mut self.backend.renderer;
 
         for (layer, at) in layers {
             let origin = view.point(at).to_i32_round();
             let surface = layer.wl_surface();
-            let shadows = &mut self.shell.shadows;
+            let shadows = self.shell.shadows.entry(surface.id()).or_default();
             popup_elements(renderer, &self.scene, surface, Point::default(), origin, view, (view.scale, 1.0), None, shadows, &mut stack);
+            let (first_sheet, first_element) = (stack.sheets.len(), stack.elements.len() + 1);
             surface_elements(renderer, &self.scene, surface, origin, view.scale, view.scale, 1.0, None, None, &mut stack);
+            if self.shell.dock.is_dock(surface) && stack.elements.len() >= first_element {
+                // Minimized windows lie between the Dock and what is on it.
+                let mut sheets = stack.sheets.split_off(first_sheet);
+                let before = stack.elements.len();
+                for window in &self.shelf {
+                    window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
+                }
+                let added = stack.elements.len() - before;
+                for pending in &mut sheets {
+                    pending.index += added;
+                    pending.behind += added;
+                }
+                stack.sheets.append(&mut sheets);
+                dock_is_drawn = true;
+            }
         }
 
-        // Minimised windows and the panel behind them.
-        for window in &self.shelf {
+        // Without a Dock, minimized windows and the panel behind them. Those on
+        // their way to it can be seen in any case.
+        for window in self.shelf.iter().filter(|_| !dock_is_drawn) {
             let moving = state(window).visual.is_some_and(|v| !v.settled());
-            if shelf_visible || moving {
+            let waits = !is_missing && self.shell.dock.dock.is_none();
+            if shelf_visible || waits || moving {
                 window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
             }
         }
@@ -387,6 +407,16 @@ impl Larkspur {
     }
 
     fn cursor_elements(&mut self, view: View) -> Result<Vec<SceneElement>, GlesError> {
+        let mut elements = self.pointer_elements(view)?;
+        if let Some((icon, offset)) = self.dragging.as_ref().and_then(|dragging| dragging.icon()) {
+            let at = view.point(self.seat.get_pointer().unwrap().current_location() + offset).to_i32_round();
+            let renderer = &mut self.backend.renderer;
+            elements.extend(render_elements_from_surface_tree::<_, SceneElement>(renderer, icon, at, view.scale, 1.0, Kind::Cursor));
+        }
+        Ok(elements)
+    }
+
+    fn pointer_elements(&mut self, view: View) -> Result<Vec<SceneElement>, GlesError> {
         let pos = self.seat.get_pointer().unwrap().current_location();
         let renderer = &mut self.backend.renderer;
         if let Some(icon) = self.grab_cursor.or(self.edge_cursor) {
@@ -463,7 +493,12 @@ impl Larkspur {
                 self.send_frame(window, i);
             }
         }
-        if let CursorImageStatus::Surface(surface) = &self.cursor_status {
+        let cursor = match &self.cursor_status {
+            CursorImageStatus::Surface(surface) => Some(surface),
+            _ => None,
+        };
+        let icon = self.dragging.as_ref().and_then(|dragging| dragging.icon()).map(|(icon, _)| icon);
+        for surface in cursor.into_iter().chain(icon) {
             if self.screen_at(self.seat.get_pointer().unwrap().current_location()) == i {
                 let (output, time) = (&self.screens[i].output, self.start_time.elapsed());
                 send_frames_surface_tree(surface, output, time, Some(Duration::ZERO), |_, _| Some(output.clone()));

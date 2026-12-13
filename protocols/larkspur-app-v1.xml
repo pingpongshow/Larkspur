@@ -94,6 +94,8 @@
                     close, minimize, zoom, fullscreen or bringAllToFront
           items     the items of its submenu
 
+        A second list, "dock", holds what the app adds to its menu in the Dock.
+
         `serial` is that of the update_menu event this answers, or 0.
       </description>
       <arg name="description" type="fd"/>
@@ -105,6 +107,18 @@
         The menu bar lights up the menu that holds it for a moment.
       </description>
       <arg name="item" type="uint"/>
+    </request>
+    <request name="set_badge" since="2">
+      <description summary="a short text on the app's icon in the Dock">
+        Such as the number of unread messages. An empty text removes it. Longer
+        ones than 32 bytes are cut short.
+      </description>
+      <arg name="text" type="string"/>
+    </request>
+    <request name="request_attention" since="2">
+      <description summary="something happened that the user should look at">
+        The icon jumps in the Dock, unless the app is in use already.
+      </description>
     </request>
 
     <event name="update_menu" since="2">

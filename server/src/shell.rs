@@ -21,6 +21,7 @@ use smithay::{
 
 use crate::{
     apps::{keys_for, Keys},
+    dock::{DockState, ToldWindow},
     elements::ShaderElement,
     keys::{chord, code_named, translate, Translation},
     layers::is_shell,
@@ -29,6 +30,7 @@ use crate::{
         shell::{
             larkspur_shell_app_v1::{self, Command, Kind, LarkspurShellAppV1},
             larkspur_shell_v1::{self, LarkspurShellV1, WindowState},
+            larkspur_shell_window_v1::{LarkspurShellWindowV1, State as DockWindowState},
         },
         window::larkspur_window_v1::Buttons,
     },
@@ -42,12 +44,15 @@ pub struct Shell {
     pub layers: WlrLayerShellState,
     /// Space at the top of every screen that the menu bar takes.
     pub bar: i32,
-    /// Those of its menus, by screen and surface.
-    pub shadows: HashMap<(u32, Option<ObjectId>), ShaderElement>,
+    pub dock: DockState,
+    /// Those of its menus: by the surface they opened from, then by screen and
+    /// their own surface.
+    pub shadows: HashMap<ObjectId, HashMap<(u32, Option<ObjectId>), ShaderElement>>,
     /// A shell is running or is meant to.
     expected: bool,
     object: Option<LarkspurShellV1>,
     apps: Vec<Told>,
+    pub windows: Vec<ToldWindow>,
     front: Option<Front>,
 }
 
@@ -58,6 +63,7 @@ struct Told {
     identity: Option<Identity>,
     state: Option<(bool, bool, u32)>,
     menu: u32,
+    badge: String,
 }
 
 #[derive(Clone, PartialEq)]
@@ -105,7 +111,17 @@ impl MenuFile {
 
 impl Shell {
     pub fn new(layers: WlrLayerShellState, expected: bool) -> Self {
-        Self { layers, bar: 0, shadows: HashMap::new(), expected, object: None, apps: Vec::new(), front: None }
+        Self {
+            layers,
+            bar: 0,
+            dock: DockState::default(),
+            shadows: HashMap::new(),
+            expected,
+            object: None,
+            apps: Vec::new(),
+            windows: Vec::new(),
+            front: None,
+        }
     }
 
     pub fn is_expected(&self) -> bool {
@@ -121,6 +137,30 @@ impl Shell {
     pub fn show_force_quit(&self) {
         if let Some(object) = &self.object {
             object.show_force_quit();
+        }
+    }
+
+    pub fn focus_dock(&self) {
+        if let Some(object) = &self.object {
+            object.focus_dock();
+        }
+    }
+
+    pub fn toggle_dock_hiding(&self) {
+        if let Some(object) = &self.object {
+            object.toggle_dock_hiding();
+        }
+    }
+
+    pub fn move_dock(&self, screen: String) {
+        if let Some(object) = &self.object {
+            object.move_dock(screen);
+        }
+    }
+
+    pub fn attention(&self, key: &AppKey) {
+        if let Some(told) = self.apps.iter().find(|told| told.key == *key) {
+            told.object.attention();
         }
     }
 
@@ -156,11 +196,12 @@ impl Larkspur {
                     let made = client.create_resource::<LarkspurShellAppV1, _, Self>(&self.display_handle, 1, key.clone());
                     let Ok(object) = made else { return };
                     shell.app(&object);
-                    self.shell.apps.push(Told { key: key.clone(), object, identity: None, state: None, menu: 0 });
+                    self.shell.apps.push(Told { key: key.clone(), object, identity: None, state: None, menu: 0, badge: String::new() });
                     self.shell.apps.len() - 1
                 }
             };
             let menu = self.app_object(&key).and_then(|app| app.menu.clone());
+            let badge = self.app_object(&key).map_or(String::new(), |app| app.badge.clone());
             let told = &mut self.shell.apps[index];
             if told.identity.as_ref() != Some(&identity) {
                 told.object.identity(identity.kind, identity.id.clone(), identity.name.clone(), identity.pid);
@@ -177,7 +218,13 @@ impl Larkspur {
                 told.menu = menu.number;
                 changed = true;
             }
+            if told.badge != badge {
+                told.object.badge(badge.clone());
+                told.badge = badge;
+                changed = true;
+            }
         }
+        changed |= self.tell_windows_to_shell(&shell, &client);
 
         let front = self.front();
         let old = self.shell.front.take();
@@ -209,6 +256,67 @@ impl Larkspur {
         if changed {
             shell.done();
         }
+    }
+
+    /// The same for the windows. Returns whether anything changed.
+    fn tell_windows_to_shell(&mut self, shell: &LarkspurShellV1, client: &Client) -> bool {
+        let windows = self.windows_for_dock();
+        let mut changed = false;
+        self.shell.windows.retain(|told| {
+            let stays = windows.contains(&told.window);
+            if !stays {
+                told.object.closed();
+                changed = true;
+            }
+            stays
+        });
+        for window in windows {
+            let index = match self.shell.windows.iter().position(|told| told.window == window) {
+                Some(index) => index,
+                None => {
+                    let surface = window.surface().wl_surface().downgrade();
+                    let made = client.create_resource::<LarkspurShellWindowV1, _, Self>(&self.display_handle, 1, surface);
+                    let Ok(object) = made else { return changed };
+                    shell.window_added(&object);
+                    self.shell.windows.push(ToldWindow { window: window.clone(), object, app: None, title: None, state: None, size: None });
+                    self.shell.windows.len() - 1
+                }
+            };
+            let is_minimized = self.is_minimized(&window);
+            let mut now = DockWindowState::empty();
+            now.set(DockWindowState::Minimized, is_minimized);
+            now.set(DockWindowState::Main, self.main_window.as_ref() == Some(&window));
+            let size = window.geometry().size;
+            let size = is_minimized.then_some((size.w.max(1) as u32, size.h.max(1) as u32));
+            let (key, title) = (app(&window), window.title());
+            let owner = self.shell.apps.iter().find(|told| Some(&told.key) == key.as_ref()).map(|told| told.object.clone());
+            let told = &mut self.shell.windows[index];
+            if told.app != key {
+                if let Some(owner) = owner {
+                    told.object.app(&owner);
+                    told.app = key;
+                    changed = true;
+                }
+            }
+            if told.title.as_ref() != Some(&title) {
+                told.object.title(title.clone());
+                told.title = Some(title);
+                changed = true;
+            }
+            // The size first, so that the Dock can make room at once.
+            if size.is_some() && told.size != size {
+                let (w, h) = size.unwrap();
+                told.object.size(w, h);
+                told.size = size;
+                changed = true;
+            }
+            if told.state != Some(now) {
+                told.object.state(now);
+                told.state = Some(now);
+                changed = true;
+            }
+        }
+        changed
     }
 
     /// Every app with a window, and native ones without.
@@ -360,7 +468,7 @@ impl Larkspur {
 
     /// Gives the keyboard back first if a menu of the shell had it, as the
     /// command is for the window that was in use before.
-    fn finish_shell_menu(&mut self) {
+    pub fn finish_shell_menu(&mut self) {
         self.popups.cleanup();
         self.forget_closed_menu();
     }
@@ -437,6 +545,7 @@ impl GlobalDispatch<LarkspurShellV1, ()> for Larkspur {
         // The latest one counts; everything is told to it afresh.
         state.shell.object = Some(init.init(shell, ()));
         state.shell.apps.clear();
+        state.shell.windows.clear();
         state.shell.front = None;
     }
 
@@ -447,15 +556,21 @@ impl GlobalDispatch<LarkspurShellV1, ()> for Larkspur {
 
 impl Dispatch<LarkspurShellV1, ()> for Larkspur {
     fn request(
-        _: &mut Self, _: &Client, _: &LarkspurShellV1, _: larkspur_shell_v1::Request, _: &(), _: &DisplayHandle,
+        state: &mut Self, _: &Client, _: &LarkspurShellV1, request: larkspur_shell_v1::Request, _: &(), _: &DisplayHandle,
         _: &mut DataInit<'_, Self>,
     ) {
+        if let larkspur_shell_v1::Request::SetDock { surface, edge, thickness, hides } = request {
+            let edge = edge.into_result().unwrap_or(larkspur_shell_v1::Edge::Bottom);
+            state.shell.dock.set(surface, edge, thickness.min(1000), hides != 0);
+            state.needs_redraw = true;
+        }
     }
 
     fn destroyed(state: &mut Self, _: ClientId, object: &LarkspurShellV1, _: &()) {
         if state.shell.object.as_ref() == Some(object) {
             state.shell.object = None;
             state.shell.apps.clear();
+            state.shell.windows.clear();
             state.shell.front = None;
         }
     }

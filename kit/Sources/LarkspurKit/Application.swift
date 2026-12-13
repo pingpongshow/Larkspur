@@ -24,6 +24,7 @@ public final class Application {
     private(set) var windowManager: OpaquePointer?
     private var appObject: OpaquePointer?
     private(set) var layerShell: OpaquePointer?
+    private(set) var activation: OpaquePointer?
     /// For the shell: what else the window server offers.
     var onGlobal: (_ registry: OpaquePointer, _ name: UInt32, _ interface: String) -> Void = { _, _, _ in }
     private var globals: [(registry: OpaquePointer, name: UInt32, interface: String)] = []
@@ -86,6 +87,8 @@ public final class Application {
     /// The menu with the app's name and the standard ones are added to it. To
     /// extend those, use `MenuItem.file` and the like.
     public var mainMenu: Menu? { didSet { menuBar.changed() } }
+    /// What the app adds to the menu of its icon in the Dock.
+    public var dockMenu: Menu? { didSet { menuBar.changed() } }
     private(set) lazy var menuBar = AppMenuBar()
     private var pointerLocation = Point(0, 0)
     private var lastClick: (time: UInt32, location: Point, count: Int)?
@@ -174,6 +177,17 @@ public final class Application {
     func menuUsed(_ item: UInt32) {
         if let appObject, larkspur_app_v1_get_version(appObject) >= 2 { larkspur_app_v1_menu_used(appObject, item) }
     }
+    /// A short text on the app's icon in the Dock, such as a number of messages.
+    public var badge: String? {
+        didSet {
+            guard badge != oldValue, let appObject, larkspur_app_v1_get_version(appObject) >= 2 else { return }
+            larkspur_app_v1_set_badge(appObject, badge ?? "")
+        }
+    }
+    /// Lets the app's icon jump in the Dock if the app is not in use.
+    public func requestAttention() {
+        if let appObject, larkspur_app_v1_get_version(appObject) >= 2 { larkspur_app_v1_request_attention(appObject) }
+    }
     /// Hides every window of the app until it is chosen again.
     public func hide() { if let appObject { larkspur_app_v1_hide(appObject) } }
 
@@ -193,6 +207,7 @@ public final class Application {
         self.gpu = nil
     }
 
+    func host(of surface: OpaquePointer?) -> SurfaceHost? { surface.flatMap { hosts[$0] } }
     func register(_ host: SurfaceHost) { hosts[host.surface] = host }
     func unregister(_ host: SurfaceHost) {
         hosts[host.surface] = nil
@@ -252,6 +267,7 @@ public final class Application {
         case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 2)
         case "larkspur_material_manager_v1": materialManager = bind(cwl_larkspur_material_manager_v1(), 1)
         case "larkspur_window_manager_v1": windowManager = bind(cwl_larkspur_window_manager_v1(), 2)
+        case "xdg_activation_v1": activation = bind(cwl_xdg_activation_v1(), 1)
         case "wp_viewporter": viewporter = bind(cwl_wp_viewporter(), 1)
         case "wp_fractional_scale_manager_v1": fractionalScale = bind(cwl_wp_fractional_scale_manager_v1(), 1)
         case "wp_cursor_shape_manager_v1": cursorShapes = bind(cwl_wp_cursor_shape_manager_v1(), 1)

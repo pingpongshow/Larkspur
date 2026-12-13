@@ -8,6 +8,8 @@ mod apps;
 mod backend;
 mod cursor;
 mod debug;
+mod dock;
+mod drag;
 mod edid;
 mod elements;
 mod frame;

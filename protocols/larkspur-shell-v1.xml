@@ -21,7 +21,26 @@
       <entry name="zoomable" value="8"/>
       <entry name="fullscreen" value="16" summary="it fills the screen now"/>
     </enum>
+    <enum name="edge">
+      <entry name="bottom" value="0"/>
+      <entry name="left" value="1"/>
+      <entry name="right" value="2"/>
+    </enum>
     <request name="destroy" type="destructor"/>
+    <request name="set_dock">
+      <description summary="which surface is the Dock">
+        The window server slides it off the screen by itself: beside a
+        full-screen window, and at all times if `hides` is not 0. It comes back
+        when the mouse stays at that edge of the screen, and stays for as long
+        as the mouse is on it, or the keyboard or an open menu belongs to it.
+        `thickness` is how much of the surface, from the edge, is normally in
+        view; the rest is room for what rises out of it.
+      </description>
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="edge" type="uint" enum="edge"/>
+      <arg name="thickness" type="uint"/>
+      <arg name="hides" type="uint"/>
+    </request>
     <event name="app">
       <description summary="an app started"/>
       <arg name="id" type="new_id" interface="larkspur_shell_app_v1"/>
@@ -68,6 +87,26 @@
     </event>
     <event name="show_force_quit">
       <description summary="the shortcut for the list of apps to force to quit"/>
+    </event>
+    <event name="window_added">
+      <description summary="a window opened that the Dock may show">
+        Palettes and sheets are not among them. They follow in the order in
+        which they were opened.
+      </description>
+      <arg name="id" type="new_id" interface="larkspur_shell_window_v1"/>
+    </event>
+    <event name="focus_dock">
+      <description summary="the user wants to use the Dock with the keyboard"/>
+    </event>
+    <event name="toggle_dock_hiding">
+      <description summary="the shortcut to let the Dock hide by itself, or not"/>
+    </event>
+    <event name="move_dock">
+      <description summary="the user wants the Dock on another screen">
+        The mouse was pushed against the edge there. The Dock is out of sight
+        when this is sent.
+      </description>
+      <arg name="screen" type="string" summary="the name of its wl_output"/>
     </event>
     <event name="done">
       <description summary="all changes were sent"/>
@@ -149,8 +188,56 @@
       <description summary="a shortcut ran this item"/>
       <arg name="item" type="uint"/>
     </event>
+    <event name="badge">
+      <description summary="a short text to show on its icon; empty for none"/>
+      <arg name="text" type="string"/>
+    </event>
+    <event name="attention">
+      <description summary="it has something to say, but is not in use"/>
+    </event>
     <event name="closed">
       <description summary="the app has ended"/>
     </event>
+  </interface>
+
+  <interface name="larkspur_shell_window_v1" version="1">
+    <description summary="an open window"/>
+    <enum name="state" bitfield="true">
+      <entry name="minimized" value="1"/>
+      <entry name="main" value="2" summary="the one its app's commands are for, while the app is in use"/>
+    </enum>
+    <request name="destroy" type="destructor">
+      <description summary="no longer interested">The window itself goes on.</description>
+    </request>
+    <request name="activate">
+      <description summary="bring it to the front, back from the Dock if need be"/>
+    </request>
+    <request name="place">
+      <description summary="where to show its picture while it is minimized">
+        The rectangle is relative to the surface of the Dock. The live picture
+        of the window is stretched over it, below what the surface itself shows
+        and above its materials. Takes effect with the next wl_surface.commit
+        of the Dock, so that both move as one.
+      </description>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+    </request>
+    <event name="app">
+      <arg name="app" type="object" interface="larkspur_shell_app_v1"/>
+    </event>
+    <event name="title">
+      <arg name="title" type="string"/>
+    </event>
+    <event name="state">
+      <arg name="state" type="uint" enum="state"/>
+    </event>
+    <event name="size">
+      <description summary="its size in points; only sent while it is minimized"/>
+      <arg name="width" type="uint"/>
+      <arg name="height" type="uint"/>
+    </event>
+    <event name="closed"/>
   </interface>
 </protocol>

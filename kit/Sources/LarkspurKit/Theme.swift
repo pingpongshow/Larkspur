@@ -25,6 +25,9 @@ public struct Theme: Sendable {
         didSet { if appearance != oldValue { Application.shared.redrawAllWindows() } }
     }
 
+    /// Nothing moves that does not have to.
+    public static let reducesMotion = ProcessInfo.processInfo.environment["LARKSPUR_REDUCE_MOTION"] == "1"
+
     /// Text and controls start at the right, as in Arabic and Hebrew.
     public static let isRightToLeft: Bool = {
         let environment = ProcessInfo.processInfo.environment

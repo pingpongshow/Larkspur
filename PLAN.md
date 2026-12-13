@@ -226,8 +226,8 @@ Work through these in order; each one is needed by the next.
 ### Phase 2: looks like a Mac
 
 1. **Menu service and menu bar:** native menus, plus menus exported by GTK and Qt apps, and a basic menu for the rest. *Built; see [docs/phase2.md](docs/phase2.md).*
-2. **Dock,** like the one in macOS. Replaces today's shelf.
-   - A floating, rounded, blurred bar with evenly spaced app icons and a dot under each running app (identity from `larkspur-app`).
+2. **Dock,** like the one in macOS. *Built; see [docs/phase2.md](docs/phase2.md).*
+   - A floating, rounded bar of clear glass with evenly spaced app icons and a dot under each running app (identity from `larkspur-app`).
    - A divider, then minimized windows as live thumbnails with a small badge of their app, stacks, and the trash at the end.
    - **Zoom effect, optional:** icons near the pointer grow in a smooth wave and push their neighbours aside, and rise above the bar, which keeps its height. It follows the pointer on every frame. Settings to turn it on or off and to set the icon size and the zoomed size.
    - The app's name in a small bubble above the icon under the pointer.
@@ -331,6 +331,7 @@ OS/
 | 2026-12-12 | Windows are solid; blur only for the Dock, menus and floating panels | Matches what you see in current macOS |
 | 2026-12-12 | First real hardware: a mini PC with a Ryzen 5 3500U (graphics speed), then a laptop (trackpad, battery) | You already have both |
 | 2026-12-12 | The Dock works like the one in macOS, and its zoom effect is optional | Your request, with screenshots of both looks |
+| 2026-12-12 | The Dock is clear glass with a bright rim, and zooms more | Your request, with a screenshot of the Dock in macOS 26 |
 | 2026-12-12 | Firefox, a GTK app and an Electron app are the Phase 0 test apps | Together they cover most Linux software. This does not settle which browser we ship |
 
 **Why not use pearOS or a theme?** They put a Mac look on an existing desktop and are ready today. Larkspur is worth the effort only for what a theme cannot change: how windows, menus, shortcuts and motion behave, one set of controls in every app of ours, and updates that can always be undone.
@@ -340,7 +341,7 @@ OS/
 | Question | Assumed in this plan |
 |---|---|
 | Personal project, or public release? | Public eventually, so the legal rules apply from day one |
-| Which Mac era should it resemble? | Clean and modern, near Big Sur to Sequoia, without the newer glass effects |
+| Which Mac era should it resemble? | Clean and modern, near Big Sur to Sequoia; only the Dock has the clear glass of macOS 26 |
 | Which laptop do we officially support first? | Undecided. Testing starts on your mini PC and a laptop |
 | License for our code? | Undecided; settle before accepting outside contributions |
 

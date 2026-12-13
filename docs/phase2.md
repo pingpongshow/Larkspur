@@ -5,7 +5,7 @@
 | Step | Status |
 |---|---|
 | 1. Menu bar | **Built**, see below |
-| 2. Dock | Next |
+| 2. Dock | **Built**, see below |
 | 3. App switching | Hide, Hide Others and Quit work. Cmd-Tab is open |
 | 4. Shortcut translation | Open |
 | 5. Motion | Open |
@@ -15,7 +15,7 @@
 
 ## The menu bar
 
-It is a program of its own, `larkspur-shell`, which will also draw the Dock. If it crashes, windows
+It is a program of its own, `larkspur-shell`, which also draws the Dock. If it crashes, windows
 stay where they are and it is back after a second. Only this program can use the protocol behind it
 (`larkspur-shell-v1`).
 
@@ -34,6 +34,32 @@ stay where they are and it is back after a second. Only this program can use the
 - Cmd-Option-Esc lists the apps to force to quit.
 - Sleep, Restart and Shut Down go through systemd. Apps are asked to quit first.
 
+## The Dock
+
+![The Dock's glass above a landscape](phase2-dock.png)
+
+- **Clear glass.** What is behind it stays recognisable: a light blur, a faint tint, a bright thin
+  rim, and edges that bend the picture as a lens does. The window server draws it
+  (material `glass`). On white it turns slightly grey, so that it can still be seen.
+- **Apps:** a click starts one or brings it to the front, its icon bounces until it has a window,
+  and a white dot marks it while it runs. An app that cannot start says so.
+- **Right of the line:** minimized windows as small pictures that stay up to date, folders as stacks
+  (fan, grid or list), and the trash.
+- **Zoom** under the mouse, on by default and optional. It stays off when motion is reduced.
+- **Dragging** puts icons in another order, adds apps and folders, removes them, opens files in an
+  app, and throws files away. That works with files from any app.
+- **Right-click or hold** for an app's menu: its windows, its own commands, Options, Hide, Quit.
+- **Badges and progress** from Linux apps that announce them as they do for Ubuntu's dock.
+- **Edges:** bottom, left or right, hidden automatically if wanted. It moves to another
+  screen when the mouse pushes against the edge there.
+- **Keyboard:** Control-F3, arrows, Return. Screen readers read all of it.
+- Its settings have a small window until the Settings app exists. They are kept in
+  `~/.config/larkspur/dock.json`.
+
+Measured in the VM while the mouse sweeps over the zoom at 1280x800: a frame every 8.8 ms (median;
+p99 11 ms), so a steady 120 per second. At 4K at 2x the median was 17.5 ms, with a single worst frame
+of 60 ms. The Dock has not run on a real PC yet.
+
 ## Decisions
 
 - **Minimizing or closing the last window of an app does not leave the app,** as on the Mac. Native
@@ -43,6 +69,10 @@ stay where they are and it is back after a second. Only this program can use the
 
 ## Known gaps
 
+- The Dock has no Open at Login and no Show in Finder yet, and files cannot be dragged out of a
+  stack. These come with the file manager and the login screen in Phase 3.
+- A picture that is dragged and refused disappears; it will fly back with step 5 (motion).
+- Most icons are those that apps bring. Our own come with step 6.
 - Restart and Shut Down have not been carried out in a test, only offered.
 - Menus of Electron apps stay inside their windows; the bar shows the basic menu for them.
 - Some Linux apps put Quit in their File menu as well.

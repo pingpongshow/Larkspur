@@ -40,8 +40,7 @@ use smithay::{
         output::OutputHandler,
         selection::{
             data_device::{
-                set_data_device_focus, ClientDndGrabHandler, DataDeviceHandler, DataDeviceState,
-                ServerDndGrabHandler,
+                set_data_device_focus, DataDeviceHandler, DataDeviceState,
             },
             SelectionHandler,
         },
@@ -59,10 +58,14 @@ use smithay::{
 use crate::{
     grabs::{Action, WindowGrab},
     keys::KeyFocus,
-    state::{ClientState, Larkspur},
+    rules::app,
+    state::{ClientState, Larkspur, Role},
     window::Window,
     windows::Mode,
 };
+
+/// Marks a token from the app in use, or from the shell.
+struct Trusted;
 
 /// How long an app may take to open the window it was started for.
 const TOKEN_LIFE: Duration = Duration::from_secs(30);
@@ -80,6 +83,7 @@ impl CompositorHandler for Larkspur {
         on_commit_buffer_handler::<Self>(surface);
         if !is_sync_subsurface(surface) {
             self.layer_committed(surface);
+            self.drag_committed(surface);
             let mut root = surface.clone();
             while let Some(parent) = get_parent(&root) {
                 root = parent;
@@ -407,16 +411,28 @@ impl XdgActivationHandler for Larkspur {
     }
 
     /// Only the app in use may hand over to another window.
+    /// Others can only ask for attention.
     fn token_created(&mut self, _: XdgActivationToken, data: XdgActivationTokenData) -> bool {
         self.activation_state.retain_tokens(|_, data| data.timestamp.elapsed() < TOKEN_LIFE);
+        let Some(client) = data.client_id.clone().and_then(|id| self.display_handle.backend_handle().get_client_data(id).ok()) else {
+            return false;
+        };
+        let is_shell = client.downcast_ref::<ClientState>().is_some_and(|c| c.role == Role::Shell);
         let owner = self.active_window().and_then(|w| w.surface().wl_surface().client());
-        data.client_id.is_some() && owner.map(|c| c.id()) == data.client_id
+        if is_shell || owner.map(|c| c.id()) == data.client_id {
+            data.user_data.insert_if_missing_threadsafe(|| Trusted);
+        }
+        true
     }
 
     fn request_activation(&mut self, token: XdgActivationToken, data: XdgActivationTokenData, surface: WlSurface) {
         self.activation_state.remove_token(&token);
         let Some(window) = self.window_for(&surface).filter(|_| data.timestamp.elapsed() < TOKEN_LIFE) else { return };
-        if self.is_minimized(&window) {
+        if data.user_data.get::<Trusted>().is_none() {
+            if let Some(key) = app(&window) {
+                self.ask_for_attention(&key);
+            }
+        } else if self.is_minimized(&window) {
             self.restore(&window);
         } else if window.surface().is_initial_configure_sent() {
             self.focus_window(Some(window));
@@ -425,8 +441,6 @@ impl XdgActivationHandler for Larkspur {
 }
 
 impl TabletSeatHandler for Larkspur {}
-impl ClientDndGrabHandler for Larkspur {}
-impl ServerDndGrabHandler for Larkspur {}
 impl OutputHandler for Larkspur {}
 
 delegate_compositor!(Larkspur);

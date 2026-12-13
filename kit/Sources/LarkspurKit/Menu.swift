@@ -39,6 +39,8 @@ public final class MenuItem {
     public enum State: Sendable { case off, on, mixed }
     public var title: String
     public var symbol: Symbol?
+    /// Shown instead of a symbol.
+    @_spi(Shell) public var image: Image?
     public var shortcut: Shortcut?
     public var isEnabled: Bool
     /// A check mark or dash before the title.
@@ -125,6 +127,16 @@ public final class Menu {
         let origin = view.convertToWindow(Point(0, 0))
         open(from: view, .below(view.bounds.offsetBy(origin.x, origin.y)), minimumWidth: view.bounds.width, onClose: onClose)
     }
+    /// Opens next to a part of a view at the edge of the screen. `keys` starts
+    /// with the first item, for use with the keyboard.
+    @_spi(Shell) public func open(off rect: Rect, of view: View, edge: ScreenEdge, keys: Bool = false, onClose: @escaping () -> Void = {}) {
+        let origin = view.convertToWindow(Point(0, 0))
+        open(from: view, .off(rect.offsetBy(origin.x, origin.y), edge), onClose: onClose)
+        if keys { MenuSession.current?.highlightFirst() }
+    }
+    /// Closes whatever menu is open.
+    @_spi(Shell) public static func closeAll() { MenuSession.current?.close() }
+
     /// Opens over a view, so that an item's title lies on the view's own.
     func open(over view: View, item: Int, textAt x: Double, onClose: @escaping () -> Void) {
         let origin = view.convertToWindow(Point(0, 0)), r = view.bounds.offsetBy(origin.x, origin.y)
@@ -399,7 +411,7 @@ final class MenuPopup: Popup {
     /// Where an item starts, from the menu's top.
     static func top(of index: Int, in menu: Menu) -> Double { padding + menu.items.prefix(index).reduce(0) { $0 + height($1) } }
     static func textInset(_ menu: Menu) -> Double {
-        let hasState = menu.items.contains { $0.state != .off }, hasSymbol = menu.items.contains { $0.symbol != nil }
+        let hasState = menu.items.contains { $0.state != .off }, hasSymbol = menu.items.contains { $0.symbol != nil || $0.image != nil }
         return padding + 10 + (hasState ? 16 : 0) + (hasSymbol ? 22 : 0)
     }
 
@@ -518,8 +530,12 @@ final class MenuPopup: Popup {
                 if item.state != .off { canvas.draw(item.state == .on ? .check : .dash, in: place(x - 2, 14), size: 15, weight: 1.6, color) }
                 x += 16
             }
-            if menu.items.contains(where: { $0.symbol != nil }) {
-                if let symbol = item.symbol { canvas.draw(symbol, in: place(x, 18), size: 17, weight: 1.2, color) }
+            if menu.items.contains(where: { $0.symbol != nil || $0.image != nil }) {
+                if let image = item.image {
+                    let side = 16.0, r = place(x + 1, side), fit = side / Double(max(image.width, image.height, 1))
+                    let (w, h) = (Double(image.width) * fit, Double(image.height) * fit)
+                    canvas.draw(image, in: Rect(r.x + (side - w) / 2, (bounds.height - h) / 2, w, h))
+                } else if let symbol = item.symbol { canvas.draw(symbol, in: place(x, 18), size: 17, weight: 1.2, color) }
                 x += 22
             }
             let left = item.kind == .heading ? edge + 10 : MenuPopup.textInset(menu)

@@ -123,6 +123,36 @@ int main() {
         CHECK(a == 0 && b == 2);
         std::u16string none; CHECK(mg_word_move(u16(none), 0, 0, true) == 0);
     }
+    { // Pictures: from memory and from files, scaled, faded and darkened.
+        const int n = 40;
+        std::vector<uint32_t> px(n * n, 0), red(16 * 8, 0xFFFF0000);
+        mg_image *image = mg_image_create(red.data(), 16, 8, 16 * 4);
+        int w = 0, h = 0;
+        mg_image_get_size(image, &w, &h);
+        CHECK(w == 16 && h == 8);
+        mg_canvas *c = mg_canvas_create_raster(px.data(), n, n, n * 4);
+        mg_canvas_draw_image(c, image, {0, 0, 20, 20}, 6, 1, 0);
+        mg_canvas_draw_image(c, image, {20, 0, 20, 20}, 0, 0.5f, 0);
+        mg_canvas_draw_image(c, image, {0, 20, 20, 20}, 0, 1, 0.5f);
+        mg_canvas_fill_gradient(c, {20, 20, 20, 20}, 0, {0, 0, 0, 1}, {1, 1, 1, 1});
+        mg_canvas_destroy(c);
+        mg_image_destroy(image);
+        auto near = [](int a, int b) { return std::abs(a - b) <= 3; };
+        CHECK(px[10 * n + 10] == 0xFFFF0000 && px[0] == 0);
+        CHECK(near(px[10 * n + 30] >> 24, 128));
+        CHECK(near(px[30 * n + 10] >> 16 & 255, 128) && px[30 * n + 10] >> 24 == 255);
+        CHECK((px[21 * n + 30] & 255) < 25 && (px[38 * n + 30] & 255) > 230);
+
+        FILE *f = std::fopen("/tmp/larkspur-test.svg", "w");
+        std::fputs("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='5'><rect width='10' height='5' fill='#00f'/></svg>", f);
+        std::fclose(f);
+        image = mg_image_load("/tmp/larkspur-test.svg", 64, 64);
+        CHECK(image);
+        if (image) { mg_image_get_size(image, &w, &h); CHECK(w == 64 && h == 64); mg_image_destroy(image); }
+        f = std::fopen("/tmp/larkspur-test.png", "w"); std::fputs("\x89PNG\r\n\x1a\nnothing", f); std::fclose(f);
+        CHECK(!mg_image_load("/tmp/larkspur-test.png", 64, 64) && !mg_image_load("/nonexistent", 64, 64));
+        std::remove("/tmp/larkspur-test.svg"); std::remove("/tmp/larkspur-test.png");
+    }
     std::printf(failures ? "%d FAILED\n" : "graphics: all passed\n", failures);
     return failures != 0;
 }

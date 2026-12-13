@@ -72,6 +72,10 @@ pub struct Screen {
     pub last_frame: Instant,
     /// How much of the menu bar shows: 0 beside a full-screen window.
     pub bar: Spring,
+    /// The same for the Dock, where there is one.
+    pub dock: Spring,
+    /// Space that the Dock takes at the left, right and bottom.
+    pub dock_room: [i32; 3],
 }
 
 impl Screen {
@@ -401,6 +405,8 @@ impl Larkspur {
             frame_pending: false,
             last_frame: Instant::now(),
             bar: Spring::at(1.0),
+            dock: Spring::at(0.0),
+            dock_room: [0; 3],
         };
         self.screens.push(screen);
         Ok(())

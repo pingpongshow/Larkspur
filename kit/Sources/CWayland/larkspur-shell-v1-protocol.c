@@ -16,6 +16,8 @@
 #endif
 
 extern const struct wl_interface larkspur_shell_app_v1_interface;
+extern const struct wl_interface larkspur_shell_window_v1_interface;
+extern const struct wl_interface wl_surface_interface;
 
 static const struct wl_interface *larkspur_shell_v1_types[] = {
 	NULL,
@@ -23,17 +25,24 @@ static const struct wl_interface *larkspur_shell_v1_types[] = {
 	NULL,
 	NULL,
 	NULL,
+	&wl_surface_interface,
+	NULL,
+	NULL,
+	NULL,
 	&larkspur_shell_app_v1_interface,
+	&larkspur_shell_app_v1_interface,
+	&larkspur_shell_window_v1_interface,
 	&larkspur_shell_app_v1_interface,
 };
 
 static const struct wl_message larkspur_shell_v1_requests[] = {
 	{ "destroy", "", larkspur_shell_v1_types + 0 },
+	{ "set_dock", "ouuu", larkspur_shell_v1_types + 5 },
 };
 
 static const struct wl_message larkspur_shell_v1_events[] = {
-	{ "app", "n", larkspur_shell_v1_types + 5 },
-	{ "front", "?o", larkspur_shell_v1_types + 6 },
+	{ "app", "n", larkspur_shell_v1_types + 9 },
+	{ "front", "?o", larkspur_shell_v1_types + 10 },
 	{ "window", "su", larkspur_shell_v1_types + 0 },
 	{ "gtk_menu", "sssss", larkspur_shell_v1_types + 0 },
 	{ "dbus_menu", "ss", larkspur_shell_v1_types + 0 },
@@ -41,13 +50,17 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 	{ "screen", "s", larkspur_shell_v1_types + 0 },
 	{ "focus_menu_bar", "", larkspur_shell_v1_types + 0 },
 	{ "show_force_quit", "", larkspur_shell_v1_types + 0 },
+	{ "window_added", "n", larkspur_shell_v1_types + 11 },
+	{ "focus_dock", "", larkspur_shell_v1_types + 0 },
+	{ "toggle_dock_hiding", "", larkspur_shell_v1_types + 0 },
+	{ "move_dock", "s", larkspur_shell_v1_types + 0 },
 	{ "done", "", larkspur_shell_v1_types + 0 },
 };
 
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
 	"larkspur_shell_v1", 1,
-	1, larkspur_shell_v1_requests,
-	10, larkspur_shell_v1_events,
+	2, larkspur_shell_v1_requests,
+	14, larkspur_shell_v1_events,
 };
 
 static const struct wl_message larkspur_shell_app_v1_requests[] = {
@@ -63,12 +76,34 @@ static const struct wl_message larkspur_shell_app_v1_events[] = {
 	{ "state", "uuu", larkspur_shell_v1_types + 0 },
 	{ "menu", "huu", larkspur_shell_v1_types + 0 },
 	{ "menu_used", "u", larkspur_shell_v1_types + 0 },
+	{ "badge", "s", larkspur_shell_v1_types + 0 },
+	{ "attention", "", larkspur_shell_v1_types + 0 },
 	{ "closed", "", larkspur_shell_v1_types + 0 },
 };
 
 WL_PRIVATE const struct wl_interface larkspur_shell_app_v1_interface = {
 	"larkspur_shell_app_v1", 1,
 	5, larkspur_shell_app_v1_requests,
-	5, larkspur_shell_app_v1_events,
+	7, larkspur_shell_app_v1_events,
+};
+
+static const struct wl_message larkspur_shell_window_v1_requests[] = {
+	{ "destroy", "", larkspur_shell_v1_types + 0 },
+	{ "activate", "", larkspur_shell_v1_types + 0 },
+	{ "place", "ffff", larkspur_shell_v1_types + 0 },
+};
+
+static const struct wl_message larkspur_shell_window_v1_events[] = {
+	{ "app", "o", larkspur_shell_v1_types + 12 },
+	{ "title", "s", larkspur_shell_v1_types + 0 },
+	{ "state", "u", larkspur_shell_v1_types + 0 },
+	{ "size", "uu", larkspur_shell_v1_types + 0 },
+	{ "closed", "", larkspur_shell_v1_types + 0 },
+};
+
+WL_PRIVATE const struct wl_interface larkspur_shell_window_v1_interface = {
+	"larkspur_shell_window_v1", 1,
+	3, larkspur_shell_window_v1_requests,
+	5, larkspur_shell_window_v1_events,
 };
 

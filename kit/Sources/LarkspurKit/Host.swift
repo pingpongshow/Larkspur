@@ -16,7 +16,7 @@ public class SurfaceHost {
     var size: Size
     var pendingSize: Size?
     /// Pixels per point.
-    private(set) var scale = 1.0
+    @_spi(Shell) public private(set) var scale = 1.0
     var pixelScale: Double { scale }
     private(set) var isConfigured = false
     private(set) var isClosed = false
@@ -46,6 +46,8 @@ public class SurfaceHost {
     /// The window or bar this is, or that a menu opened from.
     var base: BaseHost? { nil }
     var cornerRadius: Double { Theme.cornerRadius }
+    /// Only its views can be seen, with nothing behind them.
+    var isTransparent: Bool { false }
     func placeViews() {}
     func contentChanged() {}
     func keyDown(_ event: KeyEvent) {}
@@ -86,6 +88,33 @@ public class SurfaceHost {
     }
 
     // MARK: Drawing
+
+    /// The parts that the mouse meets; nil for all. Changes with the next frame.
+    @_spi(Shell) public var touchable: [Rect]? {
+        didSet {
+            guard touchable != oldValue else { return }
+            needsCommit = true
+            touchChanged = true
+        }
+    }
+    private var touchChanged = false
+    private func updateTouch() {
+        guard touchChanged else { return }
+        touchChanged = false
+        guard let touchable else { return wl_surface_set_input_region(surface, nil) }
+        guard let region = wl_compositor_create_region(Application.shared.compositor) else { return }
+        for r in touchable {
+            let (left, top) = (r.x.rounded(.down), r.y.rounded(.down))
+            let (right, bottom) = ((r.x + r.width).rounded(.up), (r.y + r.height).rounded(.up))
+            wl_region_add(region, Int32(left), Int32(top), Int32(right - left), Int32(bottom - top))
+        }
+        wl_surface_set_input_region(surface, region)
+        wl_region_destroy(region)
+    }
+    /// Runs before a frame is sent, for requests that belong to it. It can be
+    /// one without new pixels.
+    @_spi(Shell) public var willCommit: () -> Void = {}
+    @_spi(Shell) public func setNeedsCommit() { needsCommit = true }
 
     func setNeedsLayout() { needsLayout = true }
     func invalidate(_ rect: Rect) {
@@ -138,7 +167,7 @@ public class SurfaceHost {
         dirty = changed ? dirty : Rect(0, 0, 0, 0)
         guard changed else {
             // Accept a new configuration even when it changes no pixels.
-            if needsCommit { wl_surface_commit(surface); needsCommit = false }
+            if needsCommit { updateTouch(); willCommit(); wl_surface_commit(surface); needsCommit = false }
             return
         }
 
@@ -153,12 +182,18 @@ public class SurfaceHost {
         let redraw = age > 0 && age <= history.count + 1
             ? history.prefix(age - 1).reduce(dirty) { $0.union($1) } : bounds
         draw(on: canvas, bounds: bounds, redraw: redraw, width, height)
-        materials.update(root, size: size, scale: scale, radius: cornerRadius)
+        materials.update(root, size: size, scale: scale, radius: cornerRadius, isTransparent: isTransparent)
+        updateTouch()
+        willCommit()
 
         if let frameCallback { wl_callback_destroy(frameCallback) }
         frameCallback = wl_surface_frame(surface)
         wl_callback_add_listener(frameCallback, Self.frameListener, Unmanaged.passUnretained(self).toOpaque())
-        if let xdgSurface { xdg_surface_set_window_geometry(xdgSurface, 0, 0, Int32(size.width), Int32(size.height)) }
+        if let xdgSurface {
+            // One that reaches past its frame gets no shadow from the server.
+            let margin: Int32 = isTransparent ? 1 : 0
+            xdg_surface_set_window_geometry(xdgSurface, margin, margin, Int32(size.width) - 2 * margin, Int32(size.height) - 2 * margin)
+        }
         if let viewport { wp_viewport_set_destination(viewport, Int32(size.width), Int32(size.height)) }
         let damage = pixels(age == 0 || history.isEmpty ? bounds : dirty, width, height)
         history.insert(dirty, at: 0)
@@ -180,7 +215,7 @@ public class SurfaceHost {
         // Views just outside the area may reach into it by a fraction of a pixel.
         let dirty = redraw.insetBy(-2)
         canvas.clipped(to: bounds, radius: radius) {
-            canvas.fill(bounds, Theme.current.windowBackground)
+            if !isTransparent { canvas.fill(bounds, Theme.current.windowBackground) }
             root.drawTree(canvas, dirty: dirty)
         }
         if radius > 0 { canvas.stroke(bounds, radius: radius, width: 1 / scale, Theme.current.windowEdge) }

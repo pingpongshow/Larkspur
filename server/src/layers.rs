@@ -7,9 +7,9 @@ use smithay::{
     },
     reexports::wayland_server::{
         protocol::{wl_output::WlOutput, wl_surface::WlSurface},
-        Client,
+        Client, Resource,
     },
-    utils::{Logical, Point, Rectangle},
+    utils::{Logical, Point, Rectangle, SERIAL_COUNTER},
     wayland::{
         compositor::with_states,
         shell::{
@@ -20,12 +20,14 @@ use smithay::{
 };
 
 use crate::{
+    dock::Part,
+    keys::KeyFocus,
     spring::Spring,
     state::{ClientState, Larkspur, Role},
     windows::{state, Mode},
 };
 
-/// How long the menu bar takes to slide in or out beside a full-screen window.
+/// How long the menu bar and the Dock take to slide in or out.
 const SLIDE: f64 = 0.3;
 
 pub fn is_shell(client: &Client) -> bool {
@@ -59,6 +61,8 @@ impl WlrLayerShellHandler for Larkspur {
                 map.unmap_layer(&layer);
             }
         }
+        self.shell.dock.surface_gone(surface.wl_surface());
+        self.shell.shadows.remove(&surface.wl_surface().id());
         // The space stays reserved. The shell is about to start again, and
         // windows should not jump up and down meanwhile.
         self.pointer_stale = true;
@@ -70,14 +74,19 @@ impl Larkspur {
     /// What lies on a screen and where, the topmost first.
     pub fn layers_on(&self, screen: usize) -> Vec<(LayerSurface, Point<f64, Logical>)> {
         let Some(s) = self.screens.get(screen) else { return Vec::new() };
-        if s.bar.value <= 0.001 {
-            return Vec::new();
-        }
-        let slide = Point::from((0.0, (s.bar.value - 1.0) * self.shell.bar as f64));
-        let origin = self.area(screen).loc.to_f64() + slide;
+        let origin = self.area(screen).loc.to_f64();
         let map = layer_map_for_output(&s.output);
-        let place = |layer: &LayerSurface| Some((layer.clone(), origin + map.layer_geometry(layer)?.loc.to_f64()));
-        map.layers().rev().filter_map(place).collect()
+        let place = |layer: &LayerSurface| {
+            let (shown, slide) = match self.part_of(layer) {
+                Part::Bar => (s.bar.value, Point::from((0.0, (s.bar.value - 1.0) * self.shell.bar as f64))),
+                Part::Dock => (s.dock.value, self.dock_slide(screen)),
+                Part::Loose => (1.0, Point::default()),
+            };
+            (shown > 0.001).then_some(())?;
+            Some((layer.clone(), origin + slide + map.layer_geometry(layer)?.loc.to_f64()))
+        };
+        let (loose, rest): (Vec<_>, Vec<_>) = map.layers().rev().partition(|layer| self.part_of(layer) == Part::Loose);
+        loose.into_iter().chain(rest).filter_map(place).collect()
     }
 
     /// The surface of the shell at a point, and where it starts.
@@ -132,6 +141,12 @@ impl Larkspur {
             self.shell.bar = top;
             self.make_room();
         }
+        self.dock_committed(surface, screen);
+    }
+
+    pub fn focus_layer(&mut self, surface: WlSurface) {
+        let keyboard = self.seat.get_keyboard().unwrap();
+        keyboard.set_focus(self, Some(KeyFocus(surface)), SERIAL_COUNTER.next_serial());
     }
 
     /// Moves windows out from under the menu bar when it first appears.
@@ -167,7 +182,7 @@ impl Larkspur {
 
     /// Slides the menu bars in or out. Returns whether any still moves.
     pub fn advance_bars(&mut self, dt: f64) -> bool {
-        let mut moving = false;
+        let mut moving = self.advance_dock(dt, SLIDE);
         for i in 0..self.screens.len() {
             let target = if self.shows_bar(i) { 1.0 } else { 0.0 };
             let bar = &mut self.screens[i].bar;

@@ -3,14 +3,20 @@ import CWayland
 /// What a translucent area is for. The window server chooses the look.
 public enum Material: UInt32, Sendable {
     case window, sidebar, titleBar, menu, panel, menuBar
+    /// Clear, with a bright rim that the window server draws.
+    case glass
 }
 
 /// Shows a blurred picture of what is behind the window, instead of the
 /// window's own background. Its subviews draw on top.
 open class MaterialView: View {
     public let material: Material
-    /// Corners that coincide with the window's own follow those instead.
+    /// Corners that coincide with the window's own follow those instead, unless
+    /// there is no window around it.
     public var cornerRadius = 0.0 { didSet { if cornerRadius != oldValue { setNeedsDisplay() } } }
+
+    /// The line along its border; nil for the usual one.
+    public var edge: Color? { didSet { setNeedsDisplay() } }
 
     public init(_ material: Material) {
         self.material = material
@@ -23,7 +29,7 @@ open class MaterialView: View {
         } else {
             canvas.fill(bounds, radius: cornerRadius, material == .titleBar ? theme.titleBar : theme.sidebar)
         }
-        if cornerRadius > 0 { canvas.stroke(bounds, radius: cornerRadius, width: 1, theme.separator) }
+        if cornerRadius > 0, material != .glass || Application.shared.materialManager == nil { canvas.stroke(bounds, radius: cornerRadius, width: 1 / (host?.pixelScale ?? 1), edge ?? theme.separator) }
     }
 }
 
@@ -53,9 +59,9 @@ final class MaterialLayer {
     init(surface: OpaquePointer) { self.surface = surface }
 
     /// Takes effect with the next commit, together with the pixels.
-    func update(_ root: View, size: Size, scale: Double, radius: Double) {
+    func update(_ root: View, size: Size, scale: Double, radius: Double, isTransparent: Bool) {
         guard let manager = Application.shared.materialManager else {
-            return updateSolidArea(Outline(size: size, radius: radius, holes: []))
+            return updateSolidArea(Outline(size: size, radius: radius, holes: isTransparent ? [Rect(size: size)] : []))
         }
         var seen: Set<ObjectIdentifier> = []
         var holes: [Rect] = []
@@ -71,8 +77,9 @@ final class MaterialLayer {
                 return new
             }()
             let origin = view.convertToWindow(Point(0, 0))
-            let shape = Self.shape(
+            var shape = Self.shape(
                 view.bounds.offsetBy(origin.x, origin.y), size: size, scale: scale, windowRadius: radius)
+            if isTransparent { shape.corners = Array(repeating: view.cornerRadius, count: 4) }
             holes.append(shape.area)
             guard shape != entry.shape else { return }
             entry.shape = shape
@@ -88,7 +95,7 @@ final class MaterialLayer {
             larkspur_material_v1_destroy(entry.object)
             entries[id] = nil
         }
-        updateSolidArea(Outline(size: size, radius: radius, holes: holes))
+        updateSolidArea(Outline(size: size, radius: radius, holes: isTransparent ? [Rect(size: size)] : holes))
     }
 
     func removeAll() {

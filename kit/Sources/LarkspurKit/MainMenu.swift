@@ -162,7 +162,8 @@ final class AppMenuBar {
         needsExport = false
         (older, known) = (known, [:])
         var kept: [ObjectIdentifier: UInt32] = [:]
-        let description = MenuDescription(refresh(menus())) { [self] item in
+        let dock = app.dockMenu.map { refresh([MenuItem("", submenu: $0)]).first?.submenu?.items ?? [] } ?? []
+        let description = MenuDescription(refresh(menus()), dock: dock) { [self] item in
             let id = ObjectIdentifier(item)
             let number = numbers[id].flatMap { older[$0] === item ? $0 : nil } ?? { lastNumber &+= 1; return lastNumber }()
             kept[id] = number

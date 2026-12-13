@@ -43,6 +43,8 @@ static const struct wl_message larkspur_app_v1_requests[] = {
 	{ "hide", "", larkspur_app_v1_types + 0 },
 	{ "set_menu", "2huu", larkspur_app_v1_types + 0 },
 	{ "menu_used", "2u", larkspur_app_v1_types + 0 },
+	{ "set_badge", "2s", larkspur_app_v1_types + 0 },
+	{ "request_attention", "2", larkspur_app_v1_types + 0 },
 };
 
 static const struct wl_message larkspur_app_v1_events[] = {
@@ -55,7 +57,7 @@ static const struct wl_message larkspur_app_v1_events[] = {
 
 WL_PRIVATE const struct wl_interface larkspur_app_v1_interface = {
 	"larkspur_app_v1", 2,
-	5, larkspur_app_v1_requests,
+	7, larkspur_app_v1_requests,
 	5, larkspur_app_v1_events,
 };
 

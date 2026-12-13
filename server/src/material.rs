@@ -40,6 +40,10 @@ use crate::{
 
 /// How far the blur spreads, in points (the standard deviation of a Gaussian).
 const SPREAD: f64 = 30.0;
+/// Clear glass only softens what is behind it.
+const GLASS_SPREAD: f64 = 5.0;
+/// How wide the rounded rim of glass is, and how far it moves the picture.
+const GLASS_RIM: [f64; 2] = [15.0, 13.0];
 
 // MARK: Protocol
 
@@ -148,6 +152,8 @@ pub struct Look {
     pub colour: [f32; 4],
     /// Makes up for the colour that the tint washes out.
     pub saturation: f32,
+    pub spread: f64,
+    pub is_glass: bool,
 }
 
 /// Windows are solid, as on a Mac. Only what floats above them is translucent.
@@ -164,10 +170,17 @@ pub fn look(purpose: Purpose, appearance: Appearance) -> Look {
         Purpose::TitleBar => ([0.918, 0.918, 0.933, 1.0], [0.184, 0.192, 0.216, 1.0]),
         Purpose::Menu => ([0.965, 0.965, 0.975, 0.76], [0.150, 0.155, 0.175, 0.74]),
         Purpose::Panel => ([0.960, 0.960, 0.975, 0.46], [0.110, 0.115, 0.135, 0.46]),
+        Purpose::Glass => ([1.0, 1.0, 1.0, 0.11], [0.040, 0.045, 0.060, 0.26]),
         Purpose::MenuBar => ([0.975, 0.975, 0.985, 0.56], [0.090, 0.095, 0.110, 0.56]),
         _ => ([0.965, 0.965, 0.973, 1.0], [0.141, 0.149, 0.169, 1.0]),
     };
-    Look { colour: if dark { dark_tint } else { light }, saturation: 1.7 }
+    let is_glass = purpose == Purpose::Glass;
+    Look {
+        colour: if dark { dark_tint } else { light },
+        saturation: if is_glass { 1.25 } else { 1.7 },
+        spread: if is_glass { GLASS_SPREAD } else { SPREAD },
+        is_glass,
+    }
 }
 
 // MARK: Drawing
@@ -284,6 +297,7 @@ impl Materials {
             &[
                 ("to_sheet", UniformType::_4f), ("sheet", UniformType::_2f), ("corners", UniformType::_4f),
                 ("colour", UniformType::_4f), ("edge", UniformType::_4f), ("saturation", UniformType::_1f),
+                ("rim", UniformType::_3f),
             ],
         )?;
         // Ten bits for each colour keep wide gradients free of bands.
@@ -387,7 +401,7 @@ impl Materials {
             let programs = (&self.halve, &self.line);
             let updated = update(
                 renderer, programs, self.format, &mut backdrop.picture,
-                sheet.visible, sheet.unit * SPREAD, behind, screen, scale,
+                sheet.visible, sheet.unit * sheet.look.spread, behind, screen, scale,
             )?;
             if updated {
                 changed = true;
@@ -445,6 +459,10 @@ impl Materials {
                 Uniform::new("colour", sheet.look.colour),
                 Uniform::new("edge", sheet.edge),
                 Uniform::new("saturation", sheet.look.saturation),
+                Uniform::new(
+                    "rim",
+                    if sheet.look.is_glass { [GLASS_RIM[0], GLASS_RIM[1], 1.0].map(|v| (v * sheet.unit) as f32) } else { [0.0; 3] },
+                ),
             ],
         })
     }

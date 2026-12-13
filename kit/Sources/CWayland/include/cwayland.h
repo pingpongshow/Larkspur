@@ -10,6 +10,7 @@
 #include "pointer-gestures-unstable-v1-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
 #include "viewporter-client-protocol.h"
+#include "xdg-activation-v1-client-protocol.h"
 #define namespace namespace_
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #undef namespace
@@ -18,6 +19,8 @@
 int cwl_shared_memory(size_t size);
 // A pipe whose ends close on exec. Returns 0 on success.
 int cwl_pipe(int fds[2]);
+// A file that becomes readable when a process ends, or -1.
+int cwl_process_watch(int pid);
 
 // Wayland keeps these pointers, so Swift must not take the address of a copy.
 #define CWL_INTERFACE(name) \
@@ -27,6 +30,7 @@ CWL_INTERFACE(wl_shm)
 CWL_INTERFACE(wl_seat)
 CWL_INTERFACE(wl_data_device_manager)
 CWL_INTERFACE(xdg_wm_base)
+CWL_INTERFACE(xdg_activation_v1)
 CWL_INTERFACE(larkspur_app_manager_v1)
 CWL_INTERFACE(larkspur_material_manager_v1)
 CWL_INTERFACE(larkspur_shell_v1)

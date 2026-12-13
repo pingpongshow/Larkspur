@@ -39,6 +39,7 @@ indirect enum BusValue: Equatable {
         switch plain { case .string(let s), .path(let s), .signature(let s): s; default: nil }
     }
     var bool: Bool? { if case .bool(let b) = plain { b } else { nil } }
+    var number: Double? { if case .double(let d) = plain { d } else { int.map(Double.init) } }
     var int: Int? {
         switch plain {
         case .byte(let n): Int(n)

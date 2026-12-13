@@ -214,6 +214,20 @@ impl Larkspur {
                 let bars: Vec<_> = self.screens.iter().map(|s| format!("{:.0}", s.bar.value * self.shell.bar as f64)).collect();
                 format!("front={}\nhidden={}\nbars={}\n", self.front_app.as_ref().map_or("none".into(), name), hidden.join("|"), bars.join(" "))
             }
+            ("dock", _) => {
+                let screen = self.dock_screen();
+                let frame = screen.and_then(|i| {
+                    let dock = self.shell.dock.dock.as_ref()?;
+                    let (_, at) = self.layers_on(i).into_iter().find(|(layer, _)| *layer.wl_surface() == dock.surface)?;
+                    Some(format!("{:.0} {:.0}", at.x, at.y))
+                });
+                let shown = screen.map_or(0.0, |i| self.screens[i].dock.value);
+                let rooms: Vec<_> = self.screens.iter().map(|s| format!("{},{},{}", s.dock_room[0], s.dock_room[1], s.dock_room[2])).collect();
+                format!(
+                    "screen={}\nshown={shown:.2}\nat={}\nrooms={}\n",
+                    screen.map_or("none".into(), |i| self.screens[i].name.clone()), frame.unwrap_or_default(), rooms.join(" ")
+                )
+            }
             ("apps", _) => self.apps.iter().map(|app| format!("{} {}\n", app.id, app.name)).collect(),
             ("blur", _) => {
                 let materials = &self.scene.materials;

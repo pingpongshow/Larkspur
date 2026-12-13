@@ -50,5 +50,9 @@ run "menu bar" SHELL_BAR=1 APP="$menus" ./test.sh menu_bar_test
 run "menu bar, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh menu_bar_test menu_bar_dark
 for app in qt gtk3 gtk4 basic firefox; do run "menus of: $app" SHELL_BAR=1 APP="sleep infinity" APP_KIND=$app ./test.sh menu_apps_test menus_$app; done
 run "window kinds below a menu bar" SHELL_BAR=1 APP="$gallery" ./test.sh windows_test windows_bar
+run "Dock" SHELL_BAR=1 APP="$menus" ./test.sh dock_test
+run "Dock, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh dock_test dock_dark
+run "Dock: drops, full screen, several screens" SHELL_BAR=1 APP="$menus" ./test.sh dock_more_test
+run "Dock, reduced motion" SHELL_BAR=1 LARKSPUR_REDUCE_MOTION=1 APP="$menus" ./test.sh dock_still_test
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

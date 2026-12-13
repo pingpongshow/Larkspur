@@ -40,12 +40,19 @@ public final class Clipboard {
         return !types.isDisjoint(with: Self.types)
     }
 
+    private var drop: DropSession?
+
     /// Calls back with nil when the clipboard holds no text.
     public func readText(_ completion: @escaping (String?) -> Void) {
         if source != nil { return completion(ownText) }
         guard let offer, let type = Self.types.first(where: { offerTypes[offer]?.contains($0) == true }) else {
             return completion(nil)
         }
+        Self.receive(offer, type, completion)
+    }
+
+    /// Asks another app for what it offers.
+    static func receive(_ offer: OpaquePointer, _ type: String, _ completion: @escaping (String?) -> Void) {
         var pipe: [Int32] = [0, 0]
         guard cwl_pipe(&pipe) == 0 else { return completion(nil) }
         wl_data_offer_receive(offer, type, pipe[1])
@@ -123,10 +130,18 @@ public final class Clipboard {
             }
             shared.offer = offer
         }
-        l.enter = { _, _, _, _, _, _, _ in }
-        l.leave = { _, _ in }
-        l.motion = { _, _, _, _, _ in }
-        l.drop = { _, _ in }
+        l.enter = { _, _, serial, surface, x, y, offer in
+            guard let offer, let types = shared.offerTypes.removeValue(forKey: offer) else { return }
+            guard let host = Application.shared.host(of: surface) else { return wl_data_offer_destroy(offer) }
+            shared.drop = DropSession(offer, types: types, host: host, at: Point(wl_fixed_to_double(x), wl_fixed_to_double(y)), serial: serial)
+        }
+        l.leave = { _, _ in
+            // Also comes after a drop, whose offer is still being read.
+            if let drop = shared.drop, !drop.isDropped { drop.leave() }
+            shared.drop = nil
+        }
+        l.motion = { _, _, _, x, y in shared.drop?.move(to: Point(wl_fixed_to_double(x), wl_fixed_to_double(y))) }
+        l.drop = { _, _ in shared.drop?.finish() }
         return l
     }())
 

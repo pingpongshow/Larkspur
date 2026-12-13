@@ -16,7 +16,7 @@ use smithay::{
     input::pointer::{CursorIcon, CursorImageStatus, MotionEvent},
     reexports::{
         wayland_protocols::xdg::shell::server::xdg_toplevel::{ResizeEdge, State as XdgState},
-        wayland_server::{backend::ObjectId, protocol::wl_surface::WlSurface},
+        wayland_server::{backend::ObjectId, protocol::wl_surface::WlSurface, Resource},
     },
     utils::{IsAlive, Logical, Point, Rectangle, Serial, Size, SERIAL_COUNTER},
     wayland::{
@@ -27,7 +27,9 @@ use smithay::{
 
 use crate::{
     elements::ShaderElement,
+    apps::App,
     frame::{Bar, Touch},
+    layers::is_shell,
     protocols::window::larkspur_window_v1::{Buttons, LarkspurWindowV1},
     keys::KeyFocus,
     rules::{app, is_panel, is_sheet, rules, standing, AppKey},
@@ -69,6 +71,10 @@ pub struct WindowState {
     pub fits_screen: bool,
     /// Set while minimised: where the window returns to.
     pub home: Option<Point<i32, Logical>>,
+    /// And the place in the Dock it had last. Once it has arrived there, it
+    /// moves with the Dock instead of following it.
+    pub slot: Option<Frame>,
+    docked: bool,
     pub visual: Option<SpringRect>,
     /// The frame this window is on its way to.
     pub goal: Option<Rectangle<i32, Logical>>,
@@ -128,6 +134,8 @@ pub fn state(window: &Window) -> RefMut<'_, WindowState> {
             normal: None,
             fits_screen: false,
             home: None,
+            slot: None,
+            docked: false,
             visual: None,
             goal: None,
             shown: None,
@@ -208,7 +216,11 @@ impl Larkspur {
         let mut area = self.area(screen);
         area.loc.y += self.shell.bar;
         area.size.h -= self.shell.bar;
-        if screen == 0 && !self.shelf.is_empty() {
+        let [left, right, bottom] = self.screens.get(screen).map_or([0; 3], |s| s.dock_room);
+        area.loc.x += left;
+        area.size.w -= left + right;
+        area.size.h -= bottom;
+        if screen == 0 && !self.shelf.is_empty() && self.shell.dock.is_missing() {
             area.size.h -= (THUMB.1 + 2.0 * SHELF_PADDING + 2.0 * SHELF_MARGIN) as i32;
         }
         area
@@ -390,6 +402,7 @@ impl Larkspur {
             let mut st = state(window);
             st.home = Some(location);
             st.anchor = None;
+            (st.slot, st.docked) = (None, false);
             if st.visual.is_none() || st.shown.is_some() {
                 st.visual = from.map(SpringRect::at);
             }
@@ -427,9 +440,11 @@ impl Larkspur {
         let had_focus = self.active_window().is_none_or(|w| &w == window);
         let next = if had_focus { self.successor(window) } else { self.active_window() };
         // Closing the last window of a native app does not leave the app. If it
-        // ends now, `app_ended` finds another.
+        // ends now, `app_ended` finds another. The shell only shows something
+        // now and then, and steps back.
         let stays = had_focus.then(|| app(window)).flatten().filter(|key| {
-            self.app_object(key).is_some() && next.as_ref().and_then(app).as_ref() != Some(key)
+            let is_shell = |app: &App| app.object.client().is_some_and(|client| is_shell(&client));
+            self.app_object(key).is_some_and(|app| !is_shell(app)) && next.as_ref().and_then(app).as_ref() != Some(key)
         });
         let next = next.filter(|_| stays.is_none());
         self.space.unmap_elem(window);
@@ -505,7 +520,7 @@ impl Larkspur {
     }
 
     pub fn minimized_under(&self, pos: Point<f64, Logical>) -> Option<Window> {
-        if self.shelf_is_hidden() {
+        if self.shelf_is_hidden() || !self.shell.dock.is_missing() {
             return None;
         }
         let slots = self.shelf_slots();
@@ -518,11 +533,12 @@ impl Larkspur {
     pub fn advance_windows(&mut self, dt: f64) -> bool {
         self.place_sheets();
         let bars_move = self.advance_bars(dt);
-        let slots = self.shelf_slots();
+        let slots = self.slots();
         let mut active = bars_move;
         let mut arrived = false;
 
-        let panel = slots.first().zip(slots.last()).map(|(first, last)| {
+        let shelf = self.shell.dock.is_missing().then(|| slots.first().zip(slots.last())).flatten();
+        let panel = shelf.map(|(first, last)| {
             let height = THUMB.1 + 2.0 * SHELF_PADDING;
             let x = first.loc.x - SHELF_PADDING;
             let y = self.screen().size.h as f64 - SHELF_MARGIN - height;
@@ -570,10 +586,16 @@ impl Larkspur {
 
             let Some(mut visual) = st.visual else { continue };
             let Some(to) = slot.or(st.goal.or(frame).map(|r| r.to_f64())) else { continue };
-            visual.aim(to);
-            visual.step(dt, MOTION);
+            if slot.is_some() && st.docked {
+                visual = SpringRect::at(to);
+            } else {
+                visual.aim(to);
+                visual.step(dt, MOTION);
+            }
             st.visual = Some(visual);
             let moving = !visual.settled();
+            st.docked = slot.is_some() && !moving;
+            st.slot = slot;
 
             if let Some(goal) = st.goal {
                 // Let the app redraw at sizes along the way, and at the end
@@ -755,7 +777,7 @@ impl Larkspur {
     }
 
     /// After a menu of the shell the window in use gets the keyboard again.
-    fn return_keyboard(&mut self) {
+    pub fn return_keyboard(&mut self) {
         if self.shell_has_keyboard().is_some() {
             let focus = self.key_window.as_ref().map(|w| KeyFocus(w.surface().wl_surface().clone()));
             self.seat.get_keyboard().unwrap().set_focus(self, focus, SERIAL_COUNTER.next_serial());

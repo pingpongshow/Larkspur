@@ -29,8 +29,9 @@ use crate::{
     windows::{state, Mode},
 };
 
-/// The kernel's number of the F2 key.
+/// The kernel's numbers of these keys.
 const F2: u32 = 60;
+const F3: u32 = 61;
 
 enum Shortcut {
     Quit,
@@ -42,6 +43,8 @@ enum Shortcut {
     HideApp,
     HideOthers,
     FocusMenuBar,
+    FocusDock,
+    ToggleDockHiding,
     ShowForceQuit,
     /// Keys an app expects in place of the ones pressed.
     Chords(Vec<Chord>),
@@ -113,7 +116,13 @@ impl Larkspur {
                 if mods.ctrl && !mods.logo && !mods.alt && !mods.shift && kernel_code(key.raw_code()) == F2 {
                     return FilterResult::Intercept(Shortcut::FocusMenuBar);
                 }
+                if mods.ctrl && !mods.logo && !mods.alt && !mods.shift && kernel_code(key.raw_code()) == F3 {
+                    return FilterResult::Intercept(Shortcut::FocusDock);
+                }
                 let letter = letter(&key);
+                if mods.logo && mods.alt && !mods.ctrl && !mods.shift && letter == Some('d') {
+                    return FilterResult::Intercept(Shortcut::ToggleDockHiding);
+                }
                 if mods.logo && !mods.ctrl && !mods.shift && letter == Some('h') {
                     return FilterResult::Intercept(if mods.alt { Shortcut::HideOthers } else { Shortcut::HideApp });
                 }
@@ -166,6 +175,8 @@ impl Larkspur {
             }
             Some(Shortcut::ShowForceQuit) => self.shell.show_force_quit(),
             Some(Shortcut::FocusMenuBar) => self.shell.focus_menu_bar(),
+            Some(Shortcut::FocusDock) => self.shell.focus_dock(),
+            Some(Shortcut::ToggleDockHiding) => self.shell.toggle_dock_hiding(),
             Some(app_command) if matches!(
                 app_command,
                 Shortcut::QuitApp | Shortcut::ForceQuit | Shortcut::HideApp | Shortcut::HideOthers

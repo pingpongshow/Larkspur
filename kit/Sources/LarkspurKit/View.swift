@@ -26,6 +26,15 @@ open class View {
         host?.setNeedsLayout()
     }
 
+    /// Puts subviews into another order: from back to front, and as assistive
+    /// software reads them.
+    public func arrangeSubviews(_ order: [View]) {
+        precondition(order.count == subviews.count && order.allSatisfy { $0.superview === self }, "not the same views")
+        guard !zip(order, subviews).allSatisfy({ $0 === $1 }) else { return }
+        subviews = order
+        setNeedsDisplay()
+    }
+
     public func removeFromSuperview() {
         guard let parent = superview else { return }
         setNeedsDisplay()
@@ -103,6 +112,15 @@ open class View {
 
     /// The menu for a click with the right button, or with two fingers.
     open func menu(for event: MouseEvent) -> Menu? { nil }
+
+    // MARK: Files dropped on it
+
+    /// Files are dragged over this view. Return what dropping them here does,
+    /// or `.none` to leave them to the view around it.
+    open func dropMoved(_ drop: Drop) -> Drop.Operation { .none }
+    /// They left again, or were dropped.
+    open func dropExited() {}
+    open func dropped(_ files: [String], _ drop: Drop) {}
 
     // MARK: Keyboard
 

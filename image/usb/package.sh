@@ -67,7 +67,7 @@ Architecture: $debian
 Section: x11
 Priority: optional
 Maintainer: Larkspur <larkspur@localhost>
-Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, xkb-data, dbus-user-session, at-spi2-core, xwayland, libpam-systemd, wayvnc, openssh-client
+Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, xdg-utils, libpam-systemd, wayvnc, openssh-client
 Description: Larkspur desktop
  Window server, toolkit and first apps.
 C

@@ -8,6 +8,9 @@ uniform vec4 corners;
 uniform vec4 colour;
 uniform vec4 edge;
 uniform float saturation;
+// For glass: the width of its rim, how far that bends the picture, and a point,
+// all in pixels. Zero for anything else.
+uniform vec3 rim;
 
 // Enlarges without showing the texels, using a cubic B-spline.
 vec3 smooth_pick(vec2 at) {
@@ -30,16 +33,37 @@ float noise(vec2 p) {
 
 void main() {
     vec2 texel = v_coords * extent.xy;
-    vec3 color = smooth_pick(texel);
-    float grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    color = clamp(mix(vec3(grey), color, saturation), 0.0, 1.0);
-    color = mix(color, colour.rgb, colour.a);
-
     vec2 p = texel * to_sheet.xy + to_sheet.zw - sheet * 0.5;
     vec2 side = p.y < 0.0 ? corners.xy : corners.wz;
     float radius = p.x < 0.0 ? side.x : side.y;
     vec2 q = abs(p) - sheet * 0.5 + radius;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+
+    // Away from the middle, towards the nearest border.
+    vec2 out_ = vec2(0.0);
+    float bend = 0.0;
+    if (rim.x > 0.0) {
+        vec2 way = q.x > 0.0 && q.y > 0.0 ? normalize(q) : q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+        out_ = way * vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+        // Its round edge shows what lies further in, as a lens does.
+        bend = clamp(1.0 + d / rim.x, 0.0, 1.0);
+    }
+    vec3 color = smooth_pick(texel - out_ * bend * bend * rim.y / to_sheet.xy);
+    float grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    color = clamp(mix(vec3(grey), color, saturation), 0.0, 1.0);
+    color = mix(color, colour.rgb, colour.a);
+    // Nothing could be told apart from white glass on white.
+    if (rim.x > 0.0) color *= 1.0 - 0.13 * smoothstep(0.55, 1.0, grey);
+
+    if (rim.x > 0.0) {
+        // Light from above, to the left, catches the rim there and shines
+        // through to the opposite side.
+        float facing = dot(out_, vec2(-0.45, -0.893));
+        float light = 0.34 + 0.50 * max(facing, 0.0) + 0.26 * max(-facing, 0.0);
+        float line = clamp(1.0 + (d + 0.5) / max(rim.z, 1.0), 0.0, 1.0);
+        color += (1.0 - color) * line * light;
+        color += (1.0 - color) * bend * bend * bend * 0.13 * (0.5 + 0.5 * facing);
+    }
     color = mix(color, edge.rgb, edge.a * clamp(d + 1.5, 0.0, 1.0));
 
     // A trace of noise hides the steps between the screen's 256 shades.

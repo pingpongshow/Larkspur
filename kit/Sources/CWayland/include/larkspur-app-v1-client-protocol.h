@@ -229,6 +229,8 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
 #define LARKSPUR_APP_V1_HIDE 2
 #define LARKSPUR_APP_V1_SET_MENU 3
 #define LARKSPUR_APP_V1_MENU_USED 4
+#define LARKSPUR_APP_V1_SET_BADGE 5
+#define LARKSPUR_APP_V1_REQUEST_ATTENTION 6
 
 /**
  * @ingroup iface_larkspur_app_v1
@@ -271,6 +273,14 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
  * @ingroup iface_larkspur_app_v1
  */
 #define LARKSPUR_APP_V1_MENU_USED_SINCE_VERSION 2
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_SET_BADGE_SINCE_VERSION 2
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_REQUEST_ATTENTION_SINCE_VERSION 2
 
 /** @ingroup iface_larkspur_app_v1 */
 static inline void
@@ -351,6 +361,8 @@ larkspur_app_v1_hide(struct larkspur_app_v1 *larkspur_app_v1)
  * close, minimize, zoom, fullscreen or bringAllToFront
  * items     the items of its submenu
  *
+ * A second list, "dock", holds what the app adds to its menu in the Dock.
+ *
  * `serial` is that of the update_menu event this answers, or 0.
  */
 static inline void
@@ -370,6 +382,31 @@ larkspur_app_v1_menu_used(struct larkspur_app_v1 *larkspur_app_v1, uint32_t item
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
 			 LARKSPUR_APP_V1_MENU_USED, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0, item);
+}
+
+/**
+ * @ingroup iface_larkspur_app_v1
+ *
+ * Such as the number of unread messages. An empty text removes it. Longer
+ * ones than 32 bytes are cut short.
+ */
+static inline void
+larkspur_app_v1_set_badge(struct larkspur_app_v1 *larkspur_app_v1, const char *text)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
+			 LARKSPUR_APP_V1_SET_BADGE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0, text);
+}
+
+/**
+ * @ingroup iface_larkspur_app_v1
+ *
+ * The icon jumps in the Dock, unless the app is in use already.
+ */
+static inline void
+larkspur_app_v1_request_attention(struct larkspur_app_v1 *larkspur_app_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
+			 LARKSPUR_APP_V1_REQUEST_ATTENTION, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0);
 }
 
 #ifdef  __cplusplus

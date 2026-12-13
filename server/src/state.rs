@@ -116,6 +116,8 @@ pub struct Larkspur {
     pub panel: SpringRect,
     pub panel_opacity: Spring,
     pub shelf_frames_scheduled: bool,
+    /// What is being dragged from one app to another.
+    pub dragging: Option<crate::drag::Dragging>,
     /// A minimised window the mouse button went down on.
     pub pressed_thumbnail: Option<Window>,
     /// Windows moved, so what is under the pointer may have changed.
@@ -210,6 +212,7 @@ impl Larkspur {
             panel: SpringRect::at(Default::default()),
             panel_opacity: Spring::at(0.0),
             shelf_frames_scheduled: false,
+            dragging: None,
             pressed_thumbnail: None,
             pointer_stale: false,
             grab_cursor: None,

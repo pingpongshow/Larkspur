@@ -21,7 +21,6 @@ final class MenuBar {
     init(_ server: WindowServer) {
         self.server = server
         system = SystemMenu(server)
-        server.onChange = { [unowned self] in refresh() }
         server.onFocusMenuBar = { [unowned self] in
             let active = bars.first { $0.bar.screen.name == server.screen } ?? bars.first
             active?.view.menus.openFirst()
@@ -29,12 +28,12 @@ final class MenuBar {
         server.onForceQuit = { [unowned self] in system.showForceQuit() }
         registrar.onChange = { [unowned self] in refresh() }
         clock.onChange = { [unowned self] in for (_, view) in bars { view.time = $0 } }
-        Application.shared.onScreensChange = { [unowned self] in updateScreens() }
         updateScreens()
         clock.start()
     }
 
-    private func updateScreens() {
+    /// Screens came or went.
+    func updateScreens() {
         let screens = Application.shared.screens
         for (bar, _) in bars where !screens.contains(where: { $0 === bar.screen }) { bar.close() }
         bars.removeAll { entry in !screens.contains { $0 === entry.bar.screen } }
@@ -84,7 +83,7 @@ final class MenuBar {
         source = (key, menus)
     }
 
-    private func refresh() {
+    func refresh() {
         updateSource()
         system.update()
         var entries = [MenuBarView.Entry("System", symbol: .larkspur, menu: system.menu)]

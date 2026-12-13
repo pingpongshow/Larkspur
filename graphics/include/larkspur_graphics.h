@@ -24,6 +24,7 @@ typedef struct mg_window mg_window;
 typedef struct mg_canvas mg_canvas;
 typedef struct mg_text mg_text;
 typedef struct mg_path mg_path;
+typedef struct mg_image mg_image;
 
 typedef struct { float x, y, width, height; } mg_rect;
 typedef struct { int32_t x, y, width, height; } mg_irect;
@@ -82,6 +83,28 @@ MG_API void mg_path_destroy(mg_path *);
 MG_API void mg_canvas_fill_path(mg_canvas *, const mg_path *, mg_color);
 /* Lines have round ends and corners. */
 MG_API void mg_canvas_stroke_path(mg_canvas *, const mg_path *, float width, mg_color);
+
+/* Colours that change evenly from the top of the shape to its bottom. */
+MG_API void mg_canvas_fill_gradient(mg_canvas *, mg_rect, float radius, mg_color top, mg_color bottom);
+MG_API void mg_canvas_fill_path_gradient(mg_canvas *, const mg_path *, mg_color top, mg_color bottom);
+
+/* What is drawn until the matching mg_canvas_restore fades as one picture. */
+MG_API void mg_canvas_save_group(mg_canvas *, float opacity);
+
+/* ---- Pictures ---- */
+
+/* Reads a PNG, JPEG, WebP or SVG file. It is made smaller if needed to fit into
+ * the given size in pixels, and keeps its shape; only an SVG fills that size,
+ * with space around it. NULL if it cannot be read. This and the next two can be
+ * called from any thread. */
+MG_API mg_image *mg_image_load(const char *path, int32_t width, int32_t height);
+/* Copies premultiplied BGRA pixels. */
+MG_API mg_image *mg_image_create(const void *pixels, int32_t width, int32_t height, size_t stride);
+MG_API void mg_image_destroy(mg_image *);
+MG_API void mg_image_get_size(const mg_image *, int32_t *width, int32_t *height);
+/* Stretches it over the rectangle, with rounded corners. `shade` darkens it, up
+ * to black at 1. */
+MG_API void mg_canvas_draw_image(mg_canvas *, const mg_image *, mg_rect, float radius, float opacity, float shade);
 
 /* ---- Text ---- */
 

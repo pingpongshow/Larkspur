@@ -40,13 +40,14 @@ extension Key {
         public init() {}
     }
     public var menus: [Item]
+    public var dock: [Item]?
     public init(menus: [Item] = []) { self.menus = menus }
 
     /// Menus deeper than this are left out; a folder tree could go on for ever.
     public static let depth = 6
 
     /// `id` gives the number of an item.
-    init(_ menus: [MenuItem], id: (MenuItem) -> UInt32) {
+    init(_ menus: [MenuItem], dock: [MenuItem] = [], id: (MenuItem) -> UInt32) {
         func describe(_ item: MenuItem, _ depth: Int) -> Item {
             var out = Item()
             switch item.kind {
@@ -67,10 +68,11 @@ extension Key {
             return out
         }
         self.menus = menus.map { describe($0, 0) }
+        if !dock.isEmpty { self.dock = dock.map { describe($0, 0) } }
     }
 
     /// Builds menus that report what was chosen.
-    public func makeItems(choose: @escaping (UInt32) -> Void, command: @escaping (SystemCommand) -> Void) -> [MenuItem] {
+    public func makeItems(fromDock: Bool = false, choose: @escaping (UInt32) -> Void, command: @escaping (SystemCommand) -> Void) -> [MenuItem] {
         func make(_ item: Item, _ depth: Int) -> MenuItem? {
             if item.kind == "separator" { return .separator }
             let title = String((item.title ?? "").prefix(300))
@@ -91,6 +93,6 @@ extension Key {
             out.command = item.command.flatMap(SystemCommand.init(rawValue:))
             return out
         }
-        return menus.compactMap { make($0, 0) }
+        return (fromDock ? dock ?? [] : menus).compactMap { make($0, 0) }
     }
 }
