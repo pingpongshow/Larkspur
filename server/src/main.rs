@@ -32,6 +32,7 @@ mod session;
 mod shell;
 mod spring;
 mod state;
+mod switcher;
 mod text_input;
 mod window;
 mod windows;
@@ -96,6 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         state.forget_closed_menu();
         state.refresh_pointer();
         state.update_scales();
+        state.note_app_in_use();
         state.tell_shell();
         state.render_if_needed();
         let _ = state.display_handle.flush_clients();

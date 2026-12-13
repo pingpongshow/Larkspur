@@ -59,7 +59,7 @@ import CWayland
         onKeyChange(isKey)
     }
 
-    func setSize(_ size: Size) {
+    public func setSize(_ size: Size) {
         zwlr_layer_surface_v1_set_size(layer, UInt32(size.width), UInt32(size.height))
         needsCommit = true
     }
@@ -123,6 +123,16 @@ import CWayland
     public func setDepth(_ depth: Double) { setSize(edge == .bottom ? Size(0, depth) : Size(depth, 0)) }
     /// How much space windows leave free.
     public func setReserved(_ space: Double) { setExclusive(space) }
+}
+
+/// A panel in the middle of a screen, above everything, without the keyboard.
+@_spi(Shell) public final class ScreenPanel: LayerSurface {
+    override var isTransparent: Bool { true }
+    public init?(_ title: String, on screen: Screen, size: Size, content: View) {
+        super.init(title, on: screen, size: size, anchors: Self.anchors(), exclusive: -1, content: content, isLoose: true)
+    }
+    /// Shows it. Say first which parts the mouse meets.
+    public func show() { begin() }
 }
 
 /// A picture that hangs on the mouse, above everything. It is placed by the

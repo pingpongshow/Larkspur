@@ -232,6 +232,26 @@ struct larkspur_shell_v1_listener {
 			  struct larkspur_shell_v1 *larkspur_shell_v1,
 			  const char *screen);
 	/**
+	 * an app in the row of the switcher
+	 *
+	 * Sent for each of them, from left to right, before `switcher`.
+	 * That happens when the row opens and when it changes.
+	 */
+	void (*switcher_app)(void *data,
+			     struct larkspur_shell_v1 *larkspur_shell_v1,
+			     struct larkspur_shell_app_v1 *app);
+	/**
+	 * the user switches between apps
+	 *
+	 * The window server handles the keys and goes to the chosen app
+	 * when they are let go. All that is left to do is to show the row.
+	 * If there was no `switcher_app` before, only the choice has
+	 * changed. Without an app the switcher has closed.
+	 */
+	void (*switcher)(void *data,
+			 struct larkspur_shell_v1 *larkspur_shell_v1,
+			 struct larkspur_shell_app_v1 *chosen);
+	/**
 	 * all changes were sent
 	 *
 	 * 
@@ -306,6 +326,14 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_MOVE_DOCK_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_SWITCHER_APP_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_SWITCHER_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
  */
@@ -500,6 +528,7 @@ larkspur_shell_app_v1_add_listener(struct larkspur_shell_app_v1 *larkspur_shell_
 #define LARKSPUR_SHELL_APP_V1_UPDATE_MENU 2
 #define LARKSPUR_SHELL_APP_V1_CHOOSE 3
 #define LARKSPUR_SHELL_APP_V1_PRESS 4
+#define LARKSPUR_SHELL_APP_V1_POINT_SWITCHER 5
 
 /**
  * @ingroup iface_larkspur_shell_app_v1
@@ -550,6 +579,10 @@ larkspur_shell_app_v1_add_listener(struct larkspur_shell_app_v1 *larkspur_shell_
  * @ingroup iface_larkspur_shell_app_v1
  */
 #define LARKSPUR_SHELL_APP_V1_PRESS_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_app_v1
+ */
+#define LARKSPUR_SHELL_APP_V1_POINT_SWITCHER_SINCE_VERSION 1
 
 /** @ingroup iface_larkspur_shell_app_v1 */
 static inline void
@@ -626,6 +659,16 @@ larkspur_shell_app_v1_press(struct larkspur_shell_app_v1 *larkspur_shell_app_v1,
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_app_v1,
 			 LARKSPUR_SHELL_APP_V1_PRESS, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_app_v1), 0, key, modifiers);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_app_v1
+ */
+static inline void
+larkspur_shell_app_v1_point_switcher(struct larkspur_shell_app_v1 *larkspur_shell_app_v1, uint32_t clicked)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_app_v1,
+			 LARKSPUR_SHELL_APP_V1_POINT_SWITCHER, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_app_v1), 0, clicked);
 }
 
 #ifndef LARKSPUR_SHELL_WINDOW_V1_STATE_ENUM

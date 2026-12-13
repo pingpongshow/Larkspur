@@ -48,6 +48,14 @@ final class MenuBar {
         refresh()
     }
 
+    /// How wide a screen is, and its scale.
+    func measure(_ screen: Screen) -> (width: Double, scale: Double) {
+        bars.first { $0.bar.screen === screen }.map { ($0.bar.currentSize.width, $0.bar.scale) } ?? (1280, 2)
+    }
+
+    /// Lets a screen reader say something that is not in any window.
+    func announce(_ text: String) { bars.first?.view.announcer.text = text }
+
     // MARK: Contents
 
     /// How many titles come before those from the source.
@@ -134,7 +142,7 @@ final class MenuBar {
 /// The menus at one side and the time at the other.
 final class BarView: View {
     private let background = MaterialView(.menuBar)
-    let menus = MenuBarView()
+    let menus = MenuBarView(), announcer = Announcer()
     private let clock = Label("", font: Font(size: 13, weight: 500), alignment: .trailing)
     var time = "" { didSet { clock.text = time; setNeedsLayout() } }
     var isDimmed = false { didSet { menus.isDimmed = isDimmed; clock.isSecondary = isDimmed } }
@@ -142,6 +150,7 @@ final class BarView: View {
     init() {
         super.init()
         addSubview(background)
+        addSubview(announcer)
         background.addSubview(menus)
         background.addSubview(clock)
     }
@@ -153,6 +162,17 @@ final class BarView: View {
         clock.frame = Rect(rtl ? side : bounds.width - side - width, ((bounds.height - height) / 2).rounded(), width, height)
         let room = bounds.width - side - width - gap - 8
         menus.frame = Rect(rtl ? bounds.width - 8 - room : 8, 0, room, bounds.height)
+    }
+}
+
+/// Cannot be seen. Screen readers say its text when it changes.
+final class Announcer: View {
+    var text = "" { didSet { if text != oldValue { setNeedsDisplay(); accessibilityLabel = nil } } }
+    override var accessibility: Accessibility? {
+        guard !text.isEmpty else { return nil }
+        var out = Accessibility(.label, value: text)
+        out.isAnnounced = true
+        return out
     }
 }
 

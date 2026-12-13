@@ -212,7 +212,8 @@ impl Larkspur {
     /// answered first. `None` clears focus.
     pub fn focus_window(&mut self, window: Option<Window>) {
         let app_of = window.as_ref().and_then(app);
-        self.hidden_apps.retain(|hidden| Some(hidden) != app_of.as_ref());
+        let family = app_of.as_ref().map(|key| self.kin(key)).unwrap_or_default();
+        self.hidden_apps.retain(|hidden| !family.contains(hidden));
         self.update_hidden(app_of.as_ref());
         let mut key = None;
         // A sheet that waits its turn leaves the keyboard to the one before it.

@@ -213,12 +213,7 @@ final class DockItem: View {
     }
 
     private func drawBadge(_ canvas: Canvas, _ r: Rect) {
-        let h = max(12, r.width * 0.36), font = Font(size: h * 0.62, weight: 600)
-        let w = max(h, TextLayout(badge, font: font, color: Color(1, 1, 1)).width + h * 0.62)
-        let at = Rect(r.x + r.width - w + r.width * 0.04, r.y - r.height * 0.02, w, h)
-        canvas.shadow(at, radius: h / 2, blur: 3, Color(0, 0, 0, 0.35))
-        canvas.fill(at, radius: h / 2, from: Color(hex: 0xFF5A50), to: Color(hex: 0xF0342B))
-        badgeText.draw(badge, in: at, font: font, color: Color(1, 1, 1), alignment: .center, on: canvas)
+        Badge.draw(badge, on: r, &badgeText, canvas)
     }
 
     private func drawProgress(_ canvas: Canvas, _ r: Rect, _ part: Double) {
@@ -247,6 +242,18 @@ final class DockItem: View {
         out.actions = [.press]
         out.opensMenu = stack != nil
         return out
+    }
+}
+
+/// The red mark at the corner of an icon.
+enum Badge {
+    static func draw(_ badge: String, on r: Rect, _ text: inout CachedText, _ canvas: Canvas) {
+        let h = max(12, r.width * 0.36), font = Font(size: h * 0.62, weight: 600)
+        let w = max(h, TextLayout(badge, font: font, color: Color(1, 1, 1)).width + h * 0.62)
+        let at = Rect(r.x + r.width - w + r.width * 0.04, r.y - r.height * 0.02, w, h)
+        canvas.shadow(at, radius: h / 2, blur: 3, Color(0, 0, 0, 0.35))
+        canvas.fill(at, radius: h / 2, from: Color(hex: 0xFF5A50), to: Color(hex: 0xF0342B))
+        text.draw(badge, in: at, font: font, color: Color(1, 1, 1), alignment: .center, on: canvas)
     }
 }
 

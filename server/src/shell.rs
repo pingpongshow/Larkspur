@@ -54,6 +54,8 @@ pub struct Shell {
     apps: Vec<Told>,
     pub windows: Vec<ToldWindow>,
     front: Option<Front>,
+    /// The row of the switcher, and the one chosen.
+    switcher: Option<(Vec<AppKey>, AppKey)>,
 }
 
 /// An app as the shell knows it.
@@ -121,6 +123,7 @@ impl Shell {
             apps: Vec::new(),
             windows: Vec::new(),
             front: None,
+            switcher: None,
         }
     }
 
@@ -253,9 +256,25 @@ impl Larkspur {
             changed = true;
         }
         self.shell.front = Some(front);
+        changed |= self.tell_switcher(&shell);
         if changed {
             shell.done();
         }
+    }
+
+    /// The row of apps that Command-Tab shows. Returns whether it changed.
+    fn tell_switcher(&mut self, shell: &LarkspurShellV1) -> bool {
+        let now = self.switcher.shown().map(|(apps, chosen)| (apps.to_vec(), chosen.clone()));
+        if self.shell.switcher == now {
+            return false;
+        }
+        let object = |key: &AppKey| self.shell.apps.iter().find(|told| told.key == *key).map(|told| &told.object);
+        if let Some((apps, _)) = now.as_ref().filter(|(apps, _)| self.shell.switcher.as_ref().is_none_or(|old| old.0 != *apps)) {
+            apps.iter().filter_map(object).for_each(|app| shell.switcher_app(app));
+        }
+        shell.switcher(now.as_ref().and_then(|(_, chosen)| object(chosen)));
+        self.shell.switcher = now;
+        true
     }
 
     /// The same for the windows. Returns whether anything changed.
@@ -317,6 +336,13 @@ impl Larkspur {
             }
         }
         changed
+    }
+
+    /// The apps that Command-Tab goes through. The shell is only one while it
+    /// shows a window.
+    pub fn switchable_apps(&self) -> Vec<AppKey> {
+        let shows = |identity: &Identity, windows: u32| identity.kind != Kind::Shell || windows > 0;
+        self.running_apps().into_iter().filter(|(_, id, now)| shows(id, now.2)).map(|(key, ..)| key).collect()
     }
 
     /// Every app with a window, and native ones without.
@@ -398,23 +424,45 @@ impl Larkspur {
         }).cloned()
     }
 
-    /// Brings an app to the front with all of its windows.
+    /// Brings an app to the front with all of its windows. Without any, the
+    /// last one that was minimized comes back, or the app may open a new one.
     pub fn activate_app(&mut self, key: &AppKey) {
-        self.hidden_apps.retain(|hidden| hidden != key);
+        self.bring_app_forward(key, true);
+    }
+
+    /// The same, where `fully` is false if an app without windows on the
+    /// screen comes to the front just like that.
+    pub fn bring_app_forward(&mut self, key: &AppKey, fully: bool) {
+        let family = self.kin(key);
+        self.hidden_apps.retain(|hidden| !family.contains(hidden));
         self.update_hidden(Some(key));
-        self.raise_app(key);
-        if let Some(window) = self.window_in_front(key) {
+        for member in &family {
+            self.raise_app(member);
+        }
+        if let Some(window) = family.iter().rev().find_map(|member| self.window_in_front(member)) {
             return self.focus_window(Some(window));
         }
-        let minimized = self.shelf.iter().rev().find(|w| app(w).as_ref() == Some(key)).cloned();
-        if let Some(window) = minimized {
+        let is_theirs = |w: &&Window| app(w).is_some_and(|key| family.contains(&key));
+        let minimized = self.shelf.iter().rev().find(is_theirs).cloned();
+        if let Some(window) = minimized.filter(|_| fully) {
             return self.restore(&window);
         }
-        if let Some(native) = self.app_object(key) {
+        if let Some(native) = self.app_object(key).filter(|_| fully) {
             native.object.reopen();
-            self.focus_window(None);
-            self.front_app = Some(key.clone());
         }
+        self.focus_window(None);
+        self.front_app = Some(key.clone());
+    }
+
+    pub fn unhide_app(&mut self, key: &AppKey) {
+        let family = self.kin(key);
+        self.hidden_apps.retain(|hidden| !family.contains(hidden));
+        self.update_hidden(self.front_app.clone().as_ref());
+        // It comes back behind what is in use.
+        if let Some(window) = self.active_window() {
+            self.focus_window(Some(window));
+        }
+        self.windows_changed();
     }
 
     /// All windows of an app in front of the others, in the order they have.
@@ -427,12 +475,16 @@ impl Larkspur {
     }
 
     pub fn hide_app(&mut self, key: &AppKey) {
-        if !self.hidden_apps.contains(key) {
-            self.hidden_apps.push(key.clone());
+        let family = self.kin(key);
+        for member in &family {
+            if !self.hidden_apps.contains(member) {
+                self.hidden_apps.push(member.clone());
+            }
         }
         self.close_menu();
-        if self.front_app.as_ref() == Some(key) {
-            let next = self.space.elements().rev().find(|w| app(w).as_ref() != Some(key) && !is_panel(w)).cloned();
+        if self.front_app.as_ref().is_some_and(|front| family.contains(front)) {
+            let is_other = |w: &&Window| app(w).is_none_or(|key| !family.contains(&key)) && !is_panel(w);
+            let next = self.space.elements().rev().find(is_other).cloned();
             self.focus_window(next);
         } else {
             self.update_hidden(self.front_app.clone().as_ref());
@@ -441,7 +493,8 @@ impl Larkspur {
     }
 
     pub fn hide_others(&mut self, key: &AppKey) {
-        let others: Vec<_> = self.all_windows().filter_map(app).filter(|other| other != key).collect();
+        let family = self.kin(key);
+        let others: Vec<_> = self.all_windows().filter_map(app).filter(|other| !family.contains(other)).collect();
         for other in others {
             if !self.hidden_apps.contains(&other) {
                 self.hidden_apps.push(other);
@@ -547,6 +600,7 @@ impl GlobalDispatch<LarkspurShellV1, ()> for Larkspur {
         state.shell.apps.clear();
         state.shell.windows.clear();
         state.shell.front = None;
+        state.shell.switcher = None;
     }
 
     fn can_view(client: Client, _: &()) -> bool {
@@ -572,6 +626,7 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
             state.shell.apps.clear();
             state.shell.windows.clear();
             state.shell.front = None;
+        state.shell.switcher = None;
         }
     }
 }
@@ -596,6 +651,7 @@ impl Dispatch<LarkspurShellAppV1, AppKey> for Larkspur {
                     native.object.choose(item);
                 }
             }
+            Request::PointSwitcher { clicked } => state.point_switcher_at(key, clicked != 0),
             Request::Press { key: name, modifiers } => state.press_shortcut(key, &name, modifiers),
             Request::Destroy => {}
         }

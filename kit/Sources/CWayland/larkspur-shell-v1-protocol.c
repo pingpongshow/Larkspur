@@ -33,6 +33,8 @@ static const struct wl_interface *larkspur_shell_v1_types[] = {
 	&larkspur_shell_app_v1_interface,
 	&larkspur_shell_window_v1_interface,
 	&larkspur_shell_app_v1_interface,
+	&larkspur_shell_app_v1_interface,
+	&larkspur_shell_app_v1_interface,
 };
 
 static const struct wl_message larkspur_shell_v1_requests[] = {
@@ -54,13 +56,15 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 	{ "focus_dock", "", larkspur_shell_v1_types + 0 },
 	{ "toggle_dock_hiding", "", larkspur_shell_v1_types + 0 },
 	{ "move_dock", "s", larkspur_shell_v1_types + 0 },
+	{ "switcher_app", "o", larkspur_shell_v1_types + 12 },
+	{ "switcher", "?o", larkspur_shell_v1_types + 13 },
 	{ "done", "", larkspur_shell_v1_types + 0 },
 };
 
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
 	"larkspur_shell_v1", 1,
 	2, larkspur_shell_v1_requests,
-	14, larkspur_shell_v1_events,
+	16, larkspur_shell_v1_events,
 };
 
 static const struct wl_message larkspur_shell_app_v1_requests[] = {
@@ -69,6 +73,7 @@ static const struct wl_message larkspur_shell_app_v1_requests[] = {
 	{ "update_menu", "u", larkspur_shell_v1_types + 0 },
 	{ "choose", "u", larkspur_shell_v1_types + 0 },
 	{ "press", "su", larkspur_shell_v1_types + 0 },
+	{ "point_switcher", "u", larkspur_shell_v1_types + 0 },
 };
 
 static const struct wl_message larkspur_shell_app_v1_events[] = {
@@ -83,7 +88,7 @@ static const struct wl_message larkspur_shell_app_v1_events[] = {
 
 WL_PRIVATE const struct wl_interface larkspur_shell_app_v1_interface = {
 	"larkspur_shell_app_v1", 1,
-	5, larkspur_shell_app_v1_requests,
+	6, larkspur_shell_app_v1_requests,
 	7, larkspur_shell_app_v1_events,
 };
 
@@ -94,7 +99,7 @@ static const struct wl_message larkspur_shell_window_v1_requests[] = {
 };
 
 static const struct wl_message larkspur_shell_window_v1_events[] = {
-	{ "app", "o", larkspur_shell_v1_types + 12 },
+	{ "app", "o", larkspur_shell_v1_types + 14 },
 	{ "title", "s", larkspur_shell_v1_types + 0 },
 	{ "state", "u", larkspur_shell_v1_types + 0 },
 	{ "size", "uu", larkspur_shell_v1_types + 0 },

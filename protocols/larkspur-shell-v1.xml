@@ -108,6 +108,22 @@
       </description>
       <arg name="screen" type="string" summary="the name of its wl_output"/>
     </event>
+    <event name="switcher_app">
+      <description summary="an app in the row of the switcher">
+        Sent for each of them, from left to right, before `switcher`. That
+        happens when the row opens and when it changes.
+      </description>
+      <arg name="app" type="object" interface="larkspur_shell_app_v1"/>
+    </event>
+    <event name="switcher">
+      <description summary="the user switches between apps">
+        The window server handles the keys and goes to the chosen app when they
+        are let go. All that is left to do is to show the row. If there was no
+        `switcher_app` before, only the choice has changed. Without an app the
+        switcher has closed.
+      </description>
+      <arg name="chosen" type="object" interface="larkspur_shell_app_v1" allow-null="true"/>
+    </event>
     <event name="done">
       <description summary="all changes were sent"/>
     </event>
@@ -163,6 +179,10 @@
       </description>
       <arg name="key" type="string" summary="a character, or a name as in larkspur_app_v1.set_menu"/>
       <arg name="modifiers" type="uint" summary="1 Shift, 2 Control, 4 Option, 8 Command"/>
+    </request>
+    <request name="point_switcher">
+      <description summary="the mouse moved to this app in the switcher, or clicked it"/>
+      <arg name="clicked" type="uint"/>
     </request>
     <event name="identity">
       <description summary="which app this is"/>

@@ -23,6 +23,7 @@ final class Dock: DockActions {
         Trash.shared.onChange = { [unowned self] in refresh() }
         server.onFocusDock = { [unowned self] in focus() }
         server.onToggleDockHiding = { [unowned self] in store.change { $0.hides.toggle() } }
+        server.onSwitcherOpen = { [unowned self] in if view.hasChosen { leave() } }
         server.onMoveDock = { [unowned self] name in show(on: name) }
         updateScreens()
     }
@@ -225,6 +226,9 @@ final class Dock: DockActions {
             }
         }
     }
+
+    /// What is on the icon of an app.
+    func badge(of app: RunningApp) -> String { app.badge.isEmpty ? badges.state(of: id(of: app)).text : app.badge }
 
     func focus() {
         if view.hasChosen { return leave() }

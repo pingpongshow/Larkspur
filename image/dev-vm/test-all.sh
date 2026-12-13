@@ -54,5 +54,7 @@ run "Dock" SHELL_BAR=1 APP="$menus" ./test.sh dock_test
 run "Dock, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh dock_test dock_dark
 run "Dock: drops, full screen, several screens" SHELL_BAR=1 APP="$menus" ./test.sh dock_more_test
 run "Dock, reduced motion" SHELL_BAR=1 LARKSPUR_REDUCE_MOTION=1 APP="$menus" ./test.sh dock_still_test
+run "switching apps" SHELL_BAR=1 APP="$menus" ./test.sh switcher_test
+run "switching apps, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh switcher_test switcher_dark
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

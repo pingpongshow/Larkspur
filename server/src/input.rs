@@ -25,6 +25,7 @@ use crate::{
     rules::rules,
     keys::{kernel_code, letter, translate, Chord, Translation},
     state::Larkspur,
+    switcher::{code::TAB, is_window_key, switch_key, Step, SwitchKey},
     window::Window,
     windows::{state, Mode},
 };
@@ -49,6 +50,9 @@ enum Shortcut {
     /// Keys an app expects in place of the ones pressed.
     Chords(Vec<Chord>),
     Nothing,
+    StartSwitcher(Step),
+    Switcher(SwitchKey),
+    SwitchWindow { back: bool },
     SwitchVt(i32),
 }
 
@@ -83,6 +87,10 @@ impl Larkspur {
         if pressed || self.held_chord.as_ref().is_some_and(|held| held.pressed == code) {
             self.release_chord(time);
         }
+        if !pressed {
+            self.stop_repeating(Some(code));
+        }
+        let switching = self.switcher.is_open();
         let keyboard = self.seat.get_keyboard().unwrap();
         let keys = keyboard.current_focus().map_or(Keys::Native, |focus| self.keys_of(&focus.0));
         if let Some(focus) = keyboard.current_focus().filter(|_| pressed) {
@@ -108,6 +116,22 @@ impl Larkspur {
                     }
                     _ => {}
                 }
+                let (number, letter) = (kernel_code(key.raw_code()), letter(&key));
+                if switching {
+                    // Apps still learn of Shift and the like.
+                    if key.modified_sym().is_modifier_key() {
+                        return FilterResult::Forward;
+                    }
+                    return FilterResult::Intercept(Shortcut::Switcher(switch_key(number, letter, mods.shift)));
+                }
+                if mods.logo && !mods.ctrl && !mods.alt {
+                    if number == TAB {
+                        return FilterResult::Intercept(Shortcut::StartSwitcher(if mods.shift { Step::Back } else { Step::Next }));
+                    }
+                    if is_window_key(number, letter) {
+                        return FilterResult::Intercept(Shortcut::SwitchWindow { back: mods.shift });
+                    }
+                }
                 // As on the Mac, for an app that does not react.
                 if mods.logo && mods.alt && !mods.ctrl && key.raw_syms().iter().any(|s| s.raw() == keysyms::KEY_Escape) {
                     let now = mods.shift;
@@ -119,7 +143,6 @@ impl Larkspur {
                 if mods.ctrl && !mods.logo && !mods.alt && !mods.shift && kernel_code(key.raw_code()) == F3 {
                     return FilterResult::Intercept(Shortcut::FocusDock);
                 }
-                let letter = letter(&key);
                 if mods.logo && mods.alt && !mods.ctrl && !mods.shift && letter == Some('d') {
                     return FilterResult::Intercept(Shortcut::ToggleDockHiding);
                 }
@@ -151,9 +174,16 @@ impl Larkspur {
         if pressed && shortcut.is_none() && keyboard.current_focus().is_none() {
             self.send_shortcut(code, keyboard.modifier_state());
         }
+        if switching && !keyboard.modifier_state().logo {
+            return self.finish_switching(keyboard.modifier_state().alt);
+        }
         match shortcut {
+            Some(Shortcut::StartSwitcher(direction)) => self.start_switching(direction, code),
+            Some(Shortcut::Switcher(key)) => self.use_switcher(key, code),
+            Some(Shortcut::SwitchWindow { back }) => self.switch_window(back),
             Some(Shortcut::Quit) => self.loop_signal.stop(),
             Some(Shortcut::SwitchVt(vt)) => {
+                self.cancel_switching();
                 if let Err(err) = self.backend.session.change_vt(vt) {
                     tracing::warn!("cannot switch to console {vt}: {err}");
                 }

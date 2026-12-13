@@ -116,6 +116,16 @@ import Testing
         #expect(shape { x, y in x >= 10 && x < 20 && y == 5 }.frame == Rect(10, 5, 10, 1))
     }
 
+    @Test func theSwitcherFitsOnTheScreen() {
+        for count in [1, 3, 12, 40] {
+            let l = SwitcherLayout(count: count, room: 1200)
+            #expect(l.size.width <= 1200 && l.cell <= 128 && l.size.width >= 200)
+            #expect(abs(l.place(0).x + l.place(count - 1).x + l.cell - l.size.width) < 1e-9)
+            #expect((0..<count).allSatisfy { l.index(at: Point(l.place($0).x + 2, l.place($0).y + 2)) == $0 })
+        }
+        #expect(SwitcherLayout(count: 3, room: 1200).index(at: Point(1, 1)) == nil)
+    }
+
     @Test func badgesAndOrder() {
         #expect(LauncherBadges.id("application://org.example.Mail.desktop") == "org.example.Mail")
         #expect(LauncherBadges.id("http://x") == nil && LauncherBadges.id("application://") == nil)

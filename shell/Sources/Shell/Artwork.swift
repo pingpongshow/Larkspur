@@ -205,3 +205,11 @@ struct IconShape {
         isTile = Double(filled) > Double(inside) * 0.97
     }
 }
+
+extension RunningApp {
+    /// For its icon.
+    var subject: Icons.Subject {
+        let entry = DesktopEntry.find(id)
+        return .app(id: entry?.id ?? id, icon: entry?.icon ?? id, name: name)
+    }
+}

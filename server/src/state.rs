@@ -102,6 +102,7 @@ pub struct Larkspur {
     /// Apps that the user has hidden.
     pub hidden_apps: Vec<AppKey>,
     pub shell: Shell,
+    pub switcher: crate::switcher::Switcher,
     /// The last press in a title bar, to notice double-clicks.
     pub title_click: Option<(Window, u32, Point<f64, Logical>)>,
     /// The button of a drawn title bar that the mouse went down on.
@@ -202,6 +203,7 @@ impl Larkspur {
             front_app: None,
             hidden_apps: Vec::new(),
             shell: Shell::new(layers, has_shell),
+            switcher: Default::default(),
             title_click: None,
             held_button: None,
             x11: x11::Display::open().inspect_err(|err| tracing::warn!("X11 apps cannot run: {err}")).ok(),

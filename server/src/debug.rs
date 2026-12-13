@@ -214,6 +214,16 @@ impl Larkspur {
                 let bars: Vec<_> = self.screens.iter().map(|s| format!("{:.0}", s.bar.value * self.shell.bar as f64)).collect();
                 format!("front={}\nhidden={}\nbars={}\n", self.front_app.as_ref().map_or("none".into(), name), hidden.join("|"), bars.join(" "))
             }
+            ("switcher", _) => match self.switcher.shown() {
+                Some((apps, chosen)) => {
+                    let name = |key: &AppKey| match self.app_object(key) {
+                        Some(app) => app.name.clone(),
+                        None => self.all_windows().find(|w| app(w).as_ref() == Some(key)).map_or("?".into(), |w| w.app_id()),
+                    };
+                    format!("{}\n{}\n", apps.iter().map(name).collect::<Vec<_>>().join("|"), name(chosen))
+                }
+                None => "closed\n".into(),
+            },
             ("dock", _) => {
                 let screen = self.dock_screen();
                 let frame = screen.and_then(|i| {

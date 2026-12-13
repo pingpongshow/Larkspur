@@ -92,12 +92,14 @@ impl Larkspur {
     /// Asks an app to quit. Linux apps have no such request, so all of their
     /// windows are asked to close, which lets them offer to save.
     pub fn quit_app(&self, key: &AppKey) {
-        if let Some(app) = self.app_object(key) {
-            app.object.quit();
-            return;
-        }
-        for window in self.all_windows().filter(|w| app(w).as_ref() == Some(key)) {
-            window.surface().send_close();
+        for member in self.kin(key) {
+            if let Some(app) = self.app_object(&member) {
+                app.object.quit();
+                continue;
+            }
+            for window in self.all_windows().filter(|w| app(w).as_ref() == Some(&member)) {
+                window.surface().send_close();
+            }
         }
     }
 

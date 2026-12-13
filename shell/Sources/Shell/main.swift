@@ -15,6 +15,10 @@ let server = WindowServer()
 server.connect()
 let menuBar = MenuBar(server)
 let dock = Dock(server)
+let switcher = Switcher(server)
+switcher.measure = { menuBar.measure($0) }
+switcher.badge = { dock.badge(of: $0) }
+switcher.announce = { menuBar.announce($0) }
 server.onChange = {
     menuBar.refresh()
     dock.refresh()

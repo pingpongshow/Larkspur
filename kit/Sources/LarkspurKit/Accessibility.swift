@@ -38,6 +38,8 @@ public struct Accessibility: Equatable, Sendable {
     var setSize: Int?
     public var shortcut: String?
     public var sort: Sort?
+    /// Screen readers say its value at once when it changes.
+    public var isAnnounced = false
 
     public struct Scroll: Equatable, Sendable { public var x, y, maxX, maxY: Double }
     /// The amount a slider or progress bar shows. Without a value it is not known.

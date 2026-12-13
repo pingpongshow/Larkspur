@@ -164,13 +164,17 @@ enum larkspur_material_v1_kind {
 	 */
 	LARKSPUR_MATERIAL_V1_KIND_MENU = 3,
 	/**
-	 * floating panels, search, the Dock
+	 * floating panels and search
 	 */
 	LARKSPUR_MATERIAL_V1_KIND_PANEL = 4,
 	/**
 	 * the bar along the top of the screen
 	 */
 	LARKSPUR_MATERIAL_V1_KIND_MENU_BAR = 5,
+	/**
+	 * clear glass, for the Dock; it has an edge of its own, and is not for text
+	 */
+	LARKSPUR_MATERIAL_V1_KIND_GLASS = 6,
 };
 #endif /* LARKSPUR_MATERIAL_V1_KIND_ENUM */
 

@@ -6,7 +6,7 @@
 |---|---|
 | 1. Menu bar | **Built**, see below |
 | 2. Dock | **Built**, see below |
-| 3. App switching | Hide, Hide Others and Quit work. Cmd-Tab is open |
+| 3. App switching | **Built**, see below |
 | 4. Shortcut translation | Open |
 | 5. Motion | Open |
 | 6. Own artwork | Open. The flower in the menu bar is a first drawing |
@@ -60,8 +60,27 @@ Measured in the VM while the mouse sweeps over the zoom at 1280x800: a frame eve
 p99 11 ms), so a steady 120 per second. At 4K at 2x the median was 17.5 ms, with a single worst frame
 of 60 ms. The Dock has not run on a real PC yet.
 
+## Switching between apps
+
+![The row of apps](phase2-switcher.png)
+
+| Keys | What they do |
+|---|---|
+| Cmd-Tab | Go to the app used before. Hold Cmd to see the row of apps, the last one used first |
+| Tab, arrows, Home, End, Shift-Tab, \` | Move in the row. A held key stops at the end |
+| H, Q | Hide or quit the chosen app without leaving the row |
+| Esc, full stop | Cancel |
+| Option, when letting go of Cmd | Also bring back a minimized window |
+| Cmd-\` | The next window of the same app; with Shift the one before |
+
+- The mouse can choose as well, once it moves. A quick Cmd-Tab shows nothing and switches at once.
+- The window server does the switching. The shell only draws, so it works even if the shell is stuck.
+- A screen reader says the name of the chosen app.
+
 ## Decisions
 
+- **All processes of a program are one app.** Some terminals start one for every window. Cmd-Tab,
+  Cmd-\`, hiding and quitting treat them as a Mac would.
 - **Minimizing or closing the last window of an app does not leave the app,** as on the Mac. Native
   apps can go on without windows.
 - **A shortcut shown as ⌘ in a Linux app's menu is the one to press here.** The window server
@@ -69,6 +88,8 @@ of 60 ms. The Dock has not run on a real PC yet.
 
 ## Known gaps
 
+- The up and down arrows in the row of apps do nothing yet. On a Mac they show an app's windows,
+  which comes with Mission Control in Phase 3. Files cannot be dropped on the row either.
 - The Dock has no Open at Login and no Show in Finder yet, and files cannot be dragged out of a
   stack. These come with the file manager and the login screen in Phase 3.
 - A picture that is dragged and refused disappears; it will fly back with step 5 (motion).

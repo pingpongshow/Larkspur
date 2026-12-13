@@ -35,6 +35,8 @@ final class RunningApp {
     fileprivate(set) var isShell = false
 
     func perform(_ command: Command) { larkspur_shell_app_v1_command(object, command.rawValue) }
+    /// The mouse is at it in the switcher.
+    func pointSwitcher(clicked: Bool) { larkspur_shell_app_v1_point_switcher(object, clicked ? 1 : 0) }
     func updateMenu(_ serial: UInt32) { larkspur_shell_app_v1_update_menu(object, serial) }
     func choose(_ item: UInt32) { larkspur_shell_app_v1_choose(object, item) }
     func press(_ shortcut: Shortcut) {
@@ -85,6 +87,12 @@ final class WindowServer {
     private(set) var exported = ExportedMenu.none(rank: 0, count: 0)
     /// The name of the screen in use.
     private(set) var screen = ""
+    /// The row of Command-Tab, while it is in use.
+    private(set) var switcher: (apps: [RunningApp], chosen: RunningApp?) = ([], nil)
+    private var nextRow: [RunningApp] = []
+    var onSwitcher: () -> Void = {}
+    /// Before that, when it opens.
+    var onSwitcherOpen: () -> Void = {}
     var onChange: () -> Void = {}
     var onFocusMenuBar: () -> Void = {}
     var onForceQuit: () -> Void = {}
@@ -165,6 +173,15 @@ final class WindowServer {
         focus_dock: { data, _ in from(data).onFocusDock() },
         toggle_dock_hiding: { data, _ in from(data).onToggleDockHiding() },
         move_dock: { data, _, screen in from(data).onMoveDock(text(screen)) },
+        switcher_app: { data, _, app in if let app = from(data).app(app) { from(data).nextRow.append(app) } },
+        switcher: { data, _, chosen in
+            let server = from(data), chosen = server.app(chosen)
+            if !server.nextRow.isEmpty { server.switcher.apps = server.nextRow }
+            server.nextRow = []
+            if server.switcher.chosen == nil, chosen != nil { server.onSwitcherOpen() }
+            server.switcher = (chosen == nil ? [] : server.switcher.apps, chosen)
+            server.onSwitcher()
+        },
         done: { data, _ in from(data).onChange() }))
 
     private static let windowListener = Listeners.make(larkspur_shell_window_v1_listener(
@@ -199,6 +216,7 @@ final class WindowServer {
             let server = from(data)
             if server.front?.object == object { server.front = nil }
             server.apps.removeAll { $0.object == object }
+            server.switcher.apps.removeAll { $0.object == object }
             larkspur_shell_app_v1_destroy(object)
         }))
 }

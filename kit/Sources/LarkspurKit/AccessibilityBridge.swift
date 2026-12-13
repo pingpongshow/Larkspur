@@ -230,6 +230,7 @@ final class AccessibilityBridge {
         }
         if let size = element.setSize { accesskit_node_set_size_of_set(n, size) }
         if let shortcut = element.shortcut { accesskit_node_set_keyboard_shortcut(n, shortcut) }
+        if element.isAnnounced { accesskit_node_set_live(n, UInt8(ACCESSKIT_LIVE_ASSERTIVE.rawValue)) }
         if let sort = element.sort {
             accesskit_node_set_sort_direction(n, UInt8((sort == .ascending ? ACCESSKIT_SORT_DIRECTION_ASCENDING : ACCESSKIT_SORT_DIRECTION_DESCENDING).rawValue))
         }
