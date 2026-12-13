@@ -7,3 +7,4 @@ target/
 image/dev-vm/.local/
 __pycache__/
 image/usb/.local/
+image/x86-vm/.local/

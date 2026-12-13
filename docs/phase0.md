@@ -40,6 +40,16 @@
 | `image/dev-vm/ssh.sh 'bash larkspur/image/x86-64/run.sh PROGRAM'` | Runs an x86-64 program under emulation (see the script) |
 | `image/dev-vm/test-all.sh` | Runs everything in every configuration, for milestones |
 
+The same on x86-64, natively, in a VM on a Linux server. Everything there is in the folder
+`/mnt/vm/larkspur`, and nothing is installed on the server or changed in its settings:
+
+| Command | What it does |
+|---|---|
+| `image/x86-vm/create.sh`, then `setup.sh` | Creates and starts the VM, then installs what it needs |
+| `image/x86-vm/start.sh`, `stop.sh` | Start it (needed after the server restarts) and shut it down |
+| `image/x86-vm/{ssh,sync,build,swift,run-server,test,test-all}.sh` | As in `image/dev-vm` |
+| `image/x86-vm/remove.sh --yes` | Deletes the VM and everything else we put on the server |
+
 After a change, run only the tests it could affect. Tests ignore the real mouse and
 keyboard while they run, so it is safe to watch.
 
