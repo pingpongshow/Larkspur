@@ -23,7 +23,7 @@ use smithay::{
     reexports::{
         wayland_protocols::xdg::shell::server::xdg_toplevel::ResizeEdge,
         wayland_server::{
-            protocol::{wl_buffer::WlBuffer, wl_output::WlOutput, wl_seat::WlSeat, wl_surface::WlSurface},
+            protocol::{wl_buffer::WlBuffer, wl_data_device_manager::DndAction, wl_output::WlOutput, wl_seat::WlSeat, wl_surface::WlSurface},
             Client, Resource,
         },
     },
@@ -359,6 +359,21 @@ impl ShmHandler for Larkspur {
 impl DataDeviceHandler for Larkspur {
     fn data_device_state(&self) -> &DataDeviceState {
         &self.data_device_state
+    }
+
+    /// As on the Mac, Option copies and Command moves where either is possible.
+    fn action_choice(&mut self, available: DndAction, preferred: DndAction) -> DndAction {
+        let keys = self.seat.get_keyboard().map(|keyboard| keyboard.modifier_state()).unwrap_or_default();
+        let wanted = match () {
+            _ if preferred.is_empty() => preferred,
+            _ if keys.alt => DndAction::Copy,
+            _ if keys.logo => DndAction::Move,
+            _ => preferred,
+        };
+        [wanted, preferred, DndAction::Copy, DndAction::Move, DndAction::Ask]
+            .into_iter()
+            .find(|action| !action.is_empty() && available.contains(*action))
+            .unwrap_or(DndAction::None)
     }
 }
 

@@ -16,7 +16,10 @@
 #include "include/core/SkColorFilter.h"
 #include "include/core/SkData.h"
 #include "include/core/SkImage.h"
+#include "include/core/SkDataTable.h"
+#include "include/core/SkPixmap.h"
 #include "include/core/SkStream.h"
+#include "include/encode/SkPngEncoder.h"
 
 struct mg_image { sk_sp<SkImage> image; };
 
@@ -170,4 +173,18 @@ void mg_canvas_draw_image(mg_canvas *c, const mg_image *image, mg_rect rect, flo
     }
     c->sk()->drawImageRect(image->image, to, kSmooth, &paint);
     if (radius > 0) c->sk()->restore();
+}
+
+bool mg_image_save(const mg_image *image, const char *path, const char *const *texts, int32_t count) {
+    SkPixmap pixels;
+    if (!image->image->peekPixels(&pixels)) return false;
+    std::vector<size_t> sizes;
+    for (int32_t i = 0; i < count * 2; i++) sizes.push_back(strlen(texts[i]) + 1);
+    SkPngEncoder::Options options;
+    options.fZLibLevel = 4; // Hardly larger than the best, and much faster.
+    if (count > 0) options.fComments = SkDataTable::MakeCopyArrays(reinterpret_cast<const void *const *>(texts), sizes.data(), count * 2);
+    SkFILEWStream file(path);
+    if (!file.isValid() || !SkPngEncoder::Encode(&file, pixels, options)) return false;
+    file.fsync();
+    return true;
 }

@@ -3,7 +3,7 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 
 /// A value as D-Bus knows them.
-indirect enum BusValue: Equatable {
+public indirect enum BusValue: Equatable {
     case byte(UInt8), bool(Bool), int16(Int16), uint16(UInt16), int32(Int32), uint32(UInt32), int64(Int64), uint64(UInt64)
     case double(Double), string(String), path(String), signature(String)
     /// With the signature of an element, as an array may be empty.
@@ -12,7 +12,7 @@ indirect enum BusValue: Equatable {
     case entry(BusValue, BusValue)
     case variant(BusValue)
 
-    var type: String {
+    public var type: String {
         switch self {
         case .byte: "y"
         case .bool: "b"
@@ -34,13 +34,13 @@ indirect enum BusValue: Equatable {
     }
 
     /// The value without the variant around it.
-    var plain: BusValue { if case .variant(let value) = self { value.plain } else { self } }
-    var string: String? {
+    public var plain: BusValue { if case .variant(let value) = self { value.plain } else { self } }
+    public var string: String? {
         switch plain { case .string(let s), .path(let s), .signature(let s): s; default: nil }
     }
-    var bool: Bool? { if case .bool(let b) = plain { b } else { nil } }
-    var number: Double? { if case .double(let d) = plain { d } else { int.map(Double.init) } }
-    var int: Int? {
+    public var bool: Bool? { if case .bool(let b) = plain { b } else { nil } }
+    public var number: Double? { if case .double(let d) = plain { d } else { int.map(Double.init) } }
+    public var int: Int? {
         switch plain {
         case .byte(let n): Int(n)
         case .int16(let n): Int(n)
@@ -53,29 +53,29 @@ indirect enum BusValue: Equatable {
         }
     }
     /// The elements of an array or the fields of a structure.
-    var items: [BusValue] {
+    public var items: [BusValue] {
         switch plain { case .array(_, let items), .structure(let items): items; default: [] }
     }
     /// The entries of a dictionary with text as keys.
-    var dictionary: [String: BusValue] {
+    public var dictionary: [String: BusValue] {
         var out: [String: BusValue] = [:]
         for case .entry(let key, let value) in items { if let key = key.string { out[key] = value.plain } }
         return out
     }
 }
 
-struct BusError: Error { var name: String, message: String }
+public struct BusError: Error { public var name: String, message: String }
 
 /// A message that arrived.
-struct BusMessage {
-    var sender: String, path: String, interface: String, member: String
-    var arguments: [BusValue]
+public struct BusMessage {
+    public var sender: String, path: String, interface: String, member: String
+    public var arguments: [BusValue]
 }
 
 /// A connection to D-Bus that works within the app's event loop. Nothing here
 /// waits for an answer.
-final class Bus {
-    static let session = Bus(isSystem: false), system = Bus(isSystem: true)
+public final class Bus {
+    public static let session = Bus(isSystem: false), system = Bus(isSystem: true)
 
     private var bus: OpaquePointer?
     private var loop: EventLoop { Application.shared.loop }
@@ -124,8 +124,8 @@ final class Bus {
         init(_ done: @escaping (Result<[BusValue], BusError>) -> Void) { self.done = done }
     }
 
-    func call(_ destination: String, _ path: String, _ interface: String, _ member: String, _ arguments: [BusValue] = [],
-              timeout: Double = 3, canAsk: Bool = false, _ done: @escaping (Result<[BusValue], BusError>) -> Void = { _ in }) {
+    public func call(_ destination: String, _ path: String, _ interface: String, _ member: String, _ arguments: [BusValue] = [],
+              timeout: Double = 3, canAsk: Bool = false, starts: Bool = true, _ done: @escaping (Result<[BusValue], BusError>) -> Void = { _ in }) {
         var message: OpaquePointer?
         guard let bus, sd_bus_message_new_method_call(bus, &message, destination, path, interface, member) >= 0, let message else {
             return done(.failure(BusError(name: "larkspur.NotSent", message: "cannot call \(member)")))
@@ -133,7 +133,7 @@ final class Bus {
         defer { sd_bus_message_unref(message) }
         if canAsk { sd_bus_message_set_allow_interactive_authorization(message, 1) }
         // Opening a menu must not start an app that has just ended.
-        sd_bus_message_set_auto_start(message, destination.hasPrefix(":") ? 0 : 1)
+        sd_bus_message_set_auto_start(message, starts && !destination.hasPrefix(":") ? 1 : 0)
         for argument in arguments where Self.append(argument, to: message) < 0 {
             return done(.failure(BusError(name: "larkspur.NotSent", message: "bad argument for \(member)")))
         }
@@ -158,14 +158,14 @@ final class Bus {
     // MARK: Signals
 
     /// Keeps a subscription going for as long as it exists.
-    final class Subscription {
+    public final class Subscription {
         fileprivate var slot: OpaquePointer?
         fileprivate let received: (BusMessage) -> Void
         fileprivate init(_ received: @escaping (BusMessage) -> Void) { self.received = received }
         deinit { sd_bus_slot_unref(slot) }
     }
 
-    func subscribe(_ sender: String?, _ path: String?, _ interface: String, _ member: String,
+    public func subscribe(_ sender: String?, _ path: String?, _ interface: String, _ member: String,
                    _ received: @escaping (BusMessage) -> Void) -> Subscription {
         let out = Subscription(received)
         guard let bus else { return out }
@@ -188,7 +188,7 @@ final class Bus {
 
     /// Offers an object under a name. `handle` answers calls, or returns nil
     /// for those it does not know.
-    func serve(_ name: String, _ path: String, _ handle: @escaping (BusMessage) -> [BusValue]?) {
+    public func serve(_ name: String, _ path: String, _ handle: @escaping (BusMessage) -> [BusValue]?) {
         guard let bus else { return }
         let server = Unmanaged.passRetained(Server(handle)).toOpaque()
         sd_bus_add_object(bus, nil, path, { message, data, _ in

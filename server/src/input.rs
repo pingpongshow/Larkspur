@@ -47,6 +47,7 @@ enum Shortcut {
     FocusMenuBar,
     FocusDock,
     ToggleDockHiding,
+    CancelDrag,
     ShowForceQuit,
     /// Keys an app expects in place of the ones pressed.
     Chords(Vec<Chord>),
@@ -91,6 +92,8 @@ impl Larkspur {
             return;
         }
         let pressed = key_state == KeyState::Pressed;
+        // Option or Command may change what a drop would do.
+        self.pointer_stale |= self.dragging.is_some();
         // Letting go of the real key, or pressing another, ends its replacement.
         if pressed || self.held_chord.as_ref().is_some_and(|held| held.pressed == code) {
             self.release_chord(time);
@@ -125,6 +128,9 @@ impl Larkspur {
                         return FilterResult::Intercept(Shortcut::SwitchVt(vt as i32));
                     }
                     _ => {}
+                }
+                if data.dragging.is_some() && key.modified_sym().raw() == keysyms::KEY_Escape {
+                    return FilterResult::Intercept(Shortcut::CancelDrag);
                 }
                 let (number, letter) = (kernel_code(key.raw_code()), letter(&key));
                 if switching {
@@ -207,6 +213,7 @@ impl Larkspur {
                     tracing::warn!("cannot switch to console {vt}: {err}");
                 }
             }
+            Some(Shortcut::CancelDrag) => self.cancel_drag(time),
             Some(Shortcut::CloseWindow) => {
                 if let Some(window) = self.active_window().filter(|w| rules(w).allow(Buttons::Close)) {
                     window.surface().send_close();

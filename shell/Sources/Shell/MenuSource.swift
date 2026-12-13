@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// Where the menus of the app in use come from.
 class MenuSource {

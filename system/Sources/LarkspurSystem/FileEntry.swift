@@ -1,0 +1,94 @@
+import CFiles
+import Foundation
+
+/// A file or folder, as lists show it.
+public struct FileEntry: Equatable, Sendable {
+    public var path: String, name: String
+    public var isFolder = false, isLink = false
+    /// A link to something that is gone.
+    public var isBroken = false
+    public var isHidden = false
+    /// Of a file, in bytes.
+    public var size: Int64 = 0
+    /// In seconds since 1970. `created` is 0 where the disk does not keep it.
+    public var modified = 0.0, created = 0.0
+    public var tags: [String] = []
+
+    /// Nil if there is no such file.
+    public init?(_ path: String) {
+        var own = stat(), target = stat()
+        guard lstat(path, &own) == 0 else { return nil }
+        (self.path, name) = (path, path == "/" ? "/" : String(path[path.index(after: path.lastIndex(of: "/") ?? path.startIndex)...]))
+        isLink = own.st_mode & S_IFMT == S_IFLNK
+        isHidden = name.hasPrefix(".")
+        if isLink { isBroken = stat(path, &target) != 0 }
+        let info = isLink && !isBroken ? target : own
+        isFolder = info.st_mode & S_IFMT == S_IFDIR
+        size = isFolder ? 0 : Int64(info.st_size)
+        modified = Double(info.st_mtim.tv_sec) + Double(info.st_mtim.tv_nsec) / 1e9
+        created = Double(cf_created(path))
+        tags = FileTags.read(path)
+    }
+
+    /// Such as `txt`; empty for a folder.
+    public var ending: String { isFolder ? "" : (name as NSString).pathExtension.lowercased() }
+    /// What it is, in words, such as “PNG image”.
+    public var kind: String { isBroken ? "Broken link" : isFolder ? "Folder" : FileKinds.shared.description(ofFileNamed: name) }
+    public var subject: Icons.Subject { .file(path: path, isFolder: isFolder, changed: modified) }
+}
+
+/// Labels that the user gives files, kept where other Linux desktops look for
+/// them too (the attribute `user.xdg.tags`).
+public enum FileTags {
+    private static let attribute = "user.xdg.tags"
+    /// Those with a colour of their own.
+    public static let usual = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"]
+
+    public static func read(_ path: String) -> [String] {
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        var n = cf_attribute(path, attribute, &buffer, buffer.count, 1)
+        if n < 0, errno == ERANGE {
+            buffer = [UInt8](repeating: 0, count: 65536)
+            n = cf_attribute(path, attribute, &buffer, buffer.count, 1)
+        }
+        guard n > 0 else { return [] }
+        return String(decoding: buffer[..<n], as: UTF8.self).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+    /// Returns false where the disk cannot keep them.
+    @discardableResult
+    public static func write(_ tags: [String], to path: String) -> Bool {
+        if tags.isEmpty { return cf_remove_attribute(path, attribute) == 0 || errno == ENODATA }
+        let bytes = Array(tags.map { $0.replacingOccurrences(of: ",", with: " ") }.joined(separator: ",").utf8)
+        return cf_set_attribute(path, attribute, bytes, bytes.count) == 0
+    }
+}
+
+/// In which order a folder's files are shown.
+public struct FileOrder: Codable, Equatable, Sendable {
+    public enum Key: String, Codable, CaseIterable, Sendable { case name, kind, modified, created, size, tags }
+    public var key = Key.name, ascending = true, foldersFirst = false
+    public init(_ key: Key = .name, ascending: Bool = true, foldersFirst: Bool = false) {
+        (self.key, self.ascending, self.foldersFirst) = (key, ascending, foldersFirst)
+    }
+
+    public func sorted(_ files: [FileEntry]) -> [FileEntry] {
+        // Names of kinds take a while to find, so only once for each file.
+        let kinds = key == .kind ? Dictionary(files.map { ($0.path, $0.kind) }) { a, _ in a } : [:]
+        func compare<T: Comparable>(_ a: T, _ b: T) -> ComparisonResult { a < b ? .orderedAscending : a > b ? .orderedDescending : .orderedSame }
+        return files.sorted { a, b in
+            if foldersFirst, a.isFolder != b.isFolder { return a.isFolder }
+            let order: ComparisonResult = switch key {
+            case .name: .orderedSame
+            case .kind: kinds[a.path]!.localizedCaseInsensitiveCompare(kinds[b.path]!)
+            case .modified: compare(a.modified, b.modified)
+            case .created: compare(a.created, b.created)
+            case .size: compare(a.isFolder ? -1 : a.size, b.isFolder ? -1 : b.size)
+            // Files without any come last in both directions.
+            case .tags: a.tags.isEmpty != b.tags.isEmpty ? (b.tags.isEmpty == ascending ? .orderedAscending : .orderedDescending) : compare(a.tags.first ?? "", b.tags.first ?? "")
+            }
+            if order != .orderedSame { return (order == .orderedAscending) == ascending }
+            let names = a.name.localizedStandardCompare(b.name)
+            return (names == .orderedAscending) == (key == .name ? ascending : true) && names != .orderedSame || names == .orderedSame && a.path < b.path
+        }
+    }
+}

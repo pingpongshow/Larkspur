@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 // The menu bar and the Dock: what the system itself shows. It is a
 // program of its own, so that a mistake in it cannot take the windows down; the

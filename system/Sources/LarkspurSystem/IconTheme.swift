@@ -1,11 +1,11 @@
 import Foundation
 
 /// Finds the files of icons by name, as the Linux desktops lay them out.
-final class IconTheme {
-    static let shared = IconTheme()
+public final class IconTheme {
+    public static let shared = IconTheme()
 
-    struct Folder: Equatable {
-        var path: String, size: Int, isScalable: Bool
+    public struct Folder: Equatable {
+        public var path: String, size: Int, isScalable: Bool
     }
     private let roots: [String]
     private var folders: [String: [Folder]] = [:]
@@ -15,12 +15,12 @@ final class IconTheme {
     /// The first has what apps install; the others fill gaps.
     private static let themes = ["hicolor", "Adwaita", "breeze", "gnome", "Papirus", "oxygen"]
 
-    init(roots: [String]? = nil) {
+    public init(roots: [String]? = nil) {
         self.roots = roots ?? [NSHomeDirectory() + "/.icons"] + DesktopEntry.folders.map { String($0.dropLast("applications".count)) + "icons" }
     }
 
     /// The file of the first of these that is among our own icons.
-    func findOwn(_ names: [String]) -> String? {
+    public func findOwn(_ names: [String]) -> String? {
         if own == nil {
             var found: [String: String] = [:]
             for root in roots.reversed() {
@@ -37,7 +37,7 @@ final class IconTheme {
     }
 
     /// The best file for an icon that is shown `pixels` wide.
-    func find(_ name: String, pixels: Int) -> String? {
+    public func find(_ name: String, pixels: Int) -> String? {
         if name.hasPrefix("/") { return FileManager.default.fileExists(atPath: name) ? name : nil }
         guard !name.isEmpty, !name.contains("/") else { return nil }
         // Some name the file, against the rules.
@@ -54,7 +54,7 @@ final class IconTheme {
 
     /// A drawing for any size, or else the smallest picture that is large
     /// enough, or else the largest.
-    static func best(_ found: [(file: String, folder: Folder)], pixels: Int) -> String? {
+    public static func best(_ found: [(file: String, folder: Folder)], pixels: Int) -> String? {
         if let drawing = found.first(where: { $0.file.hasSuffix(".svg") && ($0.folder.isScalable || $0.folder.size >= 48) }) { return drawing.file }
         let pictures = found.filter { !$0.file.hasSuffix(".svg") }
         return pictures.filter { $0.folder.size >= pixels }.min { $0.folder.size < $1.folder.size }?.file
@@ -75,7 +75,7 @@ final class IconTheme {
         }
     }
     /// Looks at the folders again, after an app was installed.
-    func forget() { (folders, own) = ([:], nil) }
+    public func forget() { (folders, own) = ([:], nil) }
 
     /// The folders of a theme that hold icons of apps, from its index. Themes in
     /// other places add to the same one and need no index of their own.

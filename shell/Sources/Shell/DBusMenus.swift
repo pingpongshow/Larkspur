@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// Menus in the form that Qt and KDE apps and Firefox use.
 final class DBusMenus: MenuSource {

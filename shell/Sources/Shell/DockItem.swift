@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// Something on the Dock. It draws itself, and describes itself to assistive
 /// software; the Dock handles the mouse, as only it knows the zoom.

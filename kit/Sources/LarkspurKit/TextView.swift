@@ -162,7 +162,7 @@ public final class TextView: EditableText {
         } else if height == 0 { stack() }
         return Size(width ?? bounds.width, height)
     }
-    override func visibleAreaChanged() { measureVisible() }
+    public override func visibleAreaChanged() { measureVisible() }
 
     override func textChanged() {
         split()

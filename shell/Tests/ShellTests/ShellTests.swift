@@ -1,5 +1,6 @@
 import Testing
 import LarkspurKit
+@testable import LarkspurSystem
 @testable import larkspur_shell
 
 @Suite struct ShellTests {

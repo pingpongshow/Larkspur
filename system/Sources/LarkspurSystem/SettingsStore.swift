@@ -2,18 +2,18 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 
 /// Keeps choices of the user in a file, which other programs may change too.
-final class SettingsStore<Settings: Codable & Equatable> {
-    private(set) var settings: Settings
+public final class SettingsStore<Settings: Codable & Equatable> {
+    public private(set) var settings: Settings
     /// Runs after every change, whoever made it.
-    var onChange: () -> Void = {}
+    public var onChange: () -> Void = {}
     /// Runs once the file has changed.
-    var onStored: () -> Void = {}
+    public var onStored: () -> Void = {}
     private let file: String
     private var watch: FolderWatch?
     private var saving: EventLoop.Timer?
 
     /// `name` is that of the file, in `~/.config/larkspur`.
-    init(_ name: String, initial: @autoclosure () -> Settings) {
+    public init(_ name: String, initial: @autoclosure () -> Settings) {
         let config = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.config"
         file = config + "/larkspur/\(name).json"
         settings = Self.read(file) ?? initial()
@@ -30,7 +30,7 @@ final class SettingsStore<Settings: Codable & Equatable> {
         FileManager.default.contents(atPath: file).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
     }
 
-    func change(_ edit: (inout Settings) -> Void) {
+    public func change(_ edit: (inout Settings) -> Void) {
         var new = settings
         edit(&new)
         guard new != settings else { return }
@@ -49,6 +49,3 @@ final class SettingsStore<Settings: Codable & Equatable> {
         } catch { FileHandle.standardError.write(Data("cannot save \(file): \(error)\n".utf8)) }
     }
 }
-typealias WallpaperStore = SettingsStore<WallpaperSettings>
-typealias DockStore = SettingsStore<DockSettings>
-typealias KeyboardStore = SettingsStore<KeyboardSettings>

@@ -38,7 +38,7 @@ public final class TextLayout {
         self.init(string, font, color, alignment.inText, maxLines, maxWidth, underline)
     }
     /// For a title or label in a control.
-    convenience init(control string: String, font: Font, color: Color, alignment: TextAlignment, maxLines: Int = 1, maxWidth: Double) {
+    public convenience init(control string: String, font: Font, color: Color, alignment: TextAlignment = .leading, maxLines: Int = 1, maxWidth: Double = 1e6) {
         self.init(string, font, color, alignment.inControls, maxLines, maxWidth, nil)
     }
 

@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 extension SoundSettings { static let store = SettingsStore<SoundSettings>("sound", initial: .init()) }
 

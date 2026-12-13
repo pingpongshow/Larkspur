@@ -70,6 +70,9 @@ public final class ToolbarButton: PressControl {
     public var action: () -> Void
     /// Opens this menu instead.
     public var menuOnPress: (() -> Menu)?
+    /// For the other mouse button, such as the history of a Back button.
+    public var otherMenu: () -> Menu? = { nil }
+    public override func menu(for event: MouseEvent) -> Menu? { isEnabled ? otherMenu() : nil }
     private var isHovered = false { didSet { setNeedsDisplay() } }
 
     public init(_ symbol: Symbol, _ label: String, action: @escaping () -> Void) {

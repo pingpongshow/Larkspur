@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 struct GtkMenuAddress: Equatable {
     var bus = "", menuBar = "", appMenu = "", appActions = "", windowActions = ""

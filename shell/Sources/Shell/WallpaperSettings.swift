@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurSystem
 
 /// What is behind all windows. The window server reads this.
 struct WallpaperSettings: Codable, Equatable {

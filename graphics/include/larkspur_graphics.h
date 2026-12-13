@@ -100,6 +100,9 @@ MG_API void mg_canvas_save_group(mg_canvas *, float opacity);
 MG_API mg_image *mg_image_load(const char *path, int32_t width, int32_t height);
 /* Copies premultiplied BGRA pixels. */
 MG_API mg_image *mg_image_create(const void *pixels, int32_t width, int32_t height, size_t stride);
+/* Writes a PNG file. `texts` has `count` pairs of a name and a value, which are
+ * kept in the file. */
+MG_API bool mg_image_save(const mg_image *, const char *path, const char *const *texts, int32_t count);
 MG_API void mg_image_destroy(mg_image *);
 MG_API void mg_image_get_size(const mg_image *, int32_t *width, int32_t *height);
 /* Stretches it over the rectangle, with rounded corners. `shade` darkens it, up

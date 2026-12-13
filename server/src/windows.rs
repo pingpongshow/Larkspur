@@ -876,7 +876,7 @@ impl Larkspur {
             return;
         }
         let pointer = self.seat.get_pointer().unwrap();
-        if !pointer.is_grabbed() {
+        if !pointer.is_grabbed() || self.dragging.is_some() {
             let location = pointer.current_location();
             self.point_at(location, self.start_time.elapsed().as_millis() as u32);
         }

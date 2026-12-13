@@ -157,6 +157,7 @@ import Foundation
     public func flash(_ index: Int) {
         guard openIndex == nil, index < titles.count else { return }
         let shown = index < fitting ? index : entries.count
+        if let flashing, flashing != shown, flashing < titles.count { titles[flashing].setNeedsDisplay() }
         flashing = shown
         titles[shown].setNeedsDisplay()
         Application.shared.loop.schedule(after: 0.12) { [weak self] in

@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// What the user chose for the keyboard. The window server reads the same file.
 struct KeyboardSettings: Codable, Equatable {

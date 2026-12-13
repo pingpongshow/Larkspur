@@ -7,6 +7,7 @@ public class EditableText: Control, TextInputClient {
     /// The caret or the selection moved.
     public var onSelect: () -> Void = {}
     public internal(set) var editor = TextEditor()
+    /// In UTF-16 units.
     public var selectedRange: Range<Int> { editor.selection }
 
     var caretVisible = true

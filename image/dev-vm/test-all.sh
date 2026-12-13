@@ -6,6 +6,7 @@ cd "$(dirname "$0")"; failed=0
 run() { echo "== $1"; shift; env "$@" 2>&1 | grep -E "^FAIL|PASSED|FAILED|^round|rror|panic"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1; }
 echo "== unit tests"
 ./swift.sh kit test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
+./swift.sh system test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
 ./swift.sh shell test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
 ./ssh.sh 'cd larkspur/server && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
 run "session, 1x" ./test.sh
@@ -66,5 +67,10 @@ run "switching apps, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSP
 run "wallpaper" SHELL_BAR=1 APP="sleep infinity" ./test.sh wallpaper_test
 run "wallpaper, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh wallpaper_test wallpaper_dark
 run "sounds" SHELL_BAR=1 APP="sleep infinity" ./test.sh sound_test
+run "Files" SHELL_BAR=1 FILES=1 ./test.sh files_test
+run "Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh files_test files_dark
+run "Files with other apps" SHELL_BAR=1 FILES=1 ./test.sh files_system_test
+run "Files: disks and servers" SHELL_BAR=1 FILES=1 ./test.sh files_places_test
+run "Files: previews" SHELL_BAR=1 FILES=1 ./test.sh files_previews_test
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

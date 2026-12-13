@@ -1,5 +1,6 @@
 import Foundation
 import LarkspurKit
+@testable import LarkspurSystem
 import Testing
 @testable import larkspur_shell
 

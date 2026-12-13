@@ -3,11 +3,11 @@ import PackageDescription
 
 let package = Package(
     name: "larkspur-shell",
-    dependencies: [.package(name: "LarkspurKit", path: "../kit")],
+    dependencies: [.package(name: "LarkspurKit", path: "../kit"), .package(name: "LarkspurSystem", path: "../system")],
     targets: [
-        .systemLibrary(name: "CSystemd", pkgConfig: "libsystemd"),
         .executableTarget(name: "larkspur-shell", dependencies: [
-            "CSystemd", .product(name: "LarkspurKit", package: "LarkspurKit"), .product(name: "CWayland", package: "LarkspurKit"),
+            .product(name: "LarkspurKit", package: "LarkspurKit"), .product(name: "CWayland", package: "LarkspurKit"),
+            .product(name: "LarkspurSystem", package: "LarkspurSystem"),
         ], path: "Sources/Shell"),
         .testTarget(name: "ShellTests", dependencies: ["larkspur-shell"]),
     ],

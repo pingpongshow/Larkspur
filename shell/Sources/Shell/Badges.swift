@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurSystem
 
 /// Numbers and progress that Linux apps show on their icon, by the interface
 /// that Unity introduced and most apps still use.

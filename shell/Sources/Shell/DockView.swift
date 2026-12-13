@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// What the Dock does when something on it is used.
 protocol DockActions: AnyObject {

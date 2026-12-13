@@ -3,7 +3,7 @@ import Foundation
 
 /// Tells when something in a folder is added, removed, renamed or saved. The
 /// folder need not exist yet.
-final class FolderWatch {
+public final class FolderWatch {
     private let path: String, changed: () -> Void
     private var watch: Int32 = -1, timer: EventLoop.Timer?, retry: EventLoop.Timer?
 
@@ -11,7 +11,7 @@ final class FolderWatch {
     private static var active: [ObjectIdentifier: () -> FolderWatch?] = [:]
     private static var isReading = false
 
-    init(_ path: String, _ changed: @escaping () -> Void) {
+    public init(_ path: String, _ changed: @escaping () -> Void) {
         (self.path, self.changed) = (path, changed)
         Self.active[ObjectIdentifier(self)] = { [weak self] in self }
         Self.startReading()
@@ -27,7 +27,7 @@ final class FolderWatch {
     }
 
     private func begin() {
-        let events = UInt32(IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_CLOSE_WRITE | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR)
+        let events = UInt32(IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_CLOSE_WRITE | IN_ATTRIB | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR)
         watch = inotify_add_watch(Self.fd, path, events)
         guard watch < 0 else { return }
         retry = Application.shared.loop.schedule(after: 3) { [weak self] in

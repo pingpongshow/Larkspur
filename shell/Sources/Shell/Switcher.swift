@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// The row of apps that Command-Tab shows. The window server handles the keys
 /// and switches; this only draws, and passes on what the mouse does.

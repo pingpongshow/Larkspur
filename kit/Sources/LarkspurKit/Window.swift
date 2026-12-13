@@ -137,9 +137,24 @@ public final class Window: BaseHost {
         onClose()
     }
 
+    /// Something is held over it with the mouse.
+    public var isDropTarget: Bool { Clipboard.shared.drop?.host === self }
+    /// Call after showing other views while something is held over the window.
+    public func refreshDrop() {
+        // They have their places after the next layout.
+        Application.shared.loop.schedule(after: 0.03) { [weak self] in if self?.isDropTarget == true { Clipboard.shared.drop?.refresh() } }
+    }
+
     /// Brings it in front of the app's other windows, also from the Dock.
     public func activate() {
         if let extended, larkspur_window_v1_get_version(extended) >= 2 { larkspur_window_v1_activate(extended) }
+    }
+    /// Brings it in front of other apps too, with the pass that the app in use
+    /// gave out for that. Without one it can only ask for attention.
+    public func activate(token: String?) {
+        activate()
+        guard let token, !token.isEmpty, let activation = Application.shared.activation else { return }
+        xdg_activation_v1_activate(activation, token, surface)
     }
     public func minimize() { xdg_toplevel_set_minimized(toplevel) }
     public func toggleMaximized() {

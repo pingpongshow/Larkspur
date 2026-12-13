@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// The menu behind the flower: what concerns the whole computer.
 final class SystemMenu {

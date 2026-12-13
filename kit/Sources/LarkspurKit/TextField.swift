@@ -7,6 +7,10 @@ public final class TextField: EditableText {
     public let isSecure: Bool
     /// Return was pressed. Return false to let the default button have it.
     public var onSubmit: (String) -> Bool = { _ in false }
+    /// Escape was pressed. Return false to let the window have it.
+    public var onCancel: () -> Bool = { false }
+    /// The keyboard went to another view.
+    public var onLeave: () -> Void = {}
 
     private var textLayout: TextLayout?
     private var layoutColor: Color?
@@ -88,6 +92,10 @@ public final class TextField: EditableText {
         return Rect(originX(layout) - scroll + r.x - 1, textY(layout) + r.y, 2, r.height)
     }
 
+    public override func focusChanged() {
+        super.focusChanged()
+        if !isFocused { onLeave() }
+    }
     /// Typing then replaces what was there, as in every form.
     public override func focusedByKeyboard() { selectAll() }
 
@@ -127,6 +135,7 @@ public final class TextField: EditableText {
 
     public override func keyDown(_ event: KeyEvent) -> Bool {
         if event.key == .returnKey { return event.modifiers.isEmpty && onSubmit(editor.text) }
+        if event.key == .escape, event.modifiers.isEmpty { return onCancel() }
         return super.keyDown(event)
     }
 

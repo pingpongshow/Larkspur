@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// The choices for the keyboard, until Larkspur has an app for all settings.
 final class KeyboardSettingsWindow {

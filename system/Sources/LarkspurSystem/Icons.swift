@@ -3,20 +3,20 @@ import Foundation
 
 /// What is drawn around icons, or instead of one, on a square of 100 by 100. The
 /// icons themselves are in `artwork`.
-enum Artwork {
+public enum Artwork {
     /// Where an icon's body lies in its square. The rest is room for its shadow.
-    static let body = Rect(8, 7, 84, 84)
-    static let radius = 19.0
+    public static let body = Rect(8, 7, 84, 84)
+    public static let radius = 19.0
 
     /// The common shape of app icons.
-    static func tile(_ canvas: Canvas, from top: Color, to bottom: Color) {
+    public static func tile(_ canvas: Canvas, from top: Color, to bottom: Color) {
         canvas.shadow(body.offsetBy(0, 1.5), radius: radius, blur: 5, Color(0, 0, 0, 0.3))
         canvas.fill(body, radius: radius, from: top, to: bottom)
     }
-    static func tileEdge(_ canvas: Canvas) { canvas.stroke(body, radius: radius, width: 0.8, Color(0, 0, 0, 0.10)) }
+    public static func tileEdge(_ canvas: Canvas) { canvas.stroke(body, radius: radius, width: 0.8, Color(0, 0, 0, 0.10)) }
 
     /// For an app that has no icon: its first letter, in a colour of its own.
-    static func letter(_ canvas: Canvas, _ name: String) {
+    public static func letter(_ canvas: Canvas, _ name: String) {
         let colors: [(UInt32, UInt32)] = [(0x6EA8FF, 0x2F66DB), (0xFF9A76, 0xE2543B), (0x7FD8A4, 0x2E9E66), (0xC79BFF, 0x7E4BD0),
                                           (0xFFC861, 0xE08A1E), (0x74D4E6, 0x2389A8), (0xFF9CC2, 0xD3487F), (0xA7B1C2, 0x5E6A7E)]
         // The same on every computer, unlike Swift's own hash.
@@ -29,9 +29,9 @@ enum Artwork {
 }
 
 /// Makes the pictures of apps and files, in the background.
-final class Icons {
-    static let shared = Icons()
-    enum Subject: Hashable {
+public final class Icons {
+    public static let shared = Icons()
+    public enum Subject: Hashable {
         case app(id: String, icon: String, name: String)
         case folder, trash(isFull: Bool)
         case file(path: String, isFolder: Bool, changed: Double)
@@ -42,7 +42,7 @@ final class Icons {
 
     /// The picture if it is ready. Otherwise the latest one of another size, or
     /// nil, and `ready` runs once it is.
-    func image(_ subject: Subject, pixels: Int, ready: @escaping (Image) -> Void) -> Image? {
+    public func image(_ subject: Subject, pixels: Int, ready: @escaping (Image) -> Void) -> Image? {
         let key = Key(subject: subject, pixels: pixels)
         if let image = known[key] { return image }
         if waiting[key]?.append(ready) == nil {
@@ -81,7 +81,7 @@ final class Icons {
             if ending == "desktop", let entry = (try? String(contentsOfFile: path, encoding: .utf8)).flatMap({ DesktopEntry.parse($0, id: "") }) {
                 return make(.app(id: "", icon: entry.icon, name: entry.name), pixels, theme)
             }
-            if Thumbnail.endings.contains(ending), let picture = Thumbnail.make(path, pixels: pixels) {
+            if Thumbnail.canDraw(ending), let picture = ThumbnailStore.picture(of: path, pixels: pixels, make: { Thumbnail.make(path, pixels: $0) }) {
                 return drawn { canvas in
                     let fit = 84 / Double(max(picture.width, picture.height)), (w, h) = (Double(picture.width) * fit, Double(picture.height) * fit)
                     let r = Rect((100 - w) / 2, (100 - h) / 2, w, h)
@@ -133,16 +133,16 @@ final class Icons {
 }
 
 /// What shape the visible part of an icon has.
-struct IconShape {
+public struct IconShape {
     /// The smallest rectangle around it; nil if there is nothing to see.
-    private(set) var frame: Rect?
+    public private(set) var frame: Rect?
     /// It fills a rounded square.
-    private(set) var isTile = false
+    public private(set) var isTile = false
     /// From 0, black, to 1, white.
-    private(set) var brightness = 0.0
+    public private(set) var brightness = 0.0
 
     /// `pixels` are premultiplied BGRA.
-    init(_ pixels: [UInt32], side: Int) {
+    public init(_ pixels: [UInt32], side: Int) {
         guard pixels.count == side * side else { return }
         var left = side, top = side, right = -1, bottom = -1, light = 0.0, weight = 0.0
         for y in 0..<side {
@@ -171,13 +171,5 @@ struct IconShape {
             }
         }
         isTile = Double(filled) > Double(inside) * 0.97
-    }
-}
-
-extension RunningApp {
-    /// For its icon.
-    var subject: Icons.Subject {
-        let entry = DesktopEntry.find(id)
-        return .app(id: entry?.id ?? id, icon: entry?.icon ?? id, name: name)
     }
 }

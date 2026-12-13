@@ -66,7 +66,7 @@ public final class SegmentedControl: Control {
         return ring || !position.isSettled
     }
     public override var accessibility: Accessibility? { Accessibility(areTabs ? .tabList : .radioGroup) }
-    override var accessibilityFocus: UInt64 { segments[selected].accessibilityID }
+    public override var accessibilityFocus: UInt64 { segments[selected].accessibilityID }
 
     public override func draw(_ canvas: Canvas) {
         canvas.fill(bounds, radius: 7, theme.track.opacity(0.75))

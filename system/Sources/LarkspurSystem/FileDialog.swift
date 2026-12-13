@@ -2,11 +2,11 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 
 /// Asks for files with the dialog that the desktop offers to all apps.
-final class FileDialog {
+public final class FileDialog {
     private static var answer: Bus.Subscription?
 
     /// `endings` are those of the files to show. `done` runs unless the user cancels.
-    static func open(_ title: String, kinds: String, endings: [String], several: Bool = true, _ done: @escaping ([String]) -> Void) {
+    public static func open(_ title: String, kinds: String, endings: [String], several: Bool = true, _ done: @escaping ([String]) -> Void) {
         let token = "larkspur\(UInt32.random(in: 0 ... .max))", bus = Bus.session
         let patterns: [BusValue] = endings.flatMap { [$0, $0.uppercased()] }.map { .structure([.uint32(0), .string("*." + $0)]) }
         let filter: BusValue = .structure([.string(kinds), .array("(us)", patterns)])

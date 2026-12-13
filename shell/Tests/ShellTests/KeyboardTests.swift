@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+@testable import LarkspurSystem
 import Testing
 @testable import larkspur_shell
 

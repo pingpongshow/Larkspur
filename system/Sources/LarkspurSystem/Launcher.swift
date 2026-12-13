@@ -3,13 +3,13 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 
 /// Starts programs as apps of their own, which go on when the shell ends.
-enum Launcher {
-    struct Failure: Error { var message: String }
+public enum Launcher {
+    public struct Failure: Error { public var message: String }
 
     /// Starts an app, for one of its actions if given. `ended` runs when the
     /// process it was started with is gone, which may be at once for an app that
     /// passes the request on to another process.
-    static func open(_ entry: DesktopEntry, action: DesktopEntry.Action? = nil, files: [String] = [],
+    public static func open(_ entry: DesktopEntry, action: DesktopEntry.Action? = nil, files: [String] = [],
                      started: @escaping (Result<pid_t, Failure>) -> Void = { _ in }, ended: @escaping () -> Void = {}) {
         guard var words = entry.arguments(action?.command, files: files) else {
             return started(.failure(Failure(message: "Its description is damaged.")))
@@ -28,22 +28,18 @@ enum Launcher {
     }
 
     /// Opens files with the app for their kind.
-    static func openFiles(_ files: [String]) {
-        for file in files {
-            Application.shared.activationToken { token in
-                _ = run(["xdg-open", file], token.map { ["XDG_ACTIVATION_TOKEN": $0] } ?? [:])
-            }
-        }
+    public static func openFiles(_ files: [String]) {
+        FileApps.open(files) { Alert($0, message: $1, style: .warning).show() }
     }
 
-    static func find(_ program: String) -> String? {
+    public static func find(_ program: String) -> String? {
         if program.contains("/") { return access(program, X_OK) == 0 ? program : nil }
         let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/local/bin:/usr/bin:/bin"
         return path.split(separator: ":").lazy.map { "\($0)/\(program)" }.first { access($0, X_OK) == 0 }
     }
 
     @discardableResult
-    static func run(_ words: [String], in folder: String = "", _ extra: [String: String] = [:], ended: @escaping () -> Void = {}) -> Result<pid_t, Failure> {
+    public static func run(_ words: [String], in folder: String = "", _ extra: [String: String] = [:], ended: @escaping () -> Void = {}) -> Result<pid_t, Failure> {
         guard let program = find(words[0]) else { return .failure(Failure(message: "“\(words[0])” is not installed.")) }
         var attributes = posix_spawnattr_t(), actions = posix_spawn_file_actions_t()
         posix_spawnattr_init(&attributes)

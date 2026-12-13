@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// What the user chose for the Dock.
 struct DockSettings: Codable, Equatable {
@@ -60,12 +61,17 @@ struct DockSettings: Codable, Equatable {
     /// For somebody who has not chosen anything yet.
     static func initial() -> DockSettings {
         var out = DockSettings()
-        let groups = [["firefox", "firefox-esr", "org.mozilla.firefox", "chromium", "google-chrome"],
-                      ["org.gnome.Nautilus", "org.kde.dolphin", "thunar"], ["thunderbird", "org.gnome.Geary"],
+        let groups = [["org.larkspur.Files", "org.gnome.Nautilus", "org.kde.dolphin", "thunar"], ["firefox", "firefox-esr", "org.mozilla.firefox", "chromium", "google-chrome"],
+                      ["thunderbird", "org.gnome.Geary"],
                       ["org.gnome.TextEditor", "org.kde.kate"], ["foot", "org.gnome.Console", "org.gnome.Terminal", "xterm"]]
         out.apps = groups.compactMap { $0.first { DesktopEntry.find($0) != nil } }
-        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first?.path ?? NSHomeDirectory() + "/Downloads"
+        let downloads = UserFolder.downloads.path ?? NSHomeDirectory() + "/Downloads"
         if FileManager.default.fileExists(atPath: downloads) { out.stacks = [Stack(path: downloads)] }
         return out
     }
 }
+
+// Where the shell keeps its choices.
+typealias WallpaperStore = SettingsStore<WallpaperSettings>
+typealias DockStore = SettingsStore<DockSettings>
+typealias KeyboardStore = SettingsStore<KeyboardSettings>

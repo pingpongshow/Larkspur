@@ -1,0 +1,97 @@
+import Foundation
+@_spi(Shell) import LarkspurKit
+
+/// Small versions of pictures. Reading one that is damaged on purpose must not
+/// take the menu bar down, so a process of its own does it.
+public enum Thumbnail {
+    public static let endings: Set = ["png", "jpg", "jpeg", "webp", "svg"]
+    /// What other programs draw for us, if they are installed. `%i` is the file,
+    /// `%o` a picture to make, `%s` its size and `%p` the page.
+    private static let helpers: [(endings: Set<String>, words: [String])] = [
+        (["pdf"], ["pdftocairo", "-png", "-singlefile", "-f", "%p", "-scale-to", "%s", "%i", "%o"]),
+        (["mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "wmv", "ogv", "3gp"], ["ffmpegthumbnailer", "-i", "%i", "-o", "%o.png", "-s", "%s"]),
+        (["gif", "bmp", "tif", "tiff", "ico", "heic", "heif", "avif", "xpm", "pnm", "ppm", "tga"], ["gdk-pixbuf-thumbnailer", "-s", "%s", "%i", "%o.png"]),
+    ]
+    private static func helper(_ ending: String) -> [String]? { helpers.first { $0.endings.contains(ending) && Launcher.find($0.words[0]) != nil }?.words }
+    /// Whether there is a picture of files with this ending.
+    public static func canDraw(_ ending: String) -> Bool { endings.contains(ending) || helper(ending) != nil }
+    private static let flag = "--thumbnail"
+    public static let largest = 4096
+    /// So that a folder full of photos does not keep the whole computer busy.
+    private static let turns = DispatchSemaphore(value: 3)
+
+    /// Waits for the result; not for the main thread.
+    public static func make(_ path: String, pixels: Int, page: Int = 1) -> Image? {
+        turns.wait()
+        defer { turns.signal() }
+        let process = Process(), output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath()
+        process.arguments = [flag, path, String(min(pixels, largest)), String(page)]
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let timer = DispatchSource.makeTimerSource(queue: .global())
+        timer.schedule(deadline: .now() + 10)
+        timer.setEventHandler { process.terminate() }
+        timer.resume()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        timer.cancel()
+        guard process.terminationStatus == 0, data.count > 8 else { return nil }
+        let (w, h) = data.withUnsafeBytes { (Int($0.load(as: Int32.self)), Int($0.load(fromByteOffset: 4, as: Int32.self))) }
+        guard (1...largest).contains(w), (1...largest).contains(h), data.count == 8 + w * h * 4 else { return nil }
+        return Data(data.dropFirst(8)).withUnsafeBytes { Image(pixels: $0, width: w, height: h) }
+    }
+
+    /// How many pages a document has, and the shape of the first one.
+    public static func pages(_ path: String) -> (count: Int, width: Double, height: Double) {
+        let process = Process(), output = Pipe()
+        guard let program = Launcher.find("pdfinfo") else { return (1, 1, 1.414) }
+        process.executableURL = URL(fileURLWithPath: program)
+        process.arguments = [path]
+        process.environment = ProcessInfo.processInfo.environment.merging(["LC_ALL": "C.UTF-8"]) { $1 }
+        (process.standardOutput, process.standardError) = (output, FileHandle.nullDevice)
+        guard (try? process.run()) != nil else { return (1, 1, 1.414) }
+        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        func line(_ name: String) -> [Substring] { text.split(separator: "\n").first { $0.hasPrefix(name) }?.dropFirst(name.count).split(separator: " ") ?? [] }
+        let size = line("Page size:"), turn = line("Page rot:").first.flatMap { Int($0) } ?? 0
+        var shape = (size.first.flatMap { Double($0) } ?? 1, size.count > 2 ? Double(size[2]) ?? 1.414 : 1.414)
+        if turn % 180 != 0 { shape = (shape.1, shape.0) }
+        guard shape.0 > 0, shape.1 > 0 else { shape = (1, 1.414); return (1, 1, 1.414) }
+        return (max(1, line("Pages:").first.flatMap { Int($0) } ?? 1), shape.0, shape.1)
+    }
+
+    /// The other side. Returns false if this process was not started for it.
+    public static func runIfAsked() -> Bool {
+        let words = CommandLine.arguments
+        guard words.count == 5, words[1] == flag, let size = Int(words[3]), let page = Int(words[4]), (1...largest).contains(size) else { return false }
+        // No picture needs more than this.
+        var memory = rlimit(rlim_cur: 2 << 30, rlim_max: 2 << 30), time = rlimit(rlim_cur: 8, rlim_max: 8)
+        setrlimit(__rlimit_resource_t(RLIMIT_AS.rawValue), &memory)
+        setrlimit(__rlimit_resource_t(RLIMIT_CPU.rawValue), &time)
+        var picture = words[2], made: String?
+        defer { if let made { unlink(made) } }
+        let ending = (picture as NSString).pathExtension.lowercased()
+        if !endings.contains(ending), let words = helper(ending) {
+            let out = NSTemporaryDirectory() + "larkspur-\(getpid())", process = Process()
+            process.executableURL = URL(fileURLWithPath: Launcher.find(words[0])!)
+            process.arguments = words.dropFirst().map {
+                $0.replacingOccurrences(of: "%s", with: String(size)).replacingOccurrences(of: "%p", with: String(page)).replacingOccurrences(of: "%o", with: out).replacingOccurrences(of: "%i", with: picture)
+            }
+            (process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice)
+            guard (try? process.run()) != nil else { return true }
+            process.waitUntilExit()
+            (picture, made) = (out + ".png", out + ".png")
+        }
+        guard let image = Image(path: picture, fitting: size, size),
+              let pixels = Image.render(width: image.width, height: image.height, { $0.draw(image, in: Rect(0, 0, Double(image.width), Double(image.height))) })
+        else { if let made { unlink(made) }; exit(1) }
+        var out = Data()
+        for n in [Int32(image.width), Int32(image.height)] { withUnsafeBytes(of: n) { out.append(contentsOf: $0) } }
+        pixels.withUnsafeBytes { out.append(contentsOf: $0) }
+        FileHandle.standardOutput.write(out)
+        return true
+    }
+}

@@ -17,7 +17,7 @@ public final class Application {
     private(set) var viewporter: OpaquePointer?
     private(set) var fractionalScale: OpaquePointer?
     private var cursorShapes: OpaquePointer?
-    private var dataDevices: OpaquePointer?
+    private(set) var dataDevices: OpaquePointer?
     private var textInputs: OpaquePointer?
     private var appManager: OpaquePointer?
     private(set) var materialManager: OpaquePointer?
@@ -58,7 +58,8 @@ public final class Application {
     private var hold: OpaquePointer?
     private var axes = AxisFrame()
     private var fingersScroll = false
-    var modifiers: Modifiers { keyboard.modifiers }
+    /// The keys held down now.
+    @_spi(Shell) public var modifiers: Modifiers { keyboard.modifiers }
     private var cursorDevice: OpaquePointer?
     private var pointerSerial: UInt32 = 0
     private var shownCursor: CursorShape?
@@ -93,6 +94,8 @@ public final class Application {
     private var pointerLocation = Point(0, 0)
     private var lastClick: (time: UInt32, location: Point, count: Int)?
     private(set) var lastSerial: UInt32 = 0
+    /// Of the last press of a mouse button.
+    private(set) var pressSerial: UInt32 = 0
     private var running = true
 
     private init() {
@@ -364,6 +367,7 @@ public final class Application {
     }
     private func pointerButton(_ button: UInt32, pressed: Bool, _ serial: UInt32, _ time: UInt32) {
         lastSerial = serial
+        if pressed { pressSerial = serial }
         let isLeft = button == 0x110, isRight = button == 0x111
         // With a menu open, a click elsewhere only closes it.
         if pressed, let menu = MenuSession.current, !(pointerHost is MenuPopup) {

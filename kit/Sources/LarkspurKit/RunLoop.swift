@@ -48,6 +48,15 @@ import Foundation
         }
     }
 
+    /// Runs something here, from any thread. Call `acceptPosts` here before.
+    public func post(_ action: @escaping () -> Void) {
+        lock.withLock { posted.append(action) }
+        var byte: UInt8 = 1
+        _ = write(wake.write, &byte, 1)
+    }
+    /// Prepares the loop for `post`.
+    public func acceptPosts() { _ = wake }
+
     public static var now: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
 
     @discardableResult

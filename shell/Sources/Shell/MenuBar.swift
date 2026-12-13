@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// The menu bar of every screen, and what is in it.
 final class MenuBar {

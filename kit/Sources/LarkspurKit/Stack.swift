@@ -25,7 +25,10 @@ public final class Stack: View {
     public func stretching(_ view: View) -> Stack { flexible.insert(ObjectIdentifier(view)); setNeedsLayout(); return self }
     /// A different distance after one view.
     @discardableResult
-    public func spacing(_ gap: Double, after view: View) -> Stack { gaps[ObjectIdentifier(view)] = gap; setNeedsLayout(); return self }
+    public func spacing(_ gap: Double, after view: View, if applies: Bool = true) -> Stack {
+        if applies { gaps[ObjectIdentifier(view)] = gap; setNeedsLayout() }
+        return self
+    }
 
     private var shown: [View] { subviews.filter { !$0.isHidden } }
     private func stretches(_ view: View) -> Bool { view is Spacer || flexible.contains(ObjectIdentifier(view)) }

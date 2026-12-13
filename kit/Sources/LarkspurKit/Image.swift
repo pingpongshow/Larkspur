@@ -23,6 +23,14 @@ public final class Image: @unchecked Sendable { // It never changes.
         self.init(mg_image_load(path, Int32(width), Int32(height)))
     }
 
+    /// Writes a PNG file that keeps some texts with it.
+    @_spi(Shell) public func save(to path: String, texts: [(String, String)] = []) -> Bool {
+        let words: [String] = texts.flatMap { [$0.0, $0.1] }, copies: [UnsafeMutablePointer<CChar>?] = words.map { strdup($0) }
+        defer { for p in copies { free(p) } }
+        var all: [UnsafePointer<CChar>?] = copies.map { UnsafePointer($0) }
+        return mg_image_save(handle, path, &all, Int32(texts.count))
+    }
+
     /// Copies premultiplied BGRA pixels, without space between the rows.
     public convenience init?(pixels: UnsafeRawBufferPointer, width: Int, height: Int) {
         guard pixels.count >= width * height * 4 else { return nil }

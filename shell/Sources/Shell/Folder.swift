@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// A file or folder in a stack.
 struct FolderItem: Equatable {

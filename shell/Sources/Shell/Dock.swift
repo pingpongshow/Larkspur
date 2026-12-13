@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// The Dock: which apps, windows and folders are on it, and what they do.
 final class Dock: DockActions {
@@ -188,7 +189,7 @@ final class Dock: DockActions {
             } else if let entry = item.entry { launch(entry) }
         case .window: item.minimized?.activate()
         case .stack: if let stack = item.stack { open(stack, from: item) }
-        case .trash: Launcher.openFiles([Trash.shared.home + "/files"])
+        case .trash: FilesApp.openTrash()
         case .divider, .gap: break
         }
     }

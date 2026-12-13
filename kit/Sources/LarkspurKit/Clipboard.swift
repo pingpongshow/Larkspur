@@ -1,36 +1,50 @@
 import CWayland
 import Foundation
 
-/// Plain text copy and paste with every other app. Transfers never block the app.
+/// Text and files, copied and pasted with every other app. Transfers never block the app.
 public final class Clipboard {
     public static let shared = Clipboard()
     private static let types = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING"]
     private static let limit = 64 << 20
 
-    private var manager: OpaquePointer?
-    private var device: OpaquePointer?
-    private var source: OpaquePointer?
+    private(set) var device: OpaquePointer?
+    /// What this app copied, until another one copies something.
+    private var source: DataSource?
     private var ownText: String?
+    private var ownFiles: (paths: [String], isCut: Bool)?
     private var offerTypes: [OpaquePointer: Set<String>] = [:]
     private var offer: OpaquePointer?
 
     private init() {}
 
     func connect(manager: OpaquePointer, seat: OpaquePointer) {
-        self.manager = manager
         device = wl_data_device_manager_get_data_device(manager, seat)
         wl_data_device_add_listener(device, Self.deviceListener, nil)
     }
 
     public func copy(_ text: String) {
-        guard let manager, let device else { return }
-        let source = wl_data_device_manager_create_data_source(manager)
-        for type in Self.types { wl_data_source_offer(source, type) }
-        wl_data_source_add_listener(source, Self.sourceListener, nil)
-        wl_data_device_set_selection(device, source, Application.shared.lastSerial)
-        // The old source is destroyed when the server reports it cancelled.
-        self.source = source
+        offer(Self.types.map { ($0, Data(text.utf8)) })
         ownText = text
+    }
+    /// For another app or a folder of ours. With `isCut` they move there once
+    /// they are pasted; until then nothing happens to them.
+    public func copy(files: [String], isCut: Bool = false) {
+        guard !files.isEmpty else { return }
+        offer(FileList.content(files, isCut: isCut))
+        ownText = files.joined(separator: "\n")
+        ownFiles = (files, isCut)
+    }
+    private func offer(_ content: [(type: String, data: Data)]) {
+        guard let device else { return }
+        let new = DataSource(content)
+        (ownText, ownFiles) = (nil, nil)
+        new.ended = { [unowned self, unowned new] _ in
+            guard source === new else { return }
+            (source, ownText, ownFiles) = (nil, nil, nil)
+        }
+        // The old one ends when the server reports it cancelled.
+        source = new
+        wl_data_device_set_selection(device, new.handle, Application.shared.lastSerial)
     }
 
     /// Whether there is something to paste as text.
@@ -40,7 +54,33 @@ public final class Clipboard {
         return !types.isDisjoint(with: Self.types)
     }
 
-    private var drop: DropSession?
+    /// Whether there are files to paste.
+    public var hasFiles: Bool {
+        if source != nil { return ownFiles != nil }
+        return offer.flatMap { offerTypes[$0] }?.contains(FileList.type) ?? false
+    }
+    /// Calls back with nil when there are none. If they were cut, move them.
+    public func readFiles(_ completion: @escaping ((paths: [String], isCut: Bool)?) -> Void) {
+        if source != nil { return completion(ownFiles) }
+        guard let offer, let types = offerTypes[offer], types.contains(FileList.type) else { return completion(nil) }
+        func finish(_ isCut: Bool) {
+            guard self.offer == offer else { return completion(nil) }
+            Self.receive(offer, FileList.type) { text in
+                let files = text.map(FileList.paths) ?? []
+                completion(files.isEmpty ? nil : (files, isCut))
+            }
+        }
+        if types.contains(FileList.gnome) { Self.receive(offer, FileList.gnome) { finish($0?.hasPrefix("cut") == true) } }
+        else if types.contains(FileList.kde) { Self.receive(offer, FileList.kde) { finish($0?.hasPrefix("1") == true) } }
+        else { finish(false) }
+    }
+    /// After files that were cut have been moved, they cannot be pasted again.
+    public func clear() {
+        guard source != nil, let device else { return }
+        wl_data_device_set_selection(device, nil, Application.shared.lastSerial)
+    }
+
+    private(set) var drop: DropSession?
 
     /// Calls back with nil when the clipboard holds no text.
     public func readText(_ completion: @escaping (String?) -> Void) {
@@ -89,34 +129,6 @@ public final class Clipboard {
         }
     }
 
-    private static let sourceListener = Listeners.make({
-        var l = wl_data_source_listener()
-        l.target = { _, _, _ in }
-        l.send = { _, source, _, fd in
-            guard source == shared.source, let text = shared.ownText else { close(fd); return }
-            // The reader may be slow, so write from another thread.
-            DispatchQueue.global().async {
-                let bytes = Array(text.utf8)
-                var sent = 0
-                while sent < bytes.count {
-                    let n = bytes[sent...].withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
-                    if n < 0 && errno == EINTR { continue }
-                    guard n > 0 else { break }
-                    sent += n
-                }
-                close(fd)
-            }
-        }
-        l.cancelled = { _, source in
-            wl_data_source_destroy(source)
-            if source == shared.source { shared.source = nil; shared.ownText = nil }
-        }
-        l.dnd_drop_performed = { _, _ in }
-        l.dnd_finished = { _, _ in }
-        l.action = { _, _, _ in }
-        return l
-    }())
-
     private static let deviceListener = Listeners.make({
         var l = wl_data_device_listener()
         l.data_offer = { _, _, offer in
@@ -149,7 +161,7 @@ public final class Clipboard {
         var l = wl_data_offer_listener()
         l.offer = { _, offer, type in shared.offerTypes[offer!]?.insert(String(cString: type!)) }
         l.source_actions = { _, _, _ in }
-        l.action = { _, _, _ in }
+        l.action = { _, offer, action in if let drop = shared.drop, drop.offer == offer { drop.chosen = Drop.Operation(wayland: action) } }
         return l
     }())
 }

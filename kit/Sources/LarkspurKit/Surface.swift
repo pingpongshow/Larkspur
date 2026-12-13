@@ -62,14 +62,16 @@ final class SoftwareSurface: DrawingSurface {
         return (Canvas(canvas), buffer.frame == 0 ? 0 : frame + 1 - buffer.frame)
     }
 
-    func end(damage: mg_irect) -> Bool {
+    func end(damage: mg_irect) -> Bool { end(damage: damage, offset: (0, 0)) }
+    /// `offset` moves the surface, as for the picture of a drag.
+    func end(damage: mg_irect, offset: (x: Int32, y: Int32)) -> Bool {
         guard let (buffer, canvas) = current else { return false }
         mg_canvas_destroy(canvas)
         current = nil
         frame += 1
         buffer.frame = frame
         buffer.isBusy = true
-        wl_surface_attach(surface, buffer.handle, 0, 0)
+        wl_surface_attach(surface, buffer.handle, offset.x, offset.y)
         wl_surface_damage_buffer(surface, damage.x, damage.y, damage.width, damage.height)
         wl_surface_commit(surface)
         return true

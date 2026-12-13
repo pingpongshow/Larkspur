@@ -57,30 +57,34 @@ public final class TableView: View {
     /// A column's title was clicked. Put the rows in order and call `reload`.
     public var onSort: (_ column: Int, _ ascending: Bool) -> Void = { _, _ in }
     public var rowMenu: (IndexSet) -> Menu? = { _ in nil }
-    public private(set) var sorting: (column: Int, ascending: Bool)?
+    public private(set) var sorting: (column: Int, ascending: Bool)? { didSet { header?.sorting = sorting } }
     /// Shown while there are no rows.
     public var emptyMessage = "" { didSet { rows.setNeedsDisplay() } }
 
     fileprivate var selection = ListSelection()
-    fileprivate let header: Header?
+    fileprivate let header: ColumnHeader?
+    fileprivate let places: ColumnLayout
     fileprivate let rows = Rows()
     private let scroller: ScrollView
-    /// Widths as shown, with the flexible column stretched.
-    fileprivate private(set) var widths: [Double] = []
 
     public init(_ columns: [TableColumn], rowCount: Int = 0, style: Style = .plain, rowHeight: Double? = nil, showsHeader: Bool = true) {
         precondition(!columns.isEmpty)
-        self.columns = columns; self.style = style; self.rowCount = rowCount
+        self.columns = columns; places = ColumnLayout(columns); self.style = style; self.rowCount = rowCount
         self.rowHeight = rowHeight ?? (style == .sidebar ? 28 : 24)
-        header = showsHeader ? Header() : nil
+        header = showsHeader ? ColumnHeader(places, margin: style == .plain ? 10 : 16) : nil
         scroller = ScrollView(rows)
         super.init()
         selection.resize(rowCount)
         rows.table = self
         scroller.background = { [weak self] in self?.style == .sidebar ? $0.sidebar : $0.fieldBackground }
-        scroller.onScroll = { [unowned self] in header?.setNeedsLayout(); header?.setNeedsDisplay() }
+        scroller.onScroll = { [unowned self] in header?.offset = scroller.offset.x }
         addSubview(scroller)
-        if let header { header.table = self; addSubview(header) }
+        if let header {
+            header.onSort = { [unowned self] in sort($0) }
+            header.onFit = { [unowned self] in fitColumn($0) }
+            header.onResize = { [unowned self] in setNeedsLayout() }
+            addSubview(header)
+        }
     }
     /// A list with a title, and perhaps a symbol, in each row.
     public convenience init(list count: Int, style: Style = .inset, symbol: ((Int) -> Symbol?)? = nil, text: @escaping (Int) -> String) {
@@ -98,24 +102,18 @@ public final class TableView: View {
     public func focus() { window?.focus(rows) }
 
     fileprivate var padding: Double { style == .plain ? 0 : 6 }
-    fileprivate var offsetX: Double { scroller.offset.x }
 
     public override func layout() {
         let top = header == nil ? 0 : 25.0
         header?.frame = Rect(0, 0, bounds.width, top)
         scroller.frame = Rect(0, top, bounds.width, max(0, bounds.height - top))
-        let fixed = columns.reduce(0) { $0 + ($1.isFlexible ? $1.minimumWidth : $1.width) }
-        let room = max(0, bounds.width - fixed) / Double(max(1, columns.filter(\.isFlexible).count))
-        widths = columns.map { $0.isFlexible ? $0.minimumWidth + room : $0.width }
-        scroller.fitsWidth = widths.reduce(0, +) <= bounds.width + 0.5
+        places.fit(to: bounds.width)
+        header?.setNeedsLayout()
+        scroller.fitsWidth = places.width <= bounds.width + 0.5
         rows.setNeedsDisplay()
     }
-    fileprivate var contentWidth: Double { max(bounds.width, widths.reduce(0, +)) }
-    /// Where a column lies in a row.
-    fileprivate func place(_ column: Int) -> (x: Double, width: Double) {
-        let before = widths.prefix(column).reduce(0, +), width = widths.indices.contains(column) ? widths[column] : 0
-        return (Theme.isRightToLeft ? contentWidth - before - width : before, width)
-    }
+    fileprivate var contentWidth: Double { max(bounds.width, places.width) }
+    fileprivate func place(_ column: Int) -> (x: Double, width: Double) { places.place(column) }
 
     fileprivate func change(_ body: (inout ListSelection) -> Void) {
         let old = selection
@@ -128,12 +126,10 @@ public final class TableView: View {
     fileprivate func sort(_ column: Int) {
         guard columns[column].canSort else { return }
         sorting = (column, sorting?.column == column ? !sorting!.ascending : true)
-        header?.setNeedsDisplay()
-        window?.accessibilityNeedsUpdate()
         onSort(column, sorting!.ascending)
     }
     /// Shows the order the rows are in already.
-    public func showSorting(_ column: Int, ascending: Bool) { sorting = (column, ascending); header?.setNeedsDisplay() }
+    public func showSorting(_ column: Int, ascending: Bool) { sorting = (column, ascending) }
 
     fileprivate func fitColumn(_ column: Int) {
         let font = Font(size: 13)
@@ -352,88 +348,4 @@ public final class TableView: View {
     }
 
     // MARK: Titles
-
-    fileprivate final class Header: View {
-        unowned var table: TableView!
-        private var cells: [HeaderCell] = []
-        private var resizing: (column: Int, start: Double, width: Double)?
-        override init(frame: Rect = Rect(0, 0, 0, 0)) { super.init(frame: frame); clipsToBounds = true }
-
-        override func layout() {
-            if cells.isEmpty {
-                cells = table.columns.indices.map { HeaderCell(table, $0) }
-                for cell in cells { addSubview(cell) }
-            }
-            for (i, cell) in cells.enumerated() {
-                let (x, width) = table.place(i)
-                cell.frame = Rect(x - table.offsetX, 0, width, bounds.height - 1)
-            }
-        }
-        /// The column whose end is at a point.
-        private func edge(at p: Point) -> Int? {
-            cells.indices.first { i in
-                let f = cells[i].frame
-                return !table.columns[i].isFlexible && abs(p.x - (Theme.isRightToLeft ? f.x : f.x + f.width)) < 5
-            }
-        }
-        override func hitTest(_ p: Point) -> View? { frame.contains(p) ? self : nil }
-        override var acceptsMouse: Bool { true }
-        private var isOverEdge = false
-        override var cursor: CursorShape { isOverEdge ? .resizeHorizontal : .arrow }
-        override func mouseMoved(_ event: MouseEvent) { isOverEdge = edge(at: event.location) != nil }
-        private var pressed: Int? { didSet { for (i, cell) in cells.enumerated() { cell.isPressed = i == pressed } } }
-        override func mouseDown(_ event: MouseEvent) {
-            if let column = edge(at: event.location) {
-                if event.clickCount == 2 { return table.fitColumn(column) }
-                resizing = (column, event.location.x, table.columns[column].width)
-            } else {
-                pressed = cells.firstIndex { $0.frame.contains(event.location) }.flatMap { table.columns[$0].canSort ? $0 : nil }
-            }
-        }
-        override func mouseDragged(_ event: MouseEvent) {
-            guard let (column, start, width) = resizing else { return }
-            let moved = (event.location.x - start) * (Theme.isRightToLeft ? -1 : 1)
-            table.columns[column].width = max(table.columns[column].minimumWidth, (width + moved).rounded())
-            table.setNeedsLayout()
-            setNeedsDisplay()
-        }
-        override func mouseUp(_ event: MouseEvent) {
-            if let pressed, cells[pressed].frame.contains(event.location) { table.sort(pressed) }
-            (resizing, pressed) = (nil, nil)
-        }
-        override func draw(_ canvas: Canvas) {
-            canvas.fill(bounds, theme.windowBackground)
-            canvas.fill(Rect(0, bounds.height - 1, bounds.width, 1), theme.separator)
-        }
-    }
-
-    fileprivate final class HeaderCell: View {
-        private unowned let table: TableView
-        private let index: Int
-        private var cache = CachedText()
-        var isPressed = false { didSet { if isPressed != oldValue { setNeedsDisplay() } } }
-        init(_ table: TableView, _ index: Int) { self.table = table; self.index = index; super.init() }
-        private var order: Bool? { table.sorting.flatMap { $0.column == index ? $0.ascending : nil } }
-        override func draw(_ canvas: Canvas) {
-            if isPressed { canvas.fill(bounds, theme.text.opacity(0.07)) }
-            let rtl = Theme.isRightToLeft, column = table.columns[index]
-            let before = index == 0 && table.style != .plain ? 16.0 : 10, arrow = order == nil ? 0 : 14.0
-            let width = bounds.width - before - 6 - arrow
-            cache.draw(column.title, in: Rect(rtl ? 6 + arrow : before, 0, width, bounds.height), font: Font(size: 11, weight: order == nil ? 500 : 700),
-                       color: theme.text.opacity(0.8), alignment: column.alignment, on: canvas)
-            if let order {
-                canvas.draw(order ? .chevronUp : .chevronDown, in: Rect(rtl ? 4 : bounds.width - 18, 0, 12, bounds.height), size: 11, weight: 1.5, theme.secondaryText)
-            }
-            if index < table.columns.count - 1 || !column.isFlexible {
-                canvas.fill(Rect(rtl ? 0 : bounds.width - 1, 5, 1, bounds.height - 10), theme.separator)
-            }
-        }
-        override var accessibility: Accessibility? {
-            var element = Accessibility(.columnHeader, label: table.columns[index].title)
-            if table.columns[index].canSort { element.actions = [.press] }
-            element.sort = order.map { $0 ? .ascending : .descending }
-            return element
-        }
-        override func accessibilityPress() { table.sort(index) }
-    }
 }

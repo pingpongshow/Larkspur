@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.larkspur.Files
+Exec=@bin@/Files --background
+SystemdService=larkspur-files.service

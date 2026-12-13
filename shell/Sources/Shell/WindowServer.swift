@@ -1,6 +1,7 @@
 import CWayland
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// An app that is running, as the window server tells it.
 final class RunningApp {
@@ -225,4 +226,12 @@ final class WindowServer {
             server.switcher.apps.removeAll { $0.object == object }
             larkspur_shell_app_v1_destroy(object)
         }))
+}
+
+extension RunningApp {
+    /// For its icon.
+    var subject: Icons.Subject {
+        let entry = DesktopEntry.find(id)
+        return .app(id: entry?.id ?? id, icon: entry?.icon ?? id, name: name)
+    }
 }

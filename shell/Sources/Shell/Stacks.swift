@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// The contents of a folder, opened from the Dock.
 final class StackPanel {

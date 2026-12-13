@@ -2,22 +2,22 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 
 /// What a Linux app says about itself in its .desktop file.
-struct DesktopEntry {
-    var id: String
-    var name: String
-    var comment: String
-    var windowClass: String
+public struct DesktopEntry {
+    public var id: String
+    public var name: String
+    public var comment: String
+    public var windowClass: String
     /// How to start it.
-    var command = "", folder = "", needsTerminal = false
+    public var command = "", folder = "", needsTerminal = false
     /// The name of its icon, or the path of one.
-    var icon = ""
+    public var icon = ""
     /// Its file. Empty for one that was only parsed.
-    var path = ""
+    public var path = ""
     /// Not for people to start.
-    var isHidden = false
+    public var isHidden = false
     /// What else it can be started for, such as a new window.
-    struct Action: Equatable { var id: String, name: String, command: String }
-    var actions: [Action] = []
+    public struct Action: Equatable { public var id: String, name: String, command: String }
+    public var actions: [Action] = []
 
     private static var known: [String: DesktopEntry?] = [:]
     private static var byClass: [String: String]?
@@ -32,7 +32,7 @@ struct DesktopEntry {
         seen = (dates, now)
     }
 
-    static let folders: [String] = {
+    public static let folders: [String] = {
         let env = ProcessInfo.processInfo.environment
         let home = env["XDG_DATA_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.local/share"
         let shared = env["XDG_DATA_DIRS"].flatMap { $0.isEmpty ? nil : $0 } ?? "/usr/local/share:/usr/share"
@@ -40,7 +40,7 @@ struct DesktopEntry {
     }()
 
     /// The entry for the identifier that an app gives its windows.
-    static func find(_ id: String) -> DesktopEntry? {
+    public static func find(_ id: String) -> DesktopEntry? {
         guard !id.isEmpty, !id.contains("/") else { return nil }
         refresh()
         if let found = known[id] { return found }
@@ -78,14 +78,14 @@ struct DesktopEntry {
     }
 
     /// The languages to look for, the best first: de_AT, then de.
-    static let languages: [String] = {
+    public static let languages: [String] = {
         let env = ProcessInfo.processInfo.environment
         let full = ["LC_ALL", "LC_MESSAGES", "LANG"].lazy.compactMap { env[$0] }.first { !$0.isEmpty } ?? ""
         let plain = String(full.prefix { $0 != "." && $0 != "@" })
         return plain.contains("_") ? [plain, String(plain.prefix { $0 != "_" })] : [plain]
     }()
 
-    static func parse(_ text: String, id: String, languages: [String] = languages) -> DesktopEntry? {
+    public static func parse(_ text: String, id: String, languages: [String] = languages) -> DesktopEntry? {
         var groups: [String: [String: String]] = [:], group = ""
         for line in text.split(whereSeparator: \.isNewline) {
             if line.hasPrefix("["), let end = line.firstIndex(of: "]") { group = String(line[line.index(after: line.startIndex)..<end]); continue }
@@ -132,7 +132,7 @@ struct DesktopEntry {
 
     /// The words of a command, with files in their place. Nil if it is not well
     /// formed.
-    func arguments(_ command: String? = nil, files: [String] = []) -> [String]? {
+    public func arguments(_ command: String? = nil, files: [String] = []) -> [String]? {
         var words: [(text: String, isQuoted: Bool)] = [], word = "", isOpen = false, wasQuoted = false
         var rest = Substring(command ?? self.command)
         while let c = rest.popFirst() {

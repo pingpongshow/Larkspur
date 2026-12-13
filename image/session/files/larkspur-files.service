@@ -1,0 +1,14 @@
+# The app for files is there from the start, as everything else leads to it.
+[Unit]
+Description=Larkspur Files
+PartOf=larkspur-session.target
+After=larkspur-session.target
+
+[Service]
+Type=dbus
+BusName=org.larkspur.Files
+ExecStart=@bin@/Files --background
+Slice=app.slice
+# Apps that it opened go on when it quits.
+KillMode=process
+TimeoutStopSec=3

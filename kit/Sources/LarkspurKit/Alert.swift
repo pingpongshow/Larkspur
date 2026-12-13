@@ -12,6 +12,8 @@ public final class Alert {
     public let style: Style
     private var buttons: [(title: String, role: Role, action: () -> Void)] = []
     private var strong: Alert?
+    /// Between the message and the buttons, such as a checkbox.
+    public var extra: View?
 
     public init(_ title: String, message: String = "", style: Style = .message) {
         self.title = title; self.message = message; self.style = style
@@ -48,8 +50,8 @@ public final class Alert {
         let fit = views.count == 2 && views.allSatisfy { $0.naturalSize().width <= (inner - 8) / 2 }
         let row = Stack(fit ? .horizontal : .vertical, spacing: 8, alignment: .fill, fit ? views.reversed() : views)
         if fit { for view in views { row.stretching(view) } }
-        let content = AlertBody(self, Stack(.vertical, spacing: 8, insets: Insets(20), alignment: .fill, [symbol, heading, text, row])
-            .spacing(14, after: symbol).spacing(18, after: message.isEmpty ? heading : text))
+        let content = AlertBody(self, Stack(.vertical, spacing: 8, insets: Insets(20), alignment: .fill, [symbol, heading, text] + (extra.map { [$0] } ?? []) + [row])
+            .spacing(14, after: symbol).spacing(extra == nil ? 18 : 12, after: message.isEmpty ? heading : text).spacing(18, after: extra ?? symbol, if: extra != nil))
         let size = Size(width, content.naturalSize(forWidth: width).height.rounded(.up))
         let shown = Window(title: title, size: size, minimumSize: size, kind: window.map { .sheet(on: $0) } ?? .alert)
         shown.shouldClose = { false }

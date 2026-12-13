@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 
 /// Where the picture behind all windows is chosen.
 final class WallpaperSettingsWindow {
@@ -85,7 +86,7 @@ final class WallpaperSettingsWindow {
 
     /// The newest in the folder for pictures.
     private static var photos: [String] {
-        guard let folder = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first?.path else { return [] }
+        guard let folder = UserFolder.pictures.path else { return [] }
         return FolderContents.sort(FolderContents.read(folder), by: .modified).filter { !$0.isFolder && Thumbnail.endings.contains($0.kind) }.prefix(60).map(\.path)
     }
 }

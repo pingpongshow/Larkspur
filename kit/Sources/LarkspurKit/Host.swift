@@ -13,7 +13,7 @@ public class SurfaceHost {
     let root = View()
     private let materials: MaterialLayer
 
-    var size: Size
+    public internal(set) var size: Size
     var pendingSize: Size?
     /// Pixels per point.
     @_spi(Shell) public private(set) var scale = 1.0

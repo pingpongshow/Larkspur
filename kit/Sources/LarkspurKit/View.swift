@@ -82,7 +82,7 @@ open class View {
     }
 
     /// A scroll view around this view moved or resized.
-    func visibleAreaChanged() {}
+    open func visibleAreaChanged() {}
 
     /// How far `draw` reaches outside the frame, for example for a focus ring.
     open var drawingOutset: Double { 0 }
@@ -118,6 +118,8 @@ open class View {
     /// Files are dragged over this view. Return what dropping them here does,
     /// or `.none` to leave them to the view around it.
     open func dropMoved(_ drop: Drop) -> Drop.Operation { .none }
+    /// Whether Option and Command may turn a move into a copy and back here.
+    open var dropCanCopyOrMove: Bool { false }
     /// They left again, or were dropped.
     open func dropExited() {}
     open func dropped(_ files: [String], _ drop: Drop) {}
@@ -140,6 +142,8 @@ open class View {
     /// Whether a command of the Edit menu can do something here now.
     open func canPerform(_ command: EditCommand) -> Bool { false }
     open func perform(_ command: EditCommand) {}
+    /// What the menu calls it here, such as “Undo Move”, or nil for its usual name.
+    open func title(of command: EditCommand) -> String? { nil }
 
     // MARK: Accessibility
 
@@ -151,7 +155,7 @@ open class View {
     /// Leaves out this view and everything in it.
     public var isAccessibilityHidden = false { didSet { host?.base?.accessibilityNeedsUpdate() } }
     /// What in this view is in use, if not all of it, such as a list's selected row.
-    var accessibilityFocus: UInt64 { accessibilityID }
+    open var accessibilityFocus: UInt64 { accessibilityID }
     /// Assistive software pressed this view.
     open func accessibilityPress() {}
     /// Assistive software moved this view one step, or to a value.
@@ -163,7 +167,7 @@ open class View {
     open func accessibilityEdit(_ edit: AccessibilityTextEdit) {}
 
     /// Leaves room for the pieces of this view's text.
-    let accessibilityID: UInt64 = {
+    public let accessibilityID: UInt64 = {
         lastAccessibilityID += 1 << 32
         return lastAccessibilityID
     }()

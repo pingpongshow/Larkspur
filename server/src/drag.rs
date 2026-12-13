@@ -2,9 +2,9 @@
 //! app shows under the pointer meanwhile.
 
 use smithay::{
-    input::Seat,
+    input::{pointer::MotionEvent, Seat},
     reexports::wayland_server::protocol::{wl_data_source::WlDataSource, wl_surface::WlSurface},
-    utils::{IsAlive, Logical, Point},
+    utils::{IsAlive, Logical, Point, SERIAL_COUNTER},
     wayland::{
         compositor::{with_states, SurfaceAttributes},
         selection::data_device::{ClientDndGrabHandler, ServerDndGrabHandler},
@@ -28,6 +28,16 @@ impl Dragging {
 }
 
 impl Larkspur {
+    /// Ends a drag without a drop. The app that lost it learns that too.
+    pub fn cancel_drag(&mut self, time: u32) {
+        let pointer = self.seat.get_pointer().unwrap();
+        // Ending the grab drops on what is below, so first nothing must be.
+        let event = MotionEvent { location: pointer.current_location(), serial: SERIAL_COUNTER.next_serial(), time };
+        pointer.motion(self, None, &event);
+        pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), time);
+        pointer.frame(self);
+    }
+
     /// An app moves the picture by attaching the next one with an offset.
     pub fn drag_committed(&mut self, surface: &WlSurface) {
         let Some(dragging) = self.dragging.as_mut().filter(|d| d.icon.as_ref() == Some(surface)) else { return };

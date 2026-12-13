@@ -2,11 +2,14 @@ import Foundation
 
 /// What kinds of files there are, from the database that Linux desktops share,
 /// and the names of the icons for them.
-final class FileKinds: @unchecked Sendable { // Read once, then never changed.
-    static let shared = FileKinds()
+public final class FileKinds: @unchecked Sendable { // Read once, then never changed.
+    public static let shared = FileKinds()
     private var endings: [String: String] = [:], names: [String: String] = [:], generic: [String: String] = [:]
 
-    init(roots: [String] = ["/usr/share/mime", "/usr/local/share/mime", NSHomeDirectory() + "/.local/share/mime"]) {
+    private let roots: [String]
+
+    public init(roots: [String] = ["/usr/share/mime", "/usr/local/share/mime", NSHomeDirectory() + "/.local/share/mime"]) {
+        self.roots = roots
         var weights: [String: Int] = [:]
         func lines(_ path: String) -> [Substring] {
             ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "").split(separator: "\n").filter { !$0.hasPrefix("#") }
@@ -30,7 +33,7 @@ final class FileKinds: @unchecked Sendable { // Read once, then never changed.
     }
 
     /// Such as `image/png`; nil if the name tells nothing.
-    func kind(ofFileNamed name: String) -> String? {
+    public func kind(ofFileNamed name: String) -> String? {
         let name = name.lowercased()
         if let kind = names[name] { return kind }
         // The longest ending counts, as in `.tar.gz`.
@@ -42,8 +45,34 @@ final class FileKinds: @unchecked Sendable { // Read once, then never changed.
         return nil
     }
 
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var descriptions: [String: String] = [:]
+    /// What such a file is, in the user's language.
+    public func description(ofFileNamed name: String) -> String {
+        guard let kind = kind(ofFileNamed: name) else {
+            let ending = (name as NSString).pathExtension
+            return ending.isEmpty || ending.count > 8 ? "Document" : ending.uppercased() + " file"
+        }
+        if let known = Self.lock.withLock({ Self.descriptions[kind] }) { return known }
+        var text: String?
+        for root in roots.reversed() {
+            guard let xml = try? String(contentsOfFile: "\(root)/\(kind).xml", encoding: .utf8) else { continue }
+            func comment(_ language: String?) -> String? {
+                let start = language.map { "<comment xml:lang=\"\($0)\">" } ?? "<comment>"
+                guard let from = xml.range(of: start), let to = xml.range(of: "</comment>", range: from.upperBound..<xml.endIndex) else { return nil }
+                return String(xml[from.upperBound..<to.lowerBound])
+            }
+            text = DesktopEntry.languages.lazy.compactMap { comment($0) }.first ?? comment(nil)
+            if text != nil { break }
+        }
+        var out = text.map { $0.replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&lt;", with: "<") } ?? kind
+        out = out.prefix(1).uppercased() + out.dropFirst()
+        Self.lock.withLock { Self.descriptions[kind] = out }
+        return out
+    }
+
     /// Names of icons, the most fitting first.
-    func icons(forFileNamed name: String) -> [String] {
+    public func icons(forFileNamed name: String) -> [String] {
         guard let kind = kind(ofFileNamed: name) else { return ["unknown"] }
         var out = [kind.replacingOccurrences(of: "/", with: "-")]
         if let more = generic[kind] { out.append(more) }
@@ -52,13 +81,10 @@ final class FileKinds: @unchecked Sendable { // Read once, then never changed.
     }
 
     /// For folders with a purpose of their own.
-    static func icons(forFolder path: String) -> [String] {
+    public static func icons(forFolder path: String) -> [String] {
         let path = URL(fileURLWithPath: path).standardizedFileURL.path
         if path == NSHomeDirectory() { return ["user-home", "folder"] }
-        let places: [(FileManager.SearchPathDirectory, String)] = [
-            (.desktopDirectory, "user-desktop"), (.documentDirectory, "folder-documents"), (.downloadsDirectory, "folder-download"), (.musicDirectory, "folder-music"),
-            (.picturesDirectory, "folder-pictures"), (.moviesDirectory, "folder-videos"), (.sharedPublicDirectory, "folder-publicshare")]
-        for (place, icon) in places where FileManager.default.urls(for: place, in: .userDomainMask).first?.standardizedFileURL.path == path { return [icon, "folder"] }
+        if let own = UserFolder.allCases.first(where: { $0.path == path }) { return [own.icon, "folder"] }
         return ["folder"]
     }
 }

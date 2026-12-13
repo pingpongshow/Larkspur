@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+GenericName=File Manager
+Comment=Find, organise and share files
+Keywords=folder;manager;explore;disk;finder;
+Exec=@bin@/Files %U
+Icon=org.larkspur.Files
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+StartupWMClass=Files
+StartupNotify=true
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=@bin@/Files --new-window

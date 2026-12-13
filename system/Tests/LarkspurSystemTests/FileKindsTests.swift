@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import larkspur_shell
+@testable import LarkspurSystem
 
 @Suite struct FileKindsTests {
     @Test func iconsForFiles() throws {

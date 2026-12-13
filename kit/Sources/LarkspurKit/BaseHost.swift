@@ -27,7 +27,8 @@ public class BaseHost: SurfaceHost {
     func accessibilityActivityChanged() { accessibilityBridge?.windowActivityChanged() }
 
     override func contentChanged() { accessibilityChanged = true }
-    func accessibilityNeedsUpdate() { accessibilityChanged = true }
+    /// Call when what `accessibility` tells has changed without anything moving.
+    public func accessibilityNeedsUpdate() { accessibilityChanged = true }
 
     /// Also runs while minimised, when nothing is drawn.
     func updateAccessibility() {

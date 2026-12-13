@@ -69,12 +69,12 @@ final class AppMenuBar {
     private lazy var minimizeItem = MenuItem("Minimize", Shortcut("m"), command: .minimize) { [unowned self] in app.activeWindow?.minimize() }
     private lazy var zoomItem = MenuItem("Zoom", command: .zoom) { [unowned self] in app.activeWindow?.toggleMaximized() }
     private lazy var frontItem = MenuItem("Bring All to Front", command: .bringAllToFront)
-    private lazy var editItems: [(EditCommand, MenuItem)] = [
+    private lazy var editItems: [(EditCommand, String, MenuItem)] = [
         (.undo, "Undo", Shortcut("z")), (.redo, "Redo", Shortcut("z", [.command, .shift])),
         (.cut, "Cut", Shortcut("x")), (.copy, "Copy", Shortcut("c")), (.paste, "Paste", Shortcut("v")),
         (.delete, "Delete", nil), (.selectAll, "Select All", Shortcut("a")),
     ].map { command, title, shortcut in
-        (command, MenuItem(title, shortcut: shortcut) { [unowned self] in target(of: command)?.perform(command) })
+        (command, title, MenuItem(title, shortcut: shortcut) { [unowned self] in target(of: command)?.perform(command) })
     }
 
     /// The view with the keyboard, or the nearest one around it, that can do this.
@@ -91,8 +91,11 @@ final class AppMenuBar {
             closeItem.isEnabled = window != nil && window?.canClose == true
             return ([], [closeItem])
         case .edit:
-            for (command, item) in editItems { item.isEnabled = target(of: command) != nil }
-            let items = editItems.map(\.1)
+            for (command, title, item) in editItems {
+                let target = target(of: command)
+                (item.isEnabled, item.title) = (target != nil, target?.title(of: command) ?? title)
+            }
+            let items = editItems.map(\.2)
             return (Array(items[..<2]) + [.separator] + items[2...], [])
         case .view:
             fullscreenItem.title = window?.isFullscreen == true ? "Exit Full Screen" : "Enter Full Screen"
