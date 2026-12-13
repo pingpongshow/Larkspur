@@ -121,6 +121,7 @@ pub struct Larkspur {
     /// What apps were last asked, to see whether they still answer.
     pub questions: Questions,
     pub pointer_turns: bool,
+    pub wallpapers: crate::wallpaper::Wallpapers,
     pub panel: SpringRect,
     pub panel_opacity: Spring,
     pub shelf_frames_scheduled: bool,
@@ -223,6 +224,7 @@ impl Larkspur {
             activation_state: XdgActivationState::new::<Self>(&dh),
             questions: Questions::new(),
             pointer_turns: false,
+            wallpapers: Default::default(),
             panel: SpringRect::at(Default::default()),
             panel_opacity: Spring::at(0.0),
             shelf_frames_scheduled: false,

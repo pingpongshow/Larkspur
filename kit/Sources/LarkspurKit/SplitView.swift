@@ -129,8 +129,8 @@ public final class SplitView: View {
         override func accessibilitySet(_ value: Double) { if value.isFinite { split?.setLength(value) } }
 
         private var line: Rect { isVertical ? Rect((bounds.width / 2).rounded(.down), 0, 1, bounds.height) : Rect(0, (bounds.height / 2).rounded(.down), bounds.width, 1) }
-        override var ringRect: Rect { line }
-        override var ringRadius: Double { 1 }
+        public override var ringRect: Rect { line }
+        public override var ringRadius: Double { 1 }
         override func draw(_ canvas: Canvas) {
             if split?.isCollapsed != true { canvas.fill(line, theme.separator) }
             drawFocusRing(canvas)

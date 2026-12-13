@@ -184,6 +184,7 @@ impl Larkspur {
     pub fn advance_bars(&mut self, dt: f64) -> bool {
         let mut moving = self.advance_dock(dt, SLIDE);
         for i in 0..self.screens.len() {
+            moving |= self.screens[i].wallpaper.advance(dt);
             let target = if self.shows_bar(i) { 1.0 } else { 0.0 };
             let bar = &mut self.screens[i].bar;
             bar.target = target;

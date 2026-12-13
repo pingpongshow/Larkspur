@@ -23,7 +23,7 @@ open class PressControl: Control {
     open override func accessibilityPress() { if isEnabled { press() } }
 
     /// Darker in the light look and lighter in the dark one while pressed.
-    func pressed(_ color: Color, _ amount: Double = 0.14) -> Color {
+    public func pressed(_ color: Color, _ amount: Double = 0.14) -> Color {
         isPressed ? color.mixed(with: Theme.appearance == .dark ? Color(1, 1, 1, color.a) : Color(0, 0, 0, color.a), amount) : color
     }
     /// The colour of what is on, which is grey while the window is not in use.
@@ -86,7 +86,7 @@ public class MarkControl: PressControl {
     public let title: String
     private var cache = CachedText()
     static let mark = 15.0
-    override var ringRadius: Double { 4 }
+    public override var ringRadius: Double { 4 }
 
     init(_ title: String) { self.title = title; super.init() }
 
@@ -96,7 +96,7 @@ public class MarkControl: PressControl {
     var markRect: Rect {
         Rect(Theme.isRightToLeft ? bounds.width - Self.mark : 0, ((bounds.height - Self.mark) / 2).rounded(), Self.mark, Self.mark)
     }
-    override var ringRect: Rect { markRect }
+    public override var ringRect: Rect { markRect }
     func drawTitle(_ canvas: Canvas) {
         let gap = Self.mark + 8
         cache.draw(title, in: Rect(Theme.isRightToLeft ? 0 : gap, 0, bounds.width - gap, bounds.height), font: Font(),
@@ -208,7 +208,7 @@ public final class RadioButton: MarkControl {
     private let index: Int
     private unowned let group: RadioGroup
     private var amount = Spring(0, response: 0.22, damping: 0.8)
-    override var ringRadius: Double { Self.mark / 2 }
+    public override var ringRadius: Double { Self.mark / 2 }
 
     fileprivate init(_ title: String, _ index: Int, _ group: RadioGroup) { self.index = index; self.group = group; super.init(title) }
 
@@ -252,7 +252,7 @@ public final class Switch: Control {
     private var press = Spring(0, response: 0.2, damping: 1)
     private var drag: (start: Double, hasMoved: Bool)?
     private static let size = Size(38, 22)
-    override var ringRadius: Double { Self.size.height / 2 }
+    public override var ringRadius: Double { Self.size.height / 2 }
 
     public init(isOn: Bool = false, onChange: @escaping (Bool) -> Void = { _ in }) {
         self.isOn = isOn; self.onChange = onChange
@@ -261,7 +261,7 @@ public final class Switch: Control {
     }
     public override func naturalSize(forWidth width: Double? = nil) -> Size { Self.size }
     private var track: Rect { Rect(Theme.isRightToLeft ? bounds.width - Self.size.width : 0, ((bounds.height - Self.size.height) / 2).rounded(), Self.size.width, Self.size.height) }
-    override var ringRect: Rect { track }
+    public override var ringRect: Rect { track }
 
     private func set(_ new: Bool) {
         position.target = new ? 1 : 0
@@ -340,7 +340,7 @@ public final class Slider: Control {
     private var shown: Spring
     private var grip: Double?
     private static let knob = 20.0
-    override var ringRadius: Double { Self.knob / 2 }
+    public override var ringRadius: Double { Self.knob / 2 }
 
     public init(_ value: Double, in range: ClosedRange<Double> = 0...1, step: Double = 0, showsTicks: Bool = false,
                 onChange: @escaping (Double) -> Void = { _ in }) {
@@ -374,7 +374,7 @@ public final class Slider: Control {
     private func x(_ part: Double) -> Double { Self.knob / 2 + length * (Theme.isRightToLeft ? 1 - part : part) }
     private var middle: Double { showsTicks ? Self.knob / 2 + 1 : (bounds.height / 2).rounded() }
     private var knobRect: Rect { Rect(x(shown.value) - Self.knob / 2, middle - Self.knob / 2, Self.knob, Self.knob) }
-    override var ringRect: Rect { knobRect }
+    public override var ringRect: Rect { knobRect }
 
     private func valueAt(_ x: Double) -> Double {
         let part = (x - Self.knob / 2) / length

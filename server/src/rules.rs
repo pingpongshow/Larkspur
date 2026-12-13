@@ -20,7 +20,7 @@ use crate::{
     },
     state::{ClientState, Larkspur, Role as ClientRole},
     window::Window,
-    windows::{state, Mode},
+    windows::{clamp_size, request_size, state, Mode},
 };
 
 /// Stacking layers of Smithay's `Space`; ordinary windows are on 30.
@@ -356,7 +356,7 @@ impl Larkspur {
 
     /// Finds a place for a window once its size is known.
     pub fn place_new(&mut self, window: &Window) {
-        let size = window.geometry().size;
+        let mut size = window.geometry().size;
         let rules = rules(window);
         let screen = self.usable_area(match self.parent_of(window) {
             Some(parent) => self.screen_of(&parent),
@@ -372,6 +372,14 @@ impl Larkspur {
             let same = |w: &&Window| *w != window && rules_level(w) == Level::Floating;
             let step = 28 * self.space.elements().filter(same).count() as i32;
             screen.loc + Point::from((screen.size.w - size.w - 24 - step, 60 + step))
+        } else if state(window).mode == Mode::Normal {
+            // Not under the Dock or beyond an edge, if it can be made to fit.
+            let fitting = clamp_size(window, (size.w.min(screen.size.w), size.h.min(screen.size.h)).into());
+            if fitting != size {
+                request_size(window, fitting);
+                size = fitting;
+            }
+            self.space.element_location(window).unwrap_or(screen.loc)
         } else {
             return;
         };

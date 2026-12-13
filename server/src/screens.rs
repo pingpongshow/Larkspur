@@ -31,12 +31,12 @@ use smithay::{
 
 use crate::{
     backend::{share_out, Surface},
-    elements::ShaderElement,
     remote::Mirror,
     spring::{Frame, Spring},
     state::Larkspur,
     window::Window,
     windows::{clamp_size, request_size, state, Away, Mode as WindowMode},
+    wallpaper::Wallpaper,
 };
 
 /// How often a screen is drawn that nobody can see.
@@ -63,7 +63,7 @@ pub struct Screen {
     global: GlobalId,
     pub target: Target,
     pub tracker: OutputDamageTracker,
-    pub wallpaper: ShaderElement,
+    pub wallpaper: Wallpaper,
     pub mirror: Option<Mirror>,
     /// Something changed on it since the last frame was drawn.
     pub needs_redraw: bool,
@@ -80,8 +80,8 @@ pub struct Screen {
 
 impl Screen {
     /// What it had on a GPU that was reset.
-    pub fn forget_graphics(&mut self, wallpaper: ShaderElement) {
-        self.wallpaper = wallpaper;
+    pub fn forget_graphics(&mut self) {
+        self.wallpaper = Wallpaper::default();
         self.mirror = None;
         self.tracker = OutputDamageTracker::from_output(&self.output);
         if let Target::Virtual { texture, .. } = &mut self.target {
@@ -399,7 +399,7 @@ impl Larkspur {
             output,
             global,
             target,
-            wallpaper: self.scene.wallpaper(),
+            wallpaper: Wallpaper::default(),
             mirror: None,
             needs_redraw: true,
             frame_pending: false,

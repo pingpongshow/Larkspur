@@ -99,6 +99,8 @@ pub struct Picture {
     pub alpha: f32,
     /// Cuts it to a window with round corners.
     pub clip: Option<Clip>,
+    /// Nothing behind it can be seen, unless `alpha` is less than 1.
+    pub opaque: bool,
 }
 
 impl Bar {
@@ -194,7 +196,7 @@ pub fn place(
             let texture = renderer.import_memory(&Bar::draw(&look), Fourcc::Argb8888, size, false)?;
             let (id, mut commit) = old.map_or_else(|| (Id::new(), CommitCounter::default()), |b| (b.picture.id, b.picture.commit));
             commit.increment();
-            Bar { look, picture: Picture { id, commit, texture, size, area, alpha, clip: None } }
+            Bar { look, picture: Picture { id, commit, texture, size, area, alpha, clip: None, opaque: false } }
         }
     };
     if bar.picture.alpha != alpha {
@@ -308,7 +310,7 @@ impl Element for Picture {
         self.area
     }
     fn opaque_regions(&self, _: Scale<f64>) -> OpaqueRegions<i32, Physical> {
-        OpaqueRegions::default()
+        (self.opaque && self.alpha >= 1.0).then(|| Rectangle::from_size(self.area.size)).into_iter().collect()
     }
     fn alpha(&self) -> f32 {
         self.alpha

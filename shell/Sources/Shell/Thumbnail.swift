@@ -7,9 +7,13 @@ enum Thumbnail {
     static let endings: Set = ["png", "jpg", "jpeg", "webp", "svg"]
     private static let flag = "--thumbnail"
     private static let largest = 1024
+    /// So that a folder full of photos does not keep the whole computer busy.
+    private static let turns = DispatchSemaphore(value: 3)
 
     /// Waits for the result; not for the main thread.
     static func make(_ path: String, pixels: Int) -> Image? {
+        turns.wait()
+        defer { turns.signal() }
         let process = Process(), output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath()
         process.arguments = [flag, path, String(min(pixels, largest))]

@@ -242,9 +242,9 @@ open class Control: View {
         }
     }
     private var ring = Spring(0, response: 0.25, damping: 1)
-    var ringRadius: Double { 7 }
+    open var ringRadius: Double { 7 }
     /// What the focus ring goes around.
-    var ringRect: Rect { bounds }
+    open var ringRect: Rect { bounds }
 
     open override var acceptsMouse: Bool { isEnabled }
     open override var acceptsFocus: Bool { isEnabled }
@@ -265,7 +265,7 @@ open class Control: View {
     }
 
     /// Grows out of the control as it gains focus.
-    func drawFocusRing(_ canvas: Canvas) {
+    public func drawFocusRing(_ canvas: Canvas) {
         guard ring.value > 0.001 else { return }
         let reach = 3 * ring.value
         canvas.stroke(ringRect.insetBy(-reach), radius: ringRadius + reach, width: reach,

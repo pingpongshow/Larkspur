@@ -639,6 +639,7 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
         if let larkspur_shell_v1::Request::SettingsChanged = request {
             state.shortcuts.reload();
             state.shell.dock.reload();
+            state.wallpapers.reload();
         }
         if let larkspur_shell_v1::Request::CaptureKeys { active } = request {
             state.capturing_keys = active != 0;

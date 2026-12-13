@@ -76,7 +76,6 @@ pub struct Scene {
     minify: GlesTexProgram,
     rounded: GlesTexProgram,
     warp: GlesTexProgram,
-    wallpaper: GlesPixelProgram,
     pub materials: Materials,
     cursors: Cursors,
     started: Instant,
@@ -87,7 +86,6 @@ impl Scene {
         let params = [UniformName::new("params", UniformType::_4f)];
         let mut compile = |source: &str| renderer.compile_custom_pixel_shader(source, &params);
         let shadow = compile(include_str!("shadow.frag"))?;
-        let wallpaper = compile(include_str!("wallpaper.frag"))?;
         let mut scene = Self {
             shadow,
             minify: renderer.compile_custom_texture_shader(
@@ -116,7 +114,6 @@ impl Scene {
                     UniformName::new("pixels", UniformType::_2f),
                 ],
             )?,
-            wallpaper,
             materials: Materials::new(renderer)?,
             cursors: Cursors::default(),
             started: Instant::now(),
@@ -134,7 +131,7 @@ impl Scene {
         let material = self.materials.sample(renderer, size)?;
         let (picture_format, texture) = self.materials.format();
         let mut shadow = ShaderElement::new(self.shadow.clone(), false);
-        let shaders = [shadow.place(all, [0.5, 1.0, WINDOW_CORNER, 1.0]), self.wallpaper().place(all, [0.0; 4])];
+        let shadow = shadow.place(all, [0.5, 1.0, WINDOW_CORNER, 1.0]);
         let src = Rectangle::from_size((1.0, 1.0).into());
         let cut = [
             Uniform::new("pixel", [1.0f32 / 64.0; 2]),
@@ -161,9 +158,7 @@ impl Scene {
             let mut frame = renderer.render(&mut target, size, Transform::Normal)?;
             // With and without blending, which drivers treat as two shaders.
             for opaque in [&[][..], &[all][..]] {
-                for element in &shaders {
-                    element.draw(&mut frame, element.src(), all, &[all], opaque)?;
-                }
+                shadow.draw(&mut frame, shadow.src(), all, &[all], opaque)?;
                 material.draw(&mut frame, material.src(), all, &[all], opaque)?;
                 let programs = [(None, &[][..]), (Some(&self.minify), &shrink[..]), (Some(&self.rounded), &cut[..]), (Some(&self.warp), &bend[..])];
                 for (program, uniforms) in programs {
@@ -176,11 +171,6 @@ impl Scene {
         }
         renderer.with_context(|gl| unsafe { gl.Finish() })?;
         Ok(())
-    }
-
-    /// Each screen has one, as they differ in size.
-    pub fn wallpaper(&self) -> ShaderElement {
-        ShaderElement::new(self.wallpaper.clone(), true)
     }
 
     fn cursor(
@@ -290,7 +280,7 @@ impl Larkspur {
             st.bars.clear();
         }
         for screen in self.screens.iter_mut() {
-            screen.forget_graphics(self.scene.wallpaper());
+            screen.forget_graphics();
         }
         drop(old);
         self.reset_screens();
@@ -440,8 +430,7 @@ impl Larkspur {
                 ghost_elements(ghost, &self.scene, view, &mut stack);
             }
         }
-        let wallpaper = self.screens[i].wallpaper.place(Rectangle::from_size(view.pixels), [0.0; 4]);
-        stack.elements.push(wallpaper.into());
+        stack.elements.extend(self.screens[i].wallpaper.pictures(view.pixels).map(SceneElement::from));
         Ok((stack.finish(renderer, &mut self.scene.materials, view)?, pointer))
     }
 
@@ -730,6 +719,7 @@ fn window_elements(
             area: view.rect(at),
             alpha: dissolve.opacity.value as f32 * if dissolve.place.is_some() { 1.0 } else { opacity },
             clip: cut.clone(),
+            opaque: false,
         }.into());
         shows_content = dissolve.is_ready;
     }
@@ -812,6 +802,7 @@ fn ghost_elements(ghost: &mut Ghost, scene: &Scene, view: View, stack: &mut Stac
         area,
         alpha: opacity,
         clip: None,
+        opaque: false,
     }.into());
     let factor = Scale::from((area.size.w as f64 / still.pixels.w as f64, area.size.h as f64 / still.pixels.h as f64));
     let place = |r: Rectangle<i32, Physical>| {

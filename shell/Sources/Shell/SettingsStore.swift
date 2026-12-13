@@ -49,5 +49,6 @@ final class SettingsStore<Settings: Codable & Equatable> {
         } catch { FileHandle.standardError.write(Data("cannot save \(file): \(error)\n".utf8)) }
     }
 }
+typealias WallpaperStore = SettingsStore<WallpaperSettings>
 typealias DockStore = SettingsStore<DockSettings>
 typealias KeyboardStore = SettingsStore<KeyboardSettings>

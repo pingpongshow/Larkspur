@@ -36,6 +36,7 @@ mod spring;
 mod state;
 mod switcher;
 mod text_input;
+mod wallpaper;
 mod window;
 mod windows;
 mod x11;
@@ -55,6 +56,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .init();
 
+    if wallpaper::read_if_asked() {
+        return Ok(());
+    }
     // Used when Larkspur is installed: the pointers for programs that draw their own.
     let mut words = std::env::args_os().skip(1);
     if words.next().is_some_and(|word| word == "--write-pointers") {
@@ -71,6 +75,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut state = Larkspur::new(&mut event_loop, display, backend)?;
     state.update_screens();
     state.shell.dock.reload();
+    state.wallpapers.reload();
 
     event_loop
         .handle()
@@ -106,6 +111,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         state.forget_closed_menu();
         state.refresh_pointer();
         state.update_scales();
+        state.update_wallpapers();
         state.note_app_in_use();
         state.tell_shell();
         state.render_if_needed();
