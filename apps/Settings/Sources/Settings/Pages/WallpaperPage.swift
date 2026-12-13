@@ -2,35 +2,24 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
-/// Where the picture behind all windows is chosen.
-final class WallpaperSettingsWindow {
-    private let store = WallpaperSettings.store
-    private weak var window: Window?
-    private var gallery: WallpaperGallery?, preview: WallpaperTile?
-    private var name: Label?, note: Label?, placement: PopUpButton?, placementRow: Stack?
-
-    init(_ server: WindowServer) {
-        store.onChange = { [unowned self] in update() }
-        store.onStored = { server.settingsChanged() }
+/// Where the picture behind all windows is chosen. Photos can be dropped
+/// anywhere on it.
+final class WallpaperPage: Page {
+    private let store = WallpaperSettings.store, gallery = WallpaperGallery()
+    private let preview = WallpaperTile(.picture("Larkspur", file: ""), size: Size(232, 145)) {}
+    private let name = Label("", font: Font(size: 17, weight: 600)), note = Label("", font: Font(size: 12), isSecondary: true, maxLines: 3)
+    private lazy var placement = PopUpButton(WallpaperSettings.Placement.allCases.map(\.title)) { [unowned self] i in
+        store.change { $0.placement = WallpaperSettings.Placement.allCases[i] }
     }
+    private lazy var placementRow = Stack(.horizontal, [placement, Spacer()])
+    private var isTarget = false { didSet { if isTarget != oldValue { setNeedsDisplay() } } }
 
-    func show() {
-        if let window { return window.activate() }
-        let preview = WallpaperTile(.picture("Larkspur", file: ""), size: Size(232, 145)) {}
+    override func build() {
         preview.isEnabled = false
         preview.isAccessibilityHidden = true
-        let name = Label("", font: Font(size: 17, weight: 600))
         name.isHeading = true
-        let note = Label("", font: Font(size: 12), isSecondary: true, maxLines: 3)
-        let placement = PopUpButton(WallpaperSettings.Placement.allCases.map(\.title)) { [unowned self] i in
-            store.change { $0.placement = WallpaperSettings.Placement.allCases[i] }
-        }
         placement.accessibilityLabel = "Placement"
-        let placementRow = Stack(.horizontal, [placement, Spacer()])
         let words = Stack(.vertical, spacing: 6, alignment: .fill, [name, note, placementRow]).spacing(14, after: note)
-        let top = Stack(.horizontal, spacing: 20, insets: Insets(top: 20, left: 24, bottom: 18, right: 24), [preview, words]).stretching(words)
-
-        let gallery = WallpaperGallery()
         gallery.onChoose = { [unowned self] subject in
             store.change {
                 switch subject {
@@ -40,7 +29,7 @@ final class WallpaperSettingsWindow {
             }
         }
         gallery.onAdd = { [unowned self] in
-            FileDialog.open("Add Photos", kinds: "Pictures", endings: Thumbnail.endings.sorted()) { [unowned self] files in add(files) }
+            FileDialog.open("Add Photos", kinds: "Pictures", endings: Thumbnail.endings.sorted()) { [weak self] files in self?.add(files) }
         }
         gallery.onRemove = { [unowned self] file in
             store.change { settings in
@@ -48,47 +37,45 @@ final class WallpaperSettingsWindow {
                 if settings.picture == file { settings.picture = "Larkspur" }
             }
         }
-        (self.gallery, self.preview, self.name, self.note, self.placement, self.placementRow) = (gallery, preview, name, note, placement, placementRow)
-
-        let scroller = ScrollView(gallery)
-        let content = WallpaperPage(top, scroller)
-        content.onDrop = { [unowned self] in add($0) }
-        let size = Size(624, 634)
-        let window = Window(title: "Wallpaper", size: size, minimumSize: Size(440, 400))
-        window.content.addSubview(content)
-        self.window = window
-        window.onClose = { [unowned self] in self.gallery = nil }
-        update()
-        window.focus(gallery.chosen)
+        add(nil, [Inset(Stack(.horizontal, spacing: 20, [preview, words]).stretching(words), Insets(16))])
+        add(gallery)
     }
-
     private func add(_ files: [String]) { store.change { $0.add(photos: files) } }
 
-    private func update() {
-        guard window != nil, let gallery else { return }
+    override func refresh() {
         let settings = store.settings, isDark = Theme.appearance == .dark
         let ours = WallpaperSettings.ours(isDark: isDark)
         let added = settings.photos.filter { FileManager.default.fileExists(atPath: $0) }
-        gallery.show(ours: ours, added: added, folder: Self.photos.filter { !added.contains($0) })
+        gallery.show(ours: ours, added: added, folder: photos.filter { !added.contains($0) })
         let isPhoto = settings.picture.hasPrefix("/")
         let color = WallpaperSettings.colors.first { $0.hex == settings.color } ?? ("Color", settings.color)
         let subject: WallpaperTile.Subject = settings.picture.isEmpty ? .color(color.name, hex: color.hex)
             : .picture(settings.picture, file: isPhoto ? settings.picture : ours.first { $0.name == settings.picture }?.file ?? "")
         gallery.choose(subject)
-        preview?.placement = isPhoto ? settings.placement : .fill
-        preview?.backdrop = Color(css: settings.color)
-        preview?.subject = subject
-        name?.text = subject.title
-        note?.text = isPhoto ? "Your photo" : settings.picture.isEmpty ? "A plain color" : "Follows the light and dark appearance"
-        placementRow?.isHidden = !isPhoto
-        placement?.selected = WallpaperSettings.Placement.allCases.firstIndex(of: settings.placement) ?? 0
+        preview.placement = isPhoto ? settings.placement : .fill
+        preview.backdrop = Color(css: settings.color)
+        preview.subject = subject
+        name.text = subject.title
+        note.text = isPhoto ? "Your photo" : settings.picture.isEmpty ? "A plain color" : "Follows the light and dark appearance"
+        placementRow.isHidden = !isPhoto
+        placement.selected = WallpaperSettings.Placement.allCases.firstIndex(of: settings.placement) ?? 0
     }
 
     /// The newest in the folder for pictures.
-    private static var photos: [String] {
+    private lazy var photos: [String] = {
         guard let folder = UserFolder.pictures.path else { return [] }
-        return FolderContents.sort(FolderContents.read(folder), by: .modified).filter { !$0.isFolder && Thumbnail.endings.contains($0.kind) }.prefix(60).map(\.path)
-    }
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { !$0.hasPrefix(".") && Thumbnail.endings.contains(($0 as NSString).pathExtension.lowercased()) }
+        return names.compactMap { name -> (String, Int)? in
+            var info = stat()
+            guard stat("\(folder)/\(name)", &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
+            return ("\(folder)/\(name)", info.st_mtim.tv_sec)
+        }.sorted { $0.1 > $1.1 }.prefix(60).map(\.0)
+    }()
+
+    override func draw(_ canvas: Canvas) { if isTarget { canvas.stroke(bounds.insetBy(3), radius: 12, width: 4, theme.accent) } }
+    override func dropMoved(_ drop: Drop) -> Drop.Operation { isTarget = drop.hasFiles; return drop.hasFiles ? .copy : .none }
+    override func dropExited() { isTarget = false }
+    override func dropped(_ files: [String], _ drop: Drop) { isTarget = false; add(files) }
 }
 
 extension Color {
@@ -96,41 +83,14 @@ extension Color {
     init(css: String) { self.init(hex: UInt32(css.dropFirst(), radix: 16) ?? 0x2B3A67) }
 }
 
-/// Photos can be dropped anywhere in the window.
-private final class WallpaperPage: View {
-    private let top: Stack, scroller: ScrollView
-    var onDrop: ([String]) -> Void = { _ in }
-    private var isTarget = false { didSet { if isTarget != oldValue { setNeedsDisplay() } } }
-
-    init(_ top: Stack, _ scroller: ScrollView) {
-        (self.top, self.scroller) = (top, scroller)
-        super.init()
-        addSubview(scroller)
-        addSubview(top)
-    }
-    override func layout() {
-        if let superview { frame = superview.bounds }
-        let height = top.naturalSize(forWidth: bounds.width).height.rounded(.up)
-        top.frame = Rect(0, 0, bounds.width, height)
-        scroller.frame = Rect(0, height, bounds.width, max(0, bounds.height - height))
-    }
-    override func draw(_ canvas: Canvas) {
-        canvas.fill(Rect(0, top.frame.height - 1, bounds.width, 1), theme.separator)
-        if isTarget { canvas.stroke(bounds.insetBy(2), radius: 10, width: 4, theme.accent) }
-    }
-    override func dropMoved(_ drop: Drop) -> Drop.Operation { isTarget = drop.hasFiles; return drop.hasFiles ? .copy : .none }
-    override func dropExited() { isTarget = false }
-    override func dropped(_ files: [String], _ drop: Drop) { isTarget = false; onDrop(files) }
-}
-
 /// All there is to choose from, in rows.
 final class WallpaperGallery: View {
     var onChoose: (WallpaperTile.Subject) -> Void = { _ in }, onAdd: () -> Void = {}, onRemove: (String) -> Void = { _ in }
     private var sections: [(heading: Label, tiles: [WallpaperTile], isSmall: Bool)] = []
     private lazy var addButton = Button("Add Photos…") { [unowned self] in onAdd() }
-    private let hint = Label("Drop photos on this window, or keep them in Pictures.", font: Font(size: 12), isSecondary: true, maxLines: 2)
+    private let hint = Label("Drop photos here, or keep them in Pictures.", font: Font(size: 12), isSecondary: true, maxLines: 2)
     private var shown: [String] = []
-    private static let side = 24.0, gap = 16.0, tile = Size(132, 83), swatch = Size(44, 44)
+    private static let side = 4.0, gap = 16.0, tile = Size(132, 83), swatch = Size(44, 44)
 
     func show(ours: [(name: String, file: String)], added: [String], folder: [String]) {
         let now = ours.map(\.file) + [""] + added + [""] + folder
@@ -175,7 +135,7 @@ final class WallpaperGallery: View {
 
     /// Places everything and returns the height.
     private func arrange(_ width: Double, _ place: (View, Rect) -> Void) -> Double {
-        var y = 18.0
+        var y = 4.0
         let inner = width - 2 * Self.side
         for (heading, tiles, isSmall) in sections {
             let hasButton = heading.text == "Photos", button = addButton.naturalSize()

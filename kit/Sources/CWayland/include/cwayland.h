@@ -4,6 +4,7 @@
 #include "cursor-shape-v1-client-protocol.h"
 #include "fractional-scale-v1-client-protocol.h"
 #include "larkspur-app-v1-client-protocol.h"
+#include "larkspur-displays-v1-client-protocol.h"
 #include "larkspur-material-v1-client-protocol.h"
 #include "larkspur-shell-v1-client-protocol.h"
 #include "larkspur-window-v1-client-protocol.h"
@@ -32,6 +33,7 @@ CWL_INTERFACE(wl_data_device_manager)
 CWL_INTERFACE(xdg_wm_base)
 CWL_INTERFACE(xdg_activation_v1)
 CWL_INTERFACE(larkspur_app_manager_v1)
+CWL_INTERFACE(larkspur_displays_v1)
 CWL_INTERFACE(larkspur_material_manager_v1)
 CWL_INTERFACE(larkspur_shell_v1)
 CWL_INTERFACE(larkspur_window_manager_v1)

@@ -112,6 +112,7 @@ impl Larkspur {
                 self.recover_graphics();
                 "ok\n".into()
             }
+            ("devices", _) => self.devices.describe(),
             ("bar", _) => format!("{}\n", self.space.elements().last().map_or(0, |w| w.bar())),
             ("tempo", factor) => {
                 self.tempo = factor.parse().unwrap_or(1.0);

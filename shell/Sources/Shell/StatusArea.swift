@@ -2,29 +2,12 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
-/// What the user wants to see at the end of the menu bar.
-struct StatusSettings: Codable, Equatable {
-    /// Only those that differ from the usual.
-    var shown: [String: Bool] = [:]
-    var showsPercent = true
-    static let store = SettingsStore<StatusSettings>("menu-bar", initial: .init())
-    init() {}
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        shown = (try? c.decode([String: Bool].self, forKey: .shown)) ?? [:]
-        showsPercent = (try? c.decode(Bool.self, forKey: .showsPercent)) ?? true
-    }
-    static func isUsual(_ page: StatusPage) -> Bool { page == .wiFi || page == .battery || page == .control }
-    func shows(_ page: StatusPage) -> Bool { page == .control || shown[page.rawValue] ?? Self.isUsual(page) }
-}
-
 /// The far end of the menu bar: the icons of apps, how the computer stands,
 /// and the time. Each opens something.
 final class StatusArea {
     let tray = TrayItems(), banners: Banners
     private let server: WindowServer
     var measure: (Screen) -> (width: Double, scale: Double) = { _ in (1280, 2) } { didSet { banners.measure = measure } }
-    var openSound: () -> Void = {}
     private let store = StatusSettings.store
     private var views: [(view: StatusView, bar: ScreenBar)] = []
     private var panel: BarPanel?, opened: StatusView.Part?
@@ -43,6 +26,7 @@ final class StatusArea {
         store.onChange = soon
         tray.onChange = soon
         tray.start()
+        server.onLayout = soon
         server.onStatus = { [unowned self] in shortcut($0) }
     }
 
@@ -76,9 +60,10 @@ final class StatusArea {
         let settings = store.settings
         var parts = tray.items.filter(\.isShown).map(StatusView.Part.tray)
         if Notifications.shared.isFocused { parts.append(.focus) }
+        if server.layouts.count > 1 { parts.append(.layout) }
         for page in StatusPage.allCases where settings.shows(page) && exists(page) { parts.append(.page(page)) }
         parts.append(.clock)
-        for (view, _) in views { view.show(parts, showsPercent: settings.showsPercent) }
+        for (view, _) in views { view.layoutName = server.layouts.indices.contains(server.layout) ? server.layouts[server.layout] : nil; view.show(parts, showsPercent: settings.showsPercent) }
     }
     private func exists(_ page: StatusPage) -> Bool {
         switch page {
@@ -110,6 +95,14 @@ final class StatusArea {
             (opened, view.lit) = (part, part)
             guard let anchor = view.anchor(part) else { return }
             Notifications.shared.focusMenu.open(hangingFrom: anchor) { [weak self, weak view] in self?.ended(part, view) }
+        case .layout:
+            (opened, view.lit) = (part, part)
+            guard let anchor = view.anchor(part) else { return }
+            let items = server.layouts.enumerated().map { i, layout in
+                MenuItem(layout.title, state: i == server.layout ? .on : .off) { [unowned self] in server.useLayout(i) }
+            }
+            Menu(items + [.separator, MenuItem("Keyboard Settings…") { SettingsApp.open(.keyboard) }])
+                .open(hangingFrom: anchor) { [weak self, weak view] in self?.ended(part, view) }
         case .page(let page): show(ControlCenter(page), page.title, ControlCenter.width, part, view, bar)
         case .clock:
             banners.hideAll()
@@ -124,7 +117,7 @@ final class StatusArea {
         guard let new = BarPanel(title, on: bar.screen, screenSize: Size(whole, height), center: view.center(of: part), width: width, fills: part == .clock, content: content) else { return }
         if let center = content as? ControlCenter {
             center.focus = { [weak new] in new?.focus($0) }
-            center.openSound = { [unowned self] in close(); openSound() }
+            center.openSettings = { [unowned self] in close(); SettingsApp.open($0) }
         }
         (panel, opened, view.lit) = (new, part, part)
         new.onClose = { [unowned self, weak new, weak view] in
@@ -155,6 +148,7 @@ final class StatusArea {
             })
         }
         if exists(.battery) { items += [.separator, MenuItem("Battery Percentage", state: settings.showsPercent ? .on : .off) { [unowned self] in store.change { $0.showsPercent.toggle() } }] }
+        items += [.separator, MenuItem("Menu Bar Settings…") { SettingsApp.open(.menuBar) }]
         Menu(items).open(hangingFrom: anchor, onClose: done)
     }
 
@@ -185,18 +179,19 @@ final class StatusArea {
 /// The views at the end of one menu bar, from the last one inwards.
 final class StatusView: View {
     enum Part: Equatable {
-        case tray(TrayItems.Item), focus, page(StatusPage), clock
+        case tray(TrayItems.Item), focus, layout, page(StatusPage), clock
         static func == (a: Part, b: Part) -> Bool {
             switch (a, b) {
             case (.tray(let a), .tray(let b)): a === b
             case (.page(let a), .page(let b)): a == b
-            case (.focus, .focus), (.clock, .clock): true
+            case (.focus, .focus), (.layout, .layout), (.clock, .clock): true
             default: false
             }
         }
     }
     private var items: [Item] = []
     fileprivate var showsPercent = true
+    fileprivate var layoutName: KeyboardLayout?
     var time = "" { didSet { if time != oldValue { setNeedsLayout(); items.last?.setNeedsDisplay() } } }
     var isDimmed = false { didSet { if isDimmed != oldValue { items.forEach { $0.setNeedsDisplay() } } } }
     /// What is open.
@@ -254,6 +249,7 @@ final class StatusView: View {
             switch part {
             case .clock: return text(bar.time, Self.font) + 16
             case .page(.battery): return 40 + (percent.isEmpty ? 0 : text(percent, Self.small) + 4)
+            case .layout: return text(bar.layoutName?.short ?? "", Self.small) + 20
             case .page(.control): return Audio.shared.isRecording ? 42 : 32
             default: return 32
             }
@@ -268,6 +264,10 @@ final class StatusView: View {
                 let side = 18.0, fit = min(side / Double(image.width), side / Double(image.height)), w = Double(image.width) * fit, h = Double(image.height) * fit
                 canvas.draw(image, in: Rect((bounds.width - w) / 2, (bounds.height - h) / 2, w, h))
             case .focus: canvas.draw(.moon, in: bounds, size: 16, weight: 1.6, color)
+            case .layout:
+                let r = bounds.insetBy(5, 4.5)
+                canvas.stroke(r, radius: 4, width: 1.2, color.opacity(0.6))
+                cache.draw(bar.layoutName?.short ?? "", in: r, font: Self.small, color: color, alignment: .center, on: canvas)
             case .clock: cache.draw(bar.time, in: bounds.insetBy(8, 0), font: Self.font, color: color, alignment: .center, on: canvas)
             case .page(let page): draw(page, canvas, color)
             }
@@ -340,6 +340,7 @@ final class StatusView: View {
             switch part {
             case .tray(let item): item.title
             case .focus: "Do Not Disturb"
+            case .layout: "Keyboard Layout"
             case .page(let page): page.title
             case .clock: bar.time
             }
@@ -352,6 +353,7 @@ final class StatusView: View {
             case .page(.sound): "\(Int(((Audio.shared.output?.loudness ?? 0) * 100).rounded()))%"
             case .page(.control): Audio.shared.isRecording ? "An app uses the microphone" : ""
             case .focus: Notifications.shared.focusSummary
+            case .layout: bar.layoutName?.title ?? ""
             default: ""
             }
         }

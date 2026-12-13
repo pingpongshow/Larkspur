@@ -337,6 +337,16 @@ struct larkspur_shell_v1_listener {
 		       struct larkspur_shell_v1 *larkspur_shell_v1,
 		       uint32_t part);
 	/**
+	 * the keyboard layouts, and which one is in use
+	 *
+	 * Sent at the start and when either changes. The names are as in
+	 * `keyboard.json`, such as de(nodeadkeys), with commas in between.
+	 */
+	void (*layouts)(void *data,
+			struct larkspur_shell_v1 *larkspur_shell_v1,
+			const char *names,
+			uint32_t index);
+	/**
 	 * a key for sound, light or music
 	 *
 	 * These keys work whatever is in use, and no app gets them.
@@ -407,12 +417,11 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 
 #define LARKSPUR_SHELL_V1_DESTROY 0
 #define LARKSPUR_SHELL_V1_SET_DOCK 1
-#define LARKSPUR_SHELL_V1_SETTINGS_CHANGED 2
-#define LARKSPUR_SHELL_V1_CAPTURE_KEYS 3
-#define LARKSPUR_SHELL_V1_SHOW_OVERVIEW 4
-#define LARKSPUR_SHELL_V1_SET_OVERVIEW_PART 5
-#define LARKSPUR_SHELL_V1_ADD_SPACE 6
-#define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 7
+#define LARKSPUR_SHELL_V1_USE_LAYOUT 2
+#define LARKSPUR_SHELL_V1_SHOW_OVERVIEW 3
+#define LARKSPUR_SHELL_V1_SET_OVERVIEW_PART 4
+#define LARKSPUR_SHELL_V1_ADD_SPACE 5
+#define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 6
 
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -481,6 +490,10 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 /**
  * @ingroup iface_larkspur_shell_v1
  */
+#define LARKSPUR_SHELL_V1_LAYOUTS_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
 #define LARKSPUR_SHELL_V1_MEDIA_KEY_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -514,11 +527,7 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 /**
  * @ingroup iface_larkspur_shell_v1
  */
-#define LARKSPUR_SHELL_V1_SETTINGS_CHANGED_SINCE_VERSION 1
-/**
- * @ingroup iface_larkspur_shell_v1
- */
-#define LARKSPUR_SHELL_V1_CAPTURE_KEYS_SINCE_VERSION 1
+#define LARKSPUR_SHELL_V1_USE_LAYOUT_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
  */
@@ -585,28 +594,12 @@ larkspur_shell_v1_set_dock(struct larkspur_shell_v1 *larkspur_shell_v1, struct w
 
 /**
  * @ingroup iface_larkspur_shell_v1
- *
- * The files with the user's choices, `keyboard.json` and `dock.json`, may
- * have changed.
  */
 static inline void
-larkspur_shell_v1_settings_changed(struct larkspur_shell_v1 *larkspur_shell_v1)
+larkspur_shell_v1_use_layout(struct larkspur_shell_v1 *larkspur_shell_v1, uint32_t index)
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
-			 LARKSPUR_SHELL_V1_SETTINGS_CHANGED, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0);
-}
-
-/**
- * @ingroup iface_larkspur_shell_v1
- *
- * As long as this is on and a window of the shell has the keyboard, all
- * keys go there, also those that the window server normally handles.
- */
-static inline void
-larkspur_shell_v1_capture_keys(struct larkspur_shell_v1 *larkspur_shell_v1, uint32_t active)
-{
-	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
-			 LARKSPUR_SHELL_V1_CAPTURE_KEYS, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, active);
+			 LARKSPUR_SHELL_V1_USE_LAYOUT, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, index);
 }
 
 /**

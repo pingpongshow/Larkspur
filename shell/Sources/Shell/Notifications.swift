@@ -2,28 +2,6 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
-/// What the user chose for notifications.
-struct NotificationSettings: Codable, Equatable {
-    enum Style: String, Codable { case banner, quiet, off }
-    /// No banners and no sounds, until it is turned off or until a time.
-    var isFocused = false
-    /// In seconds since 1970.
-    var focusEnds: Double?
-    /// Only for apps that differ from the usual.
-    var apps: [String: Style] = [:]
-
-    static let store = SettingsStore<NotificationSettings>("notifications", initial: .init())
-
-    init() {}
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        isFocused = (try? c.decode(Bool.self, forKey: .isFocused)) ?? false
-        focusEnds = try? c.decode(Double.self, forKey: .focusEnds)
-        apps = ((try? c.decode([String: String].self, forKey: .apps)) ?? [:]).compactMapValues(Style.init)
-    }
-    func style(of app: String) -> Style { apps[app] ?? .banner }
-}
-
 /// Something an app has to say.
 final class Notice {
     struct Action: Codable, Equatable { var key: String, title: String }
@@ -91,7 +69,11 @@ final class Notifications {
 
     func start() {
         load()
-        store.onChange = { [unowned self] in focusChanged(); changed() }
+        store.onChange = { [unowned self] in
+            focusChanged()
+            for (app, style) in store.settings.apps where style == .off { dismissAll(of: app) }
+            changed()
+        }
         focusChanged()
         Bus.session.serve("org.freedesktop.Notifications", Self.path) { [unowned self] in handle($0) }
     }
@@ -143,6 +125,8 @@ final class Notifications {
         notice.patience = patience < 0 ? nil : Double(patience) / 1000
         notice.date = Date()
 
+        // The Settings app lists them. There is an end to it, as anyone can make up names.
+        if !notice.app.isEmpty, store.settings.known[notice.app] != notice.appName, store.settings.known.count < 200 { store.change { $0.known[notice.app] = notice.appName } }
         let style = store.settings.style(of: notice.app)
         if style == .off {
             // It is told that nobody wanted to see it.
@@ -250,7 +234,6 @@ final class Notifications {
 
     func setStyle(_ style: NotificationSettings.Style, of app: String) {
         store.change { $0.apps[app] = style == .banner ? nil : style }
-        if style == .off { dismissAll(of: app) }
     }
 
     /// What can be chosen for the app of one.
@@ -266,7 +249,7 @@ final class Notifications {
 
     var isFocused: Bool { store.settings.isFocused }
     func setFocused(_ on: Bool, until end: Date? = nil) {
-        store.change { ($0.isFocused, $0.focusEnds) = (on, on ? end?.timeIntervalSince1970 : nil) }
+        store.change { $0.focus(on, until: end) }
     }
     private func focusChanged() {
         focusTimer?.cancel()
@@ -288,13 +271,7 @@ final class Notifications {
         if isFocused { items += [.separator, MenuItem("Turn Off") { [unowned self] in setFocused(false) }] }
         return Menu(items)
     }
-    var focusSummary: String {
-        guard isFocused else { return "Off" }
-        guard let end = store.settings.focusEnds else { return "On" }
-        let format = DateFormatter()
-        format.setLocalizedDateFormatFromTemplate("jmm")
-        return "Until " + format.string(from: Date(timeIntervalSince1970: end))
-    }
+    var focusSummary: String { store.settings.focusSummary }
 
     // MARK: Keeping them
 

@@ -85,6 +85,9 @@ public final class TextView: EditableText {
         setNeedsDisplay()
     }
 
+    /// The measures stay, as only the colours are others.
+    public override func themeChanged() { for p in paragraphs { p.layout = nil } }
+
     private func layout(_ p: Paragraph) -> TextLayout {
         if let layout = p.layout { return layout }
         let new = TextLayout(p.text, font: font, color: isEnabled ? theme.text : theme.disabledText, maxLines: 0,

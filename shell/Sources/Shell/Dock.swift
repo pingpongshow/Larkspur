@@ -4,14 +4,13 @@ import LarkspurSystem
 
 /// The Dock: which apps, windows and folders are on it, and what they do.
 final class Dock: DockActions {
-    private let server: WindowServer, store = DockStore("dock", initial: .initial()), badges = LauncherBadges()
+    private let server: WindowServer, store = DockSettings.store, badges = LauncherBadges()
     private var strip: ScreenStrip?
     private let view = DockView()
     private var screen = ""
     private var launches: [DockItem.Key: Launch] = [:]
     private var folders: [String: FolderContents] = [:]
     private var panel: StackPanel?
-    private var settingsWindow: DockSettingsWindow?
     private struct Launch { var pid: pid_t? = nil, at: Double, ended: Double? = nil }
 
     var settings: DockSettings { store.settings }
@@ -20,7 +19,6 @@ final class Dock: DockActions {
         self.server = server
         view.actions = self
         store.onChange = { [unowned self] in settingsChanged() }
-        store.onStored = { server.settingsChanged() }
         badges.onChange = { [unowned self] in refresh() }
         Trash.shared.onChange = { [unowned self] in refresh() }
         server.onFocusDock = { [unowned self] in focus() }
@@ -81,7 +79,6 @@ final class Dock: DockActions {
         }
         geometryChanged()
         refresh()
-        settingsWindow?.update()
     }
 
     func resize(to size: Double) {
@@ -424,7 +421,6 @@ final class Dock: DockActions {
     }
 
     func showSettings() {
-        if settingsWindow == nil { settingsWindow = DockSettingsWindow(store) }
-        settingsWindow?.show()
+        SettingsApp.open(.dock)
     }
 }

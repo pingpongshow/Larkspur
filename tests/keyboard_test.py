@@ -2,20 +2,20 @@
 """The keyboard's settings: the window for them, and that they take effect.
 Needs SHELL_BAR=1 and APP="exec foot cat -v"."""
 import json
-from dock_rig import *
+from settings_rig import *
 
 FILE = "/tmp/shell/config/larkspur/keyboard.json"
 def facts(): return dict(l.split("=", 1) for l in mdbg.send("shell").splitlines() if "=" in l)
 def front(): return facts()["front"]
 def row(): return mdbg.send("switcher").strip() != "closed"
-def window(): return next((n for n in children(shell()) if n.get_name() == "Keyboard"), None)
+def window(): return settings_window()
 def control(name):
     return next(n for n in everything(window()) if n.get_name() == name and n.get_role_name() not in ("label", "static", "text"))
 def spot(n):
     n.clear_cache_single(); r = n.get_extents(Atspi.CoordType.WINDOW); w = titled_window()
     return w[0] + r.x + r.width / 2, w[1] + r.y + r.height / 2
 def titled_window(): return next(w for w in reversed(windows()) if w[5] not in ("foot",) and w[4] == "normal")
-def press_on(name): click(*spot(control(name))); pump(0.35)
+def press_on(name): do(name); pump(0.2)
 def file():
     try: return json.load(open(FILE))
     except (OSError, ValueError): return {}
@@ -27,7 +27,7 @@ def tab(held):
 def record(name, *keys): press_on(name); key(*keys); pump(0.15)
 
 check("a terminal is in front", wait(lambda: front() == "foot", 8), front())
-click(27, 12); choose("Keyboard…"); wait(window); settle()
+start_settings("keyboard"); do("Shortcuts", "radio button"); settle()
 check("the window opens", window() is not None); print("     ", titled_window()); shot("01-shortcuts")
 
 # --- Recording
@@ -62,18 +62,17 @@ tab(ALT); wait(lambda: front() != "foot"); settle()
 press_on("Swap Command and Option"); check("and back", stored(lambda s: s["modifiers"] == {}), file())
 
 # --- Shortcuts of apps
-press_on("App Shortcuts"); pump(0.3); shot("06-apps")
+press_on("Linux Apps"); pump(0.3); shot("06-apps")
 record("Shortcut to press", CMD, e.KEY_E); record("Shortcut the app gets", CTRL, SHIFT, e.KEY_N); shot("07-filled"); press_on("Add")
 check("a shortcut for all apps", stored(lambda s: s["apps"] == [{"id": "*", "style": "", "keys": {"cmd+e": "ctrl+shift+n"}}]), file()); shot("08-added")
 tab(CMD); wait(lambda: front() == "foot"); settle(); n = len(windows()); key(CMD, e.KEY_E)
 check("and an app gets what was chosen", wait(lambda: len(windows()) == n + 1), windows()); settle(); key(CMD, e.KEY_W); wait(lambda: len(windows()) == n)
 tab(CMD); wait(lambda: front() != "foot"); settle()
-press_on("App"); wait(popups); pump(0.3); shot("09-choice")
-key(e.KEY_DOWN); key(e.KEY_ENTER); wait(lambda: not popups()); pump(0.3); shot("10-foot")
-press_on("Send keys unchanged"); check("an app can have its keys unchanged", stored(lambda s: {"id": "foot", "style": "raw", "keys": {}} in s["apps"]), file())
-press_on("Send keys unchanged"); check("and have Mac keys again", stored(lambda s: len(s["apps"]) == 1), file())
+pick("App", "Foot"); pump(0.3); shot("10-foot")
+pick("Send keys unchanged", "Always"); check("an app can have its keys unchanged", stored(lambda s: {"id": "foot", "style": "raw", "keys": {}} in s["apps"]), file())
+pick("Send keys unchanged", "Automatic"); check("and have Mac keys again", stored(lambda s: len(s["apps"]) == 1), file())
 
-press_on("App"); wait(popups); pump(0.3); key(e.KEY_UP); key(e.KEY_ENTER); wait(lambda: not popups()); pump(0.3)
+pick("App", "All Linux Apps"); pump(0.3)
 row_at = next(n for n in everything(window()) if "⌘E" in (n.get_name() or "")); click(*spot(row_at)); pump(0.2); shot("11-row"); press_on("Remove")
 check("and it can be removed", stored(lambda s: s["apps"] == []), file())
 

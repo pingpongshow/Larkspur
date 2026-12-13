@@ -2,6 +2,10 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
+extension DockSettings.Edge {
+    var screen: ScreenEdge { switch self { case .left: .left; case .bottom: .bottom; case .right: .right } }
+}
+
 /// What the Dock does when something on it is used.
 protocol DockActions: AnyObject {
     var settings: DockSettings { get }

@@ -13,6 +13,7 @@ final class MenuBar {
     private let clock = Clock()
     private let system: SystemMenu
     private let status: StatusArea
+    func themeChanged() { status.tray.themeChanged() }
     private var bars: [(bar: ScreenBar, view: BarView)] = []
     private var source: (key: SourceKey, menus: MenuSource)?
 
@@ -25,7 +26,6 @@ final class MenuBar {
         system = SystemMenu(server)
         status = StatusArea(server)
         status.measure = { [unowned self] in measure($0) }
-        status.openSound = { [unowned self] in system.showSound() }
         status.banners.announce = { [unowned self] in announce($0) }
         Levels.shared.announce = { [unowned self] in announce($0) }
         server.onFocusMenuBar = { [unowned self] in
@@ -190,12 +190,10 @@ final class Announcer: View {
 final class Clock {
     private(set) var text = ""
     var onChange: (String) -> Void = { _ in }
-    private let date = DateFormatter(), time = DateFormatter()
-    private var changes: [Bus.Subscription] = []
+    private var changes: [Bus.Subscription] = [], next: EventLoop.Timer?
 
     func start() {
-        date.setLocalizedDateFormatFromTemplate("EEEdMMM")
-        time.setLocalizedDateFormatFromTemplate("jmm")
+        RegionSettings.store.onChange = { [weak self] in self?.tick() }
         tick()
         // The time zone or the clock itself may be set, also after sleep.
         for (path, interface, signal) in [
@@ -209,23 +207,14 @@ final class Clock {
         }
     }
     private func update() {
-        (date.timeZone, time.timeZone) = (.current, .current)
-        let now = Date()
-        // Short, without the comma that some languages put after the day.
-        let new = date.string(from: now).replacingOccurrences(of: ",", with: "") + "  " + time.string(from: now)
+        let new = RegionSettings.store.settings.clock(Date())
         if new != text { text = new; onChange(new) }
     }
     private func tick() {
         update()
         // Never long past the full minute, also when the clock was set.
-        let second = Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
-        Application.shared.loop.schedule(after: min(60.02 - second, 15)) { [weak self] in self?.tick() }
+        let step = RegionSettings.store.settings.showsSeconds ? 1.0 : 60.0, past = Date().timeIntervalSince1970.truncatingRemainder(dividingBy: step)
+        next?.cancel()
+        next = Application.shared.loop.schedule(after: min(step + 0.02 - past, 15)) { [weak self] in self?.tick() }
     }
-}
-
-extension Symbol {
-    /// The flower that gives the system its name.
-    static let larkspur = Symbol(path: "M10 10.2 C7.4 8.6 7.2 4.6 10 2.4 C12.8 4.6 12.6 8.6 10 10.2 Z "
-        + "M10 10.2 C11 7.4 14.7 5.9 17.5 7.6 C16.3 11 12.7 12.2 10 10.2 Z M10 10.2 C13 10.3 15.5 13.3 14.6 16.6 C11.1 16.4 9.1 13.2 10 10.2 Z "
-        + "M10 10.2 C10.9 13.2 8.9 16.4 5.4 16.6 C4.5 13.3 7 10.3 10 10.2 Z M10 10.2 C7.3 12.2 3.7 11 2.5 7.6 C5.3 5.9 9 7.4 10 10.2 Z")
 }

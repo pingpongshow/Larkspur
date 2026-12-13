@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=System Settings
+Comment=Change how this computer looks and works
+Keywords=preferences;options;configuration;control;system;
+Exec=@bin@/Settings
+Icon=org.larkspur.Settings
+Categories=System;Settings;
+StartupWMClass=Settings
+StartupNotify=true

@@ -9,7 +9,7 @@ use smithay::{
 };
 
 use crate::{
-    motion::CALM,
+    settings::calm,
     overview::{Kind, Pace},
     spring::Spring,
     state::Larkspur,
@@ -119,7 +119,7 @@ impl Larkspur {
                 let Some(s) = self.screens.get_mut(screen) else { return };
                 let place = soft(from - moved.x / WIDTH, (s.desks.row.len() - 1) as f64);
                 // With less motion it goes at once, when the fingers have let go.
-                if !*CALM {
+                if !calm() {
                     s.desks.place = Spring::at(place);
                 }
                 gesture.pace.add(place);
@@ -185,9 +185,9 @@ impl Larkspur {
                 let Some(s) = self.screens.get_mut(screen) else { return };
                 let desks = &mut s.desks;
                 desks.held = false;
-                let place = if *CALM { from - gesture.moved.x / WIDTH } else { desks.place.value };
+                let place = if calm() { from - gesture.moved.x / WIDTH } else { desks.place.value };
                 let to = if cancelled { from.round().max(0.0) as usize } else { landing(from, place, speed, desks.row.len() - 1) };
-                if !*CALM {
+                if !calm() {
                     desks.place.push(speed);
                 }
                 let to = to.min(desks.row.len() - 1);

@@ -16,6 +16,10 @@ fill files/org.larkspur.Files.desktop $files $share/applications/org.larkspur.Fi
 fill files/org.larkspur.Files.service $files $share/dbus-1/services/org.larkspur.Files.service
 fill files/org.larkspur.Files.FileManager1.service $files $share/dbus-1/services/org.larkspur.Files.FileManager1.service
 fill files/larkspur-files.service $files /usr/local/lib/systemd/user/larkspur-files.service
+settings=apps/Settings/.build/release
+fill files/org.larkspur.Settings.desktop $settings $share/applications/org.larkspur.Settings.desktop
+fill files/org.larkspur.Settings.service $settings $share/dbus-1/services/org.larkspur.Settings.service
+fill files/larkspur-settings.service $settings /usr/local/lib/systemd/user/larkspur-settings.service
 fill files/org.larkspur.Search.service services/search/target/release $share/dbus-1/services/org.larkspur.Search.service
 fill files/larkspur-search.service services/search/target/release /usr/local/lib/systemd/user/larkspur-search.service
 put 60-larkspur.conf /etc/sysctl.d/60-larkspur.conf; [ "$(cat /proc/sys/fs/inotify/max_user_watches)" = 1048576 ] || sudo sysctl -qp /etc/sysctl.d/60-larkspur.conf

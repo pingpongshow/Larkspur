@@ -19,7 +19,7 @@ use smithay::{
     desktop::{layer_map_for_output, PopupManager},
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::{
-        drm::control::{connector, crtc},
+        drm::control::{self, connector, crtc},
         wayland_server::{backend::GlobalId, protocol::wl_surface::WlSurface},
     },
     utils::{Logical, Physical, Point, Rectangle, Size, SERIAL_COUNTER},
@@ -30,7 +30,8 @@ use smithay::{
 };
 
 use crate::{
-    backend::{share_out, Surface},
+    backend::{by_preference, share_out, Surface},
+    displays::{arrangement, fit_scale, Choice},
     desks::{Desks, Parked},
     remote::Mirror,
     spring::{Frame, Spring},
@@ -61,6 +62,10 @@ pub struct Screen {
     /// The same monitor has the same identity, whichever socket it is in.
     pub identity: String,
     pub output: Output,
+    pub is_internal: bool,
+    /// What it can show, and what is best for it unless the user disagrees.
+    pub modes: Vec<control::Mode>,
+    pub natural: (Option<control::Mode>, f64),
     global: GlobalId,
     pub target: Target,
     pub tracker: OutputDamageTracker,
@@ -91,6 +96,11 @@ impl Screen {
         }
     }
 
+    /// The mode that the user chose, or else its own.
+    pub fn mode_for(&self, choice: &Choice) -> Option<control::Mode> {
+        chosen_mode(&self.modes, choice).or(self.natural.0)
+    }
+
     pub fn scale(&self) -> f64 {
         self.output.current_scale().fractional_scale()
     }
@@ -109,6 +119,14 @@ impl Screen {
         matches!(self.target, Target::Virtual { stand_in: true, .. })
             && last_capture.is_none_or(|at| at.elapsed() > Duration::from_secs(2))
     }
+}
+
+/// The refresh rate may be off by a little, as drivers round it differently.
+fn chosen_mode(modes: &[control::Mode], choice: &Choice) -> Option<control::Mode> {
+    let [width, height, refresh] = choice.mode?;
+    let same = modes.iter().filter(|m| (u32::from(m.size().0), u32::from(m.size().1)) == (width, height));
+    let off = |m: &&control::Mode| (Mode::from(**m).refresh - refresh as i32).abs();
+    same.min_by_key(off).filter(|m| off(m) < 1000).copied()
 }
 
 /// A screen that should exist.
@@ -354,13 +372,17 @@ impl Larkspur {
 
     fn add_screen(&mut self, wanted: Wanted, crtc: Option<crtc::Handle>) -> Result<(), Box<dyn std::error::Error>> {
         let Wanted { name, identity, is_internal, source } = wanted;
+        let choice = self.displays.choice(&identity);
+        let (mut modes, mut best) = (Vec::new(), None);
         let (target, mode, scale, millimetres, monitor) = match source {
             Source::Connector(connector) => {
                 let crtc = crtc.ok_or("the GPU cannot drive this many")?;
-                let (surface, mode) = self.backend.open(&connector, crtc)?;
+                let (surface, mode) = self.backend.open(&connector, crtc, chosen_mode(connector.modes(), &choice))?;
+                modes = by_preference(connector.modes());
+                best = modes.first().copied();
                 let adaptive = matches!(surface.vrr_supported(connector.handle()), Ok(VrrSupport::Supported));
                 let size = connector.size().unwrap_or((0, 0));
-                let scale = natural_scale(mode.size().0, size.0);
+                let scale = natural_scale(best.map_or(mode.size().0, |m| m.size().0), size.0);
                 let monitor = self.backend.monitor(connector.handle()).unwrap_or_default();
                 (Target::Display { surface, crtc, adaptive }, Mode::from(mode), scale, size, monitor)
             }
@@ -372,8 +394,8 @@ impl Larkspur {
         let is_virtual = matches!(target, Target::Virtual { .. });
         let chosen = std::env::var("LARKSPUR_SCALE").ok().and_then(|s| s.parse().ok());
         let scale = chosen.filter(|s| (1.0..=4.0).contains(s) && !is_virtual).unwrap_or(scale);
-        // Cursor images need whole pixels, and 120ths are the finest step apps know.
-        let scale = (scale * 4.0_f64).round() / 4.0;
+        let natural = (best, fit_scale(scale));
+        let scale = choice.scale.map_or(natural.1, fit_scale);
         let adaptive = matches!(target, Target::Display { adaptive: true, .. });
         tracing::info!(
             "screen {name} ({identity}): {}x{} at {:.2} Hz{}, drawn at {scale}x",
@@ -406,6 +428,9 @@ impl Larkspur {
             identity,
             tracker: OutputDamageTracker::from_output(&output),
             output,
+            is_internal,
+            modes,
+            natural,
             global,
             target,
             wallpaper: Wallpaper::default(),
@@ -422,16 +447,18 @@ impl Larkspur {
         Ok(())
     }
 
-    /// Puts the screens side by side.
-    fn arrange(&mut self) {
+    /// Puts the screens beside each other, as the user wants them.
+    pub fn arrange(&mut self) {
         let known = self.screens.known.clone();
-        self.screens.sort_by_key(|s| known.iter().position(|k| *k == s.identity));
-        let mut x = 0;
-        for i in 0..self.screens.len() {
-            let output = self.screens[i].output.clone();
-            output.change_current_state(None, None, None, Some((x, 0).into()));
-            self.space.map_output(&output, (x, 0));
-            x += self.area(i).size.w;
+        let choices: HashMap<_, _> = self.screens.iter().map(|s| (s.id, self.displays.choice(&s.identity))).collect();
+        self.screens.sort_by_key(|s| (!choices[&s.id].main, known.iter().position(|k| *k == s.identity)));
+        let wanted: Vec<_> = self.screens.iter().map(|s| {
+            let size = s.pixels().to_f64().to_logical(s.scale()).to_i32_ceil();
+            (size, choices[&s.id].position.map(|[x, y]| (x, y).into()))
+        }).collect();
+        for (screen, at) in self.screens.iter().zip(arrangement(&wanted)) {
+            screen.output.change_current_state(None, None, None, Some(at));
+            self.space.map_output(&screen.output, at);
         }
     }
 
@@ -458,7 +485,7 @@ impl Larkspur {
 
     // --- What happens to the windows
 
-    fn remember_places(&mut self) -> Places {
+    pub fn remember_places(&mut self) -> Places {
         // What the mouse is doing cannot go on.
         self.close_menu();
         let pointer = self.seat.get_pointer().unwrap();
@@ -483,7 +510,7 @@ impl Larkspur {
         Places { pointer, windows: windows.collect() }
     }
 
-    fn restore_places(&mut self, places: Places) {
+    pub fn restore_places(&mut self, places: Places) {
         let find = |data: &Self, identity: &str| data.screens.iter().position(|s| s.identity == identity);
         for (window, (identity, origin)) in places.windows {
             let away = state(&window).away.clone();
@@ -585,7 +612,7 @@ impl Larkspur {
 }
 
 /// Where things were before the screens changed: on which, and where that lay.
-struct Places {
+pub struct Places {
     pointer: Option<((String, Point<i32, Logical>), Point<f64, Logical>)>,
     windows: Vec<(Window, (String, Point<i32, Logical>))>,
 }

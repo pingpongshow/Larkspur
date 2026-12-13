@@ -9,6 +9,8 @@ mod backend;
 mod cursor;
 mod debug;
 mod desks;
+mod devices;
+mod displays;
 mod dock;
 mod drag;
 mod edid;
@@ -33,6 +35,7 @@ mod rules;
 mod screen_reader;
 mod screens;
 mod session;
+mod settings;
 mod shell;
 mod shortcuts;
 mod spaces;
@@ -80,9 +83,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let display: Display<Larkspur> = Display::new()?;
     let backend = backend::init(&mut event_loop)?;
     let mut state = Larkspur::new(&mut event_loop, display, backend)?;
+    state.displays.load();
     state.update_screens();
-    state.shell.dock.reload();
-    state.wallpapers.reload();
+    settings::follow(&event_loop.handle(), &mut state);
 
     event_loop
         .handle()
@@ -122,6 +125,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         state.update_wallpapers();
         state.note_app_in_use();
         state.tell_shell();
+        state.tell_layout();
+        state.tell_displays();
         state.render_if_needed();
         let _ = state.display_handle.flush_clients();
     })?;

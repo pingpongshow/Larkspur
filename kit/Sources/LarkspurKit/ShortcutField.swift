@@ -3,8 +3,6 @@ public final class ShortcutField: PressControl {
     public private(set) var shortcut: Shortcut?
     /// The user pressed another one, or Delete for none.
     public var onChange: (Shortcut?) -> Void
-    /// Runs when it starts and stops to listen.
-    public var onRecord: (Bool) -> Void = { _ in }
     /// Takes keys that type text too, not only those with Command and the like.
     public var allowsPlainKeys = false
     public var placeholder = "None" { didSet { setNeedsDisplay() } }
@@ -12,7 +10,7 @@ public final class ShortcutField: PressControl {
         didSet {
             guard isRecording != oldValue else { return }
             setNeedsDisplay()
-            onRecord(isRecording)
+            Application.shared.captureKeys(isRecording)
         }
     }
     private var cache = CachedText()
@@ -33,6 +31,8 @@ public final class ShortcutField: PressControl {
     public override var takesFocusOnClick: Bool { true }
     public override func press() {
         guard isEnabled else { return }
+        // Assistive software presses it without giving it the keyboard.
+        if !isFocused { base?.focus(self) }
         isRecording.toggle()
     }
     public override func focusChanged() {

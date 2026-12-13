@@ -21,8 +21,9 @@ use smithay::{
 
 use crate::{
     elements::Clip,
-    frame::{Picture, DARK},
+    frame::Picture,
     graphics::{self, Color},
+    settings::dark,
     shortcuts::read_settings,
     state::Larkspur,
 };
@@ -153,6 +154,11 @@ impl Wallpapers {
             self.version += 1;
         }
     }
+
+    /// Some pictures have a version for the dark.
+    pub fn appearance_changed(&mut self) {
+        self.version += 1;
+    }
 }
 
 /// On one screen.
@@ -238,7 +244,7 @@ impl Larkspur {
     }
 
     fn read_wallpaper(&mut self, wish: Wish) {
-        let (files, color, placement) = (self.wallpapers.choice.files(*DARK), self.wallpapers.choice.color(), self.wallpapers.choice.placement);
+        let (files, color, placement) = (self.wallpapers.choice.files(dark()), self.wallpapers.choice.color(), self.wallpapers.choice.placement);
         let (sender, receiver) = channel::channel();
         let added = self.loop_handle.insert_source(receiver, move |event, _, state: &mut Larkspur| {
             if let Event::Msg((pixels, size)) = event {

@@ -128,7 +128,10 @@ void mg_text_destroy(mg_text *t) { delete t; }
 
 mg_text_metrics mg_text_get_metrics(const mg_text *t) {
     auto &p = *t->paragraph;
-    return {p.getLongestLine(), p.getHeight(), p.getAlphabeticBaseline(), static_cast<int32_t>(p.lineNumber()), p.didExceedMaxLines()};
+    // Nothing written takes no room. The library answers with the whole width
+    // when that is aligned to the right.
+    const float width = t->length == 0 ? 0 : p.getLongestLine();
+    return {width, p.getHeight(), p.getAlphabeticBaseline(), static_cast<int32_t>(p.lineNumber()), p.didExceedMaxLines()};
 }
 
 void mg_text_draw(mg_text *t, mg_canvas *c, float x, float y) { t->paragraph->paint(c->sk(), x, y); }

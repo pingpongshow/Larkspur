@@ -8,7 +8,7 @@
 | 2. Search | **Built**, see below |
 | 3. Mission Control and Spaces | **Built**, see below |
 | 4. Notifications, Control Center, menu bar extras | **Built**, see below |
-| 5. Settings | Next |
+| 5. Settings | **Built**, see below |
 | 6. Login and lock screen | |
 | 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | |
 | 8. App bundles and launch service | |
@@ -122,9 +122,42 @@ tried with a pretend trackpad; how they feel can only be judged on a laptop.
 - **The mouse** moves from one open panel to the next, as with menus; Control-F8 and the arrows do it with the keyboard. A right click
   chooses what the bar shows.
 
-Not done: networks that need a name and a certificate, pairing new Bluetooth devices, VPN (all three come with Settings),
-and showing a lasting indicator for the camera or a shared screen. Wi-Fi, Bluetooth, battery and
+Not done: networks that need a name and a certificate, and showing a lasting indicator for the camera or a shared screen. Wi-Fi, Bluetooth, battery and
 screen light have only been tried with a pretended computer; real devices wait for the laptop.
+
+## Settings
+
+![Settings, with the page for dates and times](phase3-settings.png)
+
+One app with a page for each part of the system, found in the flower menu, with Command-Space, or from the panel or menu a
+setting belongs to. Its search knows other words for things too ("ethernet" finds Network). What is chosen takes effect at once.
+
+- **Wi-Fi, Bluetooth, Network:** join, forget and hidden networks; find and pair devices, comparing the code that both show;
+  addresses; VPNs from a WireGuard or OpenVPN file.
+- **Appearance:** light, dark or with the sun, nine colours, less motion. Open windows change with it, Linux apps included.
+- **Displays:** resolution, refresh rate, size of everything, where they stand, which is the main one. A change goes back
+  by itself after 15 seconds unless it is kept, so a picture that cannot be seen is no trap.
+- **Keyboard:** repeat, up to four layouts with a sign in the menu bar (Control-Space changes them), shortcuts, modifier keys, Linux apps.
+- **Mouse and Trackpad**, apart from each other. **Wallpaper, Desktop & Dock, Menu Bar, Notifications, Sound, Battery, About.**
+
+- **Date & Time, Language & Region:** time zone, the clock in the menu bar, 24-hour time, formats of 240 countries, first day of the
+  week. Our apps follow at once. Linux apps get the language after a restart.
+- **Users:** add and delete people, passwords, pictures, who is an administrator. Deleting somebody can keep their files.
+- **Printers:** those in the network are found by themselves and need no driver; others by address. Waiting pages, test page,
+  and what is wrong, in plain words. Tried with the real CUPS and its pretended printer.
+- **Search:** folders it must not look into, and whether it reads documents. **Accessibility:** a screen reader (Orca) that can be
+  switched on there and comes back if it fails.
+
+Whatever concerns the whole computer asks for a password, in a dialog of our own that polkit uses for every app. The password goes
+only to the system's own checker.
+
+Each setting is a small file in `~/.config/larkspur`. The window server, the shell and the app all watch those files, so none of them
+has to be running for another to work.
+
+Not done: turning or mirroring displays, night light, addresses set by hand, networks that need a name and a certificate,
+time zone by place, double-click speed, high contrast and zoom.
+The password dialog, users, clock and language have been tried with pretended services; the real ones need the login of step 6.
+Mouse and trackpad, Wi-Fi, Bluetooth and VPN have only been tried with pretend devices and a pretended computer.
 
 ## The parts behind it
 

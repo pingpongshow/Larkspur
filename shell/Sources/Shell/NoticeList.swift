@@ -27,8 +27,7 @@ final class NoticeList: View {
     func close() { timer?.cancel() }
 
     private func tick() {
-        let format = DateFormatter()
-        format.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
+        let format = RegionSettings.format("EEEEdMMMM")
         day.text = format.string(from: Date())
         calendar.update()
         list.tick()
@@ -254,10 +253,9 @@ final class MonthView: View {
         fill()
     }
     private func fill() {
-        let calendar = Calendar.current
+        let calendar = RegionSettings.store.settings.calendar
         guard let start = calendar.date(from: shown), let days = calendar.range(of: .day, in: .month, for: start) else { return }
-        let format = DateFormatter()
-        format.setLocalizedDateFormatFromTemplate("LLLLyyyy")
+        let format = RegionSettings.format("LLLLyyyy")
         title.text = format.string(from: start)
         // Weeks begin on another day in other countries.
         let first = calendar.firstWeekday - 1, lead = (calendar.component(.weekday, from: start) - 1 - first + 7) % 7

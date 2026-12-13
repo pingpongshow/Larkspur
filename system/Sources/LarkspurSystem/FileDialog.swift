@@ -7,14 +7,19 @@ public final class FileDialog {
 
     /// `endings` are those of the files to show. `done` runs unless the user cancels.
     public static func open(_ title: String, kinds: String, endings: [String], several: Bool = true, _ done: @escaping ([String]) -> Void) {
+        ask(title, kinds: kinds, endings: endings, several: several, folder: false, done)
+    }
+    public static func openFolder(_ title: String, _ done: @escaping (String) -> Void) {
+        ask(title, kinds: "", endings: [], several: false, folder: true) { done($0[0]) }
+    }
+    private static func ask(_ title: String, kinds: String, endings: [String], several: Bool, folder: Bool, _ done: @escaping ([String]) -> Void) {
         let token = "larkspur\(UInt32.random(in: 0 ... .max))", bus = Bus.session
         let patterns: [BusValue] = endings.flatMap { [$0, $0.uppercased()] }.map { .structure([.uint32(0), .string("*." + $0)]) }
         let filter: BusValue = .structure([.string(kinds), .array("(us)", patterns)])
         let options: [BusValue] = [
             .entry(.string("handle_token"), .variant(.string(token))),
             .entry(.string("multiple"), .variant(.bool(several))),
-            .entry(.string("filters"), .variant(.array("(sa(us))", [filter]))),
-        ]
+        ] + (folder ? [.entry(.string("directory"), .variant(.bool(true)))] : [.entry(.string("filters"), .variant(.array("(sa(us))", [filter])))])
         // The answer is a signal of an object that is made for this question.
         answer = bus.subscribe("org.freedesktop.portal.Desktop", nil, "org.freedesktop.portal.Request", "Response") { message in
             guard message.path.hasSuffix("/" + token) else { return }

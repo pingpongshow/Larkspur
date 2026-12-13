@@ -121,7 +121,10 @@ public class SurfaceHost {
         dirty = dirty.union(rect)
         contentChanged()
     }
-    func appearanceChanged() { invalidate(Rect(size: size)) }
+    func themeChanged() {
+        root.forEachView { $0.themeChanged() }
+        invalidate(Rect(size: size))
+    }
 
     func releaseGPU() {
         drawing = nil

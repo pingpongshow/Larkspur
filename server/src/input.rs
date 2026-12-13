@@ -49,6 +49,7 @@ enum Shortcut {
     FocusDock,
     ToggleDockHiding,
     Search,
+    NextLayout,
     Status(StatusPart),
     Media(MediaKey, bool),
     CancelDrag,
@@ -135,7 +136,7 @@ impl Larkspur {
         let keyboard = self.seat.get_keyboard().unwrap();
         let keys = keyboard.current_focus().map_or(Keys::Native, |focus| self.keys_of(&focus.0));
         let app_rules = keyboard.current_focus().and_then(|focus| self.rules_for_keys(&focus.0)).filter(|_| !keys.is_raw());
-        let capturing = self.capturing_keys && self.shell_records_keys();
+        let capturing = self.is_recording_keys();
         if let Some(focus) = keyboard.current_focus().filter(|_| pressed) {
             self.ask_if_alive(&focus.0);
         }
@@ -186,6 +187,8 @@ impl Larkspur {
                     // The key left of 1, whatever the layout has there.
                     system = data.shortcuts.system(&Press::new(mods, number, Some('`')));
                 }
+                // Nothing to change to, so the key belongs to the app.
+                let system = system.filter(|(what, _)| *what != System::Layout || data.has_several_layouts());
                 if let Some((what, back)) = system {
                     return FilterResult::Intercept(match what {
                         System::SwitchApps => Shortcut::StartSwitcher(if back { Step::Back } else { Step::Next }),
@@ -194,6 +197,7 @@ impl Larkspur {
                         System::Dock => Shortcut::FocusDock,
                         System::DockHiding => Shortcut::ToggleDockHiding,
                         System::Search => Shortcut::Search,
+                        System::Layout => Shortcut::NextLayout,
                         System::StatusMenus => Shortcut::Status(StatusPart::Menus),
                         System::Notifications => Shortcut::Status(StatusPart::Notifications),
                         System::ControlCenter => Shortcut::Status(StatusPart::ControlCenter),
@@ -285,6 +289,7 @@ impl Larkspur {
             Some(Shortcut::FocusMenuBar) => self.shell.focus_menu_bar(),
             Some(Shortcut::FocusDock) => self.shell.focus_dock(),
             Some(Shortcut::ToggleDockHiding) => self.shell.toggle_dock_hiding(),
+            Some(Shortcut::NextLayout) => self.next_layout(),
             Some(Shortcut::Search) => {
                 self.close_overview();
                 self.shell.search()

@@ -94,6 +94,8 @@ pub enum System {
     Dock,
     DockHiding,
     Search,
+    /// The next keyboard layout.
+    Layout,
     /// All windows side by side, those of one app, or none of them.
     MissionControl,
     AppWindows,
@@ -115,6 +117,7 @@ const SYSTEM: &[(System, &str, &str)] = &[
     (System::Dock, "dock", "ctrl+f3"),
     (System::DockHiding, "dockHiding", "cmd+option+d"),
     (System::Search, "search", "cmd+space"),
+    (System::Layout, "layout", "ctrl+space"),
     (System::MissionControl, "missionControl", "ctrl+up"),
     (System::AppWindows, "appWindows", "ctrl+down"),
     (System::ShowDesktop, "showDesktop", "f11"),
@@ -281,12 +284,15 @@ fn modifier_keys(role: &str) -> Option<[u32; 2]> {
     })
 }
 
-/// Where the choices of the user for something are kept.
-fn settings_file(name: &str) -> Option<PathBuf> {
+/// Where the choices of the user are kept.
+pub fn settings_folder() -> Option<PathBuf> {
     let set = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let folder = set("LARKSPUR_CONFIG")
-        .or_else(|| Some(set("XDG_CONFIG_HOME").or_else(|| Some(set("HOME")?.join(".config")))?.join("larkspur")))?;
-    Some(folder.join(name).with_extension("json"))
+    set("LARKSPUR_CONFIG")
+        .or_else(|| Some(set("XDG_CONFIG_HOME").or_else(|| Some(set("HOME")?.join(".config")))?.join("larkspur")))
+}
+
+fn settings_file(name: &str) -> Option<PathBuf> {
+    Some(settings_folder()?.join(name).with_extension("json"))
 }
 
 /// Reads such choices. None if there are none, or they make no sense.

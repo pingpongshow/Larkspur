@@ -69,8 +69,7 @@ final class NoticeCard: Control {
         let minutes = Int(now.timeIntervalSince(date) / 60)
         if minutes < 1 { return "now" }
         if minutes < 60 { return "\(minutes) min ago" }
-        let format = DateFormatter()
-        format.setLocalizedDateFormatFromTemplate(Calendar.current.isDate(date, inSameDayAs: now) ? "jmm" : minutes < 6 * 24 * 60 ? "EEEjmm" : "dMMM")
+        let format = RegionSettings.format(Calendar.current.isDate(date, inSameDayAs: now) ? "jmm" : minutes < 6 * 24 * 60 ? "EEEjmm" : "dMMM")
         return format.string(from: date)
     }
 

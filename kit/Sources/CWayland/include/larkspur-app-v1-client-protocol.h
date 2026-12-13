@@ -156,6 +156,44 @@ enum larkspur_app_v1_error {
 };
 #endif /* LARKSPUR_APP_V1_ERROR_ENUM */
 
+#ifndef LARKSPUR_APP_V1_APPEARANCE_ENUM
+#define LARKSPUR_APP_V1_APPEARANCE_ENUM
+enum larkspur_app_v1_appearance {
+	LARKSPUR_APP_V1_APPEARANCE_LIGHT = 0,
+	LARKSPUR_APP_V1_APPEARANCE_DARK = 1,
+};
+#endif /* LARKSPUR_APP_V1_APPEARANCE_ENUM */
+
+#ifndef LARKSPUR_APP_V1_ACCENT_ENUM
+#define LARKSPUR_APP_V1_ACCENT_ENUM
+/**
+ * @ingroup iface_larkspur_app_v1
+ * the colour of what is chosen or switched on
+ */
+enum larkspur_app_v1_accent {
+	LARKSPUR_APP_V1_ACCENT_BLUE = 0,
+	LARKSPUR_APP_V1_ACCENT_TEAL = 1,
+	LARKSPUR_APP_V1_ACCENT_GREEN = 2,
+	LARKSPUR_APP_V1_ACCENT_YELLOW = 3,
+	LARKSPUR_APP_V1_ACCENT_ORANGE = 4,
+	LARKSPUR_APP_V1_ACCENT_RED = 5,
+	LARKSPUR_APP_V1_ACCENT_PINK = 6,
+	LARKSPUR_APP_V1_ACCENT_PURPLE = 7,
+	LARKSPUR_APP_V1_ACCENT_SLATE = 8,
+};
+#endif /* LARKSPUR_APP_V1_ACCENT_ENUM */
+
+#ifndef LARKSPUR_APP_V1_MOTION_ENUM
+#define LARKSPUR_APP_V1_MOTION_ENUM
+enum larkspur_app_v1_motion {
+	LARKSPUR_APP_V1_MOTION_FULL = 0,
+	/**
+	 * nothing moves that does not have to
+	 */
+	LARKSPUR_APP_V1_MOTION_REDUCED = 1,
+};
+#endif /* LARKSPUR_APP_V1_MOTION_ENUM */
+
 /**
  * @ingroup iface_larkspur_app_v1
  * @struct larkspur_app_v1_listener
@@ -211,6 +249,18 @@ struct larkspur_app_v1_listener {
 			 uint32_t key,
 			 uint32_t modifiers,
 			 uint32_t layout);
+	/**
+	 * how the user wants things to look
+	 *
+	 * Sent right after the app was created, and again whenever the
+	 * user changes something. The app follows at once.
+	 * @since 3
+	 */
+	void (*preferences)(void *data,
+			    struct larkspur_app_v1 *larkspur_app_v1,
+			    uint32_t appearance,
+			    uint32_t accent,
+			    uint32_t motion);
 };
 
 /**
@@ -231,6 +281,7 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
 #define LARKSPUR_APP_V1_MENU_USED 4
 #define LARKSPUR_APP_V1_SET_BADGE 5
 #define LARKSPUR_APP_V1_REQUEST_ATTENTION 6
+#define LARKSPUR_APP_V1_CAPTURE_KEYS 7
 
 /**
  * @ingroup iface_larkspur_app_v1
@@ -252,6 +303,10 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
  * @ingroup iface_larkspur_app_v1
  */
 #define LARKSPUR_APP_V1_SHORTCUT_SINCE_VERSION 2
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_PREFERENCES_SINCE_VERSION 3
 
 /**
  * @ingroup iface_larkspur_app_v1
@@ -281,6 +336,10 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
  * @ingroup iface_larkspur_app_v1
  */
 #define LARKSPUR_APP_V1_REQUEST_ATTENTION_SINCE_VERSION 2
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_CAPTURE_KEYS_SINCE_VERSION 3
 
 /** @ingroup iface_larkspur_app_v1 */
 static inline void
@@ -407,6 +466,19 @@ larkspur_app_v1_request_attention(struct larkspur_app_v1 *larkspur_app_v1)
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
 			 LARKSPUR_APP_V1_REQUEST_ATTENTION, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_app_v1
+ *
+ * As long as this is on and a window of the app has the keyboard, all
+ * keys go there, also those that the window server normally handles.
+ */
+static inline void
+larkspur_app_v1_capture_keys(struct larkspur_app_v1 *larkspur_app_v1, uint32_t active)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
+			 LARKSPUR_APP_V1_CAPTURE_KEYS, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0, active);
 }
 
 #ifdef  __cplusplus

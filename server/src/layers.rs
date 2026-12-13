@@ -22,7 +22,7 @@ use smithay::{
 use crate::{
     dock::Part,
     keys::KeyFocus,
-    motion::CALM,
+    settings::calm,
     overview::Kind,
     spring::Spring,
     state::{ClientState, Larkspur, Role},
@@ -86,7 +86,7 @@ impl Larkspur {
                 Part::Dock => (s.dock.value, self.dock_slide(screen)),
                 Part::Loose => (1.0, Point::default()),
                 // It comes down a little as it appears.
-                Part::Overview if *CALM => (self.overview.progress(), Point::default()),
+                Part::Overview if calm() => (self.overview.progress(), Point::default()),
                 Part::Overview => (self.overview.progress(), Point::from((0.0, -28.0 * (1.0 - self.overview.progress())))),
             };
             (shown > 0.001).then_some(())?;
@@ -215,14 +215,14 @@ impl Larkspur {
             let target = if self.shows_bar(i) { 1.0 } else { 0.0 };
             let (share, is_moving) = (self.screens[i].desks.plain_share(), self.screens[i].desks.is_moving());
             let bar = &mut self.screens[i].bar;
-            if self.overview.is_active() && self.overview.kind != Some(Kind::Desktop) && !*CALM {
+            if self.overview.is_active() && self.overview.kind != Some(Kind::Desktop) && !calm() {
                 // It makes way for the row of desktops, as far as that has come.
                 let shown = (1.0 - 2.0 * self.overview.progress()).max(0.0) * share;
                 moving |= bar.value != shown;
                 *bar = Spring::at(shown);
                 continue;
             }
-            if is_moving && share > 0.0 && share < 1.0 && !*CALM {
+            if is_moving && share > 0.0 && share < 1.0 && !calm() {
                 // Between a desktop and a window that fills the screen.
                 *bar = Spring::at(share);
                 moving = true;

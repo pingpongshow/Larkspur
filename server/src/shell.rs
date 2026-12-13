@@ -172,6 +172,11 @@ impl Shell {
         }
     }
 
+    /// Returns whether anybody heard.
+    pub fn layouts(&self, names: &[String], index: u32) -> bool {
+        self.object.as_ref().map(|object| object.layouts(names.join(","), index)).is_some()
+    }
+
     pub fn media_key(&self, key: MediaKey, pressed: bool, fine: bool) {
         if let Some(object) = &self.object {
             object.media_key(key, pressed as u32, fine as u32);
@@ -504,10 +509,11 @@ impl Larkspur {
         self.front_app = Some(key.clone());
     }
 
-    /// A window of the shell has the keyboard, so it may record shortcuts.
-    pub fn shell_records_keys(&self) -> bool {
+    /// The app that has the keyboard is recording a shortcut, so every key is its own.
+    pub fn is_recording_keys(&self) -> bool {
+        let Some(recorder) = &self.capturing_keys else { return false };
         let focus = self.seat.get_keyboard().and_then(|keyboard| keyboard.current_focus());
-        focus.and_then(|focus| focus.0.client()).is_some_and(|client| is_shell(&client))
+        focus.and_then(|focus| focus.0.client()).is_some_and(|client| client.id() == *recorder)
     }
 
     pub fn unhide_app(&mut self, key: &AppKey) {
@@ -674,6 +680,7 @@ impl GlobalDispatch<LarkspurShellV1, ()> for Larkspur {
         state.shell.overview = None;
         state.shell.front = None;
         state.shell.switcher = None;
+        state.devices.forget_told();
         state.close_overview();
     }
 
@@ -687,15 +694,8 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
         state: &mut Self, _: &Client, _: &LarkspurShellV1, request: larkspur_shell_v1::Request, _: &(), _: &DisplayHandle,
         _: &mut DataInit<'_, Self>,
     ) {
-        if let larkspur_shell_v1::Request::SettingsChanged = request {
-            state.shortcuts.reload();
-            state.shell.dock.reload();
-            state.wallpapers.reload();
-        }
-        if let larkspur_shell_v1::Request::CaptureKeys { active } = request {
-            state.capturing_keys = active != 0;
-        }
         match &request {
+            larkspur_shell_v1::Request::UseLayout { index } => state.use_layout(*index),
             larkspur_shell_v1::Request::ShowOverview { kind: WEnum::Value(kind) } => state.show_overview(*kind),
             larkspur_shell_v1::Request::SetOverviewPart { surface, top } => state.set_overview_part(surface.clone(), *top),
             larkspur_shell_v1::Request::AddSpace { screen } => {
@@ -718,7 +718,6 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
     fn destroyed(state: &mut Self, _: ClientId, object: &LarkspurShellV1, _: &()) {
         if state.shell.object.as_ref() == Some(object) {
             state.shell.object = None;
-            state.capturing_keys = false;
             state.shell.apps.clear();
             state.shell.windows.clear();
             state.shell.spaces.clear();

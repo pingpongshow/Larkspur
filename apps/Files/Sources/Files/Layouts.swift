@@ -35,12 +35,17 @@ enum Names {
         }
         return best
     }
-    static func date(_ seconds: Double) -> String { seconds == 0 ? "--" : dates.string(from: Date(timeIntervalSince1970: seconds)) }
-    private static let dates: DateFormatter = {
-        let format = DateFormatter()
-        (format.dateStyle, format.timeStyle, format.doesRelativeDateFormatting) = (.medium, .short, true)
-        return format
-    }()
+    static func date(_ seconds: Double) -> String {
+        guard seconds != 0 else { return "--" }
+        let now = RegionSettings.store.settings
+        if dates?.region != now {
+            let format = DateFormatter()
+            (format.locale, format.dateStyle, format.timeStyle, format.doesRelativeDateFormatting) = (now.locale, .medium, .short, true)
+            dates = (now, format)
+        }
+        return dates!.format.string(from: Date(timeIntervalSince1970: seconds))
+    }
+    private static var dates: (region: RegionSettings, format: DateFormatter)?
 }
 
 extension ItemView {

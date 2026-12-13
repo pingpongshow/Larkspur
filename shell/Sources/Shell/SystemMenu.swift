@@ -7,10 +7,6 @@ final class SystemMenu {
     private let server: WindowServer
     let menu = Menu([])
     private var can: Set<Power> = []
-    /// It also passes on changes of the settings file.
-    private let keyboard: KeyboardSettingsWindow
-    private let wallpaper: WallpaperSettingsWindow
-    private let sound = SoundSettingsWindow()
     private lazy var forceQuit = ForceQuitWindow(server)
     private weak var aboutWindow: Window?
     private weak var question: Window?
@@ -30,8 +26,6 @@ final class SystemMenu {
 
     init(_ server: WindowServer) {
         self.server = server
-        keyboard = KeyboardSettingsWindow(server)
-        wallpaper = WallpaperSettingsWindow(server)
         for power in Power.allCases {
             let (name, path, interface) = Self.logind
             Bus.system.call(name, path, interface, "Can" + power.rawValue) { [weak self] result in
@@ -44,16 +38,13 @@ final class SystemMenu {
     }
 
     func update() {
-        keyboard.update()
         func item(_ power: Power, _ title: String, _ action: @escaping () -> Void) -> MenuItem {
             MenuItem(title, isEnabled: can.contains(power), action: action)
         }
         menu.items = [
             MenuItem("About This Computer") { [unowned self] in showAbout() },
             .separator,
-            MenuItem("Wallpaper…") { [unowned self] in wallpaper.show() },
-            MenuItem("Sound…") { [unowned self] in sound.show() },
-            MenuItem("Keyboard…") { [unowned self] in keyboard.show() },
+            MenuItem("Settings…") { SettingsApp.open() },
             .separator,
             MenuItem("Force Quit…", shortcut: Shortcut(.escape, [.command, .option])) { [unowned self] in showForceQuit() },
             .separator,
@@ -63,7 +54,6 @@ final class SystemMenu {
         ]
     }
 
-    func showSound() { sound.show() }
     func showForceQuit() { forceQuit.show() }
 
     /// The same for the search, with other words for each.
@@ -71,10 +61,10 @@ final class SystemMenu {
         func power(_ power: Power, _ symbol: Symbol, _ words: [String], _ action: @escaping () -> Void) -> [SystemAction] {
             can.contains(power) ? [SystemAction(title: power.title, symbol: symbol, keywords: words, run: action)] : []
         }
-        return [
-            SystemAction(title: "Wallpaper", symbol: .picture, keywords: ["Background", "Desktop Picture", "Settings"]) { [unowned self] in wallpaper.show() },
-            SystemAction(title: "Sound", symbol: .speaker, keywords: ["Alert Sound", "Volume", "Audio", "Settings"]) { [unowned self] in sound.show() },
-            SystemAction(title: "Keyboard", symbol: .keyboard, keywords: ["Shortcuts", "Modifier Keys", "Settings"]) { [unowned self] in keyboard.show() },
+        // About has a window of its own here.
+        return SettingsApp.Page.allCases.filter { $0 != .about }.map { page in
+            SystemAction(title: page.title, symbol: page.symbol, keywords: page.keywords + ["Settings", "Preferences"]) { SettingsApp.open(page) }
+        } + [
             SystemAction(title: "Do Not Disturb", symbol: .moon, keywords: ["Focus", "Notifications", "Quiet"]) { Notifications.shared.setFocused(!Notifications.shared.isFocused) },
             SystemAction(title: "About This Computer", symbol: .computer, keywords: ["System Information", "Version", "Memory", "Processor"]) { [unowned self] in showAbout() },
             SystemAction(title: "Force Quit", symbol: .cross, keywords: ["Kill", "Not Responding"]) { [unowned self] in showForceQuit() },
@@ -179,37 +169,6 @@ final class SystemMenu {
             let rest = bounds.width - Self.column - Self.gap, rtl = Theme.isRightToLeft
             left.frame = Rect(rtl ? rest + Self.gap : 0, 0, Self.column, left.naturalSize().height)
             right.frame = Rect(rtl ? 0 : Self.column + Self.gap, 0, rest, bounds.height)
-        }
-    }
-}
-
-/// What this computer is made of.
-struct Computer {
-    var system = "", parts: [(String, String)] = []
-
-    init() {
-        func read(_ path: String) -> String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
-        func value(_ text: String, _ key: String, _ separator: Character) -> String? {
-            for line in text.split(separator: "\n") where line.hasPrefix(key) {
-                guard let at = line.firstIndex(of: separator), line[..<at].trimmingCharacters(in: .whitespaces) == key else { continue }
-                return line[line.index(after: at)...].trimmingCharacters(in: CharacterSet(charactersIn: " \"\t"))
-            }
-            return nil
-        }
-        system = value(read("/etc/os-release"), "PRETTY_NAME", "=").map { "Based on \($0)" } ?? ""
-        let vendor = read("/sys/class/dmi/id/sys_vendor").trimmingCharacters(in: .whitespacesAndNewlines)
-        let product = read("/sys/class/dmi/id/product_name").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !product.isEmpty { parts.append(("Model", product.hasPrefix(vendor) ? product : "\(vendor) \(product)")) }
-        let cores = ProcessInfo.processInfo.processorCount
-        let processor = value(read("/proc/cpuinfo"), "model name", ":")
-        parts.append(("Processor", processor ?? "\(cores) cores"))
-        let memory = Double(ProcessInfo.processInfo.physicalMemory) / Double(1 << 30)
-        // The kernel keeps some for itself; memory is sold in even numbers.
-        parts.append(("Memory", "\(Int((memory / 2).rounded(.up)) * 2) GB"))
-        parts.append(("Graphics", Application.shared.rendererName))
-        if let disk = try? FileManager.default.attributesOfFileSystem(forPath: "/"), let size = (disk[.systemSize] as? NSNumber)?.doubleValue,
-           let free = (disk[.systemFreeSize] as? NSNumber)?.doubleValue {
-            parts.append(("Storage", "\(Int(free / 1e9)) GB free of \(Int(size / 1e9)) GB"))
         }
     }
 }

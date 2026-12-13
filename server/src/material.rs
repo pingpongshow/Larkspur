@@ -30,6 +30,7 @@ use smithay::{
 };
 
 use crate::{
+    settings::dark,
     protocols::material::{
         larkspur_material_manager_v1::{self, LarkspurMaterialManagerV1},
         larkspur_material_v1::{self, Appearance, Kind as Purpose, LarkspurMaterialV1},
@@ -161,8 +162,7 @@ pub fn look(purpose: Purpose, appearance: Appearance) -> Look {
     let dark = match appearance {
         Appearance::Light => false,
         Appearance::Dark => true,
-        // Until the settings service exists, tests choose with this variable.
-        _ => std::env::var("LARKSPUR_APPEARANCE").is_ok_and(|v| v == "dark"),
+        _ => dark(),
     };
     // The translucent tints are strong enough to keep text readable over any background.
     let (light, dark_tint) = match purpose {

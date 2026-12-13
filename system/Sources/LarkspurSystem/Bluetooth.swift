@@ -90,6 +90,101 @@ public final class Bluetooth {
         }.sorted { ($0.isPaired ? 0 : 1, $0.name.lowercased(), $0.path) < ($1.isPaired ? 0 : 1, $1.name.lowercased(), $1.path) }
     }
 
+    // MARK: New devices
+
+    /// What has to be done to pair with a device.
+    public enum Question {
+        /// Both show the same number if nobody is in between.
+        case compare(String)
+        /// To be typed on the device.
+        case type(String)
+        /// The device has a code, which is to be entered here.
+        case enter
+        /// It wants to connect.
+        case allow
+    }
+    /// Asks, and gets nil if the answer is no. For a question that needs no text
+    /// any text means yes.
+    public var onQuestion: ((_ device: String, Question, _ answer: @escaping (String?) -> Void) -> Void)?
+    /// The question has settled itself, or was withdrawn.
+    public var onQuestionEnd: () -> Void = {}
+    public private(set) var isSearching = false
+    private var hasAgent = false
+    private static let agent = "/org/larkspur/BluetoothAgent"
+
+    /// Looks for devices nearby, and answers their questions meanwhile.
+    public func search(_ on: Bool) {
+        guard let adapter, on != isSearching else { return }
+        isSearching = on
+        if on {
+            if !hasAgent {
+                hasAgent = true
+                Bus.system.offer(Self.agent) { [unowned self] in ask($0, $1) }
+            }
+            Bus.system.call(Self.name, "/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", [.path(Self.agent), .string("KeyboardDisplay")]) { _ in
+                Bus.system.call(Self.name, "/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent", [.path(Self.agent)])
+            }
+        } else {
+            Bus.system.call(Self.name, "/org/bluez", "org.bluez.AgentManager1", "UnregisterAgent", [.path(Self.agent)])
+        }
+        Bus.system.call(Self.name, adapter, "org.bluez.Adapter1", on ? "StartDiscovery" : "StopDiscovery", timeout: 10)
+        tell()
+    }
+    private func ask(_ call: BusMessage, _ reply: Bus.Reply) -> Bool {
+        let refused = "org.bluez.Error.Rejected"
+        func code(_ i: Int) -> String { call.arguments.indices.contains(i) ? call.arguments[i].string ?? String(format: "%06d", call.arguments[i].int ?? 0) : "" }
+        func put(_ question: Question, _ answer: @escaping (String) -> [BusValue]?) {
+            guard let onQuestion else { return reply.refuse(refused, "Nobody is there") }
+            let path = call.arguments.first?.string ?? "", device = objects[path]?["org.bluez.Device1"]
+            onQuestion(device?["Alias"]?.string ?? device?["Name"]?.string ?? "A device", question) { text in
+                if let text, let values = answer(text) { reply.answer(values) } else { reply.refuse(refused, "The user said no") }
+            }
+        }
+        switch call.member {
+        case "Release": reply.answer()
+        case "Cancel": onQuestionEnd(); reply.answer()
+        case "RequestPinCode": put(.enter) { [.string($0)] }
+        case "RequestPasskey": put(.enter) { UInt32($0).map { [.uint32($0)] } }
+        case "RequestConfirmation": put(.compare(code(1))) { _ in [] }
+        case "RequestAuthorization": put(.allow) { _ in [] }
+        // Whoever is paired may also be used.
+        case "AuthorizeService":
+            let isPaired = call.arguments.first?.string.flatMap { objects[$0]?["org.bluez.Device1"]?["Paired"]?.bool } ?? false
+            if isPaired { reply.answer() } else { put(.allow) { _ in [] } }
+        // These only tell. The second one comes again for every key that is typed.
+        case "DisplayPinCode", "DisplayPasskey":
+            reply.answer()
+            if call.member == "DisplayPinCode" || call.arguments.last?.int == 0 {
+                let path = call.arguments.first?.string ?? ""
+                onQuestion?(objects[path]?["org.bluez.Device1"]?["Alias"]?.string ?? "A device", .type(code(1))) { [self] answer in
+                    if answer == nil { Bus.system.call(Self.name, path, "org.bluez.Device1", "CancelPairing") }
+                }
+            }
+        default: return false
+        }
+        return true
+    }
+    /// From now on it connects by itself. `done` gets what went wrong, or nil.
+    public func pair(_ device: Device, _ done: @escaping (String?) -> Void) {
+        guard busy.insert(device.path).inserted else { return }
+        tell()
+        Bus.system.call(Self.name, device.path, "org.bluez.Device1", "Pair", timeout: 70) { [self] result in
+            busy.remove(device.path)
+            onQuestionEnd()
+            tell()
+            if case .failure(let error) = result, !error.name.hasSuffix("AlreadyExists") {
+                return done(error.name.hasSuffix("AuthenticationFailed") ? "The code was not right." : error.name.hasSuffix("AuthenticationCanceled") || error.name.hasSuffix("AuthenticationRejected") ? "" : "It did not answer. Make sure that it is near and ready to be paired.")
+            }
+            Bus.system.call(Self.name, device.path, "org.freedesktop.DBus.Properties", "Set", [.string("org.bluez.Device1"), .string("Trusted"), .variant(.bool(true))])
+            setConnected(true, device) { _ in }
+            done(nil)
+        }
+    }
+    public func forget(_ device: Device) {
+        guard let adapter else { return }
+        Bus.system.call(Self.name, adapter, "org.bluez.Adapter1", "RemoveDevice", [.path(device.path)], timeout: 10)
+    }
+
     /// `done` gets what went wrong, or nil.
     public func setConnected(_ connected: Bool, _ device: Device, _ done: @escaping (String?) -> Void = { _ in }) {
         guard busy.insert(device.path).inserted else { return }

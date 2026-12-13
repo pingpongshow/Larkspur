@@ -33,7 +33,8 @@ use crate::{
     protocols::window::larkspur_window_v1::{Buttons, LarkspurWindowV1},
     keys::KeyFocus,
     rules::{app, is_panel, is_sheet, rules, standing, AppKey},
-    motion::{Dissolve, Genie, CALM},
+    motion::{Dissolve, Genie},
+    settings::calm,
     spring::{Frame, Spring, SpringRect},
     state::Larkspur,
     window::Window,
@@ -303,7 +304,7 @@ impl Larkspur {
                 st.visual = from.map(SpringRect::at);
                 st.shown = from.map(|f| f.loc);
             }
-            if *CALM {
+            if calm() {
                 (st.visual, st.shown) = (Some(SpringRect::at(to.to_f64())), Some(to.loc.to_f64()));
             }
             st.pace = MOTION;
@@ -375,8 +376,8 @@ impl Larkspur {
             if let Some(before) = before {
                 let mut st = state(window);
                 (st.shown, st.next_shown) = (None, None);
-                st.dissolve = Some(Dissolve::new(before, place.filter(|_| *CALM)));
-                if *CALM && mode == Mode::Fullscreen {
+                st.dissolve = Some(Dissolve::new(before, place.filter(|_| calm())));
+                if calm() && mode == Mode::Fullscreen {
                     st.opacity = Spring::at(0.0);
                     st.opacity.target = 1.0;
                 }
@@ -667,7 +668,7 @@ impl Larkspur {
             }
 
             st.cover.target = if st.mode == Mode::Fullscreen { 1.0 } else { 0.0 };
-            if *CALM || st.cover.settled(0.005) {
+            if calm() || st.cover.settled(0.005) {
                 st.cover = Spring::at(st.cover.target);
             } else {
                 st.cover.step(dt, MOTION);
@@ -884,11 +885,18 @@ impl Larkspur {
         }
     }
 
-    /// After a menu of the shell the window in use gets the keyboard again.
+    /// After a menu of the shell the window in use gets the keyboard again. A
+    /// menu of a window gives it back to that window, also when what was chosen
+    /// has already opened another one, such as a sheet.
     pub fn return_keyboard(&mut self) {
-        if self.shell_has_keyboard().is_some() {
-            let focus = self.key_window.as_ref().map(|w| KeyFocus(w.surface().wl_surface().clone()));
-            self.seat.get_keyboard().unwrap().set_focus(self, focus, SERIAL_COUNTER.next_serial());
+        let keyboard = self.seat.get_keyboard().unwrap();
+        let wanted = self.key_window.as_ref().map(|w| KeyFocus(w.surface().wl_surface().clone()));
+        let is_behind = || {
+            let now = keyboard.current_focus();
+            wanted.is_some() && now != wanted && now.is_none_or(|now| self.all_windows().any(|w| *w.surface().wl_surface() == now.0))
+        };
+        if self.shell_has_keyboard().is_some() || is_behind() {
+            keyboard.set_focus(self, wanted, SERIAL_COUNTER.next_serial());
         }
     }
 

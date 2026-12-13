@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="larkspur_displays_v1">
+  <description summary="what screens there are, and how the user wants them">
+    For the app with the settings. All screens are described with `display`,
+    each followed by its modes, its scale and its place, and then `done`. That
+    happens at once and again whenever something about them changed.
+
+    This is a draft. Until it is declared stable, any version may break clients.
+  </description>
+
+  <interface name="larkspur_displays_v1" version="1">
+    <description summary="the screens"/>
+    <request name="destroy" type="destructor"/>
+    <request name="set">
+      <description summary="change how screens are used">
+        `choices` is JSON as in the file `displays.json`, with the identities of
+        screens as names:
+
+          {"IDENTITY": {"mode": [WIDTH, HEIGHT, MILLIHERTZ], "scale": NUMBER,
+                        "position": [X, Y], "main": true}, ...}
+
+        Everything in it is optional, and what is left out is as the screen
+        itself suggests. Screens that are not named stay as they are.
+
+        With `trial` the old choices come back by themselves after 15 seconds
+        or when the app is gone, unless `keep` is sent before that: nobody has
+        to find a button on a screen that shows nothing.
+      </description>
+      <arg name="choices" type="string"/>
+      <arg name="trial" type="uint"/>
+    </request>
+    <request name="keep">
+      <description summary="the user can see the screens and likes them"/>
+    </request>
+    <request name="revert">
+      <description summary="go back to how it was before the trial"/>
+    </request>
+    <event name="display">
+      <arg name="identity" type="string" summary="the same whenever this screen is plugged in"/>
+      <arg name="name" type="string" summary="as in wl_output"/>
+      <arg name="title" type="string" summary="what people know it by, or empty"/>
+      <arg name="internal" type="uint" summary="1 if it is built in"/>
+    </event>
+    <event name="mode">
+      <arg name="width" type="uint"/>
+      <arg name="height" type="uint"/>
+      <arg name="refresh" type="uint" summary="in thousandths of a hertz"/>
+      <arg name="preferred" type="uint"/>
+      <arg name="current" type="uint"/>
+    </event>
+    <event name="scale">
+      <arg name="scale" type="fixed" summary="pixels for each point"/>
+      <arg name="natural" type="fixed" summary="what suits the screen"/>
+    </event>
+    <event name="place">
+      <arg name="x" type="int"/>
+      <arg name="y" type="int"/>
+      <arg name="width" type="int"/>
+      <arg name="height" type="int"/>
+      <arg name="main" type="uint" summary="1 if it has the Dock"/>
+    </event>
+    <event name="done"/>
+    <event name="trial">
+      <description summary="how long until the old choices come back">
+        0 once the trial is over, either way.
+      </description>
+      <arg name="seconds" type="uint"/>
+    </event>
+  </interface>
+</protocol>

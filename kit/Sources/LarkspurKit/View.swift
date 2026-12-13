@@ -57,6 +57,9 @@ open class View {
         host.invalidate(area)
     }
     public func setNeedsLayout() { host?.setNeedsLayout() }
+    /// Light and dark or the accent colour changed, and all is drawn again. For
+    /// views that keep pictures of what they draw.
+    open func themeChanged() {}
 
     /// Leaves out this view and everything in it.
     public var isHidden = false {

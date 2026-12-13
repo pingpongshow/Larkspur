@@ -17,7 +17,7 @@ use smithay::{
 };
 
 use crate::{
-    motion::CALM,
+    settings::calm,
     rules::{app, is_panel},
     shortcuts::{read_settings, write_settings},
     spring::Spring,
@@ -174,7 +174,7 @@ impl Desks {
         if self.now().is_plain() {
             self.used = self.now().id;
         }
-        if *CALM {
+        if calm() {
             self.place = Spring::at(to as f64);
             let mut fade = Spring::at(1.0);
             fade.target = 0.0;

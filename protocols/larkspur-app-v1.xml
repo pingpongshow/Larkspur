@@ -12,7 +12,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_app_manager_v1" version="2">
+  <interface name="larkspur_app_manager_v1" version="3">
     <description summary="creates the app object"/>
     <enum name="error">
       <entry name="already_created" value="0" summary="this connection already has an app"/>
@@ -36,7 +36,7 @@
     </request>
   </interface>
 
-  <interface name="larkspur_app_v1" version="2">
+  <interface name="larkspur_app_v1" version="3">
     <description summary="a running app">
       The app counts as running until this object is destroyed or the connection
       ends, whether or not it has windows.
@@ -142,6 +142,44 @@
       <arg name="key" type="uint" summary="as in wl_keyboard.key"/>
       <arg name="modifiers" type="uint" summary="as in wl_keyboard.modifiers, all that are held"/>
       <arg name="layout" type="uint" summary="as `group` in wl_keyboard.modifiers"/>
+    </event>
+
+    <request name="capture_keys" since="3">
+      <description summary="the user is about to press a shortcut to record it">
+        As long as this is on and a window of the app has the keyboard, all
+        keys go there, also those that the window server normally handles.
+      </description>
+      <arg name="active" type="uint"/>
+    </request>
+
+    <enum name="appearance" since="3">
+      <entry name="light" value="0"/>
+      <entry name="dark" value="1"/>
+    </enum>
+    <enum name="accent" since="3">
+      <description summary="the colour of what is chosen or switched on"/>
+      <entry name="blue" value="0"/>
+      <entry name="teal" value="1"/>
+      <entry name="green" value="2"/>
+      <entry name="yellow" value="3"/>
+      <entry name="orange" value="4"/>
+      <entry name="red" value="5"/>
+      <entry name="pink" value="6"/>
+      <entry name="purple" value="7"/>
+      <entry name="slate" value="8"/>
+    </enum>
+    <enum name="motion" since="3">
+      <entry name="full" value="0"/>
+      <entry name="reduced" value="1" summary="nothing moves that does not have to"/>
+    </enum>
+    <event name="preferences" since="3">
+      <description summary="how the user wants things to look">
+        Sent right after the app was created, and again whenever the user
+        changes something. The app follows at once.
+      </description>
+      <arg name="appearance" type="uint" enum="appearance"/>
+      <arg name="accent" type="uint" enum="accent"/>
+      <arg name="motion" type="uint" enum="motion"/>
     </event>
   </interface>
 </protocol>

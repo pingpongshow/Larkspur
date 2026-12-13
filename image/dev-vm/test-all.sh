@@ -76,6 +76,12 @@ run "notifications" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh notifications_te
 run "notifications, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh notifications_test notifications_dark
 run "Control Center" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh control_center_test
 run "Control Center, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh control_center_test control_center_dark
+run "settings" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh settings_test
+run "settings, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh settings_test settings_dark
+system='XDG_SESSION_ID=7 LARKSPUR_PASSWORD_HELPER=$HOME/larkspur/tests/apps/fake_password_helper.py'
+run "settings of the whole computer" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" APP="$menus" ./test.sh settings_system_test
+run "settings of the whole computer, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh settings_system_test settings_system_dark
+run "printers" SHELL_BAR=1 APP="sleep infinity" ./test.sh printers_test
 run "sounds" SHELL_BAR=1 APP="sleep infinity" ./test.sh sound_test
 run "Files" SHELL_BAR=1 FILES=1 ./test.sh files_test
 run "Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh files_test files_dark

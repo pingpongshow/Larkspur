@@ -213,6 +213,49 @@ public final class Bus {
         processSoon()
     }
 
+    /// What a call gets, now or later. One that is forgotten is refused.
+    public final class Reply {
+        private var call: OpaquePointer?
+        fileprivate init(_ call: OpaquePointer?) { self.call = sd_bus_message_ref(call) }
+        deinit { if call != nil { refuse("org.freedesktop.DBus.Error.Failed", "No answer") } }
+
+        public func answer(_ values: [BusValue] = []) {
+            guard let call else { return }
+            self.call = nil
+            defer { sd_bus_message_unref(call) }
+            var reply: OpaquePointer?
+            guard sd_bus_message_new_method_return(call, &reply) >= 0 else { return }
+            defer { sd_bus_message_unref(reply) }
+            for value in values { _ = Bus.append(value, to: reply!) }
+            sd_bus_message_send(reply)
+        }
+        public func refuse(_ name: String, _ text: String) {
+            guard let call else { return }
+            self.call = nil
+            defer { sd_bus_message_unref(call) }
+            name.withCString { name in text.withCString { text in
+                var error = sd_bus_error(name: name, message: text, _need_free: 0)
+                sd_bus_reply_method_error(call, &error)
+            } }
+        }
+    }
+    private final class Desk {
+        let handle: (BusMessage, Reply) -> Bool
+        init(_ handle: @escaping (BusMessage, Reply) -> Bool) { self.handle = handle }
+    }
+    /// Offers an object without a name of its own, for a program that was told
+    /// where it is. `handle` returns false for calls that it does not know.
+    public func offer(_ path: String, _ handle: @escaping (BusMessage, Reply) -> Bool) {
+        guard let bus else { return }
+        sd_bus_add_object(bus, nil, path, { message, data, _ in
+            let desk = Unmanaged<Desk>.fromOpaque(data!).takeUnretainedValue()
+            guard let call = Bus.message(message), call.interface != "org.freedesktop.DBus.Introspectable", call.interface != "org.freedesktop.DBus.Peer" else { return 0 }
+            let reply = Reply(message)
+            if !desk.handle(call, reply) { reply.refuse("org.freedesktop.DBus.Error.UnknownMethod", "Unknown method") }
+            return 1
+        }, Unmanaged.passRetained(Desk(handle)).toOpaque())
+    }
+
     /// Tells everyone who listens, or only one of them.
     public func emit(_ path: String, _ interface: String, _ member: String, _ arguments: [BusValue] = [], to receiver: String? = nil) {
         var message: OpaquePointer?

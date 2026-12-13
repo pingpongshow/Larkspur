@@ -20,3 +20,7 @@ int cf_set_attribute(const char *path, const char *name, const void *value, size
 int cf_remove_attribute(const char *path, const char *name);
 /// Copies the attributes that users and apps set. `from` may be a link.
 void cf_copy_attributes(const char *from, int target);
+
+/// Turns a password into what the system keeps of it, in the way it prefers.
+/// Returns 0, or -1 if it cannot.
+int cf_hash_password(const char *password, char *out, size_t size);

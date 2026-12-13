@@ -30,6 +30,8 @@ final class TrayItems {
     var onChange: () -> Void = {}
     /// How many pixels an icon needs on the sharpest screen.
     var pixels = 36 { didSet { if pixels != oldValue { items.forEach(update) } } }
+    /// Icons of one colour are drawn in that of the text.
+    func themeChanged() { items.forEach(update) }
     private var subscription: Bus.Subscription?
     private static let size = 18.0
 

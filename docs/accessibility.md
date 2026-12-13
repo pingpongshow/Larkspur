@@ -25,7 +25,8 @@ reads and operates the Hello app.
 
 ## Known gaps
 
-- There is no way to turn a screen reader on from the desktop, and Orca is not on the USB image.
+- The screen reader is switched on in Settings, under Accessibility. There is no key for it yet, and somebody
+  who needs it from the start cannot find that page without help.
 - Orca will not start unless `DISPLAY` is set. Sessions set it now that X11 apps are
   supported; the test still uses a false one.
 - Orca claims Option-Shift-Left for moving in tables, which blocks selecting by word with the

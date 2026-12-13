@@ -21,7 +21,7 @@ use smithay::{
     },
     reexports::{
         drm::control::{connector, crtc, property, Device as ControlDevice, Mode, ModeFlags, ModeTypeFlags},
-        input::{ClickMethod, Device, Libinput},
+        input::Libinput,
         rustix::fs::OFlags,
     },
     utils::DeviceFd,
@@ -79,8 +79,10 @@ pub fn init(event_loop: &mut EventLoop<Larkspur>) -> Result<Backend, Box<dyn std
         .udev_assign_seat(&seat)
         .map_err(|_| "cannot attach input devices to the seat")?;
     handle.insert_source(LibinputInputBackend::new(libinput.clone()), |mut event, _, state| {
-        if let InputEvent::DeviceAdded { device } = &mut event {
-            set_up(device);
+        match &mut event {
+            InputEvent::DeviceAdded { device } => state.devices.added(device),
+            InputEvent::DeviceRemoved { device } => state.devices.removed(device),
+            _ => {}
         }
         state.process_input_event(event)
     })?;
@@ -151,21 +153,6 @@ fn robust_context(egl: &EGLDisplay) -> Result<EGLContext, Box<dyn std::error::Er
     }
 }
 
-/// How mice and trackpads behave, until there are settings for it.
-fn set_up(device: &mut Device) {
-    // What is refused is something the device does not have.
-    let _ = device.config_scroll_set_natural_scroll_enabled(true);
-    if device.config_tap_finger_count() > 0 {
-        let _ = device.config_tap_set_enabled(true);
-        let _ = device.config_tap_set_drag_enabled(true);
-        let _ = device.config_dwt_set_enabled(true);
-        // Two fingers for the second button, instead of a corner of the pad.
-        if device.config_click_methods().contains(&ClickMethod::Clickfinger) {
-            let _ = device.config_click_set_method(ClickMethod::Clickfinger);
-        }
-    }
-}
-
 impl Backend {
     /// Whether the graphics card is the pretended one of a virtual machine.
     pub fn is_virtual(&mut self) -> bool {
@@ -233,11 +220,12 @@ impl Backend {
     }
 
     /// Switches a screen on, in the best mode that works.
-    pub fn open(&mut self, connector: &connector::Info, crtc: crtc::Handle) -> Result<(Surface, Mode), Box<dyn std::error::Error>> {
+    /// `first` is what the user wants.
+    pub fn open(&mut self, connector: &connector::Info, crtc: crtc::Handle, first: Option<Mode>) -> Result<(Surface, Mode), Box<dyn std::error::Error>> {
         let formats = self.renderer.egl_context().dmabuf_render_formats().clone();
         let mut last = "it has no modes".into();
         // A cable or the GPU may be too slow for what the screen can do.
-        for mode in by_preference(connector.modes()).into_iter().take(8) {
+        for mode in first.into_iter().chain(by_preference(connector.modes())).take(8) {
             let allocator =
                 GbmAllocator::new(self.gbm.clone(), GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT);
             let surface = match self.drm.create_surface(crtc, mode, &[connector.handle()]) {
@@ -261,7 +249,7 @@ impl Backend {
 
 /// The screen's own resolution as often a second as it can, then the others
 /// from large to small.
-fn by_preference(modes: &[Mode]) -> Vec<Mode> {
+pub fn by_preference(modes: &[Mode]) -> Vec<Mode> {
     let wanted = std::env::var("LARKSPUR_MODE").ok();
     let is_wanted = |m: &Mode| wanted.as_deref() == Some(&format!("{}x{}", m.size().0, m.size().1));
     if wanted.is_some() && !modes.iter().any(is_wanted) {

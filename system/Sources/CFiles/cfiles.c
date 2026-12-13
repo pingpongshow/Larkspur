@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <crypt.h>
 #include "cfiles.h"
 #include <fcntl.h>
 #include <linux/fs.h>
@@ -43,4 +44,18 @@ void cf_copy_attributes(const char *from, int target) {
     }
     free(names);
     free(value);
+}
+
+int cf_hash_password(const char *password, char *out, size_t size) {
+    char salt[CRYPT_GENSALT_OUTPUT_SIZE];
+    // Without a prefix it is the best that the library knows.
+    if (!crypt_gensalt_rn(NULL, 0, NULL, 0, salt, sizeof salt)) return -1;
+    struct crypt_data *data = calloc(1, sizeof *data);
+    if (!data) return -1;
+    const char *hash = crypt_r(password, salt, data);
+    int ok = hash && hash[0] == '$' && strlen(hash) < size;
+    if (ok) strcpy(out, hash);
+    explicit_bzero(data, sizeof *data);
+    free(data);
+    return ok ? 0 : -1;
 }

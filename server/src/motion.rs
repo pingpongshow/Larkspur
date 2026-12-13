@@ -3,7 +3,7 @@
 //! A picture is taken when the motion starts. So it stays smooth however busy the
 //! app is, and what has closed can still fade away.
 
-use std::{collections::HashMap, sync::LazyLock, time::{Duration, Instant}};
+use std::{collections::HashMap, time::{Duration, Instant}};
 
 use smithay::{
     backend::renderer::{
@@ -27,15 +27,12 @@ use crate::{
     protocols::shell::larkspur_shell_v1::Edge,
     rules::is_sheet,
     screens::View,
+    settings::calm,
     spring::{Frame, Spring, SpringRect},
     state::Larkspur,
     window::Window,
     windows::{state, Mode},
 };
-
-/// The user wants as little motion as possible: things fade instead. Until the
-/// settings service exists, a variable says so.
-pub static CALM: LazyLock<bool> = LazyLock::new(|| std::env::var("LARKSPUR_REDUCE_MOTION").is_ok_and(|v| v == "1"));
 
 /// How long a window takes into the Dock, in seconds, and with Shift held down.
 const GENIE: f64 = 0.46;
@@ -364,7 +361,7 @@ impl Larkspur {
         let Some(frame) = self.space.element_geometry(window).filter(|f| !f.is_empty()) else { return };
         let frame = frame.to_f64();
         let from = match is_sheet(window) {
-            _ if *CALM => None,
+            _ if calm() => None,
             true => Some(sheet_start(frame)),
             false if crate::rules::is_panel(window) => None,
             false => Some(shrunk(frame, 0.94)),
@@ -394,7 +391,7 @@ impl Larkspur {
         }
         let (opacity, emphasis) = { let st = state(window); (st.opacity.value, st.emphasis.value as f32) };
         let to = match is_sheet(window) {
-            _ if *CALM => frame,
+            _ if calm() => frame,
             true => sheet_start(frame),
             false => shrunk(frame, 0.96),
         };
@@ -467,7 +464,7 @@ impl Larkspur {
         let at = self.seat.get_pointer().unwrap().current_location();
         let Some(still) = self.picture_of_surface(icon, self.screen_at(at)) else { return };
         let (from, to) = (Frame::new(at + offset, still.size), Frame::new(start + offset, still.size));
-        let to = if *CALM { from } else { to };
+        let to = if calm() { from } else { to };
         self.leave_ghost(still, (from, to), 1.0, 0.0, Level::Dragged, FLY_BACK, true);
     }
 
@@ -489,7 +486,7 @@ impl Larkspur {
         let mut st = state(window);
         (st.shown, st.next_shown) = (None, None);
         st.docked = false;
-        if let Some(genie) = st.genie.as_mut().filter(|_| !*CALM) {
+        if let Some(genie) = st.genie.as_mut().filter(|_| !calm()) {
             // It turns around.
             genie.to_dock = to_dock;
             if !to_dock {
@@ -498,7 +495,7 @@ impl Larkspur {
             return;
         }
         let Some((still, slot)) = still.zip(slot) else { return st.arrive(to_dock, slot) };
-        if *CALM {
+        if calm() {
             st.arrive(to_dock, Some(slot));
             if to_dock {
                 drop(st);

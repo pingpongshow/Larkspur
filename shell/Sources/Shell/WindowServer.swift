@@ -139,6 +139,10 @@ final class WindowServer {
     var onStatus: (StatusPart) -> Void = { _ in }
     var onMediaKey: (MediaKey, _ pressed: Bool, _ fine: Bool) -> Void = { _, _, _ in }
     var onMoveDock: (_ screen: String) -> Void = { _ in }
+    /// The keyboard layouts, and the one in use.
+    private(set) var layouts: [KeyboardLayout] = [], layout = 0
+    var onLayout: () -> Void = {}
+    func useLayout(_ index: Int) { larkspur_shell_v1_use_layout(object, UInt32(index)) }
     private var object: OpaquePointer?
 
     func connect() {
@@ -189,9 +193,7 @@ final class WindowServer {
     private func space(_ object: OpaquePointer?) -> Space? { object.flatMap { object in allSpaces.first { $0.object == object } } }
 
     /// The files with the user's choices have changed.
-    func settingsChanged() { larkspur_shell_v1_settings_changed(object) }
     /// Every key comes here while a shortcut is recorded.
-    func captureKeys(_ active: Bool) { larkspur_shell_v1_capture_keys(object, active ? 1 : 0) }
 
     private func window(_ object: OpaquePointer?) -> ShellWindow? { object.flatMap { object in windows.first { $0.object == object } } }
 
@@ -239,6 +241,11 @@ final class WindowServer {
         toggle_dock_hiding: { data, _ in from(data).onToggleDockHiding() },
         search: { data, _ in from(data).onSearch() },
         status: { data, _, part in StatusPart(rawValue: part).map(from(data).onStatus) },
+        layouts: { data, _, names, index in
+            let server = from(data)
+            (server.layouts, server.layout) = (text(names).split(separator: ",").map { KeyboardLayout.find(String($0)) }, Int(index))
+            server.onLayout()
+        },
         media_key: { data, _, key, pressed, fine in if let key = MediaKey(rawValue: key) { from(data).onMediaKey(key, pressed != 0, fine != 0) } },
         move_dock: { data, _, screen in from(data).onMoveDock(text(screen)) },
         bell: { _, _ in Sound.alert() },

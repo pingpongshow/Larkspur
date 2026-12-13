@@ -67,3 +67,9 @@ import Testing
         #expect(time < .seconds(2), "\(time)")
     }
 }
+
+@Test(arguments: [TextAlignment.leading, .center, .trailing]) func nothingTakesNoRoom(_ alignment: TextAlignment) {
+    let layout = TextLayout("", font: Font(size: 13), color: Color(hex: 0x000000), alignment: alignment)
+    #expect(layout.width == 0)
+    #expect(layout.height > 0)
+}

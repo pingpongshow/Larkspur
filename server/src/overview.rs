@@ -22,7 +22,7 @@ use smithay::{
 
 use crate::{
     desks::Seen,
-    motion::CALM,
+    settings::calm,
     rules::{app, is_panel, AppKey},
     spring::{Frame, Spring, SpringRect},
     state::Larkspur,
@@ -294,7 +294,7 @@ impl Larkspur {
         }
         if let Some(progress) = &mut self.overview.progress {
             progress.target = if open { 1.0 } else { 0.0 };
-            progress.push(if *CALM { 0.0 } else { speed });
+            progress.push(if calm() { 0.0 } else { speed });
         }
         self.pointer_stale = true;
         self.needs_redraw = true;
@@ -391,7 +391,7 @@ impl Larkspur {
             let factor = (if is_over_row { SMALL } else { CARRIED } / dragged.full.w.max(1.0)).min(1.0);
             for (side, full) in dragged.size.iter_mut().zip([dragged.full.w, dragged.full.h]) {
                 side.target = full * factor;
-                if *CALM {
+                if calm() {
                     *side = Spring::at(side.target);
                 }
             }
@@ -451,7 +451,7 @@ impl Larkspur {
                 for ((window, ..), to) in group.into_iter().zip(arrange(&frames, area)) {
                     let mut st = state(window);
                     match &mut st.overview {
-                        Some(place) if !*CALM => place.aim(to),
+                        Some(place) if !calm() => place.aim(to),
                         place => *place = Some(SpringRect::at(to)),
                     }
                 }
@@ -489,7 +489,7 @@ impl Larkspur {
         let (to, seen) = match kind {
             Kind::Desktop => {
                 let screen = self.area(self.screen_of(&root)).to_f64();
-                (aside(real, screen), if *CALM { 1.0 - p } else { 1.0 })
+                (aside(real, screen), if calm() { 1.0 - p } else { 1.0 })
             }
             Kind::App(key) if app(&root).is_none_or(|of| !self.kin(key).contains(&of)) => return Some((own, 1.0 - p as f32)),
             // Palettes only stand in the way.
@@ -499,7 +499,7 @@ impl Larkspur {
             },
         };
         // Without motion, it fades from one place to the other.
-        let (t, seen) = match (*CALM, kind) {
+        let (t, seen) = match (calm(), kind) {
             (true, Kind::Desktop) => (0.0, seen),
             (true, _) => (if p < 0.5 { 0.0 } else { 1.0 }, seen * (2.0 * p - 1.0).abs()),
             _ => (p, seen),
@@ -616,7 +616,7 @@ impl Larkspur {
         let at = self.seat.get_pointer().unwrap().current_location();
         let window = dragged.window;
         // From here it goes to its place.
-        if let Some(frame) = frame.filter(|_| !*CALM) {
+        if let Some(frame) = frame.filter(|_| !calm()) {
             state(&window).overview = Some(SpringRect::at(frame));
         }
         let there = self.screen_at(at);

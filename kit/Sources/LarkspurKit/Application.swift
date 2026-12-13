@@ -177,6 +177,10 @@ public final class Application {
         guard let appObject, larkspur_app_v1_get_version(appObject) >= 2 else { return }
         larkspur_app_v1_set_menu(appObject, fd, UInt32(size), serial)
     }
+    /// All keys come here, also those that the window server has a use for.
+    func captureKeys(_ active: Bool) {
+        if let appObject, larkspur_app_v1_get_version(appObject) >= 3 { larkspur_app_v1_capture_keys(appObject, active ? 1 : 0) }
+    }
     func menuUsed(_ item: UInt32) {
         if let appObject, larkspur_app_v1_get_version(appObject) >= 2 { larkspur_app_v1_menu_used(appObject, item) }
     }
@@ -221,7 +225,7 @@ public final class Application {
             inputMethod?.setClient(nil)
         }
     }
-    func redrawAllWindows() { for host in hosts.values { host.appearanceChanged() } }
+    func themeChanged() { for host in hosts.values { host.themeChanged() } }
 
     func textFocusChanged(in host: BaseHost) {
         if host === keyHost { inputMethod?.setClient(host.focusedView as? TextInputClient) }
@@ -267,7 +271,7 @@ public final class Application {
         case "xdg_wm_base": wmBase = bind(cwl_xdg_wm_base(), 5)
         case "wl_seat": seat = bind(cwl_wl_seat(), 8)
         case "wl_data_device_manager": dataDevices = bind(cwl_wl_data_device_manager(), 3)
-        case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 2)
+        case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 3)
         case "larkspur_material_manager_v1": materialManager = bind(cwl_larkspur_material_manager_v1(), 1)
         case "larkspur_window_manager_v1": windowManager = bind(cwl_larkspur_window_manager_v1(), 2)
         case "xdg_activation_v1": activation = bind(cwl_xdg_activation_v1(), 1)
@@ -421,6 +425,11 @@ public final class Application {
         shortcut: { data, _, key, modifiers, layout in
             let app = app(data)
             if let event = app.keyboard.event(for: key, modifiers: modifiers, layout: layout) { _ = app.menuBar.perform(event) }
+        },
+        preferences: { data, _, appearance, accent, motion in
+            let colors = AccentColor.allCases
+            Theme.set(appearance == LARKSPUR_APP_V1_APPEARANCE_DARK.rawValue ? .dark : .light,
+                      Int(accent) < colors.count ? colors[Int(accent)] : .blue, reducesMotion: motion == LARKSPUR_APP_V1_MOTION_REDUCED.rawValue, in: app(data))
         }))
 
     private static let seatListener = Listeners.make(wl_seat_listener(

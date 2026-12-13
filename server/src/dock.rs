@@ -22,7 +22,7 @@ use smithay::{
 };
 
 use crate::{
-    motion::CALM,
+    settings::calm,
     shortcuts::read_settings,
     protocols::shell::{
         larkspur_shell_v1::Edge,
@@ -286,7 +286,7 @@ impl Larkspur {
             let (share, is_moving) = (self.screens[i].desks.plain_share(), self.screens[i].desks.is_moving());
             let place = &mut self.screens[i].dock;
             place.target = target;
-            if is_moving && share > 0.0 && share < 1.0 && !hides && home == Some(i) && !self.overview.is_active() && !*CALM {
+            if is_moving && share > 0.0 && share < 1.0 && !hides && home == Some(i) && !self.overview.is_active() && !calm() {
                 // It comes and goes with the desktop it is on.
                 *place = crate::spring::Spring::at(share);
                 moving = true;

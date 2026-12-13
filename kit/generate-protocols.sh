@@ -11,7 +11,7 @@ for xml in stable/xdg-shell/xdg-shell stable/viewporter/viewporter stable/tablet
   wayland-scanner client-header $base/$xml.xml include/$name-client-protocol.h
   wayland-scanner private-code $base/$xml.xml $name-protocol.c
 done
-for xml in ../../../protocols/{larkspur-{app,material,shell,window}-v1,foreign/wlr-layer-shell-unstable-v1}.xml; do
+for xml in ../../../protocols/{larkspur-{app,displays,material,shell,window}-v1,foreign/wlr-layer-shell-unstable-v1}.xml; do
   name=$(basename $xml .xml)
   wayland-scanner client-header $xml include/$name-client-protocol.h
   wayland-scanner private-code $xml $name-protocol.c

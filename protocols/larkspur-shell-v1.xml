@@ -41,18 +41,9 @@
       <arg name="thickness" type="uint"/>
       <arg name="hides" type="uint"/>
     </request>
-    <request name="settings_changed">
-      <description summary="read the settings again">
-        The files with the user's choices, `keyboard.json` and `dock.json`, may
-        have changed.
-      </description>
-    </request>
-    <request name="capture_keys">
-      <description summary="the user is about to press a shortcut to record it">
-        As long as this is on and a window of the shell has the keyboard, all
-        keys go there, also those that the window server normally handles.
-      </description>
-      <arg name="active" type="uint"/>
+    <request name="use_layout">
+      <description summary="change to another keyboard layout"/>
+      <arg name="index" type="uint" summary="counted from 0"/>
     </request>
     <enum name="overview">
       <description summary="what can be seen in place of the desktop as it is"/>
@@ -175,6 +166,14 @@
     <event name="status">
       <description summary="the shortcut for something at the end of the menu bar"/>
       <arg name="part" type="uint" enum="status_part"/>
+    </event>
+    <event name="layouts">
+      <description summary="the keyboard layouts, and which one is in use">
+        Sent at the start and when either changes. The names are as in
+        `keyboard.json`, such as de(nodeadkeys), with commas in between.
+      </description>
+      <arg name="names" type="string"/>
+      <arg name="index" type="uint"/>
     </event>
     <enum name="media_key">
       <entry name="volume_up" value="0"/>

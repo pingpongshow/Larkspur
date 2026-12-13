@@ -2,27 +2,12 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
-/// What can be opened from the end of the menu bar, besides the notifications.
-enum StatusPage: String, CaseIterable, Codable {
-    case sound, bluetooth, battery, wiFi, control
-    var title: String {
-        switch self {
-        case .sound: "Sound"
-        case .bluetooth: "Bluetooth"
-        case .battery: "Battery"
-        case .wiFi: "Wi-Fi"
-        case .control: "Control Center"
-        }
-    }
-}
-
 /// Switches and sliders for what is used most, and a page for each with more.
 final class ControlCenter: View {
     static let width = 320.0
     private let first: StatusPage
     private var page: StatusPage, content: ControlPage!
-    /// Opens the window with all choices for sounds.
-    var openSound: () -> Void = {}
+    var openSettings: (SettingsApp.Page) -> Void = { _ in }
     var focus: (View) -> Void = { _ in }
 
     init(_ page: StatusPage) {
@@ -63,6 +48,11 @@ class ControlPage: View {
     override init(frame: Rect = Rect(0, 0, 0, 0)) { super.init(frame: frame); addSubview(stack) }
     override func naturalSize(forWidth width: Double? = nil) -> Size { stack.naturalSize(forWidth: width) }
     override func layout() { stack.frame = bounds }
+    func addSettings(_ title: String, _ page: SettingsApp.Page) {
+        let all = TextButton(title)
+        all.action = { [unowned self] in center.openSettings(page) }
+        stack.addSubview(Stack(.horizontal, [all, Spacer()]))
+    }
     /// Puts in what is always there.
     func build() {}
     /// Something has changed.
@@ -212,7 +202,7 @@ final class LevelRow: View {
 final class ControlOverview: ControlPage {
     private let network = Network.shared, bluetooth = Bluetooth.shared, audio = Audio.shared, light = Backlight.shared
     private let battery = Battery.shared, players = MediaPlayers.shared, notices = Notifications.shared
-    private var wiFi: SwitchRow!, wired: SwitchRow!, blue: SwitchRow!, focus: SwitchRow!, power: SwitchRow!
+    private var wiFi: SwitchRow!, wired: SwitchRow!, blue: SwitchRow!, focus: SwitchRow!, power: SwitchRow!, dark: SwitchRow!
     private var connections: Tile!, quiet: Tile!, display: Tile!, sound: Tile!, music: PlayerTile!
     private var brightness: LevelRow!, volume: LevelRow!
 
@@ -224,7 +214,11 @@ final class ControlOverview: ControlPage {
         focus = SwitchRow(.moon, "Do Not Disturb", toggle: { [unowned self] in notices.setFocused(!notices.isFocused) }, more: { [unowned self] in notices.focusMenu.open(below: focus) })
         power = SwitchRow(.bolt, "Battery", toggle: { [unowned self] in center.go(to: .battery) }, more: { [unowned self] in center.go(to: .battery) })
         connections = Tile([wiFi, wired, blue])
-        quiet = Tile([focus, power])
+        dark = SwitchRow(.contrast, "Dark Mode", toggle: {
+            let isDark = Theme.appearance == .dark
+            AppearanceSettings.store.change { $0.mode = isDark ? .light : .dark }
+        }, more: { [unowned self] in center.openSettings(.appearance) })
+        quiet = Tile([focus, dark, power])
         brightness = LevelRow("Brightness", .sun, .sun, light.level) { [unowned self] in light.set($0) }
         display = Tile([small("Display"), brightness])
         volume = LevelRow("Volume", .speakerEmpty, .speaker, audio.output?.loudness ?? 0) { [unowned self] in if let output = audio.output { audio.setVolume($0, of: output) } }
@@ -251,6 +245,8 @@ final class ControlOverview: ControlPage {
         connections.isHidden = wiFi.isHidden && wired.isHidden && blue.isHidden
         focus.button.isOn = notices.isFocused
         focus.status = notices.focusSummary
+        dark.button.isOn = Theme.appearance == .dark
+        dark.status = AppearanceSettings.store.settings.mode == .automatic ? "Automatic" : dark.button.isOn ? "On" : "Off"
         power.isHidden = !battery.exists
         power.status = battery.exists ? "\(battery.percent), \(battery.summary)" : ""
         power.button.isOn = battery.isPluggedIn
@@ -348,9 +344,7 @@ final class SoundPage: ControlPage {
         volume = LevelRow("Volume", .speakerEmpty, .speaker, audio.output?.loudness ?? 0) { [unowned self] in if let output = audio.output { audio.setVolume($0, of: output) } }
         stack.addSubview(volume)
         stack.addSubview(lists)
-        let all = TextButton("Sound Settings…")
-        all.action = { [unowned self] in center.openSound() }
-        stack.addSubview(Stack(.horizontal, [all, Spacer()]))
+        addSettings("Sound Settings…", .sound)
         watch(audio.observe { [unowned self] in refresh() })
     }
     override func refresh() {
@@ -390,6 +384,7 @@ final class BatteryPage: ControlPage {
         addTitle("Battery", percent)
         stack.addSubview(status)
         stack.addSubview(list)
+        addSettings("Battery Settings…", .battery)
         watch(battery.observe { [unowned self] in refresh() })
         watch(modes.observe { [unowned self] in refresh() })
     }
@@ -416,6 +411,7 @@ final class BluetoothPage: ControlPage {
         addTitle("Bluetooth", toggle)
         stack.addSubview(list)
         stack.addSubview(problem)
+        addSettings("Bluetooth Settings…", .bluetooth)
         watch(bluetooth.observe { [unowned self] in refresh() })
     }
     override func refresh() {
@@ -579,16 +575,5 @@ final class WiFiPage: ControlPage {
         init(_ inner: View, _ document: View, most: Double) { (self.inner, self.document, self.most) = (inner, document, most); super.init(); addSubview(inner) }
         override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 280, min(most, document.naturalSize(forWidth: width).height)) }
         override func layout() { inner.frame = bounds }
-    }
-}
-
-/// Arcs, as many as the network is strong.
-enum WiFiGlyph {
-    private static let dot = Symbol(path: "M10 15.9 H10.1")
-    private static let arcs = [Symbol(path: "M7.8 13.4 A3.2 3.2 0 0 1 12.2 13.4"), Symbol(path: "M5.2 10.8 A6.9 6.9 0 0 1 14.8 10.8"), Symbol(path: "M2.6 8 A10.6 10.6 0 0 1 17.4 8")]
-    static func bars(_ strength: Double) -> Int { strength > 0.7 ? 3 : strength > 0.45 ? 2 : strength > 0.2 ? 1 : 0 }
-    static func draw(_ canvas: Canvas, _ r: Rect, strength: Double, size: Double = 17, _ color: Color) {
-        canvas.draw(dot, in: r, size: size, weight: size / 9, color)
-        for (i, arc) in arcs.enumerated() { canvas.draw(arc, in: r, size: size, weight: size / 11, i < bars(strength) ? color : color.opacity(0.28)) }
     }
 }

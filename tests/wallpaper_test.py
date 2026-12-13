@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The picture behind all windows, and the window to choose it. Expects the shell with an empty session."""
 import gi, json, os, subprocess, sys
-from dock_rig import *
+from settings_rig import *
 FILE = "/tmp/shell/config/larkspur/wallpaper.json"
 def chosen(): return json.load(open(FILE))
 def kept(test): return wait(lambda: test(chosen()), 3)
@@ -17,17 +17,17 @@ def distance(a, b): return max(abs(p - q) for x, y in zip(a, b) for p, q in zip(
 def write(**values):
     with open(FILE + ".new", "w") as f: json.dump(values, f)
     os.rename(FILE + ".new", FILE)
-def node(title, role=None): return next(n for n in everything(shell()) if n.get_name() == title and (not role or n.get_role_name() == role))
+def node(title, role=None): return next(n for n in all_nodes() if n.get_name() == title and (not role or n.get_role_name() == role))
 
 time.sleep(1); shot("0-usual"); usual = at(*SPOTS)
 check("a picture is there", len(set(usual)) == 3 and all(sum(c) > 0 for c in usual), usual)
 
 # --- The window
-click(20, 12); wait(lambda: menus()); choose("Wallpaper…")
-check("it opens from the system's menu", wait(lambda: node("Photos"))); settle(); time.sleep(2); shot("1-window")
+start_settings("wallpaper")
+check("the page opens", wait(lambda: node("Photos"))); settle(); time.sleep(2); shot("1-window")
 w = windows()[-1]; room = int(dock()["rooms"].split(",")[2].split()[0])
 check("it does not reach under the Dock", w[1] >= 24 and w[1] + w[3] <= HEIGHT - room, (w, dock()))
-tiles = [n.get_name() for n in everything(shell()) if n.get_role_name() == "radio button"]
+tiles = [n.get_name() for n in all_nodes() if n.get_role_name() == "radio button"]
 check("with our pictures and colours", tiles[0] == "Larkspur" and {"Aurora", "Dunes", "Petals", "Prism", "Silk", "Teal"} <= set(tiles), tiles)
 
 before, during, after = change(lambda: node("Dunes", "radio button").do_action(0))
@@ -36,7 +36,12 @@ check("it fades in", distance(during, before) < distance(after, before), (before
 check("and kept", kept(lambda s: s["picture"] == "Dunes")); shot("2-dunes")
 
 # --- The keyboard: the arrows move, the space bar chooses.
-key(e.KEY_RIGHT); time.sleep(0.2); shot("3-keys"); key(e.KEY_SPACE); check("the keyboard can choose", kept(lambda s: s["picture"] not in ("Dunes", "Larkspur")), chosen())
+def focused(): return next((n.get_name() for n in all_nodes() if n.get_state_set().contains(Atspi.StateType.FOCUSED)), None)
+for _ in range(12):
+    if steady(focused)() == "Dunes": break
+    key(e.KEY_TAB); pump(0.25)
+check("Tab reaches the one in use", steady(focused)() == "Dunes", steady(focused)())
+key(e.KEY_LEFT); time.sleep(0.2); shot("3-keys"); key(e.KEY_SPACE); check("the keyboard can choose", kept(lambda s: s["picture"] not in ("Dunes", "Larkspur")), chosen())
 
 # --- Colours
 node("Teal", "radio button").do_action(0); kept(lambda s: s["picture"] == ""); time.sleep(1.2); settle()
@@ -56,7 +61,7 @@ write(picture="/tmp/shell/photos/broken.jpg", photos=[]); time.sleep(2); settle(
 check("a damaged one gives way to ours", distance(at(*SPOTS), usual) <= 3, (at(*SPOTS), usual)); check("and nothing is lost", "crash" not in mdbg.send("shell"))
 
 # --- The file dialog
-node("Add Photos…").do_action(0); opened = wait(lambda: len(windows()) >= 2 and "larkspur" not in windows()[-1][5], 20); time.sleep(1); shot("7-dialog"); check("Add Photos asks for files", opened, windows()); w = windows()[-1]; check("and the dialog fits on the screen", w[0] + w[2] <= WIDTH and w[1] + w[3] <= HEIGHT, w)
+node("Add Photos…").do_action(0); opened = wait(lambda: len(windows()) >= 2 and "Settings" != windows()[-1][5], 20); time.sleep(1); shot("7-dialog"); check("Add Photos asks for files", opened, windows()); w = windows()[-1]; check("and the dialog fits on the screen", w[0] + w[2] <= WIDTH and w[1] + w[3] <= HEIGHT, w)
 if opened:
     key(e.KEY_SLASH); time.sleep(0.5); type_text("tmp"); key(e.KEY_SLASH); type_text("shell"); key(e.KEY_SLASH); type_text("photos"); key(e.KEY_SLASH); type_text("Half and Half.png"); time.sleep(0.5); shot("8-typed"); key(e.KEY_ENTER)
     check("and the one opened is used", wait(lambda: chosen()["picture"] == photo, 5), chosen()); time.sleep(1); shot("9-added")

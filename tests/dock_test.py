@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Dock: zoom, starting apps, minimized windows, menus, dragging, stacks,
 trash, hiding and edges. Needs SHELL_BAR=1; the app is the Gallery's page "menus"."""
-from dock_rig import *
+from settings_rig import *
 
 KEPT = ["Firefox ESR", "Text Editor", "Foot", "Broken", "Slow"]
 check("it appears", wait(lambda: len(names()) >= 8, 8), None)
@@ -112,8 +112,8 @@ s = settings(); s["edge"] = "bottom"; open(SETTINGS + ".new", "w").write(json.du
 # --- Settings window, and the end of an app
 f, t = frame(next(n for n in reversed(names()) if "running" in note(n))), frame("files"); move((f[0] + f[2] + t[0]) / 2, HEIGHT - 40); time.sleep(0.3)
 mouse.write(e.EV_KEY, e.BTN_RIGHT, 1); mouse.syn(); time.sleep(0.04); mouse.write(e.EV_KEY, e.BTN_RIGHT, 0); mouse.syn()
-check("the line has a menu for the Dock", wait(lambda: "Dock Settings…" in items(menus()[0])), [items(m) for m in menus()]); choose("Dock Settings…"); settle(); time.sleep(0.3); shot("20-settings")
-check("the settings open", "Dock" in [n.get_name() for n in children(shell())]); key(CMD, e.KEY_W); settle()
+check("the line has a menu for the Dock", wait(lambda: "Dock Settings…" in items(menus()[0])), [items(m) for m in menus()]); start_settings(); choose("Dock Settings…"); wait(settings_window); settle(); time.sleep(0.3); shot("20-settings")
+check("the settings open", settings_window().get_name() == "Desktop & Dock"); key(CMD, e.KEY_W); settle()
 right("Foot"); choose("Quit"); check("Quit", wait(lambda: "foot" not in apps()), apps()); check("the mark goes", wait(lambda: "running" not in note("Foot")), note("Foot"))
 check("the shell never ended", subprocess.run(["sh", "-c", "journalctl --user -u larkspur -o cat | tac | sed '/ready on/q' | grep -ci 'shell.*\\(ended\\|exited\\|crash\\)'"], capture_output=True, text=True).stdout.strip() == "0")
 finish()

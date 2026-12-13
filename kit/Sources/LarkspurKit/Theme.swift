@@ -2,6 +2,53 @@ import Foundation
 
 public enum Appearance: Sendable { case light, dark }
 
+/// The colour of what is chosen or switched on. In the order of the protocol.
+public enum AccentColor: String, CaseIterable, Sendable {
+    case blue, teal, green, yellow, orange, red, pink, purple, slate
+
+    public var title: String {
+        switch self {
+        case .blue: "Blue"
+        case .teal: "Teal"
+        case .green: "Green"
+        case .yellow: "Yellow"
+        case .orange: "Orange"
+        case .red: "Red"
+        case .pink: "Pink"
+        case .purple: "Purple"
+        case .slate: "Slate"
+        }
+    }
+    /// Deep enough for white text on it, and to be seen on a window.
+    var light: UInt32 {
+        switch self {
+        case .blue: 0x3566DB
+        case .teal: 0x0E7C86
+        case .green: 0x2E7D46
+        case .yellow: 0x9C7000
+        case .orange: 0xBC540C
+        case .red: 0xC93333
+        case .pink: 0xC23A78
+        case .purple: 0x7B4BC4
+        case .slate: 0x5B6675
+        }
+    }
+    var dark: UInt32 {
+        switch self {
+        case .blue: 0x4C7DF0
+        case .teal: 0x21909B
+        case .green: 0x3B9357
+        case .yellow: 0xE3B341
+        case .orange: 0xD2691E
+        case .red: 0xE0524A
+        case .pink: 0xD95693
+        case .purple: 0x9468DC
+        case .slate: 0x76839A
+        }
+    }
+    public func color(in appearance: Appearance = Theme.appearance) -> Color { Color(hex: appearance == .dark ? dark : light) }
+}
+
 /// Colours and metrics shared by every control.
 public struct Theme: Sendable {
     public let text, secondaryText, placeholder, disabledText: Color
@@ -17,16 +64,24 @@ public struct Theme: Sendable {
     public static let panelTitleBarHeight = 26.0
     public static let cornerRadius = 12.0
 
-    /// Changing this redraws every window.
-    public static var appearance: Appearance = {
-        // Until the settings service exists, tests choose with this variable.
-        ProcessInfo.processInfo.environment["LARKSPUR_APPEARANCE"] == "dark" ? .dark : .light
-    }() {
-        didSet { if appearance != oldValue { Application.shared.redrawAllWindows() } }
-    }
-
+    /// As the user wants it. The window server says when that changes, and every
+    /// window is drawn again.
+    public private(set) static var appearance: Appearance = .light
+    public private(set) static var accentColor: AccentColor = .blue
     /// Nothing moves that does not have to.
-    public static let reducesMotion = ProcessInfo.processInfo.environment["LARKSPUR_REDUCE_MOTION"] == "1"
+    public private(set) static var reducesMotion = false
+    /// Runs after any of these changed.
+    @_spi(Shell) public static var onChange: () -> Void = {}
+
+    /// The app is passed on because this may come while it is still being made,
+    /// when `Application.shared` would wait for itself.
+    static func set(_ appearance: Appearance, _ accent: AccentColor, reducesMotion: Bool, in app: Application) {
+        guard (appearance, accent, reducesMotion) != (self.appearance, accentColor, self.reducesMotion) else { return }
+        (self.appearance, accentColor, self.reducesMotion) = (appearance, accent, reducesMotion)
+        current = appearance == .dark ? .dark(accent) : .light(accent)
+        app.themeChanged()
+        onChange()
+    }
 
     /// Text and controls start at the right, as in Arabic and Hebrew.
     public static let isRightToLeft: Bool = {
@@ -36,27 +91,27 @@ public struct Theme: Sendable {
         return ["ar", "he", "fa", "ur", "yi", "ps", "sd", "ug", "dv", "ckb"].contains(locale.prefix { $0 != "_" && $0 != "." })
     }()
 
-    public static var current: Theme { appearance == .dark ? dark : light }
+    public private(set) static var current = light(.blue)
 
-    public static let light = Theme(
+    private static func light(_ accent: AccentColor) -> Theme { Theme(
         text: Color(hex: 0x1F2328), secondaryText: Color(hex: 0x646B76),
         placeholder: Color(hex: 0x1F2328, 0.42), disabledText: Color(hex: 0x1F2328, 0.35),
-        accent: Color(hex: 0x3566DB), onAccent: Color(hex: 0xFFFFFF),
-        selection: Color(hex: 0x3566DB, 0.26), inactiveSelection: Color(hex: 0x000000, 0.12),
+        accent: Color(hex: accent.light), onAccent: Color(hex: 0xFFFFFF),
+        selection: Color(hex: accent.light, 0.26), inactiveSelection: Color(hex: 0x000000, 0.12),
         windowBackground: Color(hex: 0xF6F6F8), titleBar: Color(hex: 0xEAEAEE), sidebar: Color(hex: 0xEDEDF1),
         separator: Color(0, 0, 0, 0.10), windowEdge: Color(0, 0, 0, 0.14),
         fieldBackground: Color(hex: 0xFFFFFF), fieldBorder: Color(0, 0, 0, 0.16),
         inactiveButton: Color(hex: 0xCDCDD2),
-        controlBackground: Color(hex: 0xFFFFFF), track: Color(hex: 0xDCDCE1), destructive: Color(hex: 0xD0342C), disabledKnob: Color(hex: 0xF0F0F2))
+        controlBackground: Color(hex: 0xFFFFFF), track: Color(hex: 0xDCDCE1), destructive: Color(hex: 0xD0342C), disabledKnob: Color(hex: 0xF0F0F2)) }
 
-    public static let dark = Theme(
+    private static func dark(_ accent: AccentColor) -> Theme { Theme(
         text: Color(hex: 0xEDEEF1), secondaryText: Color(hex: 0xA3A9B4),
         placeholder: Color(hex: 0xEDEEF1, 0.40), disabledText: Color(hex: 0xEDEEF1, 0.35),
-        accent: Color(hex: 0x4C7DF0), onAccent: Color(hex: 0xFFFFFF),
-        selection: Color(hex: 0x4C7DF0, 0.45), inactiveSelection: Color(hex: 0xFFFFFF, 0.16),
+        accent: Color(hex: accent.dark), onAccent: Color(hex: accent == .yellow ? 0x241C00 : 0xFFFFFF),
+        selection: Color(hex: accent.dark, accent == .yellow ? 0.34 : 0.45), inactiveSelection: Color(hex: 0xFFFFFF, 0.16),
         windowBackground: Color(hex: 0x24262B), titleBar: Color(hex: 0x2F3137), sidebar: Color(hex: 0x292B31),
         separator: Color(0, 0, 0, 0.35), windowEdge: Color(1, 1, 1, 0.16),
         fieldBackground: Color(hex: 0x1B1D21), fieldBorder: Color(1, 1, 1, 0.18),
         inactiveButton: Color(hex: 0x55585F),
-        controlBackground: Color(hex: 0x3D4047), track: Color(hex: 0x4A4D55), destructive: Color(hex: 0xFF6B61), disabledKnob: Color(hex: 0x8D9098))
+        controlBackground: Color(hex: 0x3D4047), track: Color(hex: 0x4A4D55), destructive: Color(hex: 0xFF6B61), disabledKnob: Color(hex: 0x8D9098)) }
 }

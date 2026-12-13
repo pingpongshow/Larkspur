@@ -1,22 +1,21 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
-import LarkspurSystem
 
 /// What the user chose for the keyboard. The window server reads the same file.
-struct KeyboardSettings: Codable, Equatable {
+public struct KeyboardSettings: Codable, Equatable {
     /// What the system does itself, with the usual shortcuts.
-    enum Action: String, CaseIterable {
+    public enum Action: String, CaseIterable {
         case search, missionControl, appWindows, showDesktop, previousSpace, nextSpace
         case desktop1, desktop2, desktop3, desktop4, desktop5, desktop6, desktop7, desktop8, desktop9
-        case switchApps, switchWindows, menuBar, statusMenus, notifications, controlCenter, focus, dock, dockHiding
-        static let desktops: [Action] = [.desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9]
-        var isForDesktops: Bool {
+        case switchApps, switchWindows, layout, menuBar, statusMenus, notifications, controlCenter, focus, dock, dockHiding
+        public static let desktops: [Action] = [.desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9]
+        public var isForDesktops: Bool {
             switch self {
             case .missionControl, .appWindows, .showDesktop, .previousSpace, .nextSpace: true
             default: Self.desktops.contains(self)
             }
         }
-        var title: String {
+        public var title: String {
             switch self {
             case .search: "Search"
             case .missionControl: "Mission Control"
@@ -28,6 +27,7 @@ struct KeyboardSettings: Codable, Equatable {
                 "Go to Desktop \(Self.desktops.firstIndex(of: self)! + 1)"
             case .switchApps: "Switch between apps"
             case .switchWindows: "Switch between windows of an app"
+            case .layout: "Change to the next keyboard layout"
             case .menuBar: "Use the menu bar with the keyboard"
             case .statusMenus: "Use the status menus with the keyboard"
             case .notifications: "Show or hide notifications"
@@ -38,7 +38,7 @@ struct KeyboardSettings: Codable, Equatable {
             }
         }
         /// Some only exist once the user wants them.
-        var usual: Shortcut? {
+        public var usual: Shortcut? {
             switch self {
             case .search: Shortcut(.space)
             case .missionControl: Shortcut(.up, .control)
@@ -49,6 +49,7 @@ struct KeyboardSettings: Codable, Equatable {
             case .desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9: nil
             case .switchApps: Shortcut(.tab)
             case .switchWindows: Shortcut("`")
+            case .layout: Shortcut(.space, .control)
             case .menuBar: Shortcut(.function(2), .control)
             case .statusMenus: Shortcut(.function(8), .control)
             case .notifications, .controlCenter, .focus: nil
@@ -57,11 +58,11 @@ struct KeyboardSettings: Codable, Equatable {
             }
         }
     }
-    enum Role: String, CaseIterable {
+    public enum Role: String, CaseIterable {
         case control, option, command, capsLock, escape, none
         /// The keys that can be changed.
-        static let keys: [Role] = [.capsLock, .control, .option, .command]
-        var title: String {
+        public static let keys: [Role] = [.capsLock, .control, .option, .command]
+        public var title: String {
             switch self {
             case .control: "⌃ Control"
             case .option: "⌥ Option"
@@ -72,16 +73,16 @@ struct KeyboardSettings: Codable, Equatable {
             }
         }
     }
-    struct App: Codable, Equatable {
-        static let all = "*"
-        var id: String
+    public struct App: Codable, Equatable {
+        public static let all = "*"
+        public var id: String
         /// Empty, or `raw` to leave its keys as they are, or `mac` never to.
-        var style = ""
+        public var style = ""
         /// What is pressed, and what the app gets.
-        var keys: [String: String] = [:]
+        public var keys: [String: String] = [:]
 
-        init(id: String) { self.id = id }
-        init(from decoder: Decoder) throws {
+        public init(id: String) { self.id = id }
+        public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             id = try c.decode(String.self, forKey: .id)
             style = (try? c.decode(String.self, forKey: .style)) ?? ""
@@ -89,38 +90,43 @@ struct KeyboardSettings: Codable, Equatable {
         }
     }
 
-    static let store = KeyboardStore("keyboard", initial: .init())
+    public static let store = SettingsStore<KeyboardSettings>("keyboard", initial: .init())
 
     /// Only those that differ from the usual.
-    var modifiers: [String: String] = [:]
-    var controlEdits = true
-    var system: [String: String] = [:]
-    var apps: [App] = []
+    public var modifiers: [String: String] = [:]
+    public var controlEdits = true
+    public var system: [String: String] = [:]
+    public var apps: [App] = []
+    /// Names as in `KeyboardLayout`; none for that of the computer.
+    public var layouts: [String] = []
+    /// How long a key is held before it repeats, in milliseconds, and how often a second.
+    public var repeatDelay = 400, repeatRate = 30
 
-    init() {}
-    init(from decoder: Decoder) throws {
+    public init() {}
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         read(.modifiers, &modifiers); read(.controlEdits, &controlEdits); read(.system, &system); read(.apps, &apps)
+        read(.layouts, &layouts); read(.repeatDelay, &repeatDelay); read(.repeatRate, &repeatRate)
     }
 
-    func shortcut(for action: Action) -> Shortcut? {
+    public func shortcut(for action: Action) -> Shortcut? {
         guard let text = system[action.rawValue] else { return action.usual }
         return Shortcut(text: text)
     }
     /// A shortcut can only do one thing, so another that had it loses it.
-    mutating func set(_ shortcut: Shortcut?, for action: Action) {
+    public mutating func set(_ shortcut: Shortcut?, for action: Action) {
         for other in Action.allCases where other != action && shortcut != nil && self.shortcut(for: other) == shortcut { system[other.rawValue] = "" }
         system[action.rawValue] = shortcut == action.usual ? nil : shortcut?.text ?? ""
     }
 
-    func role(of key: Role) -> Role { modifiers[key.rawValue].flatMap(Role.init) ?? key }
-    mutating func set(_ role: Role, for key: Role) { modifiers[key.rawValue] = role == key ? nil : role.rawValue }
+    public func role(of key: Role) -> Role { modifiers[key.rawValue].flatMap(Role.init) ?? key }
+    public mutating func set(_ role: Role, for key: Role) { modifiers[key.rawValue] = role == key ? nil : role.rawValue }
     /// As on a keyboard for Windows, where the key beside Space is Alt.
-    var hasSwappedCommand: Bool { role(of: .command) == .option && role(of: .option) == .command }
+    public var hasSwappedCommand: Bool { role(of: .command) == .option && role(of: .option) == .command }
 
     /// For the labels in the menus of an app.
-    func rules(for id: String) -> [(press: Shortcut, gets: Shortcut)] {
+    public func rules(for id: String) -> [(press: Shortcut, gets: Shortcut)] {
         // As the window server compares them.
         func short(_ id: String) -> String { (id.hasSuffix(".desktop") ? id.dropLast(8) : id[...]).split(separator: ".").last?.lowercased() ?? "" }
         let name = short(id), general = app(App.all).keys
@@ -131,8 +137,8 @@ struct KeyboardSettings: Codable, Equatable {
         }
     }
 
-    func app(_ id: String) -> App { apps.first { $0.id == id } ?? App(id: id) }
-    mutating func change(_ id: String, _ edit: (inout App) -> Void) {
+    public func app(_ id: String) -> App { apps.first { $0.id == id } ?? App(id: id) }
+    public mutating func change(_ id: String, _ edit: (inout App) -> Void) {
         var new = app(id)
         edit(&new)
         let index = apps.firstIndex { $0.id == id }
@@ -144,10 +150,10 @@ struct KeyboardSettings: Codable, Equatable {
 extension Shortcut {
     private static let names: [(String, Modifiers)] = [("ctrl", .control), ("option", .option), ("shift", .shift), ("cmd", .command)]
     /// As in the settings file, such as `cmd+shift+]`.
-    var text: String? {
+    public var text: String? {
         key.name.map { name in (Self.names.filter { modifiers.contains($0.1) }.map(\.0) + [name]).joined(separator: "+") }
     }
-    init?(text: String) {
+    public init?(text: String) {
         var parts = text.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
         if text.hasSuffix("+") { parts = parts.dropLast(text == "+" ? 2 : 2) + ["+"] }
         guard let last = parts.last, let key = Key(name: last) else { return nil }
@@ -159,7 +165,7 @@ extension Shortcut {
         self.init(key, modifiers)
     }
     /// Several, one after the other.
-    static func describe(_ text: String) -> String {
+    public static func describe(_ text: String) -> String {
         let all = text.split(separator: " ").map { Shortcut(text: String($0))?.description ?? "?" }
         return all.isEmpty ? "Nothing" : all.joined(separator: "  ")
     }

@@ -1,0 +1,196 @@
+import CCups
+import Foundation
+@_spi(Shell) import LarkspurKit
+
+/// The printers of this computer and of the network, from CUPS.
+public final class Printers {
+    public static let shared = Printers()
+    public struct Printer: Equatable {
+        /// What CUPS calls it, and what people do.
+        public var id: String, title: String, model: String, place: String, uri: String
+        public var isUsual: Bool
+        /// It was set up here. Others are found in the network, and can be used without that.
+        public var isAdded: Bool
+        public var isPrinting: Bool, isStopped: Bool, problem: String?
+    }
+    public struct Job: Equatable {
+        public var id: Int, printer: String, title: String, isPrinting: Bool, isHeld: Bool
+    }
+    public private(set) var all: [Printer] = [], jobs: [Job] = []
+    /// CUPS answers.
+    public private(set) var exists = FileManager.default.fileExists(atPath: "/run/cups/cups.sock")
+    public private(set) var hasLooked = false
+    private let observers = Observers()
+    private var isBusy = false, again = false
+
+    public func observe(_ action: @escaping () -> Void) -> Observation { observers.add(action) }
+
+    /// Looks once more, also in the network, which takes about a second.
+    public func read() {
+        guard !isBusy else { again = true; return }
+        isBusy = true
+        Application.shared.loop.inBackground({ () -> (Bool, [Printer], [Job]) in
+            guard let server = cupsServer(), FileManager.default.fileExists(atPath: "/run/cups/cups.sock") || server.pointee != 47 else { return (false, [], []) }
+            return (true, Self.printers(), Self.waitingJobs())
+        }) { [self] found in
+            isBusy = false
+            let isNew = !hasLooked || (exists, all, jobs) != found
+            (exists, all, jobs, hasLooked) = (found.0, found.1, found.2, true)
+            if isNew { observers.tell() }
+            if again { again = false; read() }
+        }
+    }
+
+    private static func printers() -> [Printer] {
+        var list: UnsafeMutablePointer<cups_dest_t>?
+        let count = cupsGetDests2(nil, &list)
+        defer { cupsFreeDests(count, list) }
+        var out: [Printer] = [], seen: Set<String> = []
+        for i in 0..<Int(count) {
+            // Other settings for a printer that is in the list already.
+            guard let list, list[i].instance == nil, let name = list[i].name else { continue }
+            func option(_ key: String) -> String? { cupsGetOption(key, list[i].num_options, list[i].options).map { String(cString: $0) }.flatMap { $0.isEmpty ? nil : $0 } }
+            let id = String(cString: name), type = UInt32(option("printer-type") ?? "") ?? 0
+            let isAdded = type & 0x1000000 == 0 && option("printer-is-temporary") != "true"
+            let reasons = (option("printer-state-reasons") ?? "none").split(separator: ",").map(String.init)
+            let title = option("printer-info") ?? id.replacingOccurrences(of: "_", with: " ")
+            guard seen.insert(id).inserted else { continue }
+            out.append(Printer(id: id, title: title, model: model(option("printer-make-and-model") ?? ""), place: option("printer-location") ?? "", uri: option("device-uri") ?? "",
+                               isUsual: list[i].is_default != 0, isAdded: isAdded, isPrinting: option("printer-state") == "4", isStopped: option("printer-state") == "5", problem: problem(reasons)))
+        }
+        // For a printer that was added and is also in the network, the list above
+        // may describe either of the two. CUPS itself knows better.
+        for added in addedPrinters() {
+            let i = out.firstIndex { $0.id == added.id } ?? out.count
+            let isUsual = i < out.count && out[i].isUsual
+            if i == out.count { out.append(added) } else { out[i] = added }
+            out[i].isUsual = isUsual
+        }
+        return out.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+    private static func addedPrinters() -> [Printer] {
+        guard let request = ippNewRequest(IPP_OP_CUPS_GET_PRINTERS), let answer = cupsDoRequest(nil, request, "/") else { return [] }
+        defer { ippDelete(answer) }
+        var out: [Printer] = [], fields: [String: [String]] = [:]
+        func add() {
+            defer { fields = [:] }
+            guard let id = fields["printer-name"]?.first, fields["printer-is-temporary"]?.first != "true" else { return }
+            func text(_ key: String) -> String { fields[key]?.first ?? "" }
+            out.append(Printer(id: id, title: text("printer-info").isEmpty ? id.replacingOccurrences(of: "_", with: " ") : text("printer-info"), model: model(text("printer-make-and-model")), place: text("printer-location"), uri: text("device-uri"),
+                               isUsual: false, isAdded: true, isPrinting: text("printer-state") == "4", isStopped: text("printer-state") == "5", problem: problem(fields["printer-state-reasons"] ?? [])))
+        }
+        var next = ippFirstAttribute(answer)
+        while let attribute = next {
+            next = ippNextAttribute(answer)
+            // An attribute without a name is between two printers.
+            guard ippGetGroupTag(attribute) == IPP_TAG_PRINTER, let name = ippGetName(attribute) else { add(); continue }
+            let tag = ippGetValueTag(attribute)
+            fields[String(cString: name)] = (0..<ippGetCount(attribute)).compactMap { i in
+                if tag == IPP_TAG_BOOLEAN { return ippGetBoolean(attribute, i) != 0 ? "true" : "false" }
+                if tag == IPP_TAG_INTEGER || tag == IPP_TAG_ENUM { return String(ippGetInteger(attribute, i)) }
+                return ippGetString(attribute, i, nil).map { String(cString: $0) }
+            }
+        }
+        add()
+        return out
+    }
+    private static func waitingJobs() -> [Job] {
+        var list: UnsafeMutablePointer<cups_job_t>?
+        let count = cupsGetJobs2(nil, &list, nil, 0, Int32(CUPS_WHICHJOBS_ACTIVE))
+        defer { cupsFreeJobs(count, list) }
+        return (0..<max(0, Int(count))).compactMap { i in
+            guard let job = list?[i] else { return nil }
+            return Job(id: Int(job.id), printer: job.dest.map { String(cString: $0) } ?? "", title: job.title.map { String(cString: $0) } ?? "", isPrinting: job.state == IPP_JSTATE_PROCESSING, isHeld: job.state == IPP_JSTATE_HELD)
+        }
+    }
+    /// Without a driver CUPS adds how it is done, and often knows no more than that.
+    static func model(_ text: String) -> String {
+        let model = text.replacingOccurrences(of: " - IPP Everywhere", with: "")
+        return model == "Printer" || model == "Local Raw Printer" ? "" : model
+    }
+    /// The reasons have fixed names, with how bad it is at the end.
+    static func problem(_ reasons: [String]) -> String? {
+        let known = [
+            ("media-empty", "It has no paper"), ("media-needed", "It has no paper"), ("media-jam", "Paper is stuck"), ("cover-open", "A cover is open"), ("door-open", "A door is open"),
+            ("toner-empty", "The toner is empty"), ("marker-supply-empty", "The ink is empty"), ("toner-low", "Little toner is left"), ("marker-supply-low", "Little ink is left"), ("media-low", "Little paper is left"),
+            ("offline", "It cannot be reached"), ("timed-out", "It does not answer"), ("connecting-to-device", "Connecting…"),
+        ]
+        return known.first { known in reasons.contains { $0.hasPrefix(known.0) } }?.1
+    }
+
+    // MARK: Changing them. `done` gets what went wrong, or "" if the user may not or changed their mind.
+
+    /// Prints there unless something else is chosen. Everybody has their own.
+    public func makeUsual(_ printer: Printer, _ done: @escaping (String?) -> Void) { run("lpoptions", ["-d", printer.id], asks: false, done) }
+    /// It stays in the list when it is away. Modern printers need no driver.
+    public func add(uri: String, title: String, _ done: @escaping (String?) -> Void) {
+        let id = Self.id(for: title, taken: all.filter(\.isAdded).map(\.id))
+        run("lpadmin", ["-p", id, "-E", "-v", uri, "-m", "everywhere", "-D", title], asks: true) { [self] problem in
+            // CUPS keeps what it could not set up.
+            guard let problem, !problem.isEmpty else { return done(problem) }
+            run("lpadmin", ["-x", id], asks: false) { _ in done(Self.reason(problem)) }
+        }
+    }
+    public func rename(_ printer: Printer, _ title: String, _ done: @escaping (String?) -> Void) { run("lpadmin", ["-p", printer.id, "-D", title], asks: true, done) }
+    public func remove(_ printer: Printer, _ done: @escaping (String?) -> Void) { run("lpadmin", ["-x", printer.id], asks: true, done) }
+    /// After a problem it waits until somebody says so.
+    public func resume(_ printer: Printer, _ done: @escaping (String?) -> Void) { run("cupsenable", [printer.id], asks: true, done) }
+    public func cancel(_ job: Job, _ done: @escaping (String?) -> Void) { run("cancel", ["\(job.printer)-\(job.id)"], asks: false, done) }
+    public func printTestPage(_ printer: Printer, _ done: @escaping (String?) -> Void) {
+        run("lp", ["-d", printer.id, "-t", "Test Page", "/usr/share/cups/data/default-testpage.pdf"], asks: false, done)
+    }
+
+    /// CUPS lets administrators of printers do it at once. For others the
+    /// system asks for a password, if it can.
+    private func run(_ tool: String, _ arguments: [String], asks: Bool, _ done: @escaping (String?) -> Void) {
+        Application.shared.loop.inBackground({ () -> String? in
+            func attempt(_ program: String, _ arguments: [String]) -> (Int32, String) {
+                let process = Process(), output = Pipe()
+                process.executableURL = URL(fileURLWithPath: program)
+                process.arguments = arguments
+                (process.standardInput, process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, output)
+                var environment = ProcessInfo.processInfo.environment
+                environment["LC_ALL"] = "C.UTF-8"
+                process.environment = environment
+                do { try process.run() } catch { return (127, "This computer has no program for it.") }
+                let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                process.waitUntilExit()
+                return (process.terminationStatus, text)
+            }
+            let path = ["/usr/sbin/", "/usr/bin/"].map { $0 + tool }.first { FileManager.default.isExecutableFile(atPath: $0) } ?? "/usr/bin/" + tool
+            var (status, text) = attempt(path, arguments)
+            let isRefused = ["Forbidden", "Unauthorized", "not authorized", "Password for"].contains { text.contains($0) }
+            if status != 0, asks, isRefused {
+                (status, text) = attempt("/usr/bin/pkexec", [path] + arguments)
+                // Cancelled, or not allowed.
+                if status == 126 { return "" }
+            }
+            guard status != 0 else { return nil }
+            let line = text.split(separator: "\n").first { !$0.contains("Password for") }.map(String.init) ?? "The printer did not answer."
+            return line.replacingOccurrences(of: "\(tool): ", with: "")
+        }) { [self] problem in
+            read()
+            done(problem)
+        }
+    }
+    /// What CUPS says is for people who know printers from the inside.
+    static func reason(_ problem: String) -> String {
+        if problem.contains("required IPP attributes") { return "What answers there is not a printer, or it is too old to work without a driver." }
+        if ["resolve", "connect", "Host is down", "No route", "not exist", "unavailable"].contains(where: { problem.contains($0) }) { return "It does not answer. Make sure that it is on and in the same network." }
+        return problem
+    }
+    /// CUPS allows no spaces and few other characters in its names.
+    static func id(for title: String, taken: [String]) -> String {
+        var base = String(title.unicodeScalars.map { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "-") ? Character($0) : "_" }.prefix(100))
+        if base.allSatisfy({ $0 == "_" }) { base = "Printer" }
+        return taken.contains(base) ? (2...).lazy.map { "\(base)_\($0)" }.first { !taken.contains($0) }! : base
+    }
+    /// What was typed for a printer that is not found by itself: an address is
+    /// enough, with the usual place on modern printers.
+    public static func uri(for text: String) -> String? {
+        let text = text.trimmingCharacters(in: .whitespaces)
+        if text.contains("://") { return URL(string: text)?.host == nil ? nil : text }
+        guard !text.isEmpty, !text.contains(where: { $0.isWhitespace || "/\\@?#".contains($0) }) else { return nil }
+        return "ipp://\(text)/ipp/print"
+    }
+}

@@ -40,6 +40,9 @@ class Saved(Thing):
     def GetSettings(self): return {"connection": D(id=self.name, type="802-11-wireless"), "802-11-wireless": D(ssid=dbus.ByteArray(self.name.encode()))}
     @dbus.service.method(NM + ".Settings.Connection")
     def Delete(self): log.append("delete " + self.name); self.gone(); settings.ConnectionRemoved(O(self.path))
+class Tunnel(Saved):
+    @dbus.service.method(NM + ".Settings.Connection", out_signature="a{sa{sv}}")
+    def GetSettings(self): return {"connection": D(id=self.name, type="wireguard")}
 class Settings(Thing):
     @dbus.service.method(NM + ".Settings", out_signature="ao")
     def ListConnections(self): return dbus.Array([O(p) for p, o in objects.items() if isinstance(o, Saved)], signature="o")
@@ -60,12 +63,17 @@ class Manager(Thing):
         GLib.timeout_add(150, step)
     @dbus.service.method(NM, in_signature="ooo", out_signature="o")
     def ActivateConnection(self, c, d, p):
+        if isinstance(objects[c], Tunnel):
+            log.append("tunnel " + objects[c].name); way = Thing(ROOT + "/ActiveConnection/9", **{NM + ".Connection.Active": dict(Connection=O(c), State=dbus.UInt32(1), Type="wireguard")})
+            self.change(NM, ActiveConnections=dbus.Array([O(way.path)], signature="o")); GLib.timeout_add(400, lambda: way.change(NM + ".Connection.Active", State=dbus.UInt32(2))); return O(way.path)
         log.append("activate " + objects[c].name); self.join(objects[c], next(q for q, o in points.items() if bytes(o.values[POINT]["Ssid"]).decode() == objects[c].name)); return O(ROOT + "/ActiveConnection/1")
     @dbus.service.method(NM, in_signature="a{sa{sv}}oo", out_signature="oo")
     def AddAndActivateConnection(self, s, d, p):
         global count; count += 1; safety = s.get("802-11-wireless-security", {})
         saved = Saved(f"{ROOT}/Settings/{count}", bytes(s["802-11-wireless"]["ssid"]).decode(), str(safety.get("psk", "")))
         log.append(f"join {saved.name} {safety.get('key-mgmt', 'open')}"); settings.NewConnection(O(saved.path)); self.join(saved, p); return O(saved.path), O(ROOT + "/ActiveConnection/1")
+    @dbus.service.method(NM, in_signature="o")
+    def DeactivateConnection(self, p): log.append("close"); objects[p].gone(); self.change(NM, ActiveConnections=dbus.Array([], signature="o"))
 POINT = NM + ".AccessPoint"; points = {}
 def point(name, strength, keys=0x100):
     path = f"{ROOT}/AccessPoint/{len(points) + 1}"
@@ -73,9 +81,10 @@ def point(name, strength, keys=0x100):
 for a in [("Home", 88), ("Garden", 52), ("Café Gratis", 34, 0), ("Office", 61, 0x200), ("Attic", 15), ("Home", 40)]: point(*a)
 U = dbus.UInt32
 eth = Device(ROOT + "/Devices/1", **{NM + ".Device": dict(DeviceType=U(1), State=U(20), Interface="eth0")})
-wlan = Device(ROOT + "/Devices/2", **{NM + ".Device": dict(DeviceType=U(2), State=U(100), Interface="wlan0"), RADIO: dict(AccessPoints=dbus.Array([O(p) for p in points], signature="o"), ActiveAccessPoint=O(f"{ROOT}/AccessPoint/1"))})
-manager = Manager(ROOT, **{NM: dict(Devices=dbus.Array([O(eth.path), O(wlan.path)], signature="o"), WirelessEnabled=True, WirelessHardwareEnabled=True, Connectivity=U(4))})
-settings = Settings(ROOT + "/Settings"); Saved(ROOT + "/Settings/1", "Home", "x")
+wlan = Device(ROOT + "/Devices/2", **{NM + ".Device": dict(DeviceType=U(2), State=U(100), Interface="wlan0", HwAddress="02:00:5E:10:00:07", Ip4Config=O(ROOT + "/IP4Config/1")), RADIO: dict(AccessPoints=dbus.Array([O(p) for p in points], signature="o"), ActiveAccessPoint=O(f"{ROOT}/AccessPoint/1"))})
+Thing(ROOT + "/IP4Config/1", **{NM + ".IP4Config": dict(AddressData=dbus.Array([D(address="192.0.2.17", prefix=U(24))], signature="a{sv}"), Gateway="192.0.2.1", NameserverData=dbus.Array([D(address="192.0.2.53")], signature="a{sv}"))})
+manager = Manager(ROOT, **{NM: dict(Devices=dbus.Array([O(eth.path), O(wlan.path)], signature="o"), WirelessEnabled=True, WirelessHardwareEnabled=True, Connectivity=U(4), ActiveConnections=dbus.Array([], signature="o"))})
+settings = Settings(ROOT + "/Settings"); Saved(ROOT + "/Settings/1", "Home", "x"); Tunnel(ROOT + "/Settings/2", "Work")
 def wifi(on):
     if on: wlan.change(RADIO, ActiveAccessPoint=O(f"{ROOT}/AccessPoint/1")); wlan.go(100)
     else: wlan.change(RADIO, ActiveAccessPoint=O("/")); wlan.go(20)
@@ -96,14 +105,38 @@ class Headset(Blue):
 class Far(Blue):
     @dbus.service.method("org.bluez.Device1", async_callbacks=("ok", "fail"))
     def Connect(self, ok, fail): GLib.timeout_add(300, lambda: fail(dbus.DBusException("Host is down", name="org.bluez.Error.Failed")))
+agent = None
+class Ready(Blue):
+    """One that wants to see that the same code is shown on both sides."""
+    @dbus.service.method("org.bluez.Device1", async_callbacks=("ok", "fail"))
+    def Pair(self, ok, fail):
+        def yes(*_): log.append("paired"); self.change("org.bluez.Device1", Paired=True); ok()
+        def no(x): log.append("refused"); fail(dbus.DBusException("no", name="org.bluez.Error.AuthenticationRejected"))
+        bus.call_async(agent[0], agent[1], "org.bluez.Agent1", "RequestConfirmation", "ou", (O(self.path), dbus.UInt32(4711)), yes, no)
+class Agents(Thing):
+    @dbus.service.method("org.bluez.AgentManager1", in_signature="os", sender_keyword="who")
+    def RegisterAgent(self, path, kind, who): global agent; agent = (who, path); log.append("agent")
+    @dbus.service.method("org.bluez.AgentManager1", in_signature="o")
+    def RequestDefaultAgent(self, path): pass
+    @dbus.service.method("org.bluez.AgentManager1", in_signature="o")
+    def UnregisterAgent(self, path): global agent; agent = None
+class Adapter(Thing):
+    @dbus.service.method("org.bluez.Adapter1")
+    def StartDiscovery(self): log.append("look")
+    @dbus.service.method("org.bluez.Adapter1")
+    def StopDiscovery(self): log.append("look no more")
+    @dbus.service.method("org.bluez.Adapter1", in_signature="o")
+    def RemoveDevice(self, p): log.append("forget " + objects[p].values["org.bluez.Device1"]["Name"]); objects[p].gone(); root.InterfacesRemoved(p, ["org.bluez.Device1"])
 class BlueRoot(Thing):
+    @dbus.service.signal(OM, signature="oas")
+    def InterfacesRemoved(self, p, i): pass
     @dbus.service.method(OM, out_signature="a{oa{sa{sv}}}")
     def GetManagedObjects(self): return {O(p): {i: dbus.Dictionary(v, signature="sv") for i, v in o.values.items()} for p, o in objects.items() if p.startswith("/org/bluez")}
 def device(kind, n, name, icon, paired=True, connected=False, **more):
     return kind(f"/org/bluez/hci0/dev_{n}", **{"org.bluez.Device1": dict(Name=name, Alias=name, Icon=icon, Paired=paired, Connected=connected), **more})
-BlueRoot("/"); Thing("/org/bluez/hci0", org_bluez_Adapter1=dict(Powered=True))
+root = BlueRoot("/"); Agents("/org/bluez"); Adapter("/org/bluez/hci0", org_bluez_Adapter1=dict(Powered=True))
 device(Headset, 1, "Studio Headphones", "audio-headphones", org_bluez_Battery1=dict(Percentage=dbus.Byte(74))); device(Blue, 2, "Desk Mouse", "input-mouse", connected=True, org_bluez_Battery1=dict(Percentage=dbus.Byte(40)))
-device(Far, 3, "Old Keyboard", "input-keyboard"); device(Blue, 4, "Somebody's TV", "video-display", paired=False)
+device(Far, 3, "Old Keyboard", "input-keyboard"); device(Ready, 4, "Somebody's TV", "video-display", paired=False)
 
 # --- Battery and energy
 UP = "org.freedesktop.UPower.Device"; PPD = "net.hadess.PowerProfiles"
@@ -112,9 +145,79 @@ modes = Thing("/net/hadess/PowerProfiles", **{PPD: dict(ActiveProfile="balanced"
 def battery(percent, state=2, left=0): cell.change(UP, Percentage=dbus.Double(percent), State=U(state), TimeToEmpty=dbus.Int64(left), TimeToFull=dbus.Int64(left))
 hooks = {"WirelessEnabled": wifi}
 
+# --- Administrators: what needs one asks the agent of the session first
+PK = "org.freedesktop.PolicyKit1"; keeper = None; cookies = 0
+class Authority(Thing):
+    @dbus.service.method(PK + ".Authority", in_signature="(sa{sv})ss", sender_keyword="who")
+    def RegisterAuthenticationAgent(self, subject, locale, path, who): global keeper; keeper = (who, path); log.append(f"keeper of {subject[0]} {subject[1].get('session-id')}")
+def allowed(what, then, fail):
+    """Runs `then` if the user knows the password of somebody who may."""
+    global cookies; cookies += 1
+    def no(x): log.append("not allowed"); fail(dbus.DBusException("Not authorized", name="org.freedesktop.DBus.Error.AccessDenied"))
+    if not keeper: return no(None)
+    people = dbus.Array([("unix-user", D(uid=U(os.getuid()))), ("unix-user", D(uid=U(0)))], signature="(sa{sv})")
+    bus.call_async(keeper[0], keeper[1], PK + ".AuthenticationAgent", "BeginAuthentication", "sssa{ss}sa(sa{sv})",
+                   ("org.example.test", f"Authentication is required to {what}.", "", dbus.Dictionary({}, signature="ss"), f"cookie{cookies}", people), lambda *_: (log.append("allowed"), then()), no, timeout=100)
+def asks(interface, inside, what):
+    """A method that only administrators may use."""
+    def make(f):
+        def method(self, *a, ok=None, fail=None): allowed(what, lambda: ok(*[r for r in [f(self, *a)] if r is not None]), fail)
+        names = f.__code__.co_varnames[1:f.__code__.co_argcount]; space = {"method": method}
+        exec(f"def {f.__name__}(self, {', '.join(names)}, ok=None, fail=None): method(self, {', '.join(names)}, ok=ok, fail=fail)", space)
+        out = {"CreateUser": "o"}.get(f.__name__, "")
+        return dbus.service.method(interface, in_signature=inside, out_signature=out, async_callbacks=("ok", "fail"))(space[f.__name__])
+    return make
+Authority("/org/freedesktop/PolicyKit1/Authority", **{PK + ".Authority": {}})
+
+TIME = "org.freedesktop.timedate1"; NAME = "org.freedesktop.hostname1"; LOCALE = "org.freedesktop.locale1"; WHO = "org.freedesktop.Accounts"
+class Time(Thing):
+    @dbus.service.method(TIME, out_signature="as")
+    def ListTimezones(self): return ["America/Buenos_Aires", "America/New_York", "Asia/Kolkata", "Europe/Berlin", "Europe/London", "UTC"]
+    @asks(TIME, "sb", "set the system timezone")
+    def SetTimezone(self, zone, i): log.append("zone " + zone); self.change(TIME, Timezone=zone)
+    @asks(TIME, "bb", "control whether network time synchronization shall be enabled")
+    def SetNTP(self, on, i): log.append(f"automatic time {bool(on)}"); self.change(TIME, NTP=bool(on))
+    @asks(TIME, "xbb", "set the system time")
+    def SetTime(self, t, relative, i): log.append(f"time {int(t)}")
+Time("/org/freedesktop/timedate1", **{TIME: dict(Timezone="Etc/UTC", NTP=True, CanNTP=True, NTPSynchronized=True)})
+class Name(Thing):
+    @asks(NAME, "sb", "set the pretty hostname")
+    def SetPrettyHostname(self, name, i): log.append("name " + name); self.change(NAME, PrettyHostname=name)
+    # The real one keeps the permission for a while.
+    @dbus.service.method(NAME, in_signature="sb")
+    def SetStaticHostname(self, name, i): log.append("host " + name); self.change(NAME, Hostname=name)
+Name("/org/freedesktop/hostname1", **{NAME: dict(PrettyHostname="", Hostname="larkspur-dev")})
+class Language(Thing):
+    @asks(LOCALE, "asb", "set the system locale")
+    def SetLocale(self, all, i): log.append("locale " + all[0]); self.change(LOCALE, Locale=dbus.Array(all, signature="s"))
+Language("/org/freedesktop/locale1", **{LOCALE: dict(Locale=dbus.Array(["LANG=C.UTF-8"], signature="s"))})
+class User(Thing):
+    @dbus.service.signal(WHO + ".User")
+    def Changed(self): pass
+    def put(self, **v): self.values[WHO + ".User"].update(v); self.Changed()
+    @asks(WHO + ".User", "s", "change the user data")
+    def SetRealName(self, name): log.append("call " + name); self.put(RealName=name)
+    @asks(WHO + ".User", "i", "change the user data")
+    def SetAccountType(self, kind): log.append(f"kind {int(kind)}"); self.put(AccountType=kind)
+    @dbus.service.method(WHO + ".User", in_signature="ss")
+    def SetPassword(self, hash, hint): log.append("hash " + hash[:3]); self.put()
+class Accounts(Thing):
+    @dbus.service.signal(WHO, signature="o")
+    def UserAdded(self, p): pass
+    @dbus.service.signal(WHO, signature="o")
+    def UserDeleted(self, p): pass
+    @dbus.service.method(WHO, out_signature="ao")
+    def ListCachedUsers(self): return dbus.Array([O(p) for p, o in objects.items() if isinstance(o, User)], signature="o")
+    @asks(WHO, "ssi", "add a user")
+    def CreateUser(self, login, name, kind): log.append(f"new {login} {name} {int(kind)}"); u = user(1500, login, name, int(kind)); self.UserAdded(O(u.path)); return O(u.path)
+    @asks(WHO, "xb", "delete a user")
+    def DeleteUser(self, uid, files): log.append(f"delete {int(uid)} {bool(files)}"); p = f"{accounts.path}/User{int(uid)}"; objects[p].gone(); self.UserDeleted(O(p))
+def user(uid, login, name, kind=0): return User(f"/org/freedesktop/Accounts/User{uid}", **{WHO + ".User": dict(Uid=dbus.UInt64(uid), UserName=login, RealName=name, AccountType=dbus.Int32(kind), IconFile="", SystemAccount=False)})
+accounts = Accounts("/org/freedesktop/Accounts", **{WHO: {}}); user(os.getuid(), "dev", "Robin Fields", 1); user(1400, "kim", "Kim Meadow")
+
 class Control(dbus.service.Object):
     @dbus.service.method("larkspur.Fake", in_signature="s", out_signature="s")
     def Run(self, code): return str(eval(code, globals()))
 Control(bus, "/fake")
-names = [dbus.service.BusName(n, bus) for n in (NM, "org.bluez", "org.freedesktop.UPower", PPD, "larkspur.Fake")]
+names = [dbus.service.BusName(n, bus) for n in (NM, "org.bluez", "org.freedesktop.UPower", PPD, PK, TIME, NAME, LOCALE, WHO, "larkspur.Fake")]
 GLib.MainLoop().run()

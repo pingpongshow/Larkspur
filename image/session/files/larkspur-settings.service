@@ -1,0 +1,12 @@
+# Runs when somebody opens a page, and ends with its window.
+[Unit]
+Description=Larkspur Settings
+PartOf=larkspur-session.target
+After=larkspur-session.target
+
+[Service]
+Type=dbus
+BusName=org.larkspur.Settings
+ExecStart=@bin@/Settings --background
+Slice=app.slice
+TimeoutStopSec=3

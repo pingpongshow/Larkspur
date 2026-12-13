@@ -1,6 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
-import LarkspurSystem
+@_spi(Shell) import LarkspurSystem
 
 // The menu bar and the Dock: what the system itself shows. It is a
 // program of its own, so that a mistake in it cannot take the windows down; the
@@ -27,6 +27,8 @@ Notifications.shared.openApp = { id in
     if let entry = DesktopEntry.find(id) { Launcher.open(entry) }
 }
 Notifications.shared.start()
+Authorization.shared.start()
+ScreenReader.shared.start()
 Levels.shared.screen = { app.screens.first { $0.name == server.screen } ?? app.screens.first }
 server.onMediaKey = { Levels.shared.key($0, pressed: $1, fine: $2) }
 search.measure = { menuBar.measure($0) }
@@ -46,5 +48,13 @@ app.onScreensChange = {
     search.updateScreens()
     missionControl.refresh()
 }
+Theme.onChange = {
+    menuBar.themeChanged()
+    LinuxSettings.followTheme()
+}
+LinuxSettings.followTheme()
+let linuxSounds = { LinuxSettings.set("org.gnome.desktop.sound", [("event-sounds", SoundSettings.store.settings.effects ? "true" : "false")]) }
+SoundSettings.store.onChange = linuxSounds
+linuxSounds()
 greetOnce()
 app.run()

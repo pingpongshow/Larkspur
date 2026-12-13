@@ -1,7 +1,6 @@
 //! Title bars for apps that leave them to the desktop: X11 apps and some Wayland
 //! ones. They look and work as those that native apps draw themselves.
 
-use std::sync::LazyLock;
 
 use smithay::{
     backend::{
@@ -20,6 +19,7 @@ use smithay::{
 };
 
 use crate::{
+    settings::dark,
     elements::Clip,
     graphics::{self, Canvas, Color},
     protocols::window::larkspur_window_v1::Buttons,
@@ -35,9 +35,6 @@ const SIDE: f64 = 20.0;
 /// As apps describe theirs: the middle of the first, and the distance between.
 pub const BUTTONS: (i32, i32, i32) = (LEFT as i32 + 10, BAR / 2, SIDE as i32);
 const ALL: [Buttons; 3] = [Buttons::Close, Buttons::Minimize, Buttons::Zoom];
-
-/// Until the settings service exists, tests choose with this variable.
-pub static DARK: LazyLock<bool> = LazyLock::new(|| std::env::var("LARKSPUR_APPEARANCE").is_ok_and(|v| v == "dark"));
 
 pub struct Colors {
     bar: Color,
@@ -67,7 +64,7 @@ pub fn colors() -> &'static Colors {
         idle_button: Color::new(0x55585F, 1.0),
         edge: [1.0, 1.0, 1.0, 0.16],
     };
-    if *DARK { &DARKER } else { &LIGHT }
+    if dark() { &DARKER } else { &LIGHT }
 }
 
 /// Everything a bar's picture depends on.
@@ -80,6 +77,7 @@ struct Look {
     hovered: bool,
     pressed: Option<Buttons>,
     enabled: Buttons,
+    dark: bool,
 }
 
 /// The bar of one window on one screen, drawn again only when it changes.
@@ -187,6 +185,7 @@ pub fn place(
         hovered: st.touch.hovered,
         pressed: st.touch.pressed,
         enabled,
+        dark: dark(),
     };
     let old = st.bars.remove(&screen);
     let mut bar = match old {

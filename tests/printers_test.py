@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Printers in Settings, with the real CUPS and a printer that only pretends (ippeveprinter). Needs SHELL_BAR=1."""
+from settings_rig import *
+import tempfile
+NAME = "Study Printer"; out = tempfile.mkdtemp()
+def cups(*a): return subprocess.run(a, capture_output=True, text=True).stdout
+for old in ("Study_Printer", "localhost"): subprocess.run(["/usr/sbin/lpadmin", "-x", old], capture_output=True)
+if os.path.exists(mine := os.path.expanduser("~/.cups/lpoptions")): os.remove(mine)  # which one is the default
+printer = subprocess.Popen(["/usr/sbin/ippeveprinter", "-p", "8631", "-M", "Larkspur", "-m", "Laser 9", "-l", "Upstairs", "-k", "-d", out, NAME], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1.5)
+atexit.register(printer.kill)
+start_settings("printers"); check("the page", settings_window().get_name() == "Printers"); check("no printer at first", wait(lambda: "No printer has been added" in texts(), 8), texts()[-8:])
+check("the one in the network is found", wait(lambda: NAME in texts(), 12), texts()[-10:]); time.sleep(0.5); shot("1-found")
+do("Add " + NAME); check("it can be added", wait(lambda: "Study_Printer" in cups("lpstat", "-v"), 20), (cups("lpstat", "-v"), texts()[-8:])); check("and is in the list above", wait(lambda: "Add " + NAME not in [n.get_name() for n in all_nodes()] and NAME in texts(), 10), texts()[-10:]); time.sleep(0.5); shot("2-added")
+def option(who, what): do("Options for " + who); wait(popups); pump(0.3); m = next(n for n in all_nodes() if n.get_role_name() == "menu"); n = next(n for n in children(m) if n.get_name() == what); n.get_action_iface().do_action(0); wait(lambda: not popups()); settle(); time.sleep(0.4)
+option(NAME, "Use as Default"); check("the default", wait(lambda: "Default" in texts(), 8), texts()[-8:])
+option(NAME, "Print Test Page"); check("a page waits or is printed", wait(lambda: "Test Page" in texts() or cups("lpstat", "-W", "completed"), 12), texts()[-8:]); shot("3-printing")
+check("and comes out", wait(lambda: os.listdir(out), 40), cups("lpstat", "-t"))
+option(NAME, "Rename…"); key(CMD, e.KEY_A); type_text("Attic Printer"); key(e.KEY_ENTER); check("another name", wait(lambda: "Attic Printer" in texts(), 8), texts()[-8:])
+subprocess.run(["/usr/sbin/cupsdisable", "Study_Printer"]); check("a paused one says so", wait(lambda: any(t.startswith("Paused") for t in texts()), 10), texts()[-8:]); shot("4-paused"); do("Resume Attic Printer"); check("and goes on", wait(lambda: any(t and t.startswith(("Ready", "Printing")) for t in texts()), 10), [t for t in texts() if t and "—" in t]); check("until it is done", wait(lambda: any(t and t.startswith("Ready") for t in texts()), 40), [t for t in texts() if t and "—" in t])
+do("Add by address…"); settle(); time.sleep(0.4); type_text("two words"); key(e.KEY_ENTER); check("nonsense is no address", wait(lambda: any("not the address" in (t or "") for t in texts()), 4)); settle(); time.sleep(0.4); shot("5-address"); key(CMD, e.KEY_A); type_text("localhost"); key(e.KEY_ENTER)
+check("one that is not there is told", wait(lambda: any("cannot be added" in (t or "") for t in texts()), 40), texts()[-6:]); check("and not kept", "localhost:" not in cups("lpstat", "-v").replace("for localhost:", "localhost:"), cups("lpstat", "-v")); settle(); time.sleep(0.4); shot("6-failed"); do("OK"); pump(0.5)
+option("Attic Printer", "Remove Printer…"); do("Remove"); check("it can be removed", wait(lambda: "Study_Printer" not in cups("lpstat", "-v"), 10)); check("nothing went wrong", "rror" not in open("/tmp/settings.log").read(), open("/tmp/settings.log").read()[-500:])
+finish()

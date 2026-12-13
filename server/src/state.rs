@@ -36,6 +36,10 @@ use smithay::{
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmCapabilities;
 
 use crate::{
+    devices::Devices,
+    displays::Displays,
+    protocols::displays::larkspur_displays_v1::LarkspurDisplaysV1,
+    settings::Look,
     alive::Questions,
     apps::App,
     layers::is_shell,
@@ -108,7 +112,7 @@ pub struct Larkspur {
     pub switcher: crate::switcher::Switcher,
     pub shortcuts: crate::shortcuts::Shortcuts,
     /// The shell records a shortcut, so every key goes to it.
-    pub capturing_keys: bool,
+    pub capturing_keys: Option<ClientId>,
     /// The key for sound, light or music that is held, and what it is for.
     pub media_key: Option<(Keycode, MediaKey)>,
     /// The left button is down, but counts as the right one.
@@ -150,6 +154,10 @@ pub struct Larkspur {
     pub menu: Option<PopupGrab<Larkspur>>,
     /// Running native apps.
     pub apps: Vec<App>,
+    /// Light or dark, and what goes with it.
+    pub look: Look,
+    pub devices: Devices,
+    pub displays: Displays,
     pub held_chord: Option<HeldChord>,
     pub screen_reader: ScreenReader,
     pub windows_opened: i32,
@@ -191,7 +199,8 @@ impl Larkspur {
         XdgDecorationState::new::<Self>(&dh);
         PointerGesturesState::new::<Self>(&dh);
         TextInputManagerState::new::<Self>(&dh);
-        dh.create_global::<Self, LarkspurAppManagerV1, _>(2, ());
+        dh.create_global::<Self, LarkspurAppManagerV1, _>(3, ());
+        dh.create_global::<Self, LarkspurDisplaysV1, _>(1, ());
         dh.create_global::<Self, LarkspurMaterialManagerV1, _>(1, ());
         dh.create_global::<Self, LarkspurWindowManagerV1, _>(2, ());
         dh.create_global::<Self, LarkspurShellV1, _>(1, ());
@@ -225,7 +234,7 @@ impl Larkspur {
             shell: Shell::new(layers, has_shell),
             switcher: Default::default(),
             shortcuts: crate::shortcuts::Shortcuts::load(),
-            capturing_keys: false,
+            capturing_keys: None,
             media_key: None,
             right_click: false,
             title_click: None,
@@ -272,6 +281,9 @@ impl Larkspur {
             popups: PopupManager::default(),
             menu: None,
             apps: Vec::new(),
+            look: Look::default(),
+            devices: Devices::default(),
+            displays: Displays::default(),
             held_chord: None,
             screen_reader: ScreenReader::start(),
             windows_opened: 0,
