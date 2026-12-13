@@ -37,6 +37,13 @@ public final class Image: @unchecked Sendable { // It never changes.
         self.init(mg_image_create(pixels.baseAddress, Int32(width), Int32(height), width * 4))
     }
 
+    public enum Format: Sendable { case png, jpeg, webp }
+    /// Writes premultiplied BGRA pixels into a file. `quality` goes up to 100,
+    /// which for WebP means without any loss.
+    public static func write(_ pixels: UnsafeRawPointer, width: Int, height: Int, to path: String, as format: Format, quality: Double = 90) -> Bool {
+        mg_pixels_write(pixels, Int32(width), Int32(height), width * 4, path, format == .png ? MG_PNG : format == .jpeg ? MG_JPEG : MG_WEBP, Float(quality))
+    }
+
     /// Draws a new one. `scale` is how many pixels make one unit of the canvas.
     public convenience init?(width: Int, height: Int, scale: Double = 1, _ draw: (Canvas) -> Void) {
         guard let pixels = Self.render(width: width, height: height, scale: scale, draw) else { return nil }

@@ -72,6 +72,8 @@ public final class Toolbar: View {
 /// A symbol without a frame, which lights up under the mouse.
 public final class ToolbarButton: PressControl {
     public var symbol: Symbol { didSet { setNeedsDisplay() } }
+    /// Draws something else instead, such as a colour to choose, in the colour for symbols.
+    public var picture: ((Canvas, Rect, Color) -> Void)? { didSet { setNeedsDisplay() } }
     /// Read by screen readers, and shown when the button moves into a menu.
     public let label: String
     /// For buttons that stay on, such as a view that is showing.
@@ -104,7 +106,7 @@ public final class ToolbarButton: PressControl {
         let strength = isPressed ? 0.14 : isOn ? 0.1 : isHovered && isEnabled ? 0.06 : 0
         if strength > 0 { canvas.fill(bounds, radius: 6, theme.text.opacity(strength)) }
         let color = !isEnabled ? theme.disabledText : window?.isActive == true ? theme.text.opacity(0.78) : theme.secondaryText.opacity(0.7)
-        canvas.draw(symbol, in: bounds, size: 19, color)
+        if let picture { picture(canvas, bounds, color) } else { canvas.draw(symbol, in: bounds, size: 19, color) }
         drawFocusRing(canvas)
     }
 }

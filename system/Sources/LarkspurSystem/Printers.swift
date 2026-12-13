@@ -140,6 +140,14 @@ public final class Printers {
         run("lp", ["-d", printer.id, "-t", "Test Page", "/usr/share/cups/data/default-testpage.pdf"], asks: false, done)
     }
 
+    /// CUPS has its own copy of the file when `done` runs.
+    func print(_ path: String, on printer: Printer, title: String, copies: Int, pages: String, twoSided: Bool, _ done: @escaping (String?) -> Void) {
+        run("lp", Self.words(path, printer.id, title, copies, pages, twoSided), asks: false, done)
+    }
+    static func words(_ path: String, _ id: String, _ title: String, _ copies: Int, _ pages: String, _ twoSided: Bool) -> [String] {
+        ["-d", id, "-t", title, "-n", "\(copies)"] + (pages.isEmpty ? [] : ["-P", pages]) + ["-o", "sides=" + (twoSided ? "two-sided-long-edge" : "one-sided"), "-o", "fit-to-page", "--", path]
+    }
+
     /// CUPS lets administrators of printers do it at once. For others the
     /// system asks for a password, if it can.
     private func run(_ tool: String, _ arguments: [String], asks: Bool, _ done: @escaping (String?) -> Void) {

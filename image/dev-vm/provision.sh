@@ -14,6 +14,8 @@ sudo apt-get install -yq --no-install-recommends pulseaudio-utils python3-dbus p
 sudo apt-get install -yq --no-install-recommends python3-evdev gir1.2-atspi-2.0 at-spi2-core orca wl-clipboard fcitx5 fcitx5-chinese-addons fonts-noto-core fonts-noto-cjk
 # What Settings changes. cups-ipp-utils has a pretend printer for the tests.
 sudo apt-get install -yq --no-install-recommends accountsservice locales pkexec cups cups-client cups-filters cups-ipp-utils avahi-daemon libnss-mdns
+# What Preview reads documents and pictures with, and what its tests make some with.
+sudo apt-get install -yq --no-install-recommends libpoppler-glib-dev libgdk-pixbuf-2.0-dev qpdf python3-cairo heif-gdk-pixbuf libavif-gdk-pixbuf libjxl-gdk-pixbuf
 # Lets the tests create a virtual mouse and keyboard. Dev VM only.
 echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/70-uinput-tests.rules >/dev/null
 echo uinput | sudo tee /etc/modules-load.d/uinput.conf >/dev/null

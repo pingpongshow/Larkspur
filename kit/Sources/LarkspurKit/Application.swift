@@ -169,7 +169,12 @@ public final class Application {
         wl_display_flush(display)
     }
 
-    public func quit() { running = false }
+    public func quit() { finish(); running = false }
+    /// Does now what was to be done soon, such as saving settings.
+    private func finish() { let last = endings; endings = []; for action in last { action() } }
+    private var endings: [() -> Void] = []
+    /// Runs when the app ends, unless it is stopped from outside.
+    public func atEnd(_ action: @escaping () -> Void) { endings.append(action) }
     /// Quits unless the app objects, as with unsaved work.
     public func requestQuit() { if shouldQuit() { quit() } }
 
@@ -207,6 +212,7 @@ public final class Application {
     private func connectionLost() -> Never {
         let code = wl_display_get_error(display)
         FileHandle.standardError.write(Data("Lost the window server: \(String(cString: strerror(code)))\n".utf8))
+        finish()
         exit(1)
     }
 

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Preview
+GenericName=Picture and PDF Viewer
+Comment=Look at pictures and PDF documents, and mark them
+Keywords=image;photo;picture;pdf;document;viewer;annotate;crop;
+Exec=@bin@/Preview %F
+Icon=org.larkspur.Preview
+Categories=Graphics;Viewer;
+MimeType=application/pdf;image/png;image/jpeg;image/webp;image/gif;image/tiff;image/bmp;image/svg+xml;image/svg+xml-compressed;image/vnd.microsoft.icon;image/x-icns;image/avif;image/heif;image/jxl;image/x-tga;image/x-portable-pixmap;image/x-portable-graymap;image/x-portable-bitmap;image/x-portable-anymap;image/x-xpixmap;image/x-xbitmap;
+StartupWMClass=Preview
+StartupNotify=true

@@ -144,3 +144,30 @@ public final class EndedSlider: View {
         slider.frame = Rect((rtl ? b.width : a.width) + 8, 0, bounds.width - a.width - b.width - 16, 22)
     }
 }
+
+// What is known about something: facts below each other, with lines in between.
+
+/// A line between two groups.
+public final class Rule: View {
+    public init() { super.init() }
+    public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 100, 7) }
+    public override func draw(_ canvas: Canvas) { canvas.fill(Rect(0, 3, bounds.width, 1), theme.separator) }
+}
+/// A small word, and what it is here.
+public final class Fact: View {
+    private let name: Label, value: Label, column: Double
+    public init(_ name: String, _ value: String, column: Double = 62) {
+        self.name = Label(name + ":", font: Font(size: 11), isSecondary: true, alignment: .trailing)
+        self.value = Label(value, font: Font(size: 11), maxLines: 3)
+        self.column = column
+        super.init()
+        addSubview(self.name)
+        addSubview(self.value)
+    }
+    public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 200, value.naturalSize(forWidth: (width ?? 200) - column - 6).height) }
+    public override func layout() {
+        let rtl = Theme.isRightToLeft, right = bounds.width - column - 6
+        name.frame = Rect(rtl ? right + 6 : 0, 0, column, 15)
+        value.frame = Rect(rtl ? 0 : column + 6, 0, right, bounds.height)
+    }
+}

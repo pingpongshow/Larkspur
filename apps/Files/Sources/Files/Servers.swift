@@ -187,13 +187,3 @@ struct FilesServers: Codable, Equatable {
     var recent: [String] = []
     static let store = SettingsStore("servers", initial: FilesServers())
 }
-
-/// Fills the view it is in.
-final class Filling: View {
-    let inner: View
-    init(_ inner: View) { self.inner = inner; super.init(); addSubview(inner) }
-    override func layout() {
-        if let superview { frame = superview.bounds }
-        inner.frame = bounds
-    }
-}

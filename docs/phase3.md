@@ -10,7 +10,7 @@
 | 4. Notifications, Control Center, menu bar extras | **Built**, see below |
 | 5. Settings | **Built**, see below |
 | 6. Login and lock screen | **Built**, see below |
-| 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | Terminal and text editor done, the others in progress |
+| 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | Terminal, text editor and Preview done, the others in progress |
 | 8. App bundles and launch service | |
 | 9. Installer | |
 
@@ -228,6 +228,27 @@ Not done: the Edit menu in the menu bar does not reach the name field if another
 - **Quick with long files:** 10 MB with 160,000 lines open in 0.4 seconds in the test VM, and typing in them stays quick.
 
 Not done: formatted text (RTF), checking the spelling, printing, versions of a document.
+
+## Preview
+
+![A document](phase3-preview.png)
+![A picture](phase3-preview-picture.png)
+
+`apps/Preview` shows pictures and PDF documents, and opens them by default.
+
+- **Documents:** scrolling, one page or two, small pages and the table of contents at the side, links, going to a page. It opens where one stopped reading.
+  Searching shows every place in a list and marks it on the page; case, accents and divided words do not matter.
+- **Marking text:** highlight in five colours, underline, strike through. Marks are real PDF annotations that other programs show too.
+- **Pages** can be turned, deleted and put in another order by dragging. Passwords stay.
+- **Pictures:** several in one window. Crop, adjust the size, turn, flip; draw lines, arrows, boxes, ovals, by hand, and write. What was drawn can be moved until it is saved.
+  A photo that was only turned is saved without changing a single pixel, and keeps what the camera wrote about it.
+- **Formats:** PNG, JPEG, WebP, SVG, GIF (moving), TIFF, BMP, icons, HEIC, AVIF, JPEG XL. Export to PNG, JPEG and WebP; a page of a document as a picture.
+- **Printing** with copies, a choice of pages and both sides, through a dialog that every app of ours can use.
+- **Quick:** only what is in view is drawn, in just the scale it is seen in. A picture with 54 megapixels turns in 0.2 seconds in the test VM.
+- **Safe:** documents and pictures from anywhere can be made to attack the program that reads them. Ours are read by two small helpers
+  (`services/pages`) that can open no file but that one, reach no network and start nothing. If one falls over, the app goes on.
+
+Not done: filling in forms, notes and signatures in PDF documents, joining documents, scanning, colour profiles.
 
 ## The parts behind it
 

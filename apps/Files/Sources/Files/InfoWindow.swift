@@ -56,7 +56,7 @@ final class InfoWindow {
         let icon = BigIcon(file)
         let head = Stack(.horizontal, spacing: 12, [Sized(icon, Size(48, 48)), Stack(.vertical, spacing: 2, [title, Label("Modified: \(Names.date(file.modified))", font: Font(size: 11), isSecondary: true)])])
         var views: [View] = [head.stretching(head.subviews[1]), Rule(), TagRow(file) { [weak self] in self?.setTags($0) }, Rule(), heading("General")]
-        func fact(_ name: String, _ value: String) { views.append(FactRow(name, value)) }
+        func fact(_ name: String, _ value: String) { views.append(Fact(name, value)) }
         fact("Kind", file.kind)
         fact("Size", size.map { size in "\(sizeText)" + (size.bytes >= 1000 ? " (\(size.bytes.formatted()) bytes)" : "") + (file.isFolder ? size.count == 1 ? ", 1 item" : ", \(size.count.formatted()) items" : "") } ?? "Calculating…")
         fact("Where", (path as NSString).deletingLastPathComponent)
@@ -144,27 +144,6 @@ final class InfoWindow {
         }
     }
 
-    private final class Rule: View {
-        override func naturalSize(forWidth width: Double?) -> Size { Size(width ?? 100, 7) }
-        override func draw(_ canvas: Canvas) { canvas.fill(Rect(0, 3, bounds.width, 1), theme.separator) }
-    }
-    private final class FactRow: View {
-        private let name: Label, value: Label
-        init(_ name: String, _ value: String) {
-            self.name = Label(name + ":", font: Font(size: 11), isSecondary: true, alignment: .trailing)
-            self.value = Label(value, font: Font(size: 11), maxLines: 3)
-            super.init()
-            addSubview(self.name)
-            addSubview(self.value)
-        }
-        private let left = 62.0
-        override func naturalSize(forWidth width: Double?) -> Size { Size(width ?? 200, value.naturalSize(forWidth: (width ?? 200) - left - 6).height) }
-        override func layout() {
-            let rtl = Theme.isRightToLeft, right = bounds.width - left - 6
-            name.frame = Rect(rtl ? right + 6 : 0, 0, left, 15)
-            value.frame = Rect(rtl ? 0 : left + 6, 0, right, bounds.height)
-        }
-    }
     /// The usual tags as dots that can be switched, and others by name.
     private final class TagRow: View {
         init(_ file: FileEntry, _ change: @escaping ([String]) -> Void) {
@@ -202,12 +181,4 @@ final class InfoWindow {
             drawFocusRing(canvas)
         }
     }
-}
-
-/// Gives a view in a stack a size of its own.
-final class Sized: View {
-    private let inside: View, wanted: Size
-    init(_ inside: View, _ size: Size) { (self.inside, wanted) = (inside, size); super.init(); addSubview(inside) }
-    override func naturalSize(forWidth width: Double?) -> Size { wanted }
-    override func layout() { inside.frame = bounds }
 }

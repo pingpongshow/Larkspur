@@ -27,6 +27,7 @@ fill files/org.larkspur.Terminal.desktop $terminal $share/applications/org.larks
 fill files/org.larkspur.Terminal.service $terminal $share/dbus-1/services/org.larkspur.Terminal.service
 fill files/larkspur-terminal.service $terminal /usr/local/lib/systemd/user/larkspur-terminal.service
 fill files/org.larkspur.TextEditor.desktop apps/TextEditor/.build/release $share/applications/org.larkspur.TextEditor.desktop
+fill files/org.larkspur.Preview.desktop apps/Preview/.build/release $share/applications/org.larkspur.Preview.desktop
 # What other programs start when they need a terminal.
 [ ! -x ../../$terminal/Terminal ] || sudo update-alternatives --quiet --install /usr/bin/x-terminal-emulator x-terminal-emulator "$(cd ../..; pwd)/$terminal/Terminal" 90
 fill files/org.larkspur.Search.service services/search/target/release $share/dbus-1/services/org.larkspur.Search.service

@@ -35,7 +35,12 @@ if [ -n "$EDITOR_HOME" ]; then
   "$here/ssh.sh" 'python3 larkspur/tests/apps/editor_setup.py'
   APP="env SWIFT_BACKTRACE=enable=yes,color=no,interactive=no HOME=/tmp/editor-home CFFIXED_USER_HOME=/tmp/editor-home XDG_CONFIG_HOME=/tmp/editor-home/.config XDG_STATE_HOME=/tmp/editor-home/.local/state \$HOME/larkspur/apps/TextEditor/.build/release/TextEditor $ARGS; echo \"ended: \$?\""
 fi
-"$here/run-server.sh" "${APP:-LARKSPUR_KIT_STATS=1 exec \$HOME/larkspur/apps/Hello/.build/release/Hello} >/tmp/hello.log 2>&1" >/dev/null
+# PREVIEW_HOME=1 starts Preview with a home folder for testing. ARGS are the files to open.
+if [ -n "$PREVIEW_HOME" ]; then
+  "$here/ssh.sh" 'python3 larkspur/tests/apps/preview_setup.py'
+  APP="cd /tmp/preview-home; env SWIFT_BACKTRACE=enable=yes,color=no,interactive=no HOME=/tmp/preview-home CFFIXED_USER_HOME=/tmp/preview-home XDG_CONFIG_HOME=/tmp/preview-home/.config \$HOME/larkspur/apps/Preview/.build/release/Preview $ARGS; echo \"ended: \$?\""
+fi
+"$here/run-server.sh" "( ${APP:-LARKSPUR_KIT_STATS=1 exec \$HOME/larkspur/apps/Hello/.build/release/Hello} ) >/tmp/hello.log 2>&1" >/dev/null
 "$here/ssh.sh" "mkdir -p /tmp/shots && rm -f /tmp/shots/*.png; ${LARKSPUR_SOFTWARE:+EXPECT=software} ${LAYOUT:+LAYOUT=$LAYOUT} ${APP_KIND:+APP_KIND=$APP_KIND} ${COST:+COST=$COST} ${LARKSPUR_APPEARANCE:+LARKSPUR_APPEARANCE=$LARKSPUR_APPEARANCE} ${LOAD:+bash larkspur/tests/under_load.sh} python3 larkspur/tests/$test.py /tmp/shots"; status=$?
 "$here/ssh.sh" 'tail -3 /tmp/hello.log | grep "app draw"; journalctl --user -u larkspur --no-pager -o cat --since -120s | grep -E "ERROR|panic" | grep -v "restore previous state" | tail -5; systemctl --user show larkspur -p Result'
 rsync -a --delete -e "$VM_SSH" dev@127.0.0.1:/tmp/shots/ "$out/"

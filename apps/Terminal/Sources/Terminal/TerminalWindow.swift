@@ -203,16 +203,6 @@ final class TerminalWindow {
     }
 }
 
-/// Fills the view it is in.
-final class Filling: View {
-    private let inner: View
-    init(_ inner: View) { self.inner = inner; super.init(); addSubview(inner) }
-    override func layout() {
-        if let superview { frame = superview.bounds }
-        inner.frame = bounds
-    }
-}
-
 /// Looks for text in what a terminal shows and showed.
 final class FindBar: View {
     static let height = 40.0

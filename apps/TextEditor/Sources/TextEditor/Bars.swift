@@ -1,16 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
 
-/// Fills the view it is in.
-final class Filling: View {
-    private let inner: View
-    init(_ inner: View) { self.inner = inner; super.init(); addSubview(inner) }
-    override func layout() {
-        if let superview { frame = superview.bounds }
-        inner.frame = bounds
-    }
-}
-
 /// Looks for text, and puts other text in its place.
 final class FindBar: View {
     var onChange: () -> Void = {}, onNext: (_ up: Bool) -> Void = { _ in }, onDone: () -> Void = {}

@@ -98,6 +98,17 @@ MG_API void mg_canvas_save_group(mg_canvas *, float opacity);
  * with space around it. NULL if it cannot be read. This and the next two can be
  * called from any thread. */
 MG_API mg_image *mg_image_load(const char *path, int32_t width, int32_t height);
+/* The same for a file that is in memory. */
+MG_API mg_image *mg_image_read(const void *data, size_t size, int32_t width, int32_t height);
+/* The size of such a file without reading all of it, as it is to be seen: a
+ * camera may have been held sideways. A drawing (SVG) can be shown at any size. */
+MG_API bool mg_image_measure(const void *data, size_t size, int32_t *width, int32_t *height, bool *is_drawing);
+/* Its premultiplied BGRA pixels; they go with the image. */
+MG_API const void *mg_image_pixels(const mg_image *, size_t *stride);
+typedef enum { MG_PNG, MG_JPEG, MG_WEBP } mg_format;
+/* Writes premultiplied BGRA pixels into a file. `quality` goes up to 100, which
+ * for WebP means without any loss; PNG never has one. */
+MG_API bool mg_pixels_write(const void *pixels, int32_t width, int32_t height, size_t stride, const char *path, mg_format format, float quality);
 /* Copies premultiplied BGRA pixels. */
 MG_API mg_image *mg_image_create(const void *pixels, int32_t width, int32_t height, size_t stride);
 /* Writes a PNG file. `texts` has `count` pairs of a name and a value, which are

@@ -19,11 +19,15 @@
 #include "include/core/SkDataTable.h"
 #include "include/core/SkPixmap.h"
 #include "include/core/SkStream.h"
+#include "include/encode/SkJpegEncoder.h"
 #include "include/encode/SkPngEncoder.h"
+#include "include/encode/SkWebpEncoder.h"
 
 struct mg_image { sk_sp<SkImage> image; };
 
-static constexpr int kLargest = 4096;
+/* A drawing can be any size; pixels are limited by what the formats can hold. */
+static constexpr int kLargest = 32767, kLargestDrawing = 8192;
+static constexpr int64_t kMostPixels = 200'000'000;
 static SkImageInfo info_for(int width, int height) {
     return SkImageInfo::Make(width, height, kBGRA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
 }
@@ -45,6 +49,8 @@ struct Svg {
     struct Rectangle { double x, y, width, height; };
     void *(*open)(const uint8_t *, size_t, void **) = nullptr;
     int (*render)(void *, void *, const Rectangle *, void **) = nullptr;
+    int (*size)(void *, double *, double *) = nullptr;
+    void (*shape)(void *, int *, double *, int *, double *, int *, Rectangle *) = nullptr;
     void (*unref)(void *) = nullptr;
     void *(*surface_for)(unsigned char *, int, int, int, int) = nullptr;
     void (*surface_flush)(void *) = nullptr;
@@ -63,6 +69,7 @@ struct Svg {
             return function != nullptr;
         };
         ready = find(rsvg, "rsvg_handle_new_from_data", open) && find(rsvg, "rsvg_handle_render_document", render) &&
+                find(rsvg, "rsvg_handle_get_intrinsic_size_in_pixels", size) && find(rsvg, "rsvg_handle_get_intrinsic_dimensions", shape) &&
                 find(gobject, "g_object_unref", unref) && find(glib, "g_error_free", free_error) &&
                 find(cairo, "cairo_image_surface_create_for_data", surface_for) && find(cairo, "cairo_surface_flush", surface_flush) &&
                 find(cairo, "cairo_surface_destroy", surface_destroy) && find(cairo, "cairo_create", create) &&
@@ -71,8 +78,32 @@ struct Svg {
 };
 } // namespace
 
+static mg_image *read_data(sk_sp<SkData> data, int32_t width, int32_t height);
+
+static const Svg &svg_library() { static const Svg svg; return svg; }
+
+static bool measure_svg(const SkData &data, double *width, double *height) {
+    const Svg &svg = svg_library();
+    if (!svg.ready) return false;
+    void *error = nullptr, *handle = svg.open(data.bytes(), data.size(), &error);
+    if (!handle) {
+        if (error) svg.free_error(error);
+        return false;
+    }
+    if (!svg.size(handle, width, height)) {
+        // It says only what it shows, not how large.
+        int has_width, has_height, has_box;
+        double w[2], h[2]; // A number and its unit.
+        Svg::Rectangle box{0, 0, 0, 0};
+        svg.shape(handle, &has_width, w, &has_height, h, &has_box, &box);
+        *width = has_box && box.width > 0 ? box.width : 512, *height = has_box && box.height > 0 ? box.height : 512;
+    }
+    svg.unref(handle);
+    return *width > 0 && *height > 0;
+}
+
 static mg_image *load_svg(const SkData &data, int width, int height) {
-    static const Svg svg;
+    const Svg &svg = svg_library();
     if (!svg.ready) return nullptr;
     void *error = nullptr;
     void *handle = svg.open(data.bytes(), data.size(), &error);
@@ -104,18 +135,39 @@ static bool looks_like_svg(const SkData &data) {
            (start.find("<?xml") != start.npos && start.find("<!DOCTYPE svg") != start.npos);
 }
 
-mg_image *mg_image_load(const char *path, int32_t width, int32_t height) {
-    if (width <= 0 || height <= 0) return nullptr;
-    width = std::min(width, kLargest), height = std::min(height, kLargest);
-    auto data = SkData::MakeFromFileName(path);
-    if (!data || data->size() == 0) return nullptr;
+static std::unique_ptr<SkCodec> codec_for(sk_sp<SkData> data) {
     static constexpr SkCodecs::Decoder decoders[3] = {
         {"png", SkPngDecoder::IsPng, SkPngDecoder::Decode},
         {"jpeg", SkJpegDecoder::IsJpeg, SkJpegDecoder::Decode},
         {"webp", SkWebpDecoder::IsWebp, SkWebpDecoder::Decode},
     };
-    auto codec = SkCodec::MakeFromStream(SkMemoryStream::Make(data), decoders);
-    if (!codec) return looks_like_svg(*data) ? load_svg(*data, width, height) : nullptr;
+    return SkCodec::MakeFromStream(SkMemoryStream::Make(std::move(data)), decoders);
+}
+
+mg_image *mg_image_load(const char *path, int32_t width, int32_t height) { return read_data(SkData::MakeFromFileName(path), width, height); }
+mg_image *mg_image_read(const void *bytes, size_t size, int32_t width, int32_t height) { return read_data(SkData::MakeWithoutCopy(bytes, size), width, height); }
+
+bool mg_image_measure(const void *bytes, size_t size, int32_t *width, int32_t *height, bool *is_drawing) {
+    auto data = SkData::MakeWithoutCopy(bytes, size);
+    if (auto codec = codec_for(data)) {
+        SkISize full = codec->dimensions();
+        bool turned = SkEncodedOriginSwapsWidthHeight(codec->getOrigin());
+        *width = turned ? full.height() : full.width(), *height = turned ? full.width() : full.height(), *is_drawing = false;
+        return !full.isEmpty();
+    }
+    double w = 0, h = 0;
+    if (!looks_like_svg(*data) || !measure_svg(*data, &w, &h)) return false;
+    // Only its shape counts if it is very large or small.
+    double fit = std::min(1., kLargestDrawing / std::max(w, h));
+    *width = std::max(1, int(std::lround(w * fit))), *height = std::max(1, int(std::lround(h * fit))), *is_drawing = true;
+    return true;
+}
+
+static mg_image *read_data(sk_sp<SkData> data, int32_t width, int32_t height) {
+    if (width <= 0 || height <= 0 || !data || data->size() == 0) return nullptr;
+    width = std::min(width, kLargest), height = std::min(height, kLargest);
+    auto codec = codec_for(data);
+    if (!codec) return looks_like_svg(*data) ? load_svg(*data, std::min(width, kLargestDrawing), std::min(height, kLargestDrawing)) : nullptr;
 
     // A camera may have been held sideways.
     SkEncodedOrigin origin = codec->getOrigin();
@@ -125,7 +177,7 @@ mg_image *mg_image_load(const char *path, int32_t width, int32_t height) {
     float fit = std::min({1.f, float(width) / seen.width(), float(height) / seen.height()});
     // Large photos are read at a smaller size if the format can do that.
     SkISize read = codec->getScaledDimensions(std::min(1.f, fit));
-    if (int64_t(read.width()) * read.height() > 120'000'000) return nullptr;
+    if (int64_t(read.width()) * read.height() > kMostPixels) return nullptr;
     SkBitmap source;
     auto wanted = info_for(read.width(), read.height());
     if (!source.tryAllocPixels(wanted)) return nullptr;
@@ -187,4 +239,41 @@ bool mg_image_save(const mg_image *image, const char *path, const char *const *t
     if (!file.isValid() || !SkPngEncoder::Encode(&file, pixels, options)) return false;
     file.fsync();
     return true;
+}
+
+const void *mg_image_pixels(const mg_image *image, size_t *stride) {
+    SkPixmap pixels;
+    if (!image->image->peekPixels(&pixels)) return nullptr;
+    *stride = pixels.rowBytes();
+    return pixels.addr();
+}
+
+bool mg_pixels_write(const void *pixels, int32_t width, int32_t height, size_t stride, const char *path, mg_format format, float quality) {
+    if (!pixels || width <= 0 || height <= 0) return false;
+    SkPixmap source(info_for(width, height), pixels, stride);
+    SkFILEWStream file(path);
+    if (!file.isValid()) return false;
+    bool done = false;
+    if (format == MG_PNG) {
+        SkPngEncoder::Options options;
+        options.fZLibLevel = 6;
+        done = SkPngEncoder::Encode(&file, source, options);
+    } else if (format == MG_WEBP) {
+        SkWebpEncoder::Options options;
+        options.fCompression = quality >= 100 ? SkWebpEncoder::Compression::kLossless : SkWebpEncoder::Compression::kLossy;
+        options.fQuality = quality >= 100 ? 60 : quality; // Without loss it says how long to try.
+        done = SkWebpEncoder::Encode(&file, source, options);
+    } else {
+        // What can be seen through becomes white, not black.
+        SkBitmap paper;
+        if (!paper.tryAllocPixels(info_for(width, height))) return false;
+        paper.eraseColor(SK_ColorWHITE);
+        SkCanvas(paper).drawImage(SkImages::RasterFromPixmap(source, nullptr, nullptr), 0, 0);
+        SkJpegEncoder::Options options;
+        options.fQuality = int(quality);
+        if (quality >= 90) options.fDownsample = SkJpegEncoder::Downsample::k444;
+        done = SkJpegEncoder::Encode(&file, paper.pixmap(), options);
+    }
+    file.fsync();
+    return done;
 }

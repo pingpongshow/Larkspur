@@ -9,6 +9,8 @@ echo "== unit tests"
 ./swift.sh system test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SYSTEM: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh shell test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SHELL: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Login test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "LOGIN: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Preview test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PREVIEW: UNIT TESTS FAILED"; failed=1; }
+for reader in pages picture; do ./ssh.sh "python3 larkspur/tests/${reader}_test.py" </dev/null | grep -vE "^PASS" ; [ "${PIPESTATUS[0]}" = 0 ] || { echo "READER OF ${reader}: FAILED"; failed=1; }; done
 ./swift.sh apps/TextEditor test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TEXT EDITOR: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Terminal test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TERMINAL: UNIT TESTS FAILED"; failed=1; }
 ./ssh.sh 'cd larkspur/terminal && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
@@ -110,6 +112,9 @@ run "Terminal" SHELL_BAR=1 TERMINAL=1 ./test.sh terminal_app_test
 run "Terminal, 4K at 2x, dark" SHELL_BAR=1 TERMINAL=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh terminal_app_test terminal_dark
 run "Text Editor" SHELL_BAR=1 EDITOR_HOME=1 ./test.sh text_editor_test
 run "Text Editor, 4K at 2x, dark" SHELL_BAR=1 EDITOR_HOME=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh text_editor_test text_editor_dark
+run "Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf ./test.sh preview_test
+run "Preview, 4K at 2x, dark" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh preview_test preview_dark
+run "printing from Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Protected.pdf ./test.sh preview_print_test
 run "Terminal with Files and search" SHELL_BAR=1 FILES=1 ./test.sh terminal_system_test
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

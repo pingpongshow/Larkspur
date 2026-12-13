@@ -56,7 +56,7 @@ final class Browser: ItemsOwner {
         let toolbar = Toolbar(leading: [backButton, forwardButton], trailing: [iconsButton, listButton, columnsButton, sortButton, folderButton], search: searchField)
         if let chooser {
             folderButton.isHidden = true
-            window = Window(title: chooser.request.title, size: Size(now.dialogWidth, now.dialogHeight), minimumSize: Size(560, 360), kind: chooser.request.parent == nil ? .document : .modal, toolbar: toolbar, isFullHeight: true)
+            window = Window(title: chooser.request.title, size: Size(now.dialogWidth, now.dialogHeight), minimumSize: Size(Chooser.narrowest, 360), kind: chooser.request.parent == nil ? .document : .modal, toolbar: toolbar, isFullHeight: true)
             if let parent = chooser.request.parent { window.belong(to: parent) }
         } else {
             window = Window(title: place.title, size: Size(now.windowWidth, now.windowHeight), minimumSize: Size(420, 260), toolbar: toolbar, isFullHeight: true)

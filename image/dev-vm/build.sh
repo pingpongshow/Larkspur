@@ -12,6 +12,7 @@ cmp -s ~/build/graphics/liblarkspur-graphics.so /opt/larkspur/lib/liblarkspur-gr
   echo /opt/larkspur/lib | sudo tee /etc/ld.so.conf.d/larkspur.conf >/dev/null; sudo ldconfig; }
 bash kit/build-accesskit.sh
 bash terminal/build.sh
+bash services/pages/build.sh
 bash server/build-x11-helper.sh
 (cd server && cargo build -q 2>&1)
 (cd services/search && cargo build -q --release 2>&1)

@@ -24,3 +24,6 @@ void cf_copy_attributes(const char *from, int target);
 /// Turns a password into what the system keeps of it, in the way it prefers.
 /// Returns 0, or -1 if it cannot.
 int cf_hash_password(const char *password, char *out, size_t size);
+
+/// A file that is only in memory, for other programs to write into.
+int cf_memory_file(void);

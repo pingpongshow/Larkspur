@@ -88,3 +88,21 @@ public final class Spacer: View {
     public init() { super.init() }
     public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(0, 0) }
 }
+
+/// Gives a view in a stack a size of its own.
+public final class Sized: View {
+    private let inner: View, wanted: Size
+    public init(_ inner: View, _ size: Size) { (self.inner, wanted) = (inner, size); super.init(); addSubview(inner) }
+    public override func naturalSize(forWidth width: Double? = nil) -> Size { wanted }
+    public override func layout() { inner.frame = bounds }
+}
+
+/// Fills the view it is in.
+public final class Filling: View {
+    public let inner: View
+    public init(_ inner: View) { self.inner = inner; super.init(); addSubview(inner) }
+    public override func layout() {
+        if let superview { frame = superview.bounds }
+        inner.frame = bounds
+    }
+}

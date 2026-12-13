@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/mman.h>
 #include <sys/xattr.h>
 #include <unistd.h>
 
@@ -59,3 +60,5 @@ int cf_hash_password(const char *password, char *out, size_t size) {
     free(data);
     return ok ? 0 : -1;
 }
+
+int cf_memory_file(void) { return memfd_create("larkspur", MFD_CLOEXEC); }

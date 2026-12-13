@@ -85,8 +85,8 @@ final class Chooser {
         accepting.action = { [unowned self] in accept() }
         let cancel = Button("Cancel") { [unowned browser] in browser.window.close() }
         cancel.isCancel = true
+        let first: [View] = request.purpose == .open ? [] : [Button("New Folder") { [unowned browser] in browser.newFolder() }]
         var row: [View] = []
-        if request.purpose != .open { row.append(Button("New Folder") { [unowned browser] in browser.newFolder() }) }
         if request.filters.count > 1 {
             let kinds = PopUpButton(request.filters.map(\.name), selected: request.filter ?? 0) { [unowned self] i in
                 request.filter = i
@@ -104,7 +104,11 @@ final class Chooser {
                 row += [Label(choice.title + ":"), options]
             }
         }
-        bottom = Bar(Stack(.horizontal, spacing: 10, insets: Insets(top: 11, left: 14, bottom: 11, right: 14), row + [Spacer(), cancel, accepting]), lineOnTop: true)
+        let insets = Insets(top: 11, left: 14, bottom: 11, right: 14), wide = (first + row + [cancel, accepting]).reduce(28) { $0 + $1.naturalSize().width + 10 }
+        if wide <= Self.narrowest { bottom = Bar(Stack(.horizontal, spacing: 10, insets: insets, first + row + [Spacer(), cancel, accepting]), lineOnTop: true) } else {
+            // Apps may offer much to choose. The buttons must fit in any case.
+            bottom = Bar(Stack(.vertical, spacing: 10, insets: insets, [Stack(.horizontal, spacing: 10, row + [Spacer()]), Stack(.horizontal, spacing: 10, first + [Spacer(), cancel, accepting])]), lineOnTop: true)
+        }
         guard case .save(let start) = request.purpose else { return }
         name.text = request.file.map { ($0 as NSString).lastPathComponent } ?? start
         name.accessibilityLabel = "Name"
@@ -203,6 +207,7 @@ final class Chooser {
     /// The app no longer wants an answer.
     func withdraw() { done = nil; browser?.window.close() }
 
+    static let narrowest = 560.0
     private final class Bar: View {
         private let stack: Stack, lineOnTop: Bool
         init(_ stack: Stack, lineOnTop: Bool) { (self.stack, self.lineOnTop) = (stack, lineOnTop); super.init(); addSubview(stack) }

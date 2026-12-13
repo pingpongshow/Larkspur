@@ -10,7 +10,7 @@ public final class SettingsStore<Settings: Codable & Equatable> {
     public var onStored: () -> Void = {}
     private let file: String
     private var watch: FolderWatch?
-    private var saving: EventLoop.Timer?
+    private var saving: EventLoop.Timer?, savesAtEnd = false
 
     /// `name` is that of the file, in `~/.config/larkspur`.
     public init(_ name: String, initial: @autoclosure () -> Settings) {
@@ -36,10 +36,15 @@ public final class SettingsStore<Settings: Codable & Equatable> {
         guard new != settings else { return }
         settings = new
         onChange()
+        if !savesAtEnd {
+            savesAtEnd = true
+            Application.shared.atEnd { [weak self] in if let self, saving != nil { save() } }
+        }
         saving?.cancel()
         saving = Application.shared.loop.schedule(after: 0.3) { [unowned self] in save() }
     }
     private func save() {
+        saving?.cancel()
         saving = nil
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

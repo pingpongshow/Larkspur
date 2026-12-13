@@ -5,7 +5,7 @@ import Foundation
 public final class Clipboard {
     public static let shared = Clipboard()
     private static let types = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING"]
-    private static let limit = 64 << 20
+    private static let limit = 256 << 20
 
     private(set) var device: OpaquePointer?
     /// What this app copied, until another one copies something.
@@ -13,7 +13,7 @@ public final class Clipboard {
     /// A type that only the last thing we copied has, to know it when the
     /// server tells what there is.
     private var mark = "", copies = 0
-    private var ownText: String?
+    private var ownText: String?, ownPicture: Data?
     private var ownFiles: (paths: [String], isCut: Bool)?
     private var offerTypes: [OpaquePointer: Set<String>] = [:]
     private var offer: OpaquePointer?
@@ -37,15 +37,29 @@ public final class Clipboard {
         ownText = files.joined(separator: "\n")
         ownFiles = (files, isCut)
     }
+    /// A picture as a PNG file, which every app understands.
+    public func copy(png: Data) { offer([("image/png", png)]); ownPicture = png }
+    /// Whether there is a picture to paste.
+    public var hasPicture: Bool {
+        if source != nil { return ownPicture != nil }
+        return offer.flatMap { offerTypes[$0] }.map { !$0.isDisjoint(with: Self.pictures) } ?? false
+    }
+    private static let pictures = ["image/png", "image/jpeg", "image/webp", "image/bmp", "image/tiff"]
+    /// Calls back with a file's worth of data, or nil when there is none.
+    public func readPicture(_ completion: @escaping (Data?) -> Void) {
+        if source != nil { return completion(ownPicture) }
+        guard let offer, let type = Self.pictures.first(where: { offerTypes[offer]?.contains($0) == true }) else { return completion(nil) }
+        Self.receiveData(offer, type) { completion($0?.isEmpty == false ? $0 : nil) }
+    }
     private func offer(_ content: [(type: String, data: Data)]) {
         guard let device else { return }
         copies += 1
         mark = "application/x-larkspur-copy;id=\(getpid())-\(copies)"
         let new = DataSource(content + [(mark, Data())])
-        (ownText, ownFiles) = (nil, nil)
+        (ownText, ownFiles, ownPicture) = (nil, nil, nil)
         new.ended = { [unowned self, unowned new] _ in
             guard source === new else { return }
-            (source, ownText, ownFiles) = (nil, nil, nil)
+            (source, ownText, ownFiles, ownPicture) = (nil, nil, nil, nil)
         }
         // The old one ends when the server reports it cancelled.
         source = new
@@ -98,6 +112,9 @@ public final class Clipboard {
 
     /// Asks another app for what it offers.
     static func receive(_ offer: OpaquePointer, _ type: String, _ completion: @escaping (String?) -> Void) {
+        receiveData(offer, type) { completion($0.map { String(decoding: $0, as: UTF8.self) }) }
+    }
+    private static func receiveData(_ offer: OpaquePointer, _ type: String, _ completion: @escaping (Data?) -> Void) {
         var pipe: [Int32] = [0, 0]
         guard cwl_pipe(&pipe) == 0 else { return completion(nil) }
         wl_data_offer_receive(offer, type, pipe[1])
@@ -108,11 +125,11 @@ public final class Clipboard {
         _ = fcntl(fd, F_SETFL, O_NONBLOCK)
         var data = Data()
         var timeout: EventLoop.Timer?
-        let finish = { (text: String?) in
+        let finish = { (data: Data?) in
             timeout?.cancel()
             loop.stopReading(fd)
             close(fd)
-            completion(text)
+            completion(data)
         }
         // The other app may hang; give up rather than wait for ever.
         timeout = loop.schedule(after: 5) { finish(nil) }
@@ -124,7 +141,7 @@ public final class Clipboard {
                     data.append(contentsOf: chunk[..<n])
                     if data.count > Self.limit { return finish(nil) }
                 } else if n == 0 {
-                    return finish(String(decoding: data, as: UTF8.self))
+                    return finish(data)
                 } else if errno == EAGAIN {
                     return
                 } else if errno != EINTR {
@@ -149,7 +166,7 @@ public final class Clipboard {
             // The server may have refused what we copied, as it does for apps
             // without the keyboard. Then that is not what there is to paste.
             if shared.source != nil, offer.flatMap({ shared.offerTypes[$0] })?.contains(shared.mark) != true {
-                (shared.source, shared.ownText, shared.ownFiles) = (nil, nil, nil)
+                (shared.source, shared.ownText, shared.ownFiles, shared.ownPicture) = (nil, nil, nil, nil)
             }
         }
         l.enter = { _, _, serial, surface, x, y, offer in
