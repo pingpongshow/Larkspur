@@ -39,6 +39,7 @@ install -m755 $src/image/session/larkspur-remote-setup $lib/bin/
 install -Dm644 $src/image/session/larkspur-session.target $pkg/usr/lib/systemd/user/larkspur-session.target
 install -Dm644 $src/image/session/larkspur-portals.conf $pkg/usr/share/xdg-desktop-portal/larkspur-portals.conf
 install -Dm644 $src/image/session/90_larkspur.gschema.override $pkg/usr/share/glib-2.0/schemas/90_larkspur.gschema.override
+python3 $src/artwork/icons.py $pkg/usr/share/icons/Larkspur
 install -Dm644 $src/image/session/firefox.js $pkg/etc/firefox-esr/larkspur.js
 install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-license
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license

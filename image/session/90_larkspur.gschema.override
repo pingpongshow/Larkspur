@@ -1,5 +1,5 @@
 # What Linux apps should know about this desktop: window buttons on the left in
-# Mac order, our font, and no paste on middle click.
+# Mac order, our font and icons, and no paste on middle click.
 [org.gnome.desktop.wm.preferences]
 button-layout='close,minimize,maximize:'
 
@@ -7,3 +7,4 @@ button-layout='close,minimize,maximize:'
 font-name='Inter 10'
 document-font-name='Inter 11'
 gtk-enable-primary-paste=false
+icon-theme='Larkspur'

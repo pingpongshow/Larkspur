@@ -8,4 +8,9 @@ put larkspur-session.target /usr/local/lib/systemd/user/larkspur-session.target
 put larkspur-portals.conf /usr/local/share/xdg-desktop-portal/larkspur-portals.conf
 put 90_larkspur.gschema.override /usr/share/glib-2.0/schemas/90_larkspur.gschema.override
 [ ! -d /etc/firefox-esr ] || put firefox.js /etc/firefox-esr/larkspur.js
-[ -z "$changed" ] || { sudo glib-compile-schemas --strict /usr/share/glib-2.0/schemas; systemctl --user daemon-reload; }
+# Our icons, drawn anew each time; files that are the same stay untouched.
+theme=$(mktemp -d); trap 'rm -rf "$theme"' EXIT
+python3 ../../artwork/icons.py "$theme"; chmod -R a+rX "$theme"
+sudo rsync -rc --mkpath --delete "$theme/" /usr/local/share/icons/Larkspur/
+schemas=/usr/share/glib-2.0/schemas
+[ -z "$changed" ] && [ $schemas/gschemas.compiled -nt $schemas/90_larkspur.gschema.override ] || { sudo glib-compile-schemas --strict $schemas; systemctl --user daemon-reload; }

@@ -143,7 +143,7 @@ final class Dock: DockActions {
                     return new
                 }()
                 let files = stack.display == .stack ? folder.sorted(by: stack.order).prefix(3).map(\.subject) : []
-                item.subject = files.first ?? .folder
+                item.subject = files.first ?? .file(path: path, isFolder: true, changed: 0)
                 item.pile = Array(files.dropFirst())
             case .trash:
                 item.title = "Trash"

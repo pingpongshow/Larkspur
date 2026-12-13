@@ -1,55 +1,12 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
 
-/// Drawings of our own, each on a square of 100 by 100.
+/// What is drawn around icons, or instead of one, on a square of 100 by 100. The
+/// icons themselves are in `artwork`.
 enum Artwork {
     /// Where an icon's body lies in its square. The rest is room for its shadow.
     static let body = Rect(8, 7, 84, 84)
     static let radius = 19.0
-
-    private static let folderBack = Shape("M8 27 A7 7 0 0 1 15 20 H36 C39 20 40.5 21 42.5 23.5 L45.5 27 H85 A7 7 0 0 1 92 34 V76 A7 7 0 0 1 85 83 H15 A7 7 0 0 1 8 76 Z")
-    private static let folderFront = Shape("M8 40 A6 6 0 0 1 14 34 H86 A6 6 0 0 1 92 40 V76 A7 7 0 0 1 85 83 H15 A7 7 0 0 1 8 76 Z")
-    private static let page = Shape("M22 14 A6 6 0 0 1 28 8 H58 L78 28 V86 A6 6 0 0 1 72 92 H28 A6 6 0 0 1 22 86 Z")
-    private static let corner = Shape("M58 8 L78 28 H64 A6 6 0 0 1 58 22 Z")
-    private static let can = Shape("M20 24 H80 L74.6 85 A8 8 0 0 1 66.6 92 H33.4 A8 8 0 0 1 25.4 85 Z")
-    private static let rim = Shape("M18 24 A32 6 0 0 1 82 24 A32 6 0 0 1 18 24 Z")
-    private static let inside = Shape("M22.5 24 A27.5 4.2 0 0 1 77.5 24 A27.5 4.2 0 0 1 22.5 24 Z")
-    private static let ribs = Shape("M33 33 L36.5 84 M44.5 34 L45.8 86 M55.5 34 L54.2 86 M67 33 L63.5 84")
-    private static let paperA = Shape("M30 25 L33 12 L41 15 L47 8 L54 13 L60 24 Z")
-    private static let paperB = Shape("M46 25 L52 14 L61 11 L70 16 L71 24 Z")
-
-    static func folder(_ canvas: Canvas) {
-        canvas.shadow(Rect(10, 36, 80, 48), radius: 7, blur: 7, Color(0, 0, 0, 0.22))
-        canvas.fill(folderBack, from: Color(hex: 0x3E8FD6), to: Color(hex: 0x2F78BF))
-        canvas.fill(folderFront, from: Color(hex: 0x7CC0F3), to: Color(hex: 0x4FA0E4))
-        canvas.fill(Rect(12, 34, 76, 1), Color(1, 1, 1, 0.45))
-    }
-
-    /// A sheet of paper with the ending of the file's name.
-    static func document(_ canvas: Canvas, _ ending: String) {
-        canvas.shadow(Rect(23, 11, 54, 82), radius: 6, blur: 7, Color(0, 0, 0, 0.28))
-        canvas.fill(page, from: Color(hex: 0xFFFFFF), to: Color(hex: 0xF0F1F4))
-        canvas.fill(corner, from: Color(hex: 0xD5D8DE), to: Color(hex: 0xE9EBEF))
-        canvas.stroke(page, width: 0.7, Color(0, 0, 0, 0.16))
-        guard !ending.isEmpty, ending.count <= 6 else { return }
-        let text = TextLayout(ending.uppercased(), font: Font(size: ending.count > 4 ? 12 : 15, weight: 700), color: Color(hex: 0x8A909C),
-                              alignment: .center, maxWidth: 56)
-        canvas.draw(text, at: Point(22, 78 - text.height / 2 - 4))
-    }
-
-    static func trash(_ canvas: Canvas, isFull: Bool) {
-        canvas.shadow(Rect(26, 76, 48, 16), radius: 8, blur: 8, Color(0, 0, 0, 0.3))
-        canvas.fill(can, from: Color(hex: 0xF2F4F7, 0.92), to: Color(hex: 0xC3C9D2, 0.94))
-        canvas.stroke(ribs, width: 2.4, Color(hex: 0x8C95A3, 0.38))
-        canvas.fill(rim, from: Color(hex: 0xFDFDFE), to: Color(hex: 0xD3D8E0))
-        canvas.fill(inside, from: Color(hex: 0x6C7583), to: Color(hex: 0x98A1AE))
-        if isFull {
-            canvas.fill(paperB, from: Color(hex: 0xE4E7EC), to: Color(hex: 0xC9CED6))
-            canvas.fill(paperA, from: Color(hex: 0xFFFFFF), to: Color(hex: 0xDDE1E7))
-            canvas.stroke(paperA, width: 0.6, Color(0, 0, 0, 0.14))
-        }
-        canvas.stroke(rim, width: 0.8, Color(0, 0, 0, 0.12))
-    }
 
     /// The common shape of app icons.
     static func tile(_ canvas: Canvas, from top: Color, to bottom: Color) {
@@ -105,17 +62,22 @@ final class Icons {
 
     private static func make(_ subject: Subject, _ pixels: Int, _ theme: IconTheme) -> Image? {
         func drawn(_ draw: (Canvas) -> Void) -> Image? { Image(width: pixels, height: pixels, scale: Double(pixels) / 100, draw) }
+        func own(_ names: [String]) -> Image? {
+            lock.withLock { theme.findOwn(names) }.flatMap { Image(path: $0, fitting: pixels, pixels) }
+        }
         switch subject {
         case .app(_, let icon, let name):
+            // Ours need nothing added.
+            if let image = own([icon]) { return image }
             guard let path = lock.withLock({ theme.find(icon, pixels: pixels) }), let image = Image(path: path, fitting: pixels, pixels) else {
                 return drawn { Artwork.letter($0, name) }
             }
             return drawn { framed($0, image) }
-        case .folder: return drawn(Artwork.folder)
-        case .trash(let isFull): return drawn { Artwork.trash($0, isFull: isFull) }
+        case .folder: return own(["folder"])
+        case .trash(let isFull): return own([isFull ? "user-trash-full" : "user-trash"])
         case .file(let path, let isFolder, _):
-            if isFolder { return drawn(Artwork.folder) }
-            let ending = URL(fileURLWithPath: path).pathExtension.lowercased()
+            if isFolder { return own(FileKinds.icons(forFolder: path)) }
+            let name = URL(fileURLWithPath: path).lastPathComponent, ending = URL(fileURLWithPath: path).pathExtension.lowercased()
             if ending == "desktop", let entry = (try? String(contentsOfFile: path, encoding: .utf8)).flatMap({ DesktopEntry.parse($0, id: "") }) {
                 return make(.app(id: "", icon: entry.icon, name: entry.name), pixels, theme)
             }
@@ -128,7 +90,13 @@ final class Icons {
                     canvas.stroke(r, radius: 3, width: 0.6, Color(1, 1, 1, 0.5))
                 }
             }
-            return drawn { Artwork.document($0, ending) }
+            guard let page = own(FileKinds.shared.icons(forFileNamed: name)) else { return nil }
+            guard pixels >= 40, ending != "pdf", (1...6).contains(ending.count) else { return page }
+            return drawn { canvas in
+                canvas.draw(page, in: Rect(0, 0, 100, 100))
+                let text = TextLayout(ending.uppercased(), font: Font(size: ending.count > 4 ? 8 : 10, weight: 700), color: Color(hex: 0x8A92A3), alignment: .center, maxWidth: 54)
+                canvas.draw(text, at: Point(23, 84.5 - text.height / 2))
+            }
         }
     }
     private static let lock = NSLock()

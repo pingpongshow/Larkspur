@@ -95,7 +95,7 @@ import Testing
             try FileManager.default.createDirectory(atPath: "\(root)/\(folder)", withIntermediateDirectories: true)
             FileManager.default.createFile(atPath: "\(root)/\(folder)/\(name)", contents: nil)
         }
-        let theme = IconTheme(roots: [root])
+        let theme = IconTheme(roots: [root]); #expect(theme.findOwn(["folder"]) == nil)
         #expect(theme.find("a", pixels: 100)?.hasSuffix("128x128/apps/a.png") == true)
         #expect(theme.find("a", pixels: 200)?.hasSuffix("256x256@2/apps/a.png") == true)
         #expect(theme.find("a.png", pixels: 10)?.hasSuffix("48x48/apps/a.png") == true)

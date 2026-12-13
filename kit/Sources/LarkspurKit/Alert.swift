@@ -91,12 +91,22 @@ public final class Alert {
         private let style: Style
         init(_ style: Style) { self.style = style; super.init() }
         override func naturalSize(forWidth width: Double? = nil) -> Size { Size(48, 48) }
+        // The same signs as in the icon theme.
+        private static let circle = Shape("M50 10 A40 40 0 1 1 49.99 10 Z"), dot = Shape("M50 27.5 A5 5 0 1 1 49.99 27.5 Z"), stem = Shape("M50 47 V68")
+        private static let triangle = Shape("M43.5 15.5 A7.5 7.5 0 0 1 56.5 15.5 L91 76 A7.5 7.5 0 0 1 84.5 87 H15.5 A7.5 7.5 0 0 1 9 76 Z")
+        private static let bar = Shape("M50 37 V58"), point = Shape("M50 67.4 A4.6 4.6 0 1 1 49.99 67.4 Z")
         override func draw(_ canvas: Canvas) {
-            let r = Rect((bounds.width - 48) / 2, 0, 48, 48)
-            canvas.fill(r, radius: 11, style == .warning ? Color(hex: 0xE5AE38) : theme.accent)
-            if style == .warning { return canvas.draw(.warning, in: r, size: 36, weight: 2.4, Color(1, 1, 1)) }
-            canvas.fill(Rect(r.x + 21.5, 12, 5, 5), radius: 2.5, Color(1, 1, 1))
-            canvas.fill(Rect(r.x + 22, 20, 4, 17), radius: 2, Color(1, 1, 1))
+            canvas.mapped(to: Rect((bounds.width - 52) / 2, -2, 52, 52), units: 100) {
+                if style == .warning {
+                    canvas.fill(Self.triangle, from: Color(hex: 0xFFD566), to: Color(hex: 0xF5A623))
+                    canvas.stroke(Self.bar, width: 7.5, Color(hex: 0x5A3A05))
+                    canvas.fill(Self.point, Color(hex: 0x5A3A05))
+                } else {
+                    canvas.fill(Self.circle, from: Color(hex: 0x93A4FF), to: Color(hex: 0x5A5FE0))
+                    canvas.stroke(Self.stem, width: 8, Color(1, 1, 1))
+                    canvas.fill(Self.dot, Color(1, 1, 1))
+                }
+            }
         }
     }
 }
