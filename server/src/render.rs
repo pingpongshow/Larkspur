@@ -191,7 +191,7 @@ impl Scene {
         view: View,
     ) -> Result<SceneElement, GlesError> {
         let scale = view.scale;
-        let phase = (self.started.elapsed().as_millis() / 40) as usize;
+        let phase = (self.started.elapsed().as_millis() / cursor::PHASE_TIME as u128) as usize;
         let (buffer, hot_spot) = self.cursors.get(icon, phase, scale);
         let at = view.point(pos - *hot_spot).to_i32_round::<i32>().to_f64();
         let size = Size::from((cursor::SIZE, cursor::SIZE));

@@ -64,6 +64,14 @@ unsafe extern "C" {
     fn mg_canvas_fill(canvas: *mut c_void, r: CRect, radius: f32, color: Color);
     fn mg_canvas_stroke(canvas: *mut c_void, r: CRect, radius: f32, width: f32, color: Color);
     fn mg_canvas_line(canvas: *mut c_void, x0: f32, y0: f32, x1: f32, y1: f32, width: f32, color: Color);
+    fn mg_canvas_save(canvas: *mut c_void);
+    fn mg_canvas_restore(canvas: *mut c_void);
+    fn mg_canvas_translate(canvas: *mut c_void, x: f32, y: f32);
+    fn mg_canvas_rotate(canvas: *mut c_void, degrees: f32);
+    fn mg_path_create(svg: *const std::ffi::c_char) -> *mut c_void;
+    fn mg_path_destroy(path: *mut c_void);
+    fn mg_canvas_stroke_path(canvas: *mut c_void, path: *const c_void, width: f32, color: Color);
+    fn mg_canvas_fill_path_gradient(canvas: *mut c_void, path: *const c_void, top: Color, bottom: Color);
     fn mg_text_create(text: *const u16, length: usize, style: *const CStyle, from: usize, to: usize, width: f32) -> *mut c_void;
     fn mg_text_destroy(text: *mut c_void);
     fn mg_text_get_metrics(text: *const c_void) -> CMetrics;
@@ -94,6 +102,39 @@ impl Canvas<'_> {
     }
     pub fn line(&mut self, from: (f32, f32), to: (f32, f32), width: f32, color: Color) {
         unsafe { mg_canvas_line(self.raw, from.0, from.1, to.0, to.1, width, color) }
+    }
+    /// Draws with another origin.
+    pub fn moved(&mut self, x: f32, y: f32, body: impl FnOnce(&mut Self)) {
+        self.changed(|raw| unsafe { mg_canvas_translate(raw, x, y) }, body)
+    }
+    pub fn scaled(&mut self, factor: f32, body: impl FnOnce(&mut Self)) {
+        self.changed(|raw| unsafe { mg_canvas_scale(raw, factor, factor) }, body)
+    }
+    pub fn turned(&mut self, degrees: f32, body: impl FnOnce(&mut Self)) {
+        self.changed(|raw| unsafe { mg_canvas_rotate(raw, degrees) }, body)
+    }
+    fn changed(&mut self, change: impl FnOnce(*mut c_void), body: impl FnOnce(&mut Self)) {
+        unsafe { mg_canvas_save(self.raw) };
+        change(self.raw);
+        body(self);
+        unsafe { mg_canvas_restore(self.raw) };
+    }
+    /// Along an outline given as SVG path data, with round ends and corners.
+    pub fn stroke_path(&mut self, d: &str, width: f32, color: Color) {
+        self.with_path(d, |raw, path| unsafe { mg_canvas_stroke_path(raw, path, width, color) });
+    }
+    /// Colours that change evenly from the top of the outline to its bottom.
+    pub fn fill_path(&mut self, d: &str, top: Color, bottom: Color) {
+        self.with_path(d, |raw, path| unsafe { mg_canvas_fill_path_gradient(raw, path, top, bottom) });
+    }
+    fn with_path(&mut self, d: &str, draw: impl FnOnce(*mut c_void, *const c_void)) {
+        let text = std::ffi::CString::new(d).expect("outlines are plain text");
+        unsafe {
+            let path = mg_path_create(text.as_ptr());
+            assert!(!path.is_null(), "not an outline: {d}");
+            draw(self.raw, path);
+            mg_path_destroy(path);
+        }
     }
     /// One line in the middle of an area, cut off with an ellipsis if too long.
     pub fn title(&mut self, text: &str, r: Area, size: f32, weight: i32, color: Color) {

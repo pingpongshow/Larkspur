@@ -18,7 +18,7 @@ def drawn_at(px, py, reach=40):
     return tuple(round(v, 1) for v in (min(xs), min(ys), max(xs) + one, max(ys) + one))
 
 got = drawn_at(x + 60, y + 288)
-check("the arrow is whole", near(got, (0.5, 0.5, 13.2, 20.6), 1.2), got)
+check("the arrow is whole", near(got, (0, 0.5, 11.8, 19.4), 1.2), got)
 got = drawn_at(x + 230, y + 154)
 check("the text cursor is whole", near(got, (-3.6, -9.1, 3.6, 9.1), 1.2), got)
 shot("text-cursor")

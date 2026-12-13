@@ -31,7 +31,7 @@ const PATIENCE: Duration = Duration::from_secs(3);
 /// How often to ask while the app is used.
 const PAUSE: Duration = Duration::from_secs(1);
 /// How fast the wait pointer turns.
-const TURN: Duration = Duration::from_millis(40);
+const TURN: Duration = Duration::from_millis(crate::cursor::PHASE_TIME as u64);
 
 pub struct Question {
     shell: ShellClient,
@@ -68,7 +68,7 @@ impl Larkspur {
                 question.busy = true;
                 tracing::warn!("an app does not answer");
                 state.point_again();
-                state.turn_wait_pointer();
+                state.turn_pointer();
             }
             TimeoutAction::Drop
         });
@@ -90,16 +90,18 @@ impl Larkspur {
         self.point_at(location, time);
     }
 
-    fn turn_wait_pointer(&mut self) {
-        if std::mem::replace(&mut self.wait_pointer_turns, true) {
+    /// Keeps a pointer moving that says that something is at work.
+    pub fn turn_pointer(&mut self) {
+        if std::mem::replace(&mut self.pointer_turns, true) {
             return;
         }
         let _ = self.loop_handle.insert_source(Timer::from_duration(TURN), |_, _, state| {
-            if !state.questions.values().any(|q| q.busy) {
-                state.wait_pointer_turns = false;
+            let turns = state.cursor_icon().is_some_and(crate::cursor::turns);
+            if !turns && !state.questions.values().any(|q| q.busy) {
+                state.pointer_turns = false;
                 return TimeoutAction::Drop;
             }
-            state.needs_redraw |= state.cursor_icon() == Some(smithay::input::pointer::CursorIcon::Wait);
+            state.needs_redraw |= turns;
             TimeoutAction::ToDuration(TURN)
         });
     }

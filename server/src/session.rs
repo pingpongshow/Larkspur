@@ -10,11 +10,13 @@ use smithay::reexports::rustix::process::{getrlimit, setrlimit, Resource, Rlimit
 
 const TARGET: &str = "larkspur-session.target";
 
-fn variables(display: &OsStr) -> [(&'static str, &OsStr); 3] {
+fn variables(display: &OsStr) -> [(&'static str, &OsStr); 4] {
     [
         ("WAYLAND_DISPLAY", display),
         ("XDG_CURRENT_DESKTOP", OsStr::new("Larkspur")),
         ("XDG_SESSION_TYPE", OsStr::new("wayland")),
+        // For apps that draw the pointer themselves, such as those for X11.
+        ("XCURSOR_THEME", OsStr::new("Larkspur")),
     ]
 }
 

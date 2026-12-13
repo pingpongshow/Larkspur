@@ -120,7 +120,7 @@ pub struct Larkspur {
     pub activation_state: XdgActivationState,
     /// What apps were last asked, to see whether they still answer.
     pub questions: Questions,
-    pub wait_pointer_turns: bool,
+    pub pointer_turns: bool,
     pub panel: SpringRect,
     pub panel_opacity: Spring,
     pub shelf_frames_scheduled: bool,
@@ -222,7 +222,7 @@ impl Larkspur {
             x11_waiting: Vec::new(),
             activation_state: XdgActivationState::new::<Self>(&dh),
             questions: Questions::new(),
-            wait_pointer_turns: false,
+            pointer_turns: false,
             panel: SpringRect::at(Default::default()),
             panel_opacity: Spring::at(0.0),
             shelf_frames_scheduled: false,

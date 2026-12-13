@@ -55,6 +55,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .init();
 
+    // Used when Larkspur is installed: the pointers for programs that draw their own.
+    let mut words = std::env::args_os().skip(1);
+    if words.next().is_some_and(|word| word == "--write-pointers") {
+        return Ok(cursor::write_theme(words.next().ok_or("where to?")?.as_ref())?);
+    }
+
     session::raise_file_limit();
     // Must happen before any thread starts, so every thread blocks the signals.
     let signals = Signals::new(&[Signal::SIGTERM, Signal::SIGINT])?;

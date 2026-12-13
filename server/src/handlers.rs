@@ -322,6 +322,9 @@ impl SeatHandler for Larkspur {
     }
 
     fn cursor_image(&mut self, _: &Seat<Self>, image: CursorImageStatus) {
+        if matches!(image, CursorImageStatus::Named(icon) if crate::cursor::turns(icon)) {
+            self.turn_pointer();
+        }
         self.cursor_status = image;
         self.needs_redraw = true;
     }
