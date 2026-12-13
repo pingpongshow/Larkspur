@@ -25,6 +25,7 @@ public final class Application {
     private var appObject: OpaquePointer?
     private(set) var layerShell: OpaquePointer?
     private(set) var activation: OpaquePointer?
+    private(set) var exporter: OpaquePointer?, importer: OpaquePointer?
     /// For the shell: what else the window server offers.
     var onGlobal: (_ registry: OpaquePointer, _ name: UInt32, _ interface: String) -> Void = { _, _, _ in }
     private var globals: [(registry: OpaquePointer, name: UInt32, interface: String)] = []
@@ -38,7 +39,8 @@ public final class Application {
     /// Chosen while no window is open.
     public var onReopen: () -> Void = {}
     /// The name in the menu bar.
-    public let name = ProcessInfo.processInfo.processName
+    /// Set it before the app runs if it is not that of the program.
+    public var name = ProcessInfo.processInfo.processName
     /// Shown in the window about the app.
     public var version = "", copyright = ""
     /// Opens the app's settings. Adds an item for it to the app's menu.
@@ -84,7 +86,7 @@ public final class Application {
     private weak var lastKeyWindow: Window?
     /// The window that commands are for. A menu of the menu bar may have the
     /// keyboard at the moment.
-    var activeWindow: Window? { keyWindow ?? lastKeyWindow.flatMap { $0.isActive && !$0.isClosed ? $0 : nil } }
+    @_spi(Shell) public var activeWindow: Window? { keyWindow ?? lastKeyWindow.flatMap { $0.isActive && !$0.isClosed ? $0 : nil } }
     /// The window with the keyboard.
     var keyWindow: Window? { keyHost?.window }
     /// The app's menus in the menu bar, whose shortcuts work in every window.
@@ -276,7 +278,9 @@ public final class Application {
         case "wl_data_device_manager": dataDevices = bind(cwl_wl_data_device_manager(), 3)
         case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 3)
         case "larkspur_material_manager_v1": materialManager = bind(cwl_larkspur_material_manager_v1(), 1)
-        case "larkspur_window_manager_v1": windowManager = bind(cwl_larkspur_window_manager_v1(), 2)
+        case "larkspur_window_manager_v1": windowManager = bind(cwl_larkspur_window_manager_v1(), 3)
+        case "zxdg_exporter_v2": exporter = bind(cwl_zxdg_exporter_v2(), 1)
+        case "zxdg_importer_v2": importer = bind(cwl_zxdg_importer_v2(), 1)
         case "xdg_activation_v1": activation = bind(cwl_xdg_activation_v1(), 1)
         case "wp_viewporter": viewporter = bind(cwl_wp_viewporter(), 1)
         case "wp_fractional_scale_manager_v1": fractionalScale = bind(cwl_wp_fractional_scale_manager_v1(), 1)
@@ -514,7 +518,7 @@ public final class Application {
         l.key = { data, _, serial, _, key, state in
             let app = app(data)
             app.lastSerial = serial
-            app.keyboard.key(key, pressed: state == WL_KEYBOARD_KEY_STATE_PRESSED.rawValue, loop: app.loop) {
+            app.keyboard.key(key, pressed: state == WL_KEYBOARD_KEY_STATE_PRESSED.rawValue, loop: app.loop, released: { app.keyHost?.keyUp($0) }) {
                 app.keyHost?.keyDown($0)
             }
         }

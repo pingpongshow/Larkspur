@@ -1,3 +1,5 @@
 # The apps that open things unless the user chose others.
 [Default Applications]
 inode/directory=org.larkspur.Files.desktop
+text/plain=org.larkspur.TextEditor.desktop
+application/x-zerosize=org.larkspur.TextEditor.desktop

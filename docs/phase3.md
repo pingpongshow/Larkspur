@@ -10,7 +10,7 @@
 | 4. Notifications, Control Center, menu bar extras | **Built**, see below |
 | 5. Settings | **Built**, see below |
 | 6. Login and lock screen | **Built**, see below |
-| 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | |
+| 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | Terminal and text editor done, the others in progress |
 | 8. App bundles and launch service | |
 | 9. Installer | |
 
@@ -179,6 +179,55 @@ Both are one small program, `apps/Login`. What matters is who decides: the **win
 - The clock is on every screen; it warns about Caps Lock and shows the keyboard layout if there are several.
 
 Not done: two people logged in at the same time, notifications on the lock screen, fingerprint readers, and the user's own wallpaper on the login screen.
+
+## Terminal
+
+![Terminal](phase3-terminal.png)
+
+`apps/Terminal` draws and handles everything itself; what a program's output means is worked out by `terminal/`, a small library
+around `alacritty_terminal`, the engine of a well-known terminal.
+
+- **Keys as on the Mac:** Command is for the app, Control is for the shell. Option and Command with the arrows move by words and to the
+  ends of the line, and delete likewise.
+- **Tabs and windows.** New ones start in the same folder. Titles say the folder, what runs and the size. Closing something that still
+  runs asks first, and says what would end. Without windows it stays open, as on the Mac.
+- **Command-W closes a tab.** The window server closes windows by itself, so that it also works if an app hangs. Windows now tell it when they have tabs.
+- Find, history of 10,000 lines or more, links with Command, context menu, dragging files in, seven colour themes, any fixed-width font.
+- Box drawing and blocks are drawn as shapes, so lines meet at every size. Programs with 24-bit colour, mouse and full screen work.
+- **Fast:** 66 MB of text take 1.2 seconds in the test VM, and Control-C works at once meanwhile.
+- **Elsewhere:** "New Terminal at Folder" in Files; apps that need a terminal get this one; other programs find it as `x-terminal-emulator`.
+- Assistive software gets the lines, the place of every character and the caret. It has not been tried with Orca yet.
+
+Not done: emoji with a skin colour take the place of two, and pictures in the terminal (Sixel) are not shown.
+
+## Opening and saving
+
+![Saving a file](phase3-dialog.png)
+
+There is one dialog for opening and saving, and it is Files itself: the same places, views, search and tags. Every app gets it, as it is
+offered the way Linux desktops do (`xdg-desktop-portal`). GTK 3, GTK 4 and Qt 6 apps are tested; Firefox is set to use it but not tried yet.
+
+- It belongs to the window that asked: it opens in the middle of it, must be answered first, goes when the app goes, and the menu bar stays that of the app.
+- Files that do not fit are dimmed. When saving, a click on a file lends its name, only the part before the ending is selected, and replacing asks first.
+- New Folder, kinds of files, more choices of the app, opening several files or a folder.
+
+Not done: the Edit menu in the menu bar does not reach the name field if another app asked; the keys do.
+
+## Text Editor
+
+![Text Editor](phase3-text-editor.png)
+
+`apps/TextEditor` is for plain text.
+
+- **Files stay as they are:** it finds out the encoding and the line endings and keeps them, along with the rights and links of the file. Saving replaces
+  a file in one step, so a full disk cannot leave half of it. If letters do not fit the encoding, it says so before anything is written.
+- **Nothing gets lost:** what is not saved is kept beside within two seconds, and comes back after a crash or a power cut.
+- **Other apps:** if one changes the file, it shows at once. If one has changes of one's own, saving asks first.
+- Find and replace with whole words, case and expressions; all places are marked. Replacing everywhere is one step to undo.
+- Tabs, line numbers, lines that wrap or not, going to a line, moving lines to the side. Indentation follows the file.
+- **Quick with long files:** 10 MB with 160,000 lines open in 0.4 seconds in the test VM, and typing in them stays quick.
+
+Not done: formatted text (RTF), checking the spelling, printing, versions of a document.
 
 ## The parts behind it
 

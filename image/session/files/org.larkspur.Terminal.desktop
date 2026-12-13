@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+GenericName=Terminal
+Comment=Type commands to Linux
+Keywords=shell;prompt;command;commandline;console;bash;
+Exec=@bin@/Terminal
+Icon=org.larkspur.Terminal
+Categories=System;TerminalEmulator;
+StartupWMClass=Terminal
+StartupNotify=true
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=@bin@/Terminal --new-window

@@ -166,6 +166,21 @@ enum MainMenu {
         }
     }
 
+    private static func terminalItems(_ folders: [String]) -> [MenuItem] {
+        TerminalApp.program == nil ? [] : [.separator, MenuItem("New Terminal at Folder") { folders.forEach(TerminalApp.open(in:)) }]
+    }
+
+    /// In a dialog, where files are chosen.
+    static func choosing(_ files: [FileEntry], in browser: Browser) -> Menu {
+        if files.isEmpty {
+            return Menu([MenuItem("New Folder", isEnabled: browser.canChangeFolder) { browser.newFolder() }, .separator, MenuItem("Sort By", submenu: Menu(sortItems(browser))),
+                         MenuItem("Show Hidden Files", state: FilesSettings.now.showsHidden ? .on : .off) { FilesSettings.change { $0.showsHidden.toggle() } }])
+        }
+        let paths = files.map(\.path)
+        return Menu((browser.folder == nil ? [MenuItem("Show in Enclosing Folder") { browser.show(paths) }, .separator] : [])
+            + [MenuItem("Quick Look") { browser.quickLook() }, MenuItem("Get Info") { InfoWindow.show(paths) }, .separator, MenuItem("Show in Files") { Browser.open(.folder(files[0].folder), selecting: Set(paths)) }])
+    }
+
     /// For files, or for the folder itself if there are none.
     static func context(_ files: [FileEntry], in browser: Browser) -> Menu {
         let paths = files.map(\.path), window = browser.window
@@ -179,7 +194,7 @@ enum MainMenu {
                 MenuItem("Paste", isEnabled: Clipboard.shared.hasFiles && browser.canChangeFolder) { Operations.shared.paste(into: folder, on: window) },
                 .separator, MenuItem("Sort By", submenu: Menu(sortItems(browser))),
                 MenuItem("Show Hidden Files", state: FilesSettings.now.showsHidden ? .on : .off) { FilesSettings.change { $0.showsHidden.toggle() } },
-            ])
+            ] + terminalItems([folder]))
         }
         let name = files.count == 1 ? "“\(first.name)”" : "\(files.count) Items"
         if browser.place == .trash {
@@ -190,6 +205,7 @@ enum MainMenu {
         var items = [MenuItem("Open") { browser.open(files) }]
         if files.contains(where: { !$0.isFolder }) { items.append(MenuItem("Open With", submenu: Menu(openWith(files, in: browser)))) }
         if files.allSatisfy(\.isFolder) { items.append(MenuItem("Open in New Window") { for path in paths { Browser.open(.folder(path)) } }) }
+        if files.allSatisfy(\.isFolder) { items += terminalItems(paths).filter { !$0.isSeparator } }
         if browser.folder == nil { items.append(MenuItem("Show in Enclosing Folder") { browser.show(paths) }) }
         items += [.separator, MenuItem("Move to Trash") { Operations.shared.trash(paths, on: window) },
                   .separator, MenuItem("Get Info") { InfoWindow.show(paths) }]

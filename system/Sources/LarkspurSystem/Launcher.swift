@@ -15,10 +15,10 @@ public enum Launcher {
             return started(.failure(Failure(message: "Its description is damaged.")))
         }
         if entry.needsTerminal {
-            guard let terminal = ["foot", "x-terminal-emulator", "xterm"].first(where: { find($0) != nil }) else {
+            guard let terminal = TerminalApp.program ?? ["x-terminal-emulator", "xterm", "foot"].lazy.compactMap(find).first else {
                 return started(.failure(Failure(message: "It needs a terminal, and none is installed.")))
             }
-            words = [terminal] + (terminal == "foot" ? [] : ["-e"]) + words
+            words = [terminal, "-e"] + words
         }
         Application.shared.activationToken(for: entry.id) { token in
             var extra: [String: String] = [:]

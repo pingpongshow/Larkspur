@@ -9,6 +9,9 @@ echo "== unit tests"
 ./swift.sh system test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SYSTEM: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh shell test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SHELL: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Login test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "LOGIN: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/TextEditor test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TEXT EDITOR: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Terminal test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TERMINAL: UNIT TESTS FAILED"; failed=1; }
+./ssh.sh 'cd larkspur/terminal && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
 ./ssh.sh 'cd larkspur/server && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
 ./ssh.sh 'cd larkspur/services/search && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
 run "session, 1x" ./test.sh
@@ -100,5 +103,13 @@ run "searching in Files" SHELL_BAR=1 FILES=1 ./test.sh files_search_test
 run "searching in Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh files_search_test files_search_dark
 run "search" SHELL_BAR=1 FILES=1 ./test.sh search_panel_test
 run "search, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh search_panel_test search_dark
+run "text with many lines" APP='GALLERY=text exec $HOME/larkspur/apps/Gallery/.build/release/Gallery' ./test.sh text_test
+run "Open and Save dialogs in GTK and Qt apps" SHELL_BAR=1 FILES=1 ./test.sh file_dialog_test
+run "Open and Save dialogs, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh file_dialog_test file_dialog_dark
+run "Terminal" SHELL_BAR=1 TERMINAL=1 ./test.sh terminal_app_test
+run "Terminal, 4K at 2x, dark" SHELL_BAR=1 TERMINAL=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh terminal_app_test terminal_dark
+run "Text Editor" SHELL_BAR=1 EDITOR_HOME=1 ./test.sh text_editor_test
+run "Text Editor, 4K at 2x, dark" SHELL_BAR=1 EDITOR_HOME=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh text_editor_test text_editor_dark
+run "Terminal with Files and search" SHELL_BAR=1 FILES=1 ./test.sh terminal_system_test
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

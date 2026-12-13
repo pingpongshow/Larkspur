@@ -1,0 +1,4 @@
+module CAttributes {
+    header "shim.h"
+    export *
+}

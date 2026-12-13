@@ -29,10 +29,15 @@ struct mg_text {
     bool ends_with_newline;
 };
 
+sk_sp<SkFontMgr> font_manager() {
+    static sk_sp<SkFontMgr> manager = SkFontMgr_New_FontConfig(FcConfigReference(nullptr), SkFontScanner_Make_FreeType());
+    return manager;
+}
+
 static sk_sp<tl::FontCollection> fonts() {
     static sk_sp<tl::FontCollection> collection = [] {
         auto c = sk_make_sp<tl::FontCollection>();
-        c->setDefaultFontManager(SkFontMgr_New_FontConfig(FcConfigReference(nullptr), SkFontScanner_Make_FreeType()));
+        c->setDefaultFontManager(font_manager());
         c->enableFontFallback();
         return c;
     }();

@@ -64,6 +64,10 @@ sudo cp $base/graphics/graphics-test $root/opt/larkspur/
 echo "== Accessibility library"
 SYSROOT=$root TARGET=$TRIPLE bash $src/kit/build-accesskit.sh
 
+echo "== Terminals"
+SYSROOT=$root TARGET=$TRIPLE OUT=$base/build/terminal CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=clang \
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-Clink-arg=--target=x86_64-linux-gnu -Clink-arg=--sysroot=$root -Clink-arg=-fuse-ld=lld" bash $src/terminal/build.sh
+
 echo "== Helper for X11 apps"
 # Systems made before it was needed lack these.
 [ -e $root/usr/include/xcb/xcb_cursor.h ] && [ -e $root/usr/include/sqlite3.h ] && [ -e $root/usr/include/pulse/pulseaudio.h ] && [ -e $root/usr/include/cups/cups.h ] && [ -e $root/usr/include/security/pam_appl.h ] || {
@@ -80,6 +84,8 @@ build apps/Hello -c release
 build apps/Materials -c release
 build apps/Gallery -c release
 build apps/Files -c release
+build apps/Terminal -c release
+build apps/TextEditor -c release
 build apps/Settings -c release
 build apps/Login -c release
 build shell -c release

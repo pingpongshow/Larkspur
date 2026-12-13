@@ -9,6 +9,8 @@ final class Browser: ItemsOwner {
     static var front: Browser? { all.first { $0.window.isMain } ?? (all.count == 1 ? all[0] : nil) }
 
     let window: Window
+    /// Set while it is a dialog in which another app asks for files.
+    let chooser: Chooser?
     private var sidebar: Sidebar!
     private var split: SplitView!
     private let holder = Holder()
@@ -34,14 +36,15 @@ final class Browser: ItemsOwner {
     // MARK: Windows
 
     @discardableResult
-    static func open(_ place: Place, selecting files: Set<String> = []) -> Browser {
-        let new = Browser(place, selecting: files)
+    static func open(_ place: Place, selecting files: Set<String> = [], for chooser: Chooser? = nil) -> Browser {
+        let new = Browser(place, selecting: files, for: chooser)
         all.append(new)
         return new
     }
 
-    private init(_ place: Place, selecting files: Set<String>) {
+    private init(_ place: Place, selecting files: Set<String>, for chooser: Chooser?) {
         self.place = place
+        self.chooser = chooser
         let now = FilesSettings.now
         backButton = ToolbarButton(.back, "Back") {}
         forwardButton = ToolbarButton(.forward, "Forward") {}
@@ -51,7 +54,13 @@ final class Browser: ItemsOwner {
         sortButton = ToolbarButton(.sort, "Sort") {}
         folderButton = ToolbarButton(.newFolder, "New Folder") {}
         let toolbar = Toolbar(leading: [backButton, forwardButton], trailing: [iconsButton, listButton, columnsButton, sortButton, folderButton], search: searchField)
-        window = Window(title: place.title, size: Size(now.windowWidth, now.windowHeight), minimumSize: Size(420, 260), toolbar: toolbar, isFullHeight: true)
+        if let chooser {
+            folderButton.isHidden = true
+            window = Window(title: chooser.request.title, size: Size(now.dialogWidth, now.dialogHeight), minimumSize: Size(560, 360), kind: chooser.request.parent == nil ? .document : .modal, toolbar: toolbar, isFullHeight: true)
+            if let parent = chooser.request.parent { window.belong(to: parent) }
+        } else {
+            window = Window(title: place.title, size: Size(now.windowWidth, now.windowHeight), minimumSize: Size(420, 260), toolbar: toolbar, isFullHeight: true)
+        }
         sidebar = Sidebar(self)
         split = SplitView(side: SidebarBackground(sidebar), main: holder, length: now.sidebarWidth, limits: 140...320)
         split.onChange = { [unowned self] in if !split.isCollapsed { FilesSettings.change { $0.sidebarWidth = self.split.length } } }
@@ -71,16 +80,20 @@ final class Browser: ItemsOwner {
         forwardButton.otherMenu = { [unowned self] in historyMenu(forward.reversed(), isBack: false) }
         sortButton.menuOnPress = { [unowned self] in Menu(MainMenu.sortItems(self)) }
         folderButton.action = { [unowned self] in newFolder() }
+        chooser?.begin(in: self)
+        (holder.top, holder.bottom) = (chooser?.top, chooser?.bottom)
         window.content.addSubview(Filling(split))
         window.onClose = { [unowned self] in
             let size = window.size
-            if !window.isMaximized, !window.isFullscreen { FilesSettings.change { ($0.windowWidth, $0.windowHeight) = (size.width, size.height) } }
+            if chooser != nil { FilesSettings.change { ($0.dialogWidth, $0.dialogHeight) = (size.width, size.height - self.window.titleBarHeight) } }
+            else if !window.isMaximized, !window.isFullscreen { FilesSettings.change { ($0.windowWidth, $0.windowHeight) = (size.width, size.height - self.window.titleBarHeight) } }
             QuickLook.close(for: self)
             Browser.all.removeAll { $0 === self }
+            chooser?.closed()
         }
         wanted = files
         rebuild()
-        activeView?.focus()
+        if chooser?.takesFocus() != true { activeView?.focus() }
     }
     /// Choices changed, perhaps in another window.
     static func settingsChanged() { for browser in all { browser.settingsChanged() } }
@@ -404,14 +417,15 @@ final class Browser: ItemsOwner {
         QuickLook.update(self)
     }
     private func updateTitle() {
-        window.title = folder.map { Place.folder($0).title } ?? place.title
+        window.title = chooser?.request.title ?? folder.map { Place.folder($0).title } ?? place.title
         (backButton.isEnabled, forwardButton.isEnabled) = (canGoBack, canGoForward)
         (iconsButton.isOn, listButton.isOn, columnsButton.isOn) = (settings.layout == .icons, settings.layout == .list, settings.layout == .columns)
         folderButton.isEnabled = canChangeFolder
-        window.document.url = folder.map { URL(fileURLWithPath: $0) }
+        if chooser == nil { window.document.url = folder.map { URL(fileURLWithPath: $0) } }
     }
     private func updateBars() {
-        (pathBar.isHidden, statusBar.isHidden) = (!settings.showsPathBar, !settings.showsStatusBar)
+        (pathBar.isHidden, statusBar.isHidden) = (!settings.showsPathBar && chooser == nil, !settings.showsStatusBar || chooser != nil)
+        chooser?.update()
         pathBar.show(folder: folder, place: place, selection: selection)
         statusBar.show(count: activeView?.items.count ?? 0, selection: selection, folder: folder, showsSlider: items is IconsView)
         holder.setNeedsLayout()
@@ -431,7 +445,21 @@ final class Browser: ItemsOwner {
         return true
     }
     func open(_ files: [FileEntry], from view: ItemsView) { open(files) }
+    var isChoosing: Bool { chooser != nil }
+    var choosesSeveral: Bool { chooser?.request.isSeveral ?? true }
+    func canChoose(_ file: FileEntry) -> Bool { chooser?.request.takes(file) ?? true }
+    /// Others may be chosen now.
+    func choiceChanged() {
+        if let view = activeView { view.select(view.selection) }
+        items?.redrawFiles()
+        columns?.redraw()
+        updateBars()
+    }
     func open(_ files: [FileEntry], with app: DesktopEntry? = nil) {
+        if let chooser {
+            if files.count == 1, files[0].isFolder { return go(to: .folder(files[0].path)) }
+            return chooser.accept()
+        }
         let folders = app == nil ? files.filter { $0.isFolder } : [], others = files.filter { file in !folders.contains { $0.path == file.path } }
         // One folder opens here, more in windows of their own.
         if folders.count == 1, others.isEmpty {
@@ -446,7 +474,7 @@ final class Browser: ItemsOwner {
         FileApps.open(others.map(\.path), with: app) { [weak self] in Alert($0, message: $1, style: .warning).show(on: Operations.usable(self?.window)) }
     }
     func rename(_ file: FileEntry, to name: String) { Operations.shared.rename(file, to: name, on: window) }
-    func menu(for files: [FileEntry], in view: ItemsView) -> Menu { MainMenu.context(files, in: self) }
+    func menu(for files: [FileEntry], in view: ItemsView) -> Menu { chooser == nil ? MainMenu.context(files, in: self) : MainMenu.choosing(files, in: self) }
     func quickLook() { QuickLook.toggle(for: self) }
     func escape(in view: ItemsView) -> Bool { QuickLook.close(for: self) }
     var showsSidebar: Bool { !split.isCollapsed }
@@ -463,7 +491,7 @@ final class Browser: ItemsOwner {
     }
     /// Something was copied or moved here.
     static func arrived(_ files: [String]) {
-        guard let front, let folder = front.folder else { return }
+        guard let front, front.chooser == nil, let folder = front.folder else { return }
         let here = files.filter { ($0 as NSString).deletingLastPathComponent == folder }
         guard !here.isEmpty else { return }
         if let columns = front.columns { for file in here { columns.want(file, in: folder, renaming: false) } } else { front.wanted = Set(here); front.selectWanted() }
@@ -479,9 +507,9 @@ final class Browser: ItemsOwner {
         switch command {
         case .undo: Operations.shared.canUndo
         case .redo: Operations.shared.canRedo
-        case .copy, .cut: !view.selection.isEmpty
-        case .paste: Clipboard.shared.hasFiles && canChangeFolder
-        case .delete: !view.selection.isEmpty
+        case .copy: !view.selection.isEmpty
+        case .cut, .delete: !view.selection.isEmpty && chooser == nil
+        case .paste: Clipboard.shared.hasFiles && canChangeFolder && chooser == nil
         case .selectAll: true
         }
     }
@@ -509,7 +537,7 @@ final class Browser: ItemsOwner {
     }
     func moveToTrash() {
         let files = selection.map(\.path)
-        guard !files.isEmpty else { return }
+        guard !files.isEmpty, chooser == nil else { return }
         if place == .trash { Operations.shared.askToErase(files, on: window) } else { Operations.shared.trash(files, on: window) }
     }
 
@@ -548,6 +576,9 @@ final class Browser: ItemsOwner {
         var status: StatusBar! { didSet { addSubview(status) } }
         var search: SearchBar! { didSet { addSubview(search) } }
         private var content: View?, header: ColumnHeader?
+        /// What a dialog has around the files.
+        var top: View? { didSet { if let top { addSubview(top) } } }
+        var bottom: View? { didSet { if let bottom { addSubview(bottom) } } }
 
         func show(_ view: View, header: ColumnHeader?) {
             if content !== view { content?.removeFromSuperview(); content = view; addSubview(view) }
@@ -559,6 +590,8 @@ final class Browser: ItemsOwner {
         }
         override func layout() {
             var top = window?.titleBarHeight ?? 0, bottom = bounds.height
+            if let view = self.top { let height = view.naturalSize(forWidth: bounds.width).height; view.frame = Rect(0, top, bounds.width, height); top += height }
+            if let view = self.bottom { let height = view.naturalSize(forWidth: bounds.width).height; bottom -= height; view.frame = Rect(0, bottom, bounds.width, height) }
             if !status.isHidden { bottom -= StatusBar.height; status.frame = Rect(0, bottom, bounds.width, StatusBar.height) }
             if !path.isHidden { bottom -= PathBar.height; path.frame = Rect(0, bottom, bounds.width, PathBar.height) }
             if !search.isHidden { search.frame = Rect(0, top, bounds.width, SearchBar.height); top += SearchBar.height }

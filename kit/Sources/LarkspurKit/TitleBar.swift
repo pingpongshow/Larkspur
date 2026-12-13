@@ -48,6 +48,9 @@ final class TitleBar: MaterialView {
     override func mouseUp(_ event: MouseEvent) { pressed = false }
     override func windowActivityChanged() { setNeedsDisplay() }
 
+    /// What the window shows was edited or saved.
+    func documentChanged() { group.subviews.forEach { $0.setNeedsDisplay() }; setNeedsDisplay() }
+
     override func draw(_ canvas: Canvas) {
         if !isFullHeight {
             super.draw(canvas)
@@ -62,7 +65,8 @@ final class TitleBar: MaterialView {
             return cache.draw(window?.title ?? "", in: toolbar.titleArea, font: Font(size: 15, weight: 700), color: color, on: canvas)
         }
         // Keep clear of the buttons on both sides so the title stays centred.
-        cache.draw(window?.title ?? "", in: bounds.insetBy(group.frame.x + group.frame.width + 10, 0),
+        let title = (window?.title ?? "") + (window?.document.isEdited == true ? " — Edited" : "")
+        cache.draw(title, in: bounds.insetBy(group.frame.x + group.frame.width + 10, 0),
                    font: Font(size: bounds.height < Theme.titleBarHeight ? 11 : 13, weight: 600),
                    color: color, alignment: .center, on: canvas)
     }
@@ -101,7 +105,13 @@ final class WindowButton: View {
     }
     override func accessibilityPress() { act() }
     /// A window of a fixed size has nothing to zoom to.
-    private var isEnabled: Bool { kind != .zoom || window?.isResizable != false }
+    private var isEnabled: Bool {
+        switch kind {
+        case .close: true
+        case .minimize: window?.canMinimize != false
+        case .zoom: window?.isResizable != false
+        }
+    }
 
     private var group: WindowButtonGroup? { superview as? WindowButtonGroup }
 
@@ -136,6 +146,10 @@ final class WindowButton: View {
         let dot = Rect(4, 4, 12, 12)
         canvas.fill(dot, radius: 6, color)
         canvas.stroke(dot, radius: 6, width: 0.5, Color(0, 0, 0, 0.18))
+        // What was not saved yet shows in the button that would lose it.
+        if kind == .close, !hovered, window?.document.isEdited == true {
+            canvas.fill(Rect(7.5, 7.5, 5, 5), radius: 2.5, window?.isActive == true ? Color(0, 0, 0, 0.55) : theme.secondaryText)
+        }
         guard hovered, isEnabled else { return }
         let ink = Color(0, 0, 0, 0.55)
         let line = { (a: Point, b: Point) in canvas.line(from: a, to: b, width: 1.3, ink) }

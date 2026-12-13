@@ -201,6 +201,7 @@ final class AccessibilityBridge {
             case .listItem: ACCESSKIT_ROLE_LIST_BOX_OPTION
             case .columnHeader: ACCESSKIT_ROLE_COLUMN_HEADER
             case .textArea: ACCESSKIT_ROLE_MULTILINE_TEXT_INPUT
+            case .terminal: ACCESSKIT_ROLE_TERMINAL
             case .textField: ACCESSKIT_ROLE_TEXT_INPUT
             case .secureField: ACCESSKIT_ROLE_PASSWORD_INPUT
             case .image: ACCESSKIT_ROLE_IMAGE

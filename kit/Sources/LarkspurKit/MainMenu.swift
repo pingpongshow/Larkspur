@@ -63,6 +63,7 @@ final class AppMenuBar {
     private lazy var standardWindow = MenuItem.window([])
 
     private lazy var closeItem = MenuItem("Close Window", Shortcut("w"), command: .close) { [unowned self] in app.activeWindow?.requestClose() }
+    private lazy var closeTabItem = MenuItem("Close Tab", shortcut: Shortcut("w")) { [unowned self] in app.activeWindow?.onCloseTab?() }
     private lazy var fullscreenItem = MenuItem("Enter Full Screen", Shortcut("f", [.command, .control]), command: .fullscreen) { [unowned self] in
         app.activeWindow?.toggleFullscreen()
     }
@@ -89,7 +90,9 @@ final class AppMenuBar {
         switch role {
         case .file:
             closeItem.isEnabled = window != nil && window?.canClose == true
-            return ([], [closeItem])
+            let hasTabs = window?.onCloseTab != nil && closeItem.isEnabled
+            closeItem.shortcut = Shortcut("w", hasTabs ? [.command, .shift] : .command)
+            return ([], hasTabs ? [closeTabItem, closeItem] : [closeItem])
         case .edit:
             for (command, title, item) in editItems {
                 let target = target(of: command)
@@ -103,7 +106,7 @@ final class AppMenuBar {
             return ([], [fullscreenItem])
         case .window:
             let isDocument = window?.isDocument == true && window?.isFullscreen == false
-            (minimizeItem.isEnabled, zoomItem.isEnabled) = (isDocument, isDocument && window?.isResizable == true)
+            (minimizeItem.isEnabled, zoomItem.isEnabled) = (isDocument && window?.canMinimize == true, isDocument && window?.isResizable == true)
             let windows = app.windows.filter(\.isDocument).sorted { $0.number < $1.number }
             let list = windows.map { window in
                 let item = window.menuItem
@@ -129,7 +132,7 @@ final class AppMenuBar {
     /// Calls `visit` with every menu and the items it has now.
     private func refresh(_ menus: [MenuItem]) -> [MenuItem] {
         func copy(_ menu: Menu, _ depth: Int) -> Menu {
-            menu.willOpen(menu)
+            menu.refresh()
             return Menu(menu.items.map { item in
                 guard let submenu = item.submenu, depth < MenuDescription.depth else { return item }
                 let out = MenuItem(item.title, symbol: item.symbol, submenu: copy(submenu, depth + 1))

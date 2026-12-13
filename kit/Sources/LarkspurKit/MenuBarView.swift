@@ -134,7 +134,7 @@ import Foundation
             MenuSession.current?.close()
             openIndex = index
             if let pending { show(pending) }
-            menu.willOpen(menu)
+            menu.refresh()
             guard !menu.items.isEmpty else { openIndex = nil; return }
             let title = titles[index], origin = title.convertToWindow(Point(0, 0))
             let session = MenuSession(menu, host, .hanging(title.bounds.offsetBy(origin.x, origin.y)), minimumWidth: 0, highlight: nil, bar: self) { [weak self] in

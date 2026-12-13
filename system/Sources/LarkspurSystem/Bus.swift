@@ -208,7 +208,12 @@ public final class Bus {
             for value in answer { _ = Bus.append(value, to: reply!) }
             return sd_bus_message_send(reply) < 0 ? -1 : 1
         }, server)
-        // If another shell still has the name, it comes to us when that ends.
+        claim(name)
+    }
+    /// Takes a name on the bus. If another program still has it, it comes to us
+    /// when that ends.
+    public func claim(_ name: String) {
+        guard let bus else { return }
         sd_bus_request_name_async(bus, nil, name, UInt64(SD_BUS_NAME_QUEUE), { _, _, _ in 0 }, nil)
         processSoon()
     }
@@ -247,13 +252,24 @@ public final class Bus {
     /// where it is. `handle` returns false for calls that it does not know.
     public func offer(_ path: String, _ handle: @escaping (BusMessage, Reply) -> Bool) {
         guard let bus else { return }
-        sd_bus_add_object(bus, nil, path, { message, data, _ in
+        withdraw(path)
+        let desk = Desk(handle)
+        var slot: OpaquePointer?
+        sd_bus_add_object(bus, &slot, path, { message, data, _ in
             let desk = Unmanaged<Desk>.fromOpaque(data!).takeUnretainedValue()
             guard let call = Bus.message(message), call.interface != "org.freedesktop.DBus.Introspectable", call.interface != "org.freedesktop.DBus.Peer" else { return 0 }
             let reply = Reply(message)
             if !desk.handle(call, reply) { reply.refuse("org.freedesktop.DBus.Error.UnknownMethod", "Unknown method") }
             return 1
-        }, Unmanaged.passRetained(Desk(handle)).toOpaque())
+        }, Unmanaged.passUnretained(desk).toOpaque())
+        if let slot { offered[path] = (slot, desk) }
+    }
+    private var offered: [String: (slot: OpaquePointer, desk: Desk)] = [:]
+    /// The object is gone from now on.
+    public func withdraw(_ path: String) {
+        guard let (slot, desk) = offered.removeValue(forKey: path) else { return }
+        // Perhaps it is being called right now.
+        loop.schedule(after: 0) { sd_bus_slot_unref(slot); _ = desk }
     }
 
     /// Tells everyone who listens, or only one of them.

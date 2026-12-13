@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.larkspur.Terminal
+Exec=@bin@/Terminal --background
+SystemdService=larkspur-terminal.service

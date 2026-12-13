@@ -87,11 +87,17 @@ impl Window {
     }
 
     fn described(&self, what: impl FnOnce(&smithay::wayland::shell::xdg::XdgToplevelSurfaceRoleAttributes) -> Option<String>) -> String {
-        with_states(self.surface().wl_surface(), |states| {
-            what(&states.data_map.get::<XdgToplevelSurfaceData>()?.lock().unwrap())
-        })
-        .unwrap_or_default()
+        described(self.surface().wl_surface(), what)
     }
+}
+
+fn described(surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface, what: impl FnOnce(&smithay::wayland::shell::xdg::XdgToplevelSurfaceRoleAttributes) -> Option<String>) -> String {
+    with_states(surface, |states| what(&states.data_map.get::<XdgToplevelSurfaceData>()?.lock().unwrap())).unwrap_or_default()
+}
+
+/// The same for a window of which only the surface is known.
+pub fn app_id_of(surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface) -> String {
+    described(surface, |data| data.app_id.clone())
 }
 
 impl Deref for Window {

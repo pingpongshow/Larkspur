@@ -51,6 +51,7 @@ public class SurfaceHost {
     func placeViews() {}
     func contentChanged() {}
     func keyDown(_ event: KeyEvent) {}
+    func keyUp(_ event: KeyEvent) {}
     func resizeEdges(at p: Point) -> UInt32 { 0 }
     func beginResize(at p: Point) -> Bool { false }
 
@@ -265,6 +266,11 @@ public class SurfaceHost {
             default: .resizeDiagonalUp
         }
         Application.shared.setCursor(shape)
+    }
+
+    func cursorChanged(_ view: View) {
+        guard let pointer, hovered === view, pressed == nil, resizeEdges(at: pointer) == 0 else { return }
+        Application.shared.setCursor(view.cursor)
     }
 
     /// Offers an event to the views at a point, from front to back.

@@ -8,7 +8,7 @@ public struct Accessibility: Equatable, Sendable {
         case group, label, heading, image, scrollArea, splitter, toolbar, alert
         case button, checkBox, radioButton, radioGroup, popUpButton, switchButton, slider, progress
         case tab, tabList, menuBar, menu, menuItem, list, listItem, columnHeader
-        case textField, secureField, textArea
+        case textField, secureField, textArea, terminal
     }
     /// `adjust` is one step up or down, as with a slider.
     public enum Action: Sendable { case press, adjust }
@@ -67,6 +67,7 @@ public struct Accessibility: Equatable, Sendable {
             /// Where it is drawn, in the view's coordinates.
             public var x, width: Double
             public var startsWord: Bool
+            public init(string: String, x: Double, width: Double, startsWord: Bool) { (self.string, self.x, self.width, self.startsWord) = (string, x, width, startsWord) }
         }
         public struct Line: Equatable, Sendable {
             /// With the line break at its end, if it has one.
@@ -74,10 +75,14 @@ public struct Accessibility: Equatable, Sendable {
             public var isRightToLeft: Bool
             /// Its top and height within the view.
             public var y, height: Double
+            public init(characters: [Character], isRightToLeft: Bool, y: Double, height: Double) {
+                (self.characters, self.isRightToLeft, self.y, self.height) = (characters, isRightToLeft, y, height)
+            }
         }
         /// Never empty; an empty text has one empty line.
         public var lines: [Line]
         public var anchor, caret: Int
+        public init(lines: [Line], anchor: Int, caret: Int) { (self.lines, self.anchor, self.caret) = (lines, anchor, caret) }
     }
 }
 

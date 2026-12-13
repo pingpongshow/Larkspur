@@ -59,10 +59,11 @@ final class Keyboard {
     }
 
     /// `code` is the kernel's key number.
-    func key(_ code: UInt32, pressed: Bool, loop: EventLoop, deliver: @escaping (KeyEvent) -> Void) {
+    func key(_ code: UInt32, pressed: Bool, loop: EventLoop, released: (KeyEvent) -> Void, deliver: @escaping (KeyEvent) -> Void) {
         let key = code + 8
         guard pressed else {
             if repeatingKey == key { stopRepeating() }
+            if let event = event(for: key, isRepeat: true) { released(event) }
             return
         }
         guard let keymap, let event = event(for: key, isRepeat: false) else { return }

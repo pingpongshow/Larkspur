@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+GenericName=Text Editor
+Comment=Write and change plain text
+Keywords=text;notes;edit;notepad;txt;code;
+Exec=@bin@/TextEditor %F
+Icon=org.larkspur.TextEditor
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-log;text/csv;text/x-csrc;text/x-chdr;text/x-python;text/x-python3;text/css;text/xml;text/x-readme;text/x-makefile;text/x-cmake;text/x-patch;text/x-java;text/x-c++src;text/x-c++hdr;text/rust;text/javascript;text/x-swift;application/json;application/xml;application/x-yaml;application/yaml;application/toml;application/x-shellscript;application/javascript;application/x-desktop;application/x-perl;application/sql;application/x-zerosize;
+StartupWMClass=TextEditor
+StartupNotify=true
+Actions=new-document;
+
+[Desktop Action new-document]
+Name=New Document
+Exec=@bin@/TextEditor --new

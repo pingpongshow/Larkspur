@@ -1,0 +1,4 @@
+module CTerminal [system] {
+    header "shim.h"
+    export *
+}

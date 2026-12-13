@@ -27,7 +27,7 @@ use smithay::{
             Client, Resource,
         },
     },
-    utils::{Logical, Point, Rectangle, Serial},
+    utils::{Logical, Point, Rectangle, Serial, SERIAL_COUNTER},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -59,7 +59,7 @@ use smithay::{
 use crate::{
     grabs::{Action, WindowGrab},
     keys::KeyFocus,
-    rules::app,
+    rules::{app, parent_changed},
     state::{ClientState, Larkspur, Role},
     window::Window,
     windows::Mode,
@@ -137,6 +137,15 @@ impl XdgShellHandler for Larkspur {
         self.space.map_element(window, at + Point::from((160 + step, 110 + step)), false);
     }
 
+    fn parent_changed(&mut self, surface: ToplevelSurface) {
+        parent_changed(&surface);
+        // If it has the keyboard already, the app it is for is the one in front.
+        let window = self.window_for(surface.wl_surface()).filter(|w| self.active_window().as_ref() == Some(w));
+        if window.as_ref().is_some_and(|w| app(w) != self.front_app) {
+            self.focus_window(window);
+        }
+    }
+
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         if let Some(window) = self.window_for(surface.wl_surface()) {
             self.disappear(&window);
@@ -151,7 +160,17 @@ impl XdgShellHandler for Larkspur {
     }
 
     fn popup_destroyed(&mut self, popup: PopupSurface) {
+        let surface = popup.wl_surface().clone();
+        let parent = popup.get_parent_surface();
+        let root = find_popup_root_surface(&PopupKind::Xdg(popup.clone())).ok();
         self.menu_disappears(&PopupKind::Xdg(popup));
+        // What was chosen in a menu may be to copy something, which only an app
+        // with the keyboard can. So its window has it again at once.
+        let keyboard = self.seat.get_keyboard().unwrap();
+        if keyboard.current_focus().is_some_and(|f| f.0 == surface) && root.is_some_and(|r| self.window_for(&r).is_some()) {
+            self.popups.cleanup();
+            keyboard.set_focus(self, parent.map(KeyFocus), SERIAL_COUNTER.next_serial());
+        }
         self.needs_redraw = true;
     }
 
@@ -474,6 +493,14 @@ delegate_data_device!(Larkspur);
 delegate_output!(Larkspur);
 delegate_xdg_shell!(Larkspur);
 delegate_xdg_activation!(Larkspur);
+
+/// Lets a dialog of one program belong to a window of another.
+impl smithay::wayland::xdg_foreign::XdgForeignHandler for Larkspur {
+    fn xdg_foreign_state(&mut self) -> &mut smithay::wayland::xdg_foreign::XdgForeignState {
+        &mut self.foreign_state
+    }
+}
+smithay::delegate_xdg_foreign!(Larkspur);
 delegate_viewporter!(Larkspur);
 delegate_fractional_scale!(Larkspur);
 impl XdgSystemBellHandler for Larkspur {

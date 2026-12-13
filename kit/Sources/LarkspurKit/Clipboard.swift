@@ -10,6 +10,9 @@ public final class Clipboard {
     private(set) var device: OpaquePointer?
     /// What this app copied, until another one copies something.
     private var source: DataSource?
+    /// A type that only the last thing we copied has, to know it when the
+    /// server tells what there is.
+    private var mark = "", copies = 0
     private var ownText: String?
     private var ownFiles: (paths: [String], isCut: Bool)?
     private var offerTypes: [OpaquePointer: Set<String>] = [:]
@@ -36,7 +39,9 @@ public final class Clipboard {
     }
     private func offer(_ content: [(type: String, data: Data)]) {
         guard let device else { return }
-        let new = DataSource(content)
+        copies += 1
+        mark = "application/x-larkspur-copy;id=\(getpid())-\(copies)"
+        let new = DataSource(content + [(mark, Data())])
         (ownText, ownFiles) = (nil, nil)
         new.ended = { [unowned self, unowned new] _ in
             guard source === new else { return }
@@ -141,6 +146,11 @@ public final class Clipboard {
                 wl_data_offer_destroy(old)
             }
             shared.offer = offer
+            // The server may have refused what we copied, as it does for apps
+            // without the keyboard. Then that is not what there is to paste.
+            if shared.source != nil, offer.flatMap({ shared.offerTypes[$0] })?.contains(shared.mark) != true {
+                (shared.source, shared.ownText, shared.ownFiles) = (nil, nil, nil)
+            }
         }
         l.enter = { _, _, serial, surface, x, y, offer in
             guard let offer, let types = shared.offerTypes.removeValue(forKey: offer) else { return }

@@ -10,6 +10,21 @@ public final class TextView: EditableText {
     /// Off for text to read and copy only.
     public var allowsEditing = true { didSet { setNeedsDisplay() } }
     public var textInset = Size(10, 10) { didSet { setNeedsLayout() } }
+    /// Long lines go on in the next one. Without it the scroll view must not
+    /// fit the width.
+    public var wraps = true { didSet { if wraps != oldValue { width = 0; widest = 0; layoutAll(); scroller?.setNeedsLayout() } } }
+    public var showsLineNumbers = false { didSet { if showsLineNumbers != oldValue { width = 0; layoutAll(); scroller?.setNeedsLayout() } } }
+    /// How far a tab reaches, in widths of a digit. Without it, a usual distance.
+    public var tabColumns: Int? { didSet { if tabColumns != oldValue { layoutAll() } } }
+    /// Tab puts in this many spaces instead.
+    public var tabSpaces: Int?
+    /// A new line starts below the one before, and Tab moves selected lines.
+    public var indentsLines = false
+    /// Keeps characters that cannot be seen, as belongs to a file.
+    public var keepsControlCharacters = false
+    /// Marks that stand out, in order, such as words that were searched for.
+    public var marks: [Range<Int>] = [] { didSet { if marks != oldValue { setNeedsDisplay() } } }
+    public var currentMark: Int? { didSet { if currentMark != oldValue { setNeedsDisplay() } } }
 
     private final class Paragraph {
         let text: String
@@ -26,6 +41,9 @@ public final class TextView: EditableText {
     private var paragraphs: [Paragraph] = [Paragraph("")]
     private var width = 0.0
     private var height = 0.0
+    /// Of all lines measured so far, where they do not wrap.
+    private var widest = 0.0
+    private var layoutCount = 0
     private var layoutColor: Color?
     private var lineHeight = 0.0
     /// Where moving up and down aims for.
@@ -53,6 +71,9 @@ public final class TextView: EditableText {
     public override var drawingOutset: Double { 0 }
 
     override func clean(_ string: String) -> String {
+        if keepsControlCharacters {
+            return string.utf8.contains(13) ? string.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n") : string
+        }
         guard string.unicodeScalars.contains(where: { $0 == "\r" || $0.value < 32 && $0 != "\n" && $0 != "\t" || $0.value == 127 }) else { return string }
         return String(String.UnicodeScalarView(string.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .unicodeScalars.filter { $0.value >= 32 && $0.value != 127 || $0 == "\n" || $0 == "\t" }))
@@ -60,27 +81,41 @@ public final class TextView: EditableText {
 
     // MARK: Paragraphs
 
-    /// Cuts the text into paragraphs, keeping those that did not change.
+    /// Cuts the text into paragraphs, keeping those that did not change. Only
+    /// what did is looked at, so that typing in a long text stays quick.
     private func split() {
-        let new = editor.text.split(separator: "\n", omittingEmptySubsequences: false)
-        var first = 0, last = 0
-        while first < min(new.count, paragraphs.count), new[first] == paragraphs[first].text { first += 1 }
-        while last < min(new.count, paragraphs.count) - first, new[new.count - 1 - last] == paragraphs[paragraphs.count - 1 - last].text { last += 1 }
-        paragraphs.replaceSubrange(first..<paragraphs.count - last, with: new[first..<new.count - last].map { Paragraph(String($0)) })
-        var start = 0
+        if let changed = editor.takeChanged() {
+            let text = editor.text
+            if changed.oldEnd == .max {
+                paragraphs = text.split(separator: "\n", omittingEmptySubsequences: false).map { Paragraph(String($0)) }
+                widest = 0
+            } else {
+                var first = index(atOffset: changed.start), last = index(atOffset: changed.oldEnd)
+                let moved = changed.newEnd - changed.oldEnd, from = paragraphs[first].start, to = paragraphs[last].start + paragraphs[last].length + moved
+                var new = text[String.Index(utf16Offset: from, in: text)..<String.Index(utf16Offset: to, in: text)].split(separator: "\n", omittingEmptySubsequences: false)[...]
+                // Those at the edges may be as before.
+                while first < last, new.count > 1, new.first! == paragraphs[first].text { first += 1; new.removeFirst() }
+                while first < last, new.count > 1, new.last! == paragraphs[last].text { last -= 1; new.removeLast() }
+                paragraphs.replaceSubrange(first...last, with: new.map { Paragraph(String($0)) })
+            }
+            var start = 0
+            for p in paragraphs { p.start = start; start += p.length + 1 }
+        }
+        guard editor.marked != nil || hadMarked else { return }
+        hadMarked = editor.marked != nil
         for p in paragraphs {
-            p.start = start
-            start += p.length + 1
             let marked = editor.marked.flatMap { m in
                 m.lowerBound <= p.start + p.length && m.upperBound >= p.start ? max(0, m.lowerBound - p.start)..<min(p.length, m.upperBound - p.start) : nil
             }
             if marked != p.marked { (p.marked, p.layout, p.isMeasured) = (marked, nil, false) }
         }
     }
+    private var hadMarked = false
 
     private func layoutAll() {
         for p in paragraphs { (p.layout, p.lines, p.isMeasured) = (nil, nil, false) }
-        lineHeight = 0
+        (lineHeight, digit, widest) = (0, 0, 0)
+        if width > 0 { stack(); measureVisible() }
         setNeedsLayout()
         setNeedsDisplay()
     }
@@ -90,14 +125,28 @@ public final class TextView: EditableText {
 
     private func layout(_ p: Paragraph) -> TextLayout {
         if let layout = p.layout { return layout }
-        let new = TextLayout(p.text, font: font, color: isEnabled ? theme.text : theme.disabledText, maxLines: 0,
-                             maxWidth: max(20, width), underline: p.marked)
+        let new = TextLayout(p.text, font: font, color: isEnabled ? theme.text : theme.disabledText, alignment: wraps ? .leading : .left, maxLines: 0,
+                             maxWidth: wraps ? max(20, width) : 1e6, underline: p.marked, tabWidth: tabColumns.map { Double($0) * digitWidth } ?? 28)
         (p.layout, p.lines) = (new, nil)
+        layoutCount += 1
+        if !wraps, new.width > widest { widest = new.width.rounded(.up); scroller?.setNeedsLayout() }
         return new
     }
 
+    /// The size of a digit, for tabs and line numbers.
+    private var digitWidth: Double {
+        if digit == 0 { digit = TextLayout("0000000000", font: font, color: theme.text).width / 10 }
+        return digit
+    }
+    private var digit = 0.0
+    private var numberFont: Font { Font(size: max(8, (font.size * 0.85).rounded()), family: font.family) }
+    /// The room for line numbers. It grows by whole digits.
+    private var gutter: Double { showsLineNumbers ? (Double(max(3, "\(paragraphs.count)".count)) * digitWidth * 0.85 + 16).rounded(.up) : 0 }
+    private var left: Double { gutter + textInset.width }
+
     private func estimate(_ p: Paragraph) -> Double {
         if lineHeight == 0 { lineHeight = TextLayout("X", font: font, color: theme.text).height }
+        guard wraps else { return lineHeight }
         return lineHeight * max(1, (Double(p.length) * font.size * 0.5 / max(20, width)).rounded(.up))
     }
 
@@ -149,12 +198,14 @@ public final class TextView: EditableText {
         }
         // Layouts cost memory; keep those near what is seen.
         let r = visible, near = index(atY: r.y - 2000)...index(atY: r.y + r.height + 2000)
+        guard layoutCount > 600 else { return }
+        layoutCount = near.count
         if paragraphs.count > 400 { for (i, p) in paragraphs.enumerated() where p.layout != nil && !near.contains(i) { p.layout = nil } }
     }
 
     public override func naturalSize(forWidth width: Double? = nil) -> Size {
-        let wanted = max(20, (width ?? bounds.width) - 2 * textInset.width)
-        if wanted != self.width {
+        let wanted = max(20, (width ?? bounds.width) - left - textInset.width)
+        if wanted != self.width, wraps || self.width == 0 {
             let top = paragraphs[index(atY: visible.y)], first = self.width == 0
             self.width = wanted
             for p in paragraphs { (p.layout, p.isMeasured) = (nil, false) }
@@ -163,12 +214,14 @@ public final class TextView: EditableText {
             let moved = stack(keeping: top)
             if !first { scroller?.shiftAfterLayout(moved) }
         } else if height == 0 { stack() }
-        return Size(width ?? bounds.width, height)
+        return Size(wraps ? width ?? bounds.width : left + widest + textInset.width + 2, height)
     }
     public override func visibleAreaChanged() { measureVisible() }
 
     override func textChanged() {
+        let before = gutter
         split()
+        if gutter != before { scroller?.setNeedsLayout() }
         goal = nil
         if width > 0 {
             for p in paragraphs where !p.isMeasured && p.marked != nil { (p.height, p.isMeasured) = (layout(p).height, true) }
@@ -202,7 +255,7 @@ public final class TextView: EditableText {
         if p.y < paragraph.y, i == 0 { return 0 }
         if p.y > paragraph.y + paragraph.height, i == paragraphs.count - 1 { return editor.length }
         let y = max(0.5, min(p.y - paragraph.y, paragraph.height - 0.5))
-        let hit = layout(paragraph).offset(at: Point(p.x - textInset.width, y))
+        let hit = layout(paragraph).offset(at: Point(p.x - left, y))
         return paragraph.start + min(hit, paragraph.length)
     }
 
@@ -212,7 +265,7 @@ public final class TextView: EditableText {
         if atLineEnd, offset > p.start, let last = layout.rects(for: editor.offset(from: offset, by: .character, .backward) - p.start..<offset - p.start).last {
             r = Rect(layout.isRightToLeft(at: offset - p.start - 1) ? last.x : last.x + last.width, last.y, 0, last.height)
         }
-        return Rect(textInset.width + min(r.x, width), p.y + r.y, 2, r.height)
+        return Rect(left + (wraps ? min(r.x, width) : r.x), p.y + r.y, 2, r.height)
     }
     public override var caretRect: Rect {
         let r = caretRect(at: editor.caret, atLineEnd: atLineEnd)
@@ -222,7 +275,9 @@ public final class TextView: EditableText {
 
     override func revealCaret() {
         guard width > 0 else { return }
-        scrollToVisible(caretRect.insetBy(-4, -textInset.height))
+        let r = caretRect.insetBy(-4, -textInset.height)
+        // Not below the line numbers, and back to the start of the line where possible.
+        scrollToVisible(wraps ? r : Rect(r.x - gutter - 30 < left ? 0 : r.x - gutter - 30, r.y, r.width + gutter + 60, r.height))
     }
     override func isRightToLeft(at offset: Int) -> Bool {
         let p = paragraph(withOffset: offset)
@@ -306,12 +361,82 @@ public final class TextView: EditableText {
             let down = event.key == .pageDown || event.key == .end
             if event.key == .home || event.key == .end { move(.all, down ? .forward : .backward, extending: extending) }
             else { moveVertically(by: (down ? 1 : -1) * max(lineHeight, visible.height - 40), extending: extending) }
-        case .returnKey where !m.contains(.command) && isEditable: insertText("\n")
-        case .tab where others.isEmpty && !extending && isEditable: insertText("\t")
+        case .returnKey where !m.contains(.command) && isEditable: insertText("\n" + (indentsLines && !extending ? indent(at: editor.selection.lowerBound) : ""))
+        case .tab where others.isEmpty && isEditable && indentsLines && (extending || selectsLines): shiftLines(right: !extending)
+        case .tab where others.isEmpty && !extending && isEditable:
+            guard let tabSpaces else { insertText("\t"); break }
+            let column = editor.selection.lowerBound - editor.paragraph(at: editor.selection.lowerBound).lowerBound
+            insertText(String(repeating: " ", count: tabSpaces - column % tabSpaces))
         default: return super.keyDown(event)
         }
         return true
     }
+    // MARK: Lines
+
+    public var lineCount: Int { paragraphs.count }
+    /// The line and the character in it, both counted from 1.
+    public func position(of offset: Int) -> (line: Int, column: Int) {
+        let i = index(atOffset: offset), p = paragraphs[i]
+        return (i + 1, p.text.utf16.prefix(offset - p.start).count == 0 ? 1 : String(p.text[..<String.Index(utf16Offset: min(p.length, offset - p.start), in: p.text)]).count + 1)
+    }
+    /// Without its line break. Nil if there is no such line.
+    public func range(ofLine line: Int) -> Range<Int>? {
+        guard paragraphs.indices.contains(line - 1) else { return nil }
+        let p = paragraphs[line - 1]
+        return p.start..<p.start + p.length
+    }
+    /// Selects something and shows it, in the middle if it was out of sight.
+    public func reveal(_ range: Range<Int>) {
+        commitComposition()
+        let wasSeen = width > 0 && caretRect(at: range.lowerBound, atLineEnd: false).intersects(visible.insetBy(0, 20))
+        (goal, atLineEnd) = (nil, false)
+        select(range)
+        guard !wasSeen, let scroller else { return }
+        scroller.scroll(to: Point(scroller.offset.x, caretRect.y - visible.height / 2), animated: false)
+    }
+    /// One step to undo, however many places there are.
+    public func replace(_ places: [(range: Range<Int>, text: String)], selecting selection: Range<Int>? = nil) {
+        guard isEditable, !places.isEmpty else { return }
+        editor.replace(places.map { ($0.range, clean($0.text)) }, selecting: selection)
+        contentChanged()
+    }
+
+    private func indent(at offset: Int) -> String {
+        let p = paragraphs[index(atOffset: offset)]
+        return String(p.text.utf16.prefix(offset - p.start).prefix { $0 == 32 || $0 == 9 }.map { Character(Unicode.Scalar(UInt8($0))) })
+    }
+    private var selectsLines: Bool { editor.hasSelection && index(atOffset: editor.selection.lowerBound) != index(atOffset: editor.selection.upperBound) }
+    /// Moves the selected lines to the side by one tab.
+    public func shiftLines(right: Bool) {
+        guard isEditable else { return }
+        let selection = editor.selection, first = index(atOffset: selection.lowerBound)
+        var last = index(atOffset: selection.upperBound)
+        // The line after the selection is not meant.
+        if last > first, paragraphs[last].start == selection.upperBound { last -= 1 }
+        let step = tabSpaces.map { String(repeating: " ", count: $0) } ?? "\t"
+        var places: [(range: Range<Int>, text: String)] = [], moved = 0, movedFirst = 0
+        for i in first...last {
+            let p = paragraphs[i]
+            var change = 0
+            if right {
+                guard p.length > 0 || first == last else { continue }
+                places.append((p.start..<p.start, step))
+                change = step.utf16.count
+            } else {
+                let units = Array(p.text.utf16.prefix(tabSpaces ?? tabColumns ?? 4)), count = units.first == 9 ? 1 : units.prefix { $0 == 32 }.count
+                guard count > 0 else { continue }
+                places.append((p.start..<p.start + count, ""))
+                change = -count
+            }
+            if i == first { movedFirst = change }
+            moved += change
+        }
+        guard !places.isEmpty else { return }
+        let start = max(paragraphs[first].start, selection.lowerBound + (selection.isEmpty || selection.lowerBound > paragraphs[first].start ? movedFirst : 0))
+        editor.replace(places, selecting: start..<max(start, selection.upperBound + moved))
+        contentChanged()
+    }
+
     override func emacs(_ c: Character) -> Bool {
         (goal, atLineEnd) = c == "n" || c == "p" ? (goal, atLineEnd) : (nil, false)
         switch c {
@@ -337,11 +462,15 @@ public final class TextView: EditableText {
         let r = visible, selection = editor.selection
         let active = base?.isKey == true && isFocused
         let tint = active ? theme.selection : theme.inactiveSelection
-        for i in index(atY: r.y)...index(atY: r.y + r.height) {
+        let shown = index(atY: r.y)...index(atY: r.y + r.height)
+        // While one searches, the mark stands out better without the selection on it.
+        let isMarked = !active && currentMark.map { marks.indices.contains($0) && marks[$0] == selection } ?? false
+        drawMarks(canvas, shown)
+        for i in shown {
             let p = paragraphs[i], layout = layout(p)
             let from = max(selection.lowerBound, p.start), to = min(selection.upperBound, p.start + p.length)
             let takesBreak = !selection.isEmpty && selection.lowerBound <= p.start + p.length && selection.upperBound > p.start + p.length
-            if from < to || takesBreak, from <= to {
+            if !isMarked, from < to || takesBreak, from <= to {
                 var rects = layout.rects(for: from - p.start..<to - p.start)
                 if rects.isEmpty {
                     let caret = layout.caret(at: from - p.start)
@@ -356,14 +485,40 @@ public final class TextView: EditableText {
                         rects[k] = Rect(0, y, rects[k].x + rects[k].width, rects[k].height)
                     } else {
                         let k = line.max { rects[$0].x + rects[$0].width < rects[$1].x + rects[$1].width }!
-                        rects[k].width = max(rects[k].width, width - rects[k].x)
+                        rects[k].width = max(rects[k].width, (wraps ? width : bounds.width - left) - rects[k].x)
                     }
                 }
-                for s in rects { canvas.fill(snapped(s.offsetBy(textInset.width, p.y)), tint) }
+                for s in rects { canvas.fill(snapped(s.offsetBy(left, p.y)), tint) }
             }
-            canvas.draw(layout, at: Point(textInset.width, p.y))
+            canvas.draw(layout, at: Point(left, p.y))
         }
         if caretVisible, selection.isEmpty, active, isEditable { canvas.fill(caretRect, radius: 1, theme.accent) }
+        if showsLineNumbers { drawNumbers(canvas, shown) }
+    }
+    private func drawMarks(_ canvas: Canvas, _ shown: ClosedRange<Int>) {
+        guard !marks.isEmpty else { return }
+        let start = paragraphs[shown.lowerBound].start, end = paragraphs[shown.upperBound].start + paragraphs[shown.upperBound].length
+        var (low, high) = (0, marks.count)
+        while low < high { let middle = (low + high) / 2; if marks[middle].upperBound <= start { low = middle + 1 } else { high = middle } }
+        for k in low..<marks.count {
+            let mark = marks[k]
+            guard mark.lowerBound < end || mark.lowerBound == start else { break }
+            let color = k == currentMark ? Color(hex: Theme.appearance == .dark ? 0xB06A00 : 0xFFB300) : Color(hex: 0xFFD54A, Theme.appearance == .dark ? 0.35 : 0.45)
+            for i in index(atOffset: mark.lowerBound)...index(atOffset: max(mark.lowerBound, mark.upperBound - 1)) where shown.contains(i) {
+                let p = paragraphs[i], from = max(mark.lowerBound, p.start) - p.start, to = min(mark.upperBound - p.start, p.length)
+                if from < to { for r in layout(p).rects(for: from..<to) { canvas.fill(snapped(r.offsetBy(left, p.y)), radius: 2, color) } }
+            }
+        }
+    }
+    /// They stay at the edge when long lines are scrolled.
+    private func drawNumbers(_ canvas: Canvas, _ shown: ClosedRange<Int>) {
+        let x = visible.x, font = numberFont, here = index(atOffset: editor.caret)
+        canvas.fill(Rect(x, visible.y, gutter, visible.height), theme.fieldBackground)
+        canvas.fill(Rect(x + gutter - 1, visible.y, 1, visible.height), theme.separator)
+        for i in shown {
+            let p = paragraphs[i], number = TextLayout("\(i + 1)", font: font, color: i == here && isFocused ? theme.text : theme.secondaryText)
+            canvas.draw(number, at: Point(x + gutter - 8 - number.width, p.y + layout(p).baseline - number.baseline))
+        }
     }
 
     // MARK: Accessibility
@@ -381,11 +536,11 @@ public final class TextView: EditableText {
         let range = reported
         for i in range {
             let p = paragraphs[i], layout = layout(p)
-            var own = p.lines ?? accessibilityLines(p.text, layout, x: textInset.width, y: 0)
+            var own = p.lines ?? accessibilityLines(p.text, layout, x: left, y: 0)
             p.lines = own
             if i < paragraphs.count - 1 {
                 let end = own[own.count - 1].characters.last
-                own[own.count - 1].characters.append(.init(string: "\n", x: end.map { $0.x + $0.width } ?? textInset.width, width: 0, startsWord: false))
+                own[own.count - 1].characters.append(.init(string: "\n", x: end.map { $0.x + $0.width } ?? left, width: 0, startsWord: false))
             }
             lines += own.map { line in var line = line; line.y += p.y; return line }
         }

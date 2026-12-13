@@ -153,6 +153,67 @@ int main() {
         CHECK(!mg_image_load("/tmp/larkspur-test.png", 64, 64) && !mg_image_load("/nonexistent", 64, 64));
         std::remove("/tmp/larkspur-test.svg"); std::remove("/tmp/larkspur-test.png");
     }
+    { // A grid: cells on whole pixels, and lines that meet.
+        mg_grid_font *f = mg_grid_font_create("JetBrains Mono", 12, 2);
+        const mg_grid_metrics m = mg_grid_font_get_metrics(f);
+        const int w = static_cast<int>(m.width * 2), h = static_cast<int>(m.height * 2), W = w * 4, H = h * 2;
+        CHECK(m.width * 2 == static_cast<float>(w) && m.height * 2 == static_cast<float>(h) && m.underline + m.line_width <= m.height && m.baseline < m.underline);
+        const auto draw = [&](std::vector<uint32_t> top, std::vector<uint32_t> bottom, bool wide = false) {
+            std::vector<uint32_t> px(static_cast<size_t>(W * H), 0);
+            mg_canvas *c = mg_canvas_create_raster(px.data(), W, H, static_cast<size_t>(W) * 4);
+            mg_canvas_scale(c, 2, 2);
+            for (int line = 0; line < 2; line++) {
+                std::vector<mg_grid_glyph> g;
+                for (uint32_t character : line ? bottom : top) g.push_back({character, static_cast<int32_t>(g.size()), false, false, wide, {1, 1, 1, 1}, nullptr, 0});
+                mg_canvas_draw_grid(c, f, g.data(), g.size(), 0, m.height * static_cast<float>(line));
+            }
+            mg_canvas_destroy(c);
+            return px;
+        };
+        const auto is_set = [&](const std::vector<uint32_t> &px, int x, int y) { return px[static_cast<size_t>(y * W + x)] >> 24 == 255; };
+        // Two rows of crosses: the lines run from edge to edge.
+        for (uint32_t cross : {0x253Cu, 0x254Bu}) {
+            const auto px = draw({cross, cross, cross, cross}, {cross, cross, cross, cross});
+            int rows = 0, columns = 0;
+            for (int y = 0; y < H; y++) { bool all = true; for (int x = 0; x < W; x++) all &= is_set(px, x, y); rows += all; }
+            for (int x = 0; x < W; x++) { bool all = true; for (int y = 0; y < H; y++) all &= is_set(px, x, y); columns += all; }
+            CHECK(rows == (cross == 0x253C ? 2 * 2 : 2 * 4) && columns == (cross == 0x253C ? 4 * 2 : 4 * 4));
+        }
+        // A double frame has a hole in each corner, and its outer line goes round.
+        auto px = draw({0x2554, 0x2550, 0x2550, 0x2557}, {0x255A, 0x2550, 0x2550, 0x255D});
+        int x0 = 0, y0 = 0;
+        while (x0 < W && !is_set(px, x0, h)) x0++;
+        while (y0 < H && !is_set(px, w * 2, y0)) y0++;
+        bool round = true;
+        for (int x = x0; x < W - x0 - 1; x++) round &= is_set(px, x, y0);
+        for (int y = y0; y < h; y++) round &= is_set(px, x0, y);
+        CHECK(round && !is_set(px, x0 + 2, y0 + 2) && !is_set(px, x0 - 1, y0) && is_set(px, x0 + 6, y0 + 6));
+        // Full and half blocks fill exactly that.
+        px = draw({0x2588, 0x2584, 0x258C, 0x259A}, {});
+        CHECK(is_set(px, 0, 0) && is_set(px, w - 1, h - 1) && !is_set(px, w, 0) && is_set(px, w, h - 1) && is_set(px, w * 2, 0) && !is_set(px, w * 3 - 1, 0) && is_set(px, w * 4 - 1, h - 1) && !is_set(px, w * 4 - 1, 0));
+        // Letters from this font and another one, marks, and a coloured picture.
+        const auto ink = [&](const std::vector<uint32_t> &p, int from, int to) { int n = 0; for (int y = 0; y < h; y++) for (int x = from; x < to; x++) n += p[static_cast<size_t>(y * W + x)] >> 24 > 128; return n; };
+        px = draw({'A', ' ', 0x2714}, {});
+        CHECK(ink(px, 0, w) > 20 && ink(px, w, w * 2) == 0 && ink(px, w * 2, w * 3) > 20 && ink(px, w * 3, W) == 0);
+        px = draw({0x1F600}, {}, true);
+        bool coloured = false;
+        for (int x = 0; x < w * 2; x++) { const uint32_t p = px[static_cast<size_t>(h / 2 * W + x)]; coloured |= std::abs(static_cast<int>(p & 255) - static_cast<int>(p >> 16 & 255)) > 60; }
+        CHECK(coloured && ink(px, 0, w) > 50 && ink(px, w, w * 2) > 50 && ink(px, w * 2, W) == 0);
+        {
+            std::vector<uint32_t> marked(static_cast<size_t>(W * H), 0);
+            const uint32_t marks[] = {0x301, 0x323};
+            mg_canvas *c = mg_canvas_create_raster(marked.data(), W, H, static_cast<size_t>(W) * 4);
+            mg_canvas_scale(c, 2, 2);
+            const mg_grid_glyph g[] = {{'e', 0, false, false, false, {1, 1, 1, 1}, marks, 1}, {'e', 1, false, false, false, {1, 1, 1, 1}, marks, 2}, {'e', 2, true, true, false, {1, 1, 1, 1}, nullptr, 0}};
+            mg_canvas_draw_grid(c, f, g, 3, 0, 0);
+            mg_canvas_destroy(c);
+            CHECK(ink(marked, 0, w) > ink(marked, w * 2, w * 3) / 2 && ink(marked, w, w * 2) > ink(marked, 0, w));
+        }
+        mg_grid_font_destroy(f);
+        char *names = mg_fixed_font_families();
+        CHECK(std::string(names).find("JetBrains Mono\n") != std::string::npos && std::string(names).find("Inter") == std::string::npos);
+        mg_free_string(names);
+    }
     std::printf(failures ? "%d FAILED\n" : "graphics: all passed\n", failures);
     return failures != 0;
 }

@@ -148,6 +148,7 @@ impl Larkspur {
         let keyboard = self.seat.get_keyboard().unwrap();
         let keys = keyboard.current_focus().map_or(Keys::Native, |focus| self.keys_of(&focus.0));
         let app_rules = keyboard.current_focus().and_then(|focus| self.rules_for_keys(&focus.0)).filter(|_| !keys.is_raw());
+        let has_tabs = keyboard.current_focus().and_then(|focus| self.window_for(&focus.0)).is_some_and(|w| rules(&w).tabs > 1);
         let capturing = self.is_recording_keys();
         if let Some(focus) = keyboard.current_focus().filter(|_| pressed) {
             self.ask_if_alive(&focus.0);
@@ -243,7 +244,7 @@ impl Larkspur {
                     match letter {
                         Some('m') if !mods.ctrl && keys != Keys::Raw => return FilterResult::Intercept(Shortcut::MinimizeWindow),
                         Some('f') if mods.ctrl => return FilterResult::Intercept(Shortcut::ToggleFullscreen),
-                        Some('w') if !mods.ctrl && keys == Keys::Native => {
+                        Some('w') if !mods.ctrl && keys == Keys::Native && !has_tabs => {
                             return FilterResult::Intercept(Shortcut::CloseWindow)
                         }
                         Some('q') if !mods.ctrl && keys == Keys::Native => {

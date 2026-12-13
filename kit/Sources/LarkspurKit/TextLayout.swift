@@ -11,18 +11,28 @@ public struct Font: Equatable, Sendable {
 
 public enum TextAlignment: Sendable {
     case leading, center, trailing
+    /// At the left in every language.
+    case left
 
     /// Text in a control starts on the side where the interface does, whatever
     /// language it is in.
     fileprivate var inControls: mg_align {
         switch self {
         case .center: MG_ALIGN_CENTER
+        case .left: MG_ALIGN_LEFT
         case .leading: Theme.isRightToLeft ? MG_ALIGN_RIGHT : MG_ALIGN_LEFT
         case .trailing: Theme.isRightToLeft ? MG_ALIGN_LEFT : MG_ALIGN_RIGHT
         }
     }
     /// Running text follows its own language.
-    fileprivate var inText: mg_align { self == .center ? MG_ALIGN_CENTER : self == .trailing ? MG_ALIGN_TRAILING : MG_ALIGN_LEADING }
+    fileprivate var inText: mg_align {
+        switch self {
+        case .leading: MG_ALIGN_LEADING
+        case .center: MG_ALIGN_CENTER
+        case .trailing: MG_ALIGN_TRAILING
+        case .left: MG_ALIGN_LEFT
+        }
+    }
 }
 
 /// Shaped text, ready to draw and measure. Offsets count UTF-16 units.
@@ -34,21 +44,21 @@ public final class TextLayout {
     public let isTruncated: Bool
 
     public convenience init(_ string: String, font: Font, color: Color, alignment: TextAlignment = .leading,
-                            maxLines: Int = 1, maxWidth: Double = 1e6, underline: Range<Int>? = nil) {
-        self.init(string, font, color, alignment.inText, maxLines, maxWidth, underline)
+                            maxLines: Int = 1, maxWidth: Double = 1e6, underline: Range<Int>? = nil, tabWidth: Double = 28) {
+        self.init(string, font, color, alignment.inText, maxLines, maxWidth, underline, tabWidth)
     }
     /// For a title or label in a control.
     public convenience init(control string: String, font: Font, color: Color, alignment: TextAlignment = .leading, maxLines: Int = 1, maxWidth: Double = 1e6) {
         self.init(string, font, color, alignment.inControls, maxLines, maxWidth, nil)
     }
 
-    private init(_ string: String, _ font: Font, _ color: Color, _ align: mg_align, _ maxLines: Int, _ maxWidth: Double, _ underline: Range<Int>?) {
+    private init(_ string: String, _ font: Font, _ color: Color, _ align: mg_align, _ maxLines: Int, _ maxWidth: Double, _ underline: Range<Int>?, _ tabWidth: Double = 28) {
         let units = Array(string.utf16)
         handle = font.family.withCString { family in
             var style = mg_text_style(
                 family: family, size: Float(font.size), weight: Int32(font.weight), color: color.c,
                 align: align,
-                max_lines: Int32(maxLines), tab_width: 28)
+                max_lines: Int32(maxLines), tab_width: Float(tabWidth))
             return mg_text_create(units, units.count, &style, underline?.lowerBound ?? 0, underline?.upperBound ?? 0,
                                   Float(maxWidth))
         }

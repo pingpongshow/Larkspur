@@ -8,7 +8,7 @@ use smithay::{
         GlobalDispatch, New, Resource, WEnum, Weak,
     },
     utils::{Logical, Point, Rectangle, SERIAL_COUNTER},
-    wayland::compositor::{get_region_attributes, with_states, Cacheable, RegionAttributes},
+    wayland::{compositor::{get_region_attributes, with_states, Cacheable, RegionAttributes}, shell::xdg::ToplevelSurface},
 };
 
 use crate::{
@@ -19,7 +19,7 @@ use crate::{
         larkspur_window_v1::{self, Buttons, LarkspurWindowV1, Level, Role},
     },
     state::{ClientState, Larkspur, Role as ClientRole},
-    window::Window,
+    window::{app_id_of, Window},
     windows::{clamp_size, request_size, state, Mode},
 };
 
@@ -36,6 +36,9 @@ pub struct Rules {
     pub level: Level,
     pub role: Role,
     pub sheet_parent: Option<Weak<WlSurface>>,
+    /// The window of another program that this is a dialog for. Kept until the
+    /// end: programs take their dialogs apart piece by piece.
+    pub asked_by: Option<Weak<WlSurface>>,
     pub title_bar: i32,
     exclusions: RegionAttributes,
     /// `None` if the app never said, so all of them work.
@@ -44,6 +47,8 @@ pub struct Rules {
     button_places: Option<(i32, i32, i32)>,
     pub document: Option<String>,
     pub edited: bool,
+    /// With more than one, Command-W is for the app.
+    pub tabs: u32,
 }
 
 impl Rules {
@@ -63,12 +68,14 @@ impl Default for Rules {
             level: Level::Normal,
             role: Role::Document,
             sheet_parent: None,
+            asked_by: None,
             title_bar: 0,
             exclusions: RegionAttributes::default(),
             buttons: None,
             button_places: None,
             document: None,
             edited: false,
+            tabs: 0,
         }
     }
 }
@@ -104,8 +111,35 @@ pub type AppKey = (ClientId, Option<String>);
 
 pub fn app(window: &Window) -> Option<AppKey> {
     let client = window.surface().wl_surface().client()?;
-    let shared = client.get_data::<ClientState>().is_some_and(|c| c.role == ClientRole::X11);
-    Some((client.id(), shared.then(|| window.app_id())))
+    // A dialog that another program shows for an app, such as the one to open
+    // files, counts as part of that app.
+    if let Some(parent) = asked_by(window) {
+        if let Some(owner) = parent.client() {
+            let id = is_shared(&owner).then(|| app_id_of(&parent));
+            return Some((owner.id(), id));
+        }
+    }
+    Some((client.id(), is_shared(&client).then(|| window.app_id())))
+}
+
+fn asked_by(window: &Window) -> Option<WlSurface> {
+    rules(window).asked_by.and_then(|p| p.upgrade().ok())
+}
+
+/// Remembers for whom a dialog is, if that is another program.
+pub fn parent_changed(toplevel: &ToplevelSurface) {
+    let (surface, Some(parent)) = (toplevel.wl_surface(), toplevel.parent()) else { return };
+    let asked_by = (parent.client().map(|c| c.id()) != surface.client().map(|c| c.id())).then(|| parent.downgrade());
+    with_states(surface, |states| {
+        let mut rules = states.cached_state.get::<Rules>();
+        rules.pending().asked_by = asked_by.clone();
+        rules.current().asked_by = asked_by;
+    });
+}
+
+/// Whether many apps are behind this client, as with those for X11.
+fn is_shared(client: &Client) -> bool {
+    client.get_data::<ClientState>().is_some_and(|c| c.role == ClientRole::X11)
 }
 
 pub fn is_sheet(window: &Window) -> bool {
@@ -121,7 +155,7 @@ impl Larkspur {
     pub fn parent_of(&self, window: &Window) -> Option<Window> {
         let surface = match rules(window).sheet_parent.and_then(|p| p.upgrade().ok()) {
             Some(surface) => surface,
-            None => window.surface().parent()?,
+            None => window.surface().parent().or_else(|| asked_by(window))?,
         };
         self.window_for(&surface).filter(|parent| parent != window)
     }
@@ -495,6 +529,11 @@ impl Dispatch<LarkspurWindowV1, Owner> for Larkspur {
             Request::SetDocument { uri, edited } => {
                 change(&mut |r| (r.document, r.edited) = (uri.clone(), edited != 0));
             }
+            Request::SetTabs { count } => with_states(&surface, |states| {
+                let mut rules = states.cached_state.get::<Rules>();
+                rules.pending().tabs = count;
+                rules.current().tabs = count;
+            }),
             Request::RequestKeyboard => {
                 let Some(window) = data.window_for(&surface).filter(|w| data.is_shown(w)) else { return };
                 let active = data.active_window().is_some_and(|w| app(&w) == app(&window));

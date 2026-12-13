@@ -24,6 +24,7 @@ use smithay::{
         selection::{data_device::DataDeviceState, wlr_data_control::DataControlState},
         shell::{wlr_layer::WlrLayerShellState, xdg::{decoration::XdgDecorationState, XdgShellState}},
         xdg_activation::XdgActivationState,
+        xdg_foreign::XdgForeignState,
         tablet_manager::TabletManagerState,
         text_input::TextInputManagerState,
         viewporter::ViewporterState,
@@ -127,6 +128,7 @@ pub struct Larkspur {
     pub x11: Option<x11::Display>,
     pub x11_waiting: Vec<RegistrationToken>,
     pub activation_state: XdgActivationState,
+    pub foreign_state: XdgForeignState,
     /// What apps were last asked, to see whether they still answer.
     pub questions: Questions,
     pub pointer_turns: bool,
@@ -204,7 +206,7 @@ impl Larkspur {
         dh.create_global::<Self, LarkspurAppManagerV1, _>(3, ());
         dh.create_global::<Self, LarkspurDisplaysV1, _>(1, ());
         dh.create_global::<Self, LarkspurMaterialManagerV1, _>(1, ());
-        dh.create_global::<Self, LarkspurWindowManagerV1, _>(2, ());
+        dh.create_global::<Self, LarkspurWindowManagerV1, _>(3, ());
         dh.create_global::<Self, LarkspurShellV1, _>(1, ());
         dh.create_global::<Self, GtkShell1, _>(4, ());
         let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, |client| is_shell(client) || is_lock(client));
@@ -247,6 +249,7 @@ impl Larkspur {
                 .then(|| x11::Display::open().inspect_err(|err| tracing::warn!("X11 apps cannot run: {err}")).ok()).flatten(),
             x11_waiting: Vec::new(),
             activation_state: XdgActivationState::new::<Self>(&dh),
+            foreign_state: XdgForeignState::new::<Self>(&dh),
             questions: Questions::new(),
             pointer_turns: false,
             last_bell: None,

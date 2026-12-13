@@ -47,9 +47,11 @@ open class View {
     }
 
     /// Redraws this view. Call after changing anything it draws.
-    public func setNeedsDisplay() {
+    public func setNeedsDisplay() { setNeedsDisplay(bounds.insetBy(-drawingOutset)) }
+    /// Redraws a part of this view.
+    public func setNeedsDisplay(_ part: Rect) {
         guard let host else { return }
-        var area = bounds.insetBy(-drawingOutset)
+        var area = part
         for view in sequence(first: self, next: \.superview) {
             if view !== self, view.clipsToBounds { area = area.intersection(view.bounds) }
             area = area.offsetBy(view.frame.x, view.frame.y)
@@ -57,6 +59,11 @@ open class View {
         host.invalidate(area)
     }
     public func setNeedsLayout() { host?.setNeedsLayout() }
+    /// Call when the caret of a `TextInputClient` moved, so that an input method
+    /// shows its candidates there.
+    public func caretMoved() { if isFocused { base?.textInputChanged() } }
+    /// Call when `accessibility` would answer something else now.
+    public func accessibilityChanged() { host?.base?.accessibilityNeedsUpdate() }
     /// Light and dark or the accent colour changed, and all is drawn again. For
     /// views that keep pictures of what they draw.
     open func themeChanged() {}
@@ -103,6 +110,8 @@ open class View {
 
     open var acceptsMouse: Bool { false }
     open var cursor: CursorShape { .arrow }
+    /// Call when that is another one now, without the mouse moving.
+    public func cursorChanged() { host?.cursorChanged(self) }
     open func mouseEntered() {}
     open func mouseExited() {}
     /// The mouse came to this view or one within it, or left all of them.
@@ -145,6 +154,8 @@ open class View {
     var recordsKeys: Bool { false }
     /// Return false to pass the key to the parent view.
     open func keyDown(_ event: KeyEvent) -> Bool { false }
+    /// A key was let go. Only the view with the keyboard hears of it.
+    open func keyUp(_ event: KeyEvent) {}
 
     /// Whether a command of the Edit menu can do something here now.
     open func canPerform(_ command: EditCommand) -> Bool { false }
@@ -194,6 +205,9 @@ open class View {
     func isDescendant(of view: View) -> Bool {
         sequence(first: self, next: \.superview).contains { $0 === view }
     }
+
+    /// Pixels for each point, on the screen it is shown on.
+    public var pixelScale: Double { host?.pixelScale ?? 1 }
 
     /// Moves edges to whole pixels, so that rectangles side by side meet exactly.
     func snapped(_ r: Rect) -> Rect {

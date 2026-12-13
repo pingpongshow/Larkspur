@@ -25,6 +25,16 @@ if [ -n "$FILES" ]; then
   "$here/ssh.sh" 'python3 larkspur/tests/apps/files_setup.py'
   APP="exec env HOME=/tmp/files-home CFFIXED_USER_HOME=/tmp/files-home XDG_CONFIG_HOME=/tmp/files-home/.config XDG_DATA_HOME=/tmp/shell/data \$HOME/larkspur/apps/Files/.build/release/Files /tmp/files-home/Documents"
 fi
+# TERMINAL=1 starts our Terminal with a home folder for testing. ARGS are for it.
+if [ -n "$TERMINAL" ]; then
+  "$here/ssh.sh" 'rm -rf /tmp/terminal-home; mkdir -p /tmp/terminal-home/{Documents,Downloads} /tmp/terminal-home/Work/"My Project"; cd /tmp/terminal-home; echo "export PS1=\"\\\$ \" HISTFILE=" >.bash_profile; echo hello >Documents/note.txt'
+  APP="env SWIFT_BACKTRACE=enable=yes,color=no,interactive=no HOME=/tmp/terminal-home CFFIXED_USER_HOME=/tmp/terminal-home XDG_CONFIG_HOME=/tmp/terminal-home/.config \$HOME/larkspur/apps/Terminal/.build/release/Terminal $ARGS; echo \"ended: \$?\""
+fi
+# EDITOR_HOME=1 starts our Text Editor with a home folder for testing.
+if [ -n "$EDITOR_HOME" ]; then
+  "$here/ssh.sh" 'python3 larkspur/tests/apps/editor_setup.py'
+  APP="env SWIFT_BACKTRACE=enable=yes,color=no,interactive=no HOME=/tmp/editor-home CFFIXED_USER_HOME=/tmp/editor-home XDG_CONFIG_HOME=/tmp/editor-home/.config XDG_STATE_HOME=/tmp/editor-home/.local/state \$HOME/larkspur/apps/TextEditor/.build/release/TextEditor $ARGS; echo \"ended: \$?\""
+fi
 "$here/run-server.sh" "${APP:-LARKSPUR_KIT_STATS=1 exec \$HOME/larkspur/apps/Hello/.build/release/Hello} >/tmp/hello.log 2>&1" >/dev/null
 "$here/ssh.sh" "mkdir -p /tmp/shots && rm -f /tmp/shots/*.png; ${LARKSPUR_SOFTWARE:+EXPECT=software} ${LAYOUT:+LAYOUT=$LAYOUT} ${APP_KIND:+APP_KIND=$APP_KIND} ${COST:+COST=$COST} ${LARKSPUR_APPEARANCE:+LARKSPUR_APPEARANCE=$LARKSPUR_APPEARANCE} ${LOAD:+bash larkspur/tests/under_load.sh} python3 larkspur/tests/$test.py /tmp/shots"; status=$?
 "$here/ssh.sh" 'tail -3 /tmp/hello.log | grep "app draw"; journalctl --user -u larkspur --no-pager -o cat --since -120s | grep -E "ERROR|panic" | grep -v "restore previous state" | tail -5; systemctl --user show larkspur -p Result'

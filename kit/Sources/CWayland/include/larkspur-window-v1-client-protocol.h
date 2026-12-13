@@ -234,6 +234,7 @@ larkspur_window_v1_add_listener(struct larkspur_window_v1 *larkspur_window_v1,
 #define LARKSPUR_WINDOW_V1_SET_DOCUMENT 6
 #define LARKSPUR_WINDOW_V1_REQUEST_KEYBOARD 7
 #define LARKSPUR_WINDOW_V1_ACTIVATE 8
+#define LARKSPUR_WINDOW_V1_SET_TABS 9
 
 /**
  * @ingroup iface_larkspur_window_v1
@@ -276,6 +277,10 @@ larkspur_window_v1_add_listener(struct larkspur_window_v1 *larkspur_window_v1,
  * @ingroup iface_larkspur_window_v1
  */
 #define LARKSPUR_WINDOW_V1_ACTIVATE_SINCE_VERSION 2
+/**
+ * @ingroup iface_larkspur_window_v1
+ */
+#define LARKSPUR_WINDOW_V1_SET_TABS_SINCE_VERSION 3
 
 /** @ingroup iface_larkspur_window_v1 */
 static inline void
@@ -406,6 +411,21 @@ larkspur_window_v1_activate(struct larkspur_window_v1 *larkspur_window_v1)
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_window_v1,
 			 LARKSPUR_WINDOW_V1_ACTIVATE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_window_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_window_v1
+ *
+ * Command-W closes a window without asking the app first, so that it also
+ * works if the app hangs. In a window with more than one tab it closes the
+ * one in front, which only the app can do, and so gets the key. This takes
+ * effect at once, without a commit.
+ */
+static inline void
+larkspur_window_v1_set_tabs(struct larkspur_window_v1 *larkspur_window_v1, uint32_t count)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_window_v1,
+			 LARKSPUR_WINDOW_V1_SET_TABS, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_window_v1), 0, count);
 }
 
 #ifdef  __cplusplus

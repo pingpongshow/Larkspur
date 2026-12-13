@@ -5,6 +5,9 @@ import Foundation
 public final class Window: BaseHost {
     public enum Kind {
         case document
+        /// The settings of an app. It is as high as its contents, or as the
+        /// screen allows, and is neither minimised nor zoomed.
+        case settings
         /// A palette above the app's windows. It leaves the keyboard to them,
         /// except while typing into a text field of its own.
         case panel
@@ -31,6 +34,16 @@ public final class Window: BaseHost {
     /// The user wants to close the window. Return false to keep it open, for
     /// example to ask about unsaved changes first.
     public var shouldClose: () -> Bool = { true }
+    /// While set, Command-W closes a tab, and the window with Shift.
+    public var onCloseTab: (() -> Void)? {
+        didSet {
+            guard (onCloseTab == nil) != (oldValue == nil), let extended, larkspur_window_v1_get_version(extended) >= 3 else { return }
+            larkspur_window_v1_set_tabs(extended, onCloseTab == nil ? 1 : 2)
+        }
+    }
+    /// The size to open with, for windows whose contents come in whole pixels.
+    /// Runs once the screen and its pixels for each point are known.
+    public var firstSize: ((_ pixelScale: Double) -> Size)?
     /// Drawn as in use. Also true for the main window while a panel or sheet
     /// has the keyboard.
     public override var isActive: Bool { isActivated }
@@ -40,7 +53,7 @@ public final class Window: BaseHost {
     /// A sheet or modal window must be closed first.
     public private(set) var isBlocked = false
     /// The file shown, and whether it has changes that are not saved yet.
-    public var document: (url: URL?, isEdited: Bool) = (nil, false) { didSet { rulesChanged() } }
+    public var document: (url: URL?, isEdited: Bool) = (nil, false) { didSet { rulesChanged(); if document.isEdited != oldValue.isEdited { titleBar.documentChanged() } } }
     public private(set) var isMaximized = false
     public private(set) var isFullscreen = false
 
@@ -49,11 +62,17 @@ public final class Window: BaseHost {
     /// Counts up, for the order in the Window menu.
     let number: Int
     private static var lastNumber = 0
-    var isDocument: Bool { if case .document = kind { true } else { false } }
+    var isDocument: Bool {
+        switch kind {
+        case .document, .settings: true
+        case .panel, .modal, .sheet, .alert: false
+        }
+    }
+    var canMinimize: Bool { if case .document = kind { true } else { false } }
     /// Its buttons or the menu can close it.
     var canClose: Bool {
         switch kind {
-        case .document: !isBlocked
+        case .document, .settings: !isBlocked
         case .panel: true
         case .modal, .sheet, .alert: false
         }
@@ -84,15 +103,16 @@ public final class Window: BaseHost {
         self.kind = kind
         self.toolbar = toolbar
         self.isFullHeight = isFullHeight
-        isResizable = minimumSize != size
+        let isSettings = if case .settings = kind { true } else { false }
+        isResizable = minimumSize != size && !isSettings
         Self.lastNumber += 1
         number = Self.lastNumber
         switch kind {
-        case .document:
+        case .document, .settings:
             titleBarHeight = toolbar == nil ? Theme.titleBarHeight : Theme.toolbarHeight
             titleBar = TitleBar([.close, .minimize, .zoom], toolbar, isFullHeight: isFullHeight)
         case .panel: (titleBarHeight, titleBar) = (Theme.panelTitleBarHeight, TitleBar([.close]))
-        case .modal: (titleBarHeight, titleBar) = (Theme.titleBarHeight, TitleBar([]))
+        case .modal: (titleBarHeight, titleBar) = (toolbar == nil ? Theme.titleBarHeight : Theme.toolbarHeight, TitleBar([], toolbar, isFullHeight: isFullHeight))
         case .sheet, .alert: (titleBarHeight, titleBar) = (0, TitleBar([]))
         }
         naturalSize = Size(size.width, size.height + titleBarHeight)
@@ -131,11 +151,44 @@ public final class Window: BaseHost {
         stopAccessibility()
         focus(nil)
         destroy {
+            if let exported { zxdg_exported_v2_destroy(exported) }
+            if let imported { zxdg_imported_v2_destroy(imported) }
             if let extended { larkspur_window_v1_destroy(extended) }
             xdg_toplevel_destroy(toplevel)
         }
         onClose()
     }
+
+    // MARK: Dialogs of other programs
+
+    private var exported: OpaquePointer?, imported: OpaquePointer?
+    /// What another program needs to show a dialog for this window. Nil if that
+    /// cannot be had.
+    public private(set) var handle: String?
+    private var handleWanted: [(String?) -> Void] = []
+    public func withHandle(_ done: @escaping (String?) -> Void) {
+        guard !isClosed, handle == nil, let exporter = Application.shared.exporter else { return done(handle) }
+        handleWanted.append(done)
+        guard exported == nil else { return }
+        exported = zxdg_exporter_v2_export_toplevel(exporter, surface)
+        zxdg_exported_v2_add_listener(exported, Self.exportedListener, Unmanaged.passUnretained(self).toOpaque())
+    }
+    private static let exportedListener = Listeners.make(zxdg_exported_v2_listener(handle: { data, _, handle in
+        let window = from(data)
+        window.handle = String(cString: handle!)
+        let wanted = window.handleWanted
+        window.handleWanted = []
+        for done in wanted { done(window.handle) }
+    }))
+    /// Makes this a dialog of a window in another program.
+    public func belong(to handle: String) {
+        guard let importer = Application.shared.importer, imported == nil else { return }
+        imported = zxdg_importer_v2_import_toplevel(importer, handle)
+        zxdg_imported_v2_add_listener(imported, Self.importedListener, nil)
+        zxdg_imported_v2_set_parent_of(imported, surface)
+        wl_surface_commit(surface)
+    }
+    private static let importedListener = Listeners.make(zxdg_imported_v2_listener(destroyed: { _, _ in }))
 
     /// Something is held over it with the mouse.
     public var isDropTarget: Bool { Clipboard.shared.drop?.host === self }
@@ -180,7 +233,7 @@ public final class Window: BaseHost {
         }
         guard let extended else { return }
         switch kind {
-        case .document: break
+        case .document, .settings: break
         case .panel:
             larkspur_window_v1_set_level(extended, LARKSPUR_WINDOW_V1_LEVEL_FLOATING.rawValue)
             larkspur_window_v1_set_role(extended, LARKSPUR_WINDOW_V1_ROLE_PANEL.rawValue)
@@ -212,7 +265,7 @@ public final class Window: BaseHost {
         case .document:
             which = LARKSPUR_WINDOW_V1_BUTTONS_CLOSE.rawValue | LARKSPUR_WINDOW_V1_BUTTONS_MINIMIZE.rawValue
                 | LARKSPUR_WINDOW_V1_BUTTONS_ZOOM.rawValue
-        case .panel: which = LARKSPUR_WINDOW_V1_BUTTONS_CLOSE.rawValue
+        case .settings, .panel: which = LARKSPUR_WINDOW_V1_BUTTONS_CLOSE.rawValue
         case .modal, .sheet, .alert: break
         }
         larkspur_window_v1_set_buttons(extended, which, Int32(buttons.x) + 10, Int32(buttons.y) + 10, 20)
@@ -306,7 +359,7 @@ public final class Window: BaseHost {
     // MARK: Server events
 
     private func stateChanged(width: Int32, height: Int32, states: Set<UInt32>) {
-        pendingSize = width > 0 && height > 0 ? Size(Double(width), Double(height)) : isConfigured ? nil : naturalSize
+        pendingSize = width > 0 && height > 0 ? Size(Double(width), Double(height)) : isConfigured ? nil : firstSize.map { let s = $0(pixelScale); return Size(s.width, s.height + titleBarHeight) } ?? naturalSize
         let fullscreen = states.contains(XDG_TOPLEVEL_STATE_FULLSCREEN.rawValue)
         if fullscreen != isFullscreen {
             isFullscreen = fullscreen

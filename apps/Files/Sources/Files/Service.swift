@@ -24,6 +24,7 @@ enum Service {
     }
     private static func newWindow() { Browser.open(.folder(Place.home)) }
     private static func serve() {
+        Chooser.serve()
         Bus.session.serve(name, path) { call in
             guard call.interface == FilesApp.standard else { return nil }
             let token = call.arguments.last?.dictionary["activation-token"]?.string

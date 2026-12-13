@@ -1,0 +1,20 @@
+[package]
+name = "larkspur-terminal"
+version = "0.1.0"
+edition = "2021"
+description = "What a terminal understands, for Larkspur's Terminal app: a C interface over alacritty_terminal."
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "larkspur_terminal"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+alacritty_terminal = { version = "0.26", default-features = false }
+libc = "0.2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"

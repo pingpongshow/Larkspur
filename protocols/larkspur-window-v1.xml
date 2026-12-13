@@ -11,7 +11,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_window_manager_v1" version="2">
+  <interface name="larkspur_window_manager_v1" version="3">
     <description summary="extends xdg_toplevel windows"/>
     <enum name="error">
       <entry name="already_extended" value="0" summary="the window already has a larkspur_window_v1"/>
@@ -26,7 +26,7 @@
     </request>
   </interface>
 
-  <interface name="larkspur_window_v1" version="2">
+  <interface name="larkspur_window_v1" version="3">
     <description summary="extra state of a window">
       State is double-buffered: it takes effect with the next wl_surface.commit.
       The object becomes inert when the window is destroyed.
@@ -114,6 +114,15 @@
         For a list of the app's windows in its menu. It also brings back a
         minimised window. Ignored unless the app is the one in use.
       </description>
+    </request>
+    <request name="set_tabs" since="3">
+      <description summary="how many tabs the window has">
+        Command-W closes a window without asking the app first, so that it also
+        works if the app hangs. In a window with more than one tab it closes the
+        one in front, which only the app can do, and so gets the key. This takes
+        effect at once, without a commit.
+      </description>
+      <arg name="count" type="uint"/>
     </request>
   </interface>
 </protocol>

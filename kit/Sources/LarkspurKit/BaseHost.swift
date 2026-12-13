@@ -59,6 +59,8 @@ public class BaseHost: SurfaceHost {
         return false
     }
 
+    override func keyUp(_ event: KeyEvent) { focusedView?.keyUp(event) }
+
     func keyStatusChanged() {
         guard !isClosed else { return }
         root.forEachView { $0.windowActivityChanged() }

@@ -133,23 +133,26 @@ public struct DesktopEntry {
         return out
     }
 
+    /// Of a file; addresses of other things stay what they are.
+    private static func address(_ file: String) -> String { file.hasPrefix("/") ? URL(fileURLWithPath: file).absoluteString : file }
+
     /// The words of a command, with files in their place. Nil if it is not well
     /// formed.
     public func arguments(_ command: String? = nil, files: [String] = []) -> [String]? {
-        var words: [(text: String, isQuoted: Bool)] = [], word = "", isOpen = false, wasQuoted = false
+        var words: [(text: String, isQuoted: Bool)] = [], word = "", open: Character?, wasQuoted = false
         var rest = Substring(command ?? self.command)
         while let c = rest.popFirst() {
-            if isOpen {
-                if c == "\"" { isOpen = false }
-                else if c == "\\", let next = rest.popFirst() { word.append(next) }
+            if let quote = open {
+                if c == quote { open = nil }
+                else if c == "\\", quote == "\"", let next = rest.popFirst() { word.append(next) }
                 else { word.append(c) }
-            } else if c == "\"" { (isOpen, wasQuoted) = (true, true) }
+            } else if c == "\"" || c == "'" { (open, wasQuoted) = (c, true) } // Only the first is standard, but many use the other.
             else if c == " " || c == "\t" {
                 if !word.isEmpty || wasQuoted { words.append((word, wasQuoted)) }
                 (word, wasQuoted) = ("", false)
             } else { word.append(c) }
         }
-        guard !isOpen else { return nil }
+        guard open == nil else { return nil }
         if !word.isEmpty || wasQuoted { words.append((word, wasQuoted)) }
         var out: [String] = []
         for (text, isQuoted) in words {
@@ -157,8 +160,8 @@ public struct DesktopEntry {
                 switch text {
                 case "%f": out += files.prefix(1); continue
                 case "%F": out += files; continue
-                case "%u": out += files.prefix(1).map { URL(fileURLWithPath: $0).absoluteString }; continue
-                case "%U": out += files.map { URL(fileURLWithPath: $0).absoluteString }; continue
+                case "%u": out += files.prefix(1).map(Self.address); continue
+                case "%U": out += files.map(Self.address); continue
                 case "%i": out += icon.isEmpty ? [] : ["--icon", icon]; continue
                 default: break
                 }

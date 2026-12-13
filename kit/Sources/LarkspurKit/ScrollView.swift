@@ -21,6 +21,9 @@ open class ScrollView: View {
     /// Fills the area behind the document; none shows what is below.
     public var background: ((Theme) -> Color)? { didSet { setNeedsDisplay() } }
 
+    /// Whether what lies behind the document is dark, if that does not follow the look.
+    public var isDark: Bool? { didSet { if isDark != oldValue { barX.setNeedsDisplay(); barY.setNeedsDisplay() } } }
+
     private let clip = View()
     private var x = ScrollAxis(), y = ScrollAxis()
     private lazy var barX = Scroller(.horizontal, self)
@@ -103,7 +106,7 @@ open class ScrollView: View {
     /// The document found out during layout that what is above moved.
     func shiftAfterLayout(_ distance: Double) { pendingShift += distance }
     /// The document's height changed, by `shift` of it above the visible part.
-    func documentChanged(height: Double, shift: Double) {
+    public func documentChanged(height: Double, shift: Double) {
         guard wasLaidOut, !isChanging else { return }
         isChanging = true
         defer { isChanging = false }
@@ -345,7 +348,7 @@ final class Scroller: View {
 
     override func draw(_ canvas: Canvas) {
         guard opacity.value > 0.005, state.canScroll else { return }
-        let dark = Theme.appearance == .dark, ink = dark ? Color(1, 1, 1) : Color(0, 0, 0)
+        let dark = owner.isDark ?? (Theme.appearance == .dark), ink = dark ? Color(1, 1, 1) : Color(0, 0, 0)
         let wide = 7 + 4 * width.value, knob = knob
         func bar(_ at: Double, _ length: Double, _ thick: Double, _ inset: Double) -> Rect {
             if axis == .horizontal { return Rect(at, bounds.height - thick - inset, length, thick) }

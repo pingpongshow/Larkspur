@@ -32,10 +32,29 @@ public struct TextEditor: Sendable {
     private var run: Run?
     private static let undoLimit = 500
 
+    /// The part that changed since somebody looked: from `start` to `oldEnd`
+    /// then is from `start` to `newEnd` now.
+    struct Changed: Equatable, Sendable { var start: Int, oldEnd: Int, newEnd: Int }
+    private var changed: Changed?
+
     public init(_ text: String = "") {
         self.text = text
         anchor = text.utf16.count
         caret = anchor
+        changed = Changed(start: 0, oldEnd: .max, newEnd: anchor)
+    }
+    /// What changed since this was asked last. All of it at first.
+    mutating func takeChanged() -> Changed? { defer { changed = nil }; return changed }
+    private mutating func note(_ start: Int, _ old: Int, _ new: Int) {
+        guard var all = changed else { changed = Changed(start: start, oldEnd: start + old, newEnd: start + new); return }
+        let end = start + old
+        if end > all.newEnd {
+            if all.oldEnd != .max { all.oldEnd += end - all.newEnd }
+            all.newEnd = end
+        }
+        all.start = min(all.start, start)
+        all.newEnd += new - old
+        changed = all
     }
 
     public var length: Int { text.utf16.count }
@@ -165,6 +184,23 @@ public struct TextEditor: Sendable {
         run = unit == .character ? .deleting : nil
     }
 
+    /// Puts new text in several places at once, as one step to undo. The places
+    /// are in order and do not overlap. `selection` is for the text afterwards.
+    public mutating func replace(_ places: [(range: Range<Int>, text: String)], selecting selection: Range<Int>? = nil) {
+        commitMarked()
+        guard let first = places.first, let last = places.last else { return }
+        save()
+        // All in one piece, as each change would move the rest of the text.
+        var new = "", at = first.range.lowerBound
+        for place in places {
+            new += string(in: at..<place.range.lowerBound) + place.text
+            at = place.range.upperBound
+        }
+        replace(first.range.lowerBound..<last.range.upperBound, with: new)
+        if let selection { (anchor, caret) = (aligned(selection.lowerBound), aligned(selection.upperBound)) }
+        run = nil
+    }
+
     /// Deletes around the caret at the request of an input method.
     public mutating func deleteSurrounding(bytesBefore: Int, bytesAfter: Int) {
         guard bytesBefore > 0 || bytesAfter > 0 else { return }
@@ -237,6 +273,7 @@ public struct TextEditor: Sendable {
         undoStack[step].changes.append(Change(start: start, old: old, new: new))
     }
     private mutating func put(_ new: String, over old: String, at start: Int) {
+        note(start, old.utf16.count, new.utf16.count)
         text.replaceSubrange(index(start)..<index(start + old.utf16.count), with: new)
     }
     public mutating func undo() {
@@ -257,6 +294,7 @@ public struct TextEditor: Sendable {
 
     private mutating func replace(_ range: Range<Int>, with string: String) {
         record(range.lowerBound, self.string(in: range), string)
+        note(range.lowerBound, range.count, string.utf16.count)
         text.replaceSubrange(index(range.lowerBound)..<index(range.upperBound), with: string)
         // Inserted text can join its neighbour, as an accent does, so realign.
         let end = range.lowerBound + string.utf16.count

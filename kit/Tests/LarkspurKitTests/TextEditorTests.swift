@@ -135,3 +135,43 @@ func movesAndDeletesWholeCharacters(character: String) {
     let short = InputMethod.excerpt("a你b", caret: 2, anchor: 1, limit: 3000)
     #expect(short.text == "a你b" && short.caret == 4 && short.anchor == 1)
 }
+
+/// What is laid out anew depends on this, so it must never leave anything out.
+@Test func knowsWhatChanged() {
+    var random = SystemRandomNumberGenerator()
+    let pieces = ["a", "\n", "word ", "é", "👩‍👩‍👧", "two\nlines", "\n\n", "e\u{301}", ""]
+    for _ in 0..<300 {
+        var e = editor((0..<Int.random(in: 0...12, using: &random)).map { _ in pieces.randomElement(using: &random)! }.joined())
+        #expect(e.takeChanged()?.oldEnd == .max && e.takeChanged() == nil)
+        var old = Array(e.text.utf16)
+        for _ in 0..<8 {
+            for _ in 0..<Int.random(in: 1...3, using: &random) {
+                e.select(anchor: Int.random(in: 0...e.length, using: &random), caret: Int.random(in: 0...e.length, using: &random))
+                switch Int.random(in: 0..<7, using: &random) {
+                case 0: e.delete(.character, .backward)
+                case 1: e.delete(.word, .forward)
+                case 2: e.undo()
+                case 3: e.redo()
+                case 4: e.setMarked("xy"); e.setMarked("xyz"); e.insert("字")
+                case 5:
+                    let a = e.selection.lowerBound, b = e.selection.upperBound
+                    e.replace([(a..<a, "<"), (b..<b, "\n>")])
+                default: e.insert(pieces.randomElement(using: &random)!)
+                }
+            }
+            let new = Array(e.text.utf16)
+            guard let c = e.takeChanged() else { #expect(new == old); continue }
+            #expect(c.start <= c.oldEnd && c.oldEnd <= old.count && c.newEnd <= new.count)
+            #expect(old[..<c.start] == new[..<c.start] && old[c.oldEnd...] == new[c.newEnd...])
+            old = new
+        }
+    }
+}
+
+@Test func replacesInSeveralPlacesAtOnce() {
+    var e = editor("one two one two one")
+    e.replace([(0..<3, "1"), (8..<11, "1"), (16..<19, "eins")], selecting: 0..<1)
+    #expect(e.text == "1 two 1 two eins" && e.selection == 0..<1)
+    e.undo(); #expect(e.text == "one two one two one")
+    e.redo(); #expect(e.text == "1 two 1 two eins")
+}

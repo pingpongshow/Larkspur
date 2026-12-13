@@ -1,0 +1,13 @@
+[Unit]
+Description=Larkspur Terminal
+PartOf=larkspur-session.target
+After=larkspur-session.target
+
+[Service]
+Type=dbus
+BusName=org.larkspur.Terminal
+ExecStart=@bin@/Terminal --background
+Slice=app.slice
+# Shells end by themselves when their window is gone; what was told to go on does.
+KillMode=process
+TimeoutStopSec=3

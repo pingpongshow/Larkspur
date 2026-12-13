@@ -147,6 +147,8 @@ struct FilesSettings: Codable, Equatable {
     /// Whether a search looks only in the folder where it starts.
     var searchesFolder = false
     var sidebarWidth = 190.0, windowWidth = 920.0, windowHeight = 560.0
+    /// Of the dialog to open and save files.
+    var dialogWidth = 800.0, dialogHeight = 440.0
     /// Nil until the user changed them.
     var favorites: [Place]?
 
@@ -158,6 +160,7 @@ struct FilesSettings: Codable, Equatable {
         get(.layout, &layout); get(.order, &order); get(.iconSize, &iconSize); get(.columns, &columns); get(.widths, &widths); get(.columnWidth, &columnWidth)
         get(.showsHidden, &showsHidden); get(.showsPathBar, &showsPathBar); get(.showsStatusBar, &showsStatusBar); get(.searchesFolder, &searchesFolder)
         get(.sidebarWidth, &sidebarWidth); get(.windowWidth, &windowWidth); get(.windowHeight, &windowHeight)
+        get(.dialogWidth, &dialogWidth); get(.dialogHeight, &dialogHeight)
         favorites = try? c.decode([Place].self, forKey: .favorites)
         if !columns.contains(.name) { columns.insert(.name, at: 0) }
         iconSize = max(32, min(256, iconSize))

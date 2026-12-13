@@ -63,7 +63,7 @@ public struct DockSettings: Codable, Equatable {
         var out = DockSettings()
         let groups = [["org.larkspur.Files", "org.gnome.Nautilus", "org.kde.dolphin", "thunar"], ["firefox", "firefox-esr", "org.mozilla.firefox", "chromium", "google-chrome"],
                       ["thunderbird", "org.gnome.Geary"],
-                      ["org.gnome.TextEditor", "org.kde.kate"], ["foot", "org.gnome.Console", "org.gnome.Terminal", "xterm"]]
+                      ["org.larkspur.TextEditor", "org.gnome.TextEditor", "org.kde.kate"], ["org.larkspur.Terminal", "foot", "org.gnome.Console", "org.gnome.Terminal", "xterm"]]
         out.apps = groups.compactMap { $0.first { DesktopEntry.find($0) != nil } }
         let downloads = UserFolder.downloads.path ?? NSHomeDirectory() + "/Downloads"
         if FileManager.default.fileExists(atPath: downloads) { out.stacks = [Stack(path: downloads)] }

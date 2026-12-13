@@ -1,0 +1,20 @@
+import Foundation
+@_spi(Shell) import LarkspurKit
+import LarkspurSystem
+
+let app = Application.shared
+app.version = "0.1"
+app.mainMenu = MainMenu.make()
+app.dockMenu = Menu([MenuItem("New Window") { TerminalWindow.open(Job(folder: TerminalWindow.nextFolder)) }])
+app.onSettings = { SettingsWindow.show() }
+app.onReopen = { if TerminalWindow.all.isEmpty { TerminalWindow.open() } }
+app.onModifiersChange = { TerminalWindow.front?.session.view.updateLink(app.modifiers) }
+app.shouldQuit = {
+    let work = TerminalWindow.all.flatMap(\.tabs).flatMap(\.work)
+    if work.isEmpty { return true }
+    TerminalWindow.ask("Do you want to quit Terminal?", work, "Quit", on: nil) { app.quit() }
+    return false
+}
+TerminalSettings.store.onChange = { TerminalWindow.settingsChanged(); SettingsWindow.refresh() }
+Service.start(Request(Array(CommandLine.arguments.dropFirst())))
+app.run()

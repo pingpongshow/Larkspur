@@ -48,6 +48,8 @@ public final class MenuItem {
     public var state: State
     public var submenu: Menu?
     public var action: () -> Void
+    /// Brings the item up to date each time its menu opens or a shortcut is looked for.
+    public var update: ((MenuItem) -> Void)?
     /// What the system does for this item instead of `action`.
     var command: SystemCommand?
     /// Which of the standard menus this is the title of.
@@ -84,6 +86,12 @@ public final class Menu {
     public var willOpen: (Menu) -> Void = { _ in }
     public init(_ items: [MenuItem] = []) { self.items = items }
 
+    /// Brings everything in it up to date.
+    @_spi(Shell) public func refresh() {
+        willOpen(self)
+        for item in items { item.update?(item) }
+    }
+
     /// Runs the item with this shortcut, here or in a submenu.
     public func perform(_ event: KeyEvent) -> Bool {
         guard let item = item(for: event) else { return false }
@@ -92,7 +100,7 @@ public final class Menu {
     }
     /// The item that a key would choose.
     func item(for event: KeyEvent) -> MenuItem? {
-        willOpen(self)
+        refresh()
         for item in items {
             if let found = item.submenu?.item(for: event) { return found }
             if item.isEnabled, item.submenu == nil, item.shortcut?.matches(event) == true { return item }
@@ -109,7 +117,7 @@ public final class Menu {
         guard shape == new.shape else { return false }
         for (old, new) in zip(items, new.items) {
             (old.title, old.symbol, old.shortcut, old.isEnabled) = (new.title, new.symbol, new.shortcut, new.isEnabled)
-            (old.state, old.action, old.command) = (new.state, new.action, new.command)
+            (old.state, old.action, old.command, old.update) = (new.state, new.action, new.command, new.update)
             if let submenu = old.submenu, let other = new.submenu {
                 if !submenu.update(from: other) { submenu.items = other.items }
                 submenu.willOpen = other.willOpen
@@ -151,7 +159,7 @@ public final class Menu {
     /// Opens over a view, so that an item's title lies on the view's own.
     func open(over view: View, item: Int, textAt x: Double, onClose: @escaping () -> Void) {
         let origin = view.convertToWindow(Point(0, 0)), r = view.bounds.offsetBy(origin.x, origin.y)
-        willOpen(self)
+        refresh()
         let up = MenuPopup.top(of: item, in: self) + MenuPopup.rowHeight / 2 - r.height / 2
         let side = MenuPopup.textInset(self) - x
         open(from: view, .over(r, Point(Theme.isRightToLeft ? side : -side, -up)), minimumWidth: r.width + side, highlight: item, onClose: onClose)
@@ -159,7 +167,7 @@ public final class Menu {
 
     private func open(from view: View, _ place: Popup.Place, minimumWidth: Double = 0, highlight: Int? = nil, onClose: @escaping () -> Void = {}) {
         MenuSession.current?.close()
-        guard let host = view.host, !items.isEmpty || { willOpen(self); return !items.isEmpty }() else { return onClose() }
+        guard let host = view.host, !items.isEmpty || { refresh(); return !items.isEmpty }() else { return onClose() }
         MenuSession(self, host, place, minimumWidth: minimumWidth, highlight: highlight, onClose: onClose)
     }
 }
@@ -185,7 +193,7 @@ final class MenuSession {
         self.onClose = onClose
         self.bar = bar
         Self.current = self
-        menu.willOpen(menu)
+        menu.refresh()
         let popup = MenuPopup(menu, parent: host, place: place, minimumWidth: minimumWidth, session: self)
         levels = [popup]
         if let highlight, menu.items.indices.contains(highlight), menu.items[highlight].canBeChosen { popup.highlighted = highlight }
@@ -235,7 +243,7 @@ final class MenuSession {
             return
         }
         closeSubmenus(of: level)
-        submenu.willOpen(submenu)
+        submenu.refresh()
         guard !submenu.items.isEmpty else { awaited = (level, i, highlightFirst); return }
         awaited = nil
         let popup = MenuPopup(submenu, parent: level, place: .beside(level.rowFrame(i)), minimumWidth: 0, session: self)

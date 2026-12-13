@@ -95,6 +95,16 @@ public enum FileApps {
     public static func open(_ files: [String], with app: DesktopEntry? = nil, failed: @escaping (_ title: String, _ message: String) -> Void) {
         var groups: [(app: DesktopEntry, files: [String])] = []
         for file in files {
+            // Addresses go to the app for what they begin with, such as https.
+            if !file.hasPrefix("/"), let url = URL(string: file), let scheme = url.scheme?.lowercased(), scheme != "file" {
+                guard let found = app ?? apps(for: "x-scheme-handler/" + scheme).first else {
+                    failed("There is no app to open “\(file)”.", scheme.hasPrefix("http") ? "Install a web browser first." : "Install an app for addresses that begin with “\(scheme)”.")
+                    continue
+                }
+                groups.append((found, [file]))
+                continue
+            }
+            let file = file.hasPrefix("file:") ? URL(string: file)?.path ?? file : file
             guard FileManager.default.fileExists(atPath: file) else {
                 failed("“\((file as NSString).lastPathComponent)” can’t be opened.", "It can’t be found any more.")
                 continue

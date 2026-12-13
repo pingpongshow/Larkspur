@@ -13,6 +13,7 @@
 #include "text-input-unstable-v3-client-protocol.h"
 #include "viewporter-client-protocol.h"
 #include "xdg-activation-v1-client-protocol.h"
+#include "xdg-foreign-unstable-v2-client-protocol.h"
 #define namespace namespace_
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #undef namespace
@@ -33,6 +34,8 @@ CWL_INTERFACE(wl_seat)
 CWL_INTERFACE(wl_data_device_manager)
 CWL_INTERFACE(xdg_wm_base)
 CWL_INTERFACE(xdg_activation_v1)
+CWL_INTERFACE(zxdg_exporter_v2)
+CWL_INTERFACE(zxdg_importer_v2)
 CWL_INTERFACE(larkspur_app_manager_v1)
 CWL_INTERFACE(larkspur_displays_v1)
 CWL_INTERFACE(larkspur_lock_v1)

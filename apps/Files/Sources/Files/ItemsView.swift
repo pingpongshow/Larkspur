@@ -31,6 +31,11 @@ protocol ItemsOwner: AnyObject {
     func spring(into file: FileEntry, from view: ItemsView)
     /// The arrow to the side, where the view itself has no use for it.
     func sideKey(forward: Bool, in view: ItemsView) -> Bool
+    /// The files are shown to choose from, not to work with.
+    var isChoosing: Bool { get }
+    var choosesSeveral: Bool { get }
+    /// Others are shown faintly and cannot be selected.
+    func canChoose(_ file: FileEntry) -> Bool
 }
 
 /// Files that can be selected, dragged, renamed and opened. Subclasses say where
@@ -123,6 +128,7 @@ class ItemsView: View {
     func view(_ index: Int) -> ItemView? { shown[index] }
     func redraw(_ index: Int) { shown[index]?.setNeedsDisplay() }
     func redrawAll() { setNeedsDisplay() }
+    func redrawFiles() { for view in shown.values { view.setNeedsDisplay() } }
     func scroll(to index: Int, animated: Bool = true) { scroller?.scrollToVisible(rect(of: index).insetBy(-contentInset), animated: animated) }
     /// To be seen once the layout is known, as the file may only just have come.
     private var scrollsTo: String?
@@ -140,13 +146,20 @@ class ItemsView: View {
 
     // MARK: Selection
 
+    func canChoose(_ index: Int) -> Bool { owner?.canChoose(items[index].file) ?? true }
+    private var choosesSeveral: Bool { owner?.choosesSeveral ?? true }
     func select(_ paths: Set<String>, lead new: String? = nil, notify: Bool = true) {
-        let paths = paths.filter { places[$0] != nil }
+        let paths = paths.filter { places[$0].map(canChoose) ?? false }
         (lead, next) = (new ?? paths.compactMap { places[$0] }.max().map { items[$0].file.path }, nil)
         anchor = lead
         apply(paths, notify: notify)
     }
-    private func apply(_ new: Set<String>, notify: Bool = true) {
+    private func apply(_ wanted: Set<String>, notify: Bool = true) {
+        var new = wanted
+        if owner?.isChoosing == true {
+            new = new.filter { places[$0].map(canChoose) ?? false }
+            if !choosesSeveral, new.count > 1 { new = [lead.flatMap { new.contains($0) ? $0 : nil } ?? new.sorted()[0]] }
+        }
         guard new != selection else { return }
         let changed = new.symmetricDifference(selection)
         selection = new
@@ -216,6 +229,7 @@ class ItemsView: View {
         if canUnfold, items[i].file.isFolder, triangle(of: i).contains(p) { return unfold(i, !items[i].isExpanded, all: m.contains(.option)) }
         if event.clickCount == 2, m.isDisjoint(with: [.command, .shift]) {
             press = nil
+            guard canChoose(i) else { return }
             if !selection.contains(items[i].file.path) { select(only: i) }
             owner?.open(selectedFiles, from: self)
             return
@@ -226,7 +240,7 @@ class ItemsView: View {
             let was = selection.contains(items[i].file.path)
             if !was { select(only: i) }
             if !was, !canDrag(i, at: p) { press = .frame(from: p, before: []); return }
-            press = .item(i, at: p, alone: was, mayRename: was && selection.count == 1 && isFocused && nameRect(of: i).contains(p))
+            press = .item(i, at: p, alone: was, mayRename: was && owner?.isChoosing != true && selection.count == 1 && isFocused && nameRect(of: i).contains(p))
         }
     }
     /// The triangle that unfolds a folder.
@@ -493,6 +507,8 @@ class ItemsView: View {
             return go(indexes(in: goal).clamped(to: 0..<items.count).first ?? (step > 0 ? items.count - 1 : 0))
         case (.down, .command): if !selection.isEmpty { owner?.open(selectedFiles, from: self) }; return true
         case (.up, .command): owner?.goUp(from: self); return true
+        // The button of the window is meant then.
+        case (.returnKey, []) where owner?.isChoosing == true: return false
         case (.returnKey, []): if !event.isRepeat { beginRenaming() }; return true
         case (.space, []) where typed.text.isEmpty || EventLoop.now - typed.time > 1: if !event.isRepeat { owner?.quickLook() }; return true
         case (.escape, []): return owner?.escape(in: self) ?? false
@@ -559,7 +575,9 @@ final class ItemView: View {
         return image
     }
     override var drawingOutset: Double { 2 }
-    override func draw(_ canvas: Canvas) { list.draw(index, in: self, on: canvas) }
+    override func draw(_ canvas: Canvas) {
+        if list.canChoose(index) { list.draw(index, in: self, on: canvas) } else { canvas.faded(0.4) { list.draw(index, in: self, on: canvas) } }
+    }
     func drawDragged(_ canvas: Canvas) {
         isDragged = true
         list.draw(index, in: self, on: canvas)
@@ -572,6 +590,7 @@ final class ItemView: View {
         element.isSelected = isSelected
         element.position = .init(index, list.items.count)
         if list.canUnfold, file.isFolder { element.isExpanded = item.isExpanded }
+        element.isEnabled = list.canChoose(index)
         element.actions = [.press]
         return element
     }

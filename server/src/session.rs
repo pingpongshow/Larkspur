@@ -10,13 +10,17 @@ use smithay::reexports::rustix::process::{getrlimit, setrlimit, Resource, Rlimit
 
 const TARGET: &str = "larkspur-session.target";
 
-fn variables(display: &OsStr) -> [(&'static str, &OsStr); 4] {
+fn variables(display: &OsStr) -> [(&'static str, &OsStr); 7] {
     [
         ("WAYLAND_DISPLAY", display),
         ("XDG_CURRENT_DESKTOP", OsStr::new("Larkspur")),
         ("XDG_SESSION_TYPE", OsStr::new("wayland")),
         // For apps that draw the pointer themselves, such as those for X11.
         ("XCURSOR_THEME", OsStr::new("Larkspur")),
+        // GTK and Qt then ask for files with the dialog of Files, as our own apps do.
+        ("GTK_USE_PORTAL", OsStr::new("1")),
+        ("GDK_DEBUG", OsStr::new("portals")),
+        ("QT_QPA_PLATFORMTHEME", OsStr::new("xdgdesktopportal")),
     ]
 }
 

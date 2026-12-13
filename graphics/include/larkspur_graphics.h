@@ -151,6 +151,38 @@ MG_API bool mg_text_is_rtl_at(mg_text *, size_t offset);
 /* Boxes covering a range. Returns how many exist; writes at most `capacity`. */
 MG_API size_t mg_text_range_rects(mg_text *, size_t start, size_t end, mg_rect *out, size_t capacity);
 
+/* ---- Characters in a grid of equal cells, as in a terminal ---- */
+
+typedef struct mg_grid_font mg_grid_font;
+
+typedef struct {
+    float width, height;  /* Of a cell. Whole pixels at the scale it was made for. */
+    float baseline;       /* From the top of the cell. */
+    float underline;      /* The top of a line below the text, and how thick it is. */
+    float line_width;
+} mg_grid_metrics;
+
+typedef struct {
+    uint32_t character;
+    int32_t column;
+    bool bold, italic, wide;  /* A wide one takes two cells. */
+    mg_color color;
+    const uint32_t *extra;    /* Marks and other parts that join it. */
+    int32_t extra_count;
+} mg_grid_glyph;
+
+/* NULL only if there are no fonts at all. */
+MG_API mg_grid_font *mg_grid_font_create(const char *family, float size, float scale);
+MG_API void mg_grid_font_destroy(mg_grid_font *);
+MG_API mg_grid_metrics mg_grid_font_get_metrics(const mg_grid_font *);
+/* Draws a line of them, with the top left corner of column 0 at a whole pixel. */
+MG_API void mg_canvas_draw_grid(mg_canvas *, mg_grid_font *, const mg_grid_glyph *, size_t count, float x, float y);
+
+/* The names of the fonts made for this, one per line. Release with
+ * mg_free_string. */
+MG_API char *mg_fixed_font_families(void);
+MG_API void mg_free_string(char *);
+
 /* ---- Text boundaries (Unicode rules, dictionary-based where needed) ---- */
 
 /* The start and end of the word, space or punctuation run around `offset`. */

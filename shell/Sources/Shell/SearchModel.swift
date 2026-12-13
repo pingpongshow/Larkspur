@@ -197,11 +197,7 @@ final class SearchModel {
             address.queryItems = [URLQueryItem(name: "q", value: text)]
             // A plus sign would be read as a space.
             let full = address.string?.replacingOccurrences(of: "+", with: "%2B") ?? ""
-            guard let browser = FileApps.apps(for: "x-scheme-handler/https").first else {
-                Alert("There is no app for web pages.", message: "Install a web browser first.", style: .warning).show()
-                return
-            }
-            Launcher.open(browser, files: [full])
+            Launcher.openFiles([full])
         }, isAnswer: true)
     }
 }

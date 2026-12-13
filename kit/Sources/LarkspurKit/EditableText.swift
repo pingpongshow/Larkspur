@@ -103,6 +103,13 @@ public class EditableText: Control, TextInputClient {
     }
 
     public func selectAll() { editor.selectAll(); selectionChanged() }
+    public var selectedText: String { editor.selectedText }
+    /// Selects the word at the caret, if there is one.
+    public func selectWord() {
+        commitComposition()
+        let word = editor.word(at: editor.caret)
+        select(word)
+    }
     public func select(_ range: Range<Int>) {
         editor.select(anchor: range.lowerBound, caret: range.upperBound)
         selectionChanged()
