@@ -27,6 +27,7 @@ final class StatusArea {
         tray.onChange = soon
         tray.start()
         server.onLayout = soon
+        server.onRecording = soon
         server.onStatus = { [unowned self] in shortcut($0) }
     }
 
@@ -59,6 +60,7 @@ final class StatusArea {
         tray.pixels = Int((18 * scale).rounded())
         let settings = store.settings
         var parts = tray.items.filter(\.isShown).map(StatusView.Part.tray)
+        if server.isRecording { parts.append(.recording) }
         if Notifications.shared.isFocused { parts.append(.focus) }
         if server.layouts.count > 1 { parts.append(.layout) }
         for page in StatusPage.allCases where settings.shows(page) && exists(page) { parts.append(.page(page)) }
@@ -91,6 +93,7 @@ final class StatusArea {
             (opened, view.lit) = (part, part)
             guard let anchor = view.anchor(part) else { return }
             tray.press(item, from: anchor) { [weak self, weak view] in self?.ended(part, view) }
+        case .recording: server.stopRecording()
         case .focus:
             (opened, view.lit) = (part, part)
             guard let anchor = view.anchor(part) else { return }
@@ -179,12 +182,12 @@ final class StatusArea {
 /// The views at the end of one menu bar, from the last one inwards.
 final class StatusView: View {
     enum Part: Equatable {
-        case tray(TrayItems.Item), focus, layout, page(StatusPage), clock
+        case tray(TrayItems.Item), recording, focus, layout, page(StatusPage), clock
         static func == (a: Part, b: Part) -> Bool {
             switch (a, b) {
             case (.tray(let a), .tray(let b)): a === b
             case (.page(let a), .page(let b)): a == b
-            case (.focus, .focus), (.layout, .layout), (.clock, .clock): true
+            case (.recording, .recording), (.focus, .focus), (.layout, .layout), (.clock, .clock): true
             default: false
             }
         }
@@ -263,6 +266,10 @@ final class StatusView: View {
                 guard let image = item.image else { break }
                 let side = 18.0, fit = min(side / Double(image.width), side / Double(image.height)), w = Double(image.width) * fit, h = Double(image.height) * fit
                 canvas.draw(image, in: Rect((bounds.width - w) / 2, (bounds.height - h) / 2, w, h))
+            case .recording:
+                let c = Point(bounds.width / 2, bounds.height / 2)
+                canvas.stroke(Rect(c.x - 7.5, c.y - 7.5, 15, 15), radius: 7.5, width: 1.5, color)
+                canvas.fill(Rect(c.x - 3.2, c.y - 3.2, 6.4, 6.4), radius: 1.5, Color(hex: 0xFF453A))
             case .focus: canvas.draw(.moon, in: bounds, size: 16, weight: 1.6, color)
             case .layout:
                 let r = bounds.insetBy(5, 4.5)
@@ -329,12 +336,13 @@ final class StatusView: View {
         override var accessibility: Accessibility? {
             var out = Accessibility(.button, label: label)
             out.description = detail.isEmpty ? nil : detail
-            (out.actions, out.opensMenu, out.isExpanded) = ([.press], true, bar.lit == part)
+            (out.actions, out.opensMenu, out.isExpanded) = ([.press], part != .recording, bar.lit == part)
             return out
         }
         private var label: String {
             switch part {
             case .tray(let item): item.title
+            case .recording: "Stop Screen Recording"
             case .focus: "Do Not Disturb"
             case .layout: "Keyboard Layout"
             case .page(let page): page.title

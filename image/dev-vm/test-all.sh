@@ -10,6 +10,7 @@ echo "== unit tests"
 ./swift.sh shell test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SHELL: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Login test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "LOGIN: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Preview test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PREVIEW: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Screenshot test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SCREENSHOT: UNIT TESTS FAILED"; failed=1; }
 for reader in pages picture; do ./ssh.sh "python3 larkspur/tests/${reader}_test.py" </dev/null | grep -vE "^PASS" ; [ "${PIPESTATUS[0]}" = 0 ] || { echo "READER OF ${reader}: FAILED"; failed=1; }; done
 ./swift.sh apps/TextEditor test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TEXT EDITOR: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Terminal test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TERMINAL: UNIT TESTS FAILED"; failed=1; }
@@ -115,6 +116,9 @@ run "Text Editor, 4K at 2x, dark" SHELL_BAR=1 EDITOR_HOME=1 LARKSPUR_APPEARANCE=
 run "Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf ./test.sh preview_test
 run "Preview, 4K at 2x, dark" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh preview_test preview_dark
 run "printing from Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Protected.pdf ./test.sh preview_print_test
+run "screenshots" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png ./test.sh screenshot_test
+run "screenshots, 4K at 1.5x, dark" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 ./test.sh screenshot_test screenshot_dark
+run "screenshots, several screens" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png ./test.sh screenshot_screens_test
 run "Terminal with Files and search" SHELL_BAR=1 FILES=1 ./test.sh terminal_system_test
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

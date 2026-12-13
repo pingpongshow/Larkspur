@@ -22,6 +22,7 @@ use smithay::{
 };
 
 use crate::{
+    capture::is_capture_surface,
     settings::calm,
     shortcuts::read_settings,
     protocols::shell::{
@@ -151,6 +152,7 @@ impl Larkspur {
             _ if self.shell.dock.is_dock(layer.wl_surface()) => Part::Dock,
             _ if self.overview.part(layer.wl_surface()).is_some() => Part::Overview,
             Layer::Overlay => Part::Loose,
+            _ if is_capture_surface(layer.wl_surface()) => Part::Loose,
             _ => Part::Bar,
         }
     }

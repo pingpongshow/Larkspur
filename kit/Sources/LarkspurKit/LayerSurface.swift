@@ -18,6 +18,7 @@ import CWayland
     public var currentSize: Size { size }
     /// Keys that are typed while it has the keyboard.
     public var onKeyDown: (KeyEvent) -> Void = { _ in }
+    public var onKeyUp: (KeyEvent) -> Void = { _ in }
     /// It got the keyboard, or lost it.
     public var onKeyChange: (Bool) -> Void = { _ in }
 
@@ -58,6 +59,7 @@ import CWayland
         if event.key == .tab, focusedView != nil, event.modifiers.isSubset(of: [.shift]) { return moveFocus(backward: event.modifiers.contains(.shift)) }
         onKeyDown(event)
     }
+    override func keyUp(_ event: KeyEvent) { if focusedView == nil { onKeyUp(event) } else { super.keyUp(event) } }
     override func keyStatusChanged() {
         super.keyStatusChanged()
         onKeyChange(isKey)
@@ -159,6 +161,13 @@ import CWayland
             : Self.anchors(ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP, side, ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM)
         super.init(title, on: screen, size: size, anchors: anchors, exclusive: -1, content: content, isLoose: true)
         setMargin(top: fromTop, left: Theme.isRightToLeft ? fromSide : 0, right: Theme.isRightToLeft ? 0 : fromSide, bottom: 0)
+    }
+    /// In the corner at the bottom where languages that run from left to right
+    /// end, or the other one.
+    public init?(_ title: String, atBottomEndOf screen: Screen, size: Size, fromBottom: Double, fromSide: Double, content: View) {
+        let side = Theme.isRightToLeft ? ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT : ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT
+        super.init(title, on: screen, size: size, anchors: Self.anchors(ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM, side), exclusive: -1, content: content, isLoose: true)
+        setMargin(left: Theme.isRightToLeft ? fromSide : 0, right: Theme.isRightToLeft ? 0 : fromSide, bottom: fromBottom)
     }
     /// Shows it. Say first which parts the mouse meets.
     public func show() { begin() }

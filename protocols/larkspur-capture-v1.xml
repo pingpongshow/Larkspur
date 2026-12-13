@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="larkspur_capture_v1">
+  <description summary="pictures and films of the screen">
+    Only the program that the window server itself starts for this can see it:
+    it may look at everything. It is started when the user asks for a picture,
+    with a key or through the shell, and ends by itself when it is done. The
+    same program sees zwlr_screencopy_manager_v1 for whole screens, and its own
+    layer surfaces are never in such a picture.
+
+    This is a draft. Until it is declared stable, any version may break clients.
+  </description>
+
+  <interface name="larkspur_capture_v1" version="1">
+    <description summary="what the user asks for"/>
+    <enum name="kind">
+      <entry name="screen" value="0" summary="all screens, at once"/>
+      <entry name="area" value="1" summary="a part of one, or a window, still to be chosen"/>
+      <entry name="panel" value="2" summary="show all there is to choose from"/>
+    </enum>
+    <request name="destroy" type="destructor"/>
+    <request name="list_windows">
+      <description summary="name the windows that can be seen now">
+        `window` follows for each, the one in front first, and then
+        `windows_done`. Numbers count until the next list.
+      </description>
+    </request>
+    <request name="take_window">
+      <description summary="a picture of one window alone, even if others cover it"/>
+      <arg name="id" type="new_id" interface="larkspur_picture_v1"/>
+      <arg name="window" type="uint" summary="its number in the last list"/>
+      <arg name="with_shadow" type="uint"/>
+    </request>
+    <request name="put_on_clipboard">
+      <description summary="a picture to be pasted elsewhere">
+        The window server keeps it, so it outlasts this program.
+      </description>
+      <arg name="file" type="fd" summary="a whole PNG file, from its start"/>
+    </request>
+    <request name="set_recording">
+      <description summary="a film is being made, or not any more">
+        The shell shows this for as long as it lasts, and can end it.
+      </description>
+      <arg name="is_on" type="uint"/>
+    </request>
+    <event name="screen">
+      <description summary="how sharp a screen is, sent for each before `asked`"/>
+      <arg name="name" type="string" summary="the name of its wl_output"/>
+      <arg name="scale" type="fixed" summary="pixels in a point"/>
+    </event>
+    <event name="asked">
+      <description summary="the user wants a picture"/>
+      <arg name="kind" type="uint" enum="kind"/>
+      <arg name="to_clipboard" type="uint" summary="do not make a file of it"/>
+    </event>
+    <event name="stop">
+      <description summary="end the film and keep it"/>
+    </event>
+    <event name="window">
+      <description summary="a window and its place on a screen"/>
+      <arg name="number" type="uint"/>
+      <arg name="screen" type="string" summary="the name of its wl_output"/>
+      <arg name="title" type="string"/>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+    </event>
+    <event name="windows_done"/>
+  </interface>
+
+  <interface name="larkspur_picture_v1" version="1">
+    <description summary="a picture that was taken">
+      `size` follows its creation, or `failed`. Then it can be copied, once,
+      into a shared memory buffer of that size and format argb8888.
+    </description>
+    <request name="destroy" type="destructor"/>
+    <request name="copy"><arg name="buffer" type="object" interface="wl_buffer"/></request>
+    <event name="size">
+      <arg name="width" type="uint" summary="in pixels"/>
+      <arg name="height" type="uint"/>
+      <arg name="scale" type="fixed" summary="pixels in a point"/>
+    </event>
+    <event name="ready"/>
+    <event name="failed"/>
+  </interface>
+</protocol>

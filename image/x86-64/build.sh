@@ -90,6 +90,7 @@ build apps/Files -c release
 build apps/Terminal -c release
 build apps/TextEditor -c release
 build apps/Preview -c release
+build apps/Screenshot -c release
 build apps/Settings -c release
 build apps/Login -c release
 build shell -c release

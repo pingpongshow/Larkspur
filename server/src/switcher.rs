@@ -77,6 +77,11 @@ pub mod code {
     pub const END: u32 = 107;
 }
 
+/// What the keys above the letters type on most keyboards.
+pub fn digit(key: u32) -> Option<char> {
+    char::from_digit(match key { 2..=10 => key - 1, 11 => 0, _ => return None }, 10)
+}
+
 /// The key left of 1, or wherever the layout has that character.
 pub fn is_window_key(key: u32, letter: Option<char>) -> bool {
     key == code::GRAVE || letter == Some('`')

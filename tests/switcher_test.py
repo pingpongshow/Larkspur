@@ -21,6 +21,10 @@ def start(*command):
 def focus(): return dict(l.split("=", 1) for l in mdbg.send("focus").splitlines() if "=" in l)
 TAB, GRAVE = e.KEY_TAB, e.KEY_GRAVE
 
+# Files stands in the row too while it serves other apps, as it may start at any time.
+def service(*words): subprocess.run(["systemctl", "--user", *words, "larkspur-files.service"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+service("mask", "--runtime", "--now"); atexit.register(service, "unmask", "--runtime")
+
 check("the app is in front", wait(lambda: front() == "Gallery", 8), front())
 hold(CMD, True); key(TAB); check("a single app is chosen itself", row() == (["Gallery"], "Gallery"), row()); hold(CMD, False); check("and stays", row() is None and front() == "Gallery", front())
 one = start("foot", "-T", "One"); wait(lambda: front() == "foot", 8)

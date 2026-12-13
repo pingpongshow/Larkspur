@@ -24,6 +24,7 @@ macro_rules! protocol {
 
 protocol!(app, "../protocols/larkspur-app-v1.xml");
 protocol!(appmenu, "../protocols/foreign/kde-appmenu.xml");
+protocol!(capture, "../protocols/larkspur-capture-v1.xml");
 protocol!(displays, "../protocols/larkspur-displays-v1.xml");
 protocol!(gtk, "../protocols/foreign/gtk-shell.xml");
 protocol!(lock, "../protocols/larkspur-lock-v1.xml");

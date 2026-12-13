@@ -148,6 +148,12 @@ final class WindowServer {
     /// The keyboard layouts, and the one in use.
     private(set) var layouts: [KeyboardLayout] = [], layout = 0
     var onLayout: () -> Void = {}
+    /// A film is being made of the screen.
+    private(set) var isRecording = false
+    var onRecording: () -> Void = {}
+    func stopRecording() { larkspur_shell_v1_stop_recording(object) }
+    /// Lets the user choose what to take a picture of.
+    func showCapturePanel() { larkspur_shell_v1_take_picture(object, LARKSPUR_SHELL_V1_PICTURE_PANEL.rawValue) }
     func useLayout(_ index: Int) { larkspur_shell_v1_use_layout(object, UInt32(index)) }
     private var object: OpaquePointer?
 
@@ -209,6 +215,7 @@ final class WindowServer {
     private static func text(_ s: UnsafePointer<CChar>?) -> String { s.map { String(cString: $0) } ?? "" }
 
     private static let listener = Listeners.make(larkspur_shell_v1_listener(
+        recording: { data, _, on in from(data).isRecording = on != 0; from(data).onRecording() },
         space_added: { data, _, id in
             from(data).allSpaces.append(Space(id!))
             larkspur_shell_space_v1_add_listener(id, spaceListener, data)

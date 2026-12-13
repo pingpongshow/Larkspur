@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot
+GenericName=Screen Capture
+Comment=Take pictures and films of the screen
+Keywords=screen;capture;picture;snapshot;record;film;video;print;
+Exec=@bin@/Screenshot
+Icon=org.larkspur.Screenshot
+Categories=System;Utility;

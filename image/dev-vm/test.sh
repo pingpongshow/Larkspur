@@ -40,6 +40,11 @@ if [ -n "$PREVIEW_HOME" ]; then
   "$here/ssh.sh" 'python3 larkspur/tests/apps/preview_setup.py'
   APP="cd /tmp/preview-home; env SWIFT_BACKTRACE=enable=yes,color=no,interactive=no HOME=/tmp/preview-home CFFIXED_USER_HOME=/tmp/preview-home XDG_CONFIG_HOME=/tmp/preview-home/.config \$HOME/larkspur/apps/Preview/.build/release/Preview $ARGS; echo \"ended: \$?\""
 fi
+# CAPTURE=1 has the program for pictures of the screen, with the home folder that Preview uses.
+if [ -n "$CAPTURE" ]; then
+  export LARKSPUR_SCREENSHOT='env SWIFT_BACKTRACE=enable=yes,color=no,interactive=no HOME=/tmp/preview-home CFFIXED_USER_HOME=/tmp/preview-home XDG_CONFIG_HOME=/tmp/preview-home/.config $HOME/larkspur/apps/Screenshot/.build/release/Screenshot >>/tmp/Screenshot.log 2>&1'
+  "$here/ssh.sh" 'rm -f /tmp/Screenshot.log; mkdir -p /tmp/preview-home/Desktop'
+fi
 "$here/run-server.sh" "( ${APP:-LARKSPUR_KIT_STATS=1 exec \$HOME/larkspur/apps/Hello/.build/release/Hello} ) >/tmp/hello.log 2>&1" >/dev/null
 "$here/ssh.sh" "mkdir -p /tmp/shots && rm -f /tmp/shots/*.png; ${LARKSPUR_SOFTWARE:+EXPECT=software} ${LAYOUT:+LAYOUT=$LAYOUT} ${APP_KIND:+APP_KIND=$APP_KIND} ${COST:+COST=$COST} ${LARKSPUR_APPEARANCE:+LARKSPUR_APPEARANCE=$LARKSPUR_APPEARANCE} ${LOAD:+bash larkspur/tests/under_load.sh} python3 larkspur/tests/$test.py /tmp/shots"; status=$?
 "$here/ssh.sh" 'tail -3 /tmp/hello.log | grep "app draw"; journalctl --user -u larkspur --no-pager -o cat --since -120s | grep -E "ERROR|panic" | grep -v "restore previous state" | tail -5; systemctl --user show larkspur -p Result'

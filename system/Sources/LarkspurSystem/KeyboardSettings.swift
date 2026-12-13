@@ -7,12 +7,19 @@ public struct KeyboardSettings: Codable, Equatable {
     public enum Action: String, CaseIterable {
         case search, missionControl, appWindows, showDesktop, previousSpace, nextSpace
         case desktop1, desktop2, desktop3, desktop4, desktop5, desktop6, desktop7, desktop8, desktop9
+        case screenPicture, screenPictureToClipboard, areaPicture, areaPictureToClipboard, capturePanel, stopRecording
         case switchApps, switchWindows, layout, menuBar, statusMenus, notifications, controlCenter, focus, dock, dockHiding, lock, logOut
         public static let desktops: [Action] = [.desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9]
         public var isForDesktops: Bool {
             switch self {
             case .missionControl, .appWindows, .showDesktop, .previousSpace, .nextSpace: true
             default: Self.desktops.contains(self)
+            }
+        }
+        public var isForPictures: Bool {
+            switch self {
+            case .screenPicture, .screenPictureToClipboard, .areaPicture, .areaPictureToClipboard, .capturePanel, .stopRecording: true
+            default: false
             }
         }
         public var title: String {
@@ -25,6 +32,12 @@ public struct KeyboardSettings: Codable, Equatable {
             case .nextSpace: "Go one desktop to the right"
             case .desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9:
                 "Go to Desktop \(Self.desktops.firstIndex(of: self)! + 1)"
+            case .screenPicture: "Save a picture of the screen"
+            case .screenPictureToClipboard: "Copy a picture of the screen"
+            case .areaPicture: "Save a picture of a selected area"
+            case .areaPictureToClipboard: "Copy a picture of a selected area"
+            case .capturePanel: "Screenshot and recording options"
+            case .stopRecording: "Stop recording the screen"
             case .switchApps: "Switch between apps"
             case .switchWindows: "Switch between windows of an app"
             case .layout: "Change to the next keyboard layout"
@@ -49,6 +62,12 @@ public struct KeyboardSettings: Codable, Equatable {
             case .previousSpace: Shortcut(.left, .control)
             case .nextSpace: Shortcut(.right, .control)
             case .desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9: nil
+            case .screenPicture: Shortcut("3", [.command, .shift])
+            case .screenPictureToClipboard: Shortcut("3", [.command, .control, .shift])
+            case .areaPicture: Shortcut("4", [.command, .shift])
+            case .areaPictureToClipboard: Shortcut("4", [.command, .control, .shift])
+            case .capturePanel: Shortcut("5", [.command, .shift])
+            case .stopRecording: Shortcut(.escape, [.command, .control])
             case .switchApps: Shortcut(.tab)
             case .switchWindows: Shortcut("`")
             case .layout: Shortcut(.space, .control)

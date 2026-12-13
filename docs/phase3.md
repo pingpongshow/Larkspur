@@ -10,7 +10,7 @@
 | 4. Notifications, Control Center, menu bar extras | **Built**, see below |
 | 5. Settings | **Built**, see below |
 | 6. Login and lock screen | **Built**, see below |
-| 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | Terminal, text editor and Preview done, the others in progress |
+| 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | Terminal, text editor, Preview and Screenshot done, Activity Monitor in progress |
 | 8. App bundles and launch service | |
 | 9. Installer | |
 
@@ -249,6 +249,32 @@ Not done: formatted text (RTF), checking the spelling, printing, versions of a d
   (`services/pages`) that can open no file but that one, reach no network and start nothing. If one falls over, the app goes on.
 
 Not done: filling in forms, notes and signatures in PDF documents, joining documents, scanning, colour profiles.
+
+## Screenshot
+
+![Choosing a part of the screen](phase3-screenshot.png)
+
+| Keys | |
+|---|---|
+| ⇧⌘3 | a picture of every screen |
+| ⇧⌘4 | draw an area; Space picks a window instead, with its shadow (Option: without) |
+| ⇧⌘5, or Print | the panel: screens, windows, areas and films, a timer, where to save |
+| ⌃ added | to the clipboard, not into a file |
+| ⌃⌘Esc, or the red dot in the menu bar | ends a film |
+
+- **The moment counts:** for ⇧⌘4 the picture is taken when the keys are pressed, so open menus stay in it.
+  While drawing, Shift makes a square, Option draws from the middle, and Space moves the area.
+- **The thumbnail** in the corner stays for five seconds. A click opens it in Preview with the drawing tools; it can be dragged into an app or the Trash.
+- **Files** know how sharp the screen was, so a picture from a 2x screen is not shown twice as large.
+- **Films** are H.264 in MP4, up to 60 pictures a second, with the microphone if wanted. A screen that stands still costs almost nothing.
+- **Private:** no app can see the screen. Only the window server starts `apps/Screenshot`, through a connection that nothing else can get. It ends by itself
+  20 seconds after the last picture. While a film is made, the menu bar always shows it.
+- The keys can be changed in Settings, Keyboard.
+
+In the test VM a picture is saved 0.4 seconds after the keys at normal size, and after 1 second at 4K. That includes starting the program.
+
+Not done: films encoded by the graphics chip, the sound of apps in films, cutting a film, and apps that want to share the screen (phase 4).
+The microphone has not been tried, as the test VM has none.
 
 ## The parts behind it
 

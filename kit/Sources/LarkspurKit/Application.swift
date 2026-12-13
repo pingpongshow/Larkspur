@@ -11,7 +11,7 @@ public final class Application {
     /// Nil when drawing in software.
     private(set) var gpu: OpaquePointer?
     private(set) var compositor: OpaquePointer!
-    private(set) var shm: OpaquePointer!
+    @_spi(Shell) public private(set) var shm: OpaquePointer!
     private(set) var wmBase: OpaquePointer!
     private(set) var seat: OpaquePointer!
     private(set) var viewporter: OpaquePointer?
@@ -141,9 +141,10 @@ public final class Application {
     public func run() {
         while running, staysOpen || staysWithoutWindows || hosts.values.contains(where: { $0 is Window }) {
             menuBar.exportIfChanged()
-            for host in Array(hosts.values) {
+            // One may close another, or itself.
+            for host in Array(hosts.values) where !host.isClosed {
                 host.drawIfNeeded()
-                (host as? BaseHost)?.updateAccessibility()
+                if !host.isClosed { (host as? BaseHost)?.updateAccessibility() }
             }
             // Submitting a frame can read events ahead of us. Handle them and
             // draw again before sleeping, or their effect would go unseen.
@@ -261,6 +262,9 @@ public final class Application {
             case .resizeVertical: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE
             case .resizeDiagonalDown: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE
             case .resizeDiagonalUp: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE
+            case .crosshair: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CROSSHAIR
+            case .openHand: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_GRAB
+            case .closedHand: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_GRABBING
         }
         wp_cursor_shape_device_v1_set_shape(cursorDevice, pointerSerial, value.rawValue)
     }

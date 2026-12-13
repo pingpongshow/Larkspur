@@ -10,6 +10,7 @@ use serde::Deserialize;
 use smithay::input::keyboard::ModifiersState;
 
 use crate::apps::Keys;
+use crate::protocols::capture::larkspur_capture_v1::Kind as Wanted;
 use crate::keys::{code, ALT, CTRL, SHIFT, SUPER};
 
 /// A key, independent of the layout where it types something.
@@ -98,6 +99,9 @@ pub enum System {
     LogOut,
     /// The next keyboard layout.
     Layout,
+    /// A picture of the screen, into a file or only to be pasted.
+    Picture(Wanted, bool),
+    StopRecording,
     /// All windows side by side, those of one app, or none of them.
     MissionControl,
     AppWindows,
@@ -122,6 +126,12 @@ const SYSTEM: &[(System, &str, &str)] = &[
     (System::Lock, "lock", "ctrl+cmd+q"),
     (System::LogOut, "logOut", "cmd+shift+q"),
     (System::Layout, "layout", "ctrl+space"),
+    (System::Picture(Wanted::Screen, false), "screenPicture", "cmd+shift+3"),
+    (System::Picture(Wanted::Screen, true), "screenPictureToClipboard", "ctrl+cmd+shift+3"),
+    (System::Picture(Wanted::Area, false), "areaPicture", "cmd+shift+4"),
+    (System::Picture(Wanted::Area, true), "areaPictureToClipboard", "ctrl+cmd+shift+4"),
+    (System::Picture(Wanted::Panel, false), "capturePanel", "cmd+shift+5"),
+    (System::StopRecording, "stopRecording", "ctrl+cmd+escape"),
     (System::MissionControl, "missionControl", "ctrl+up"),
     (System::AppWindows, "appWindows", "ctrl+down"),
     (System::ShowDesktop, "showDesktop", "f11"),

@@ -71,6 +71,19 @@
     <request name="end_session">
       <description summary="the user has logged out, and apps have quit"/>
     </request>
+    <enum name="picture">
+      <description summary="as in larkspur_capture_v1"/>
+      <entry name="screen" value="0"/>
+      <entry name="area" value="1"/>
+      <entry name="panel" value="2"/>
+    </enum>
+    <request name="take_picture">
+      <description summary="the user wants a picture of the screen"/>
+      <arg name="kind" type="uint" enum="picture"/>
+    </request>
+    <request name="stop_recording">
+      <description summary="end the film that is being made of the screen"/>
+    </request>
     <request name="add_space">
       <description summary="one more desktop at the end of the row of a screen"/>
       <arg name="screen" type="string" summary="the name of its wl_output"/>
@@ -86,6 +99,10 @@
       <arg name="width" type="fixed"/>
       <arg name="height" type="fixed"/>
     </request>
+    <event name="recording">
+      <description summary="whether a film is being made of the screen"/>
+      <arg name="is_on" type="uint"/>
+    </event>
     <event name="space_added">
       <description summary="a screen has one more desktop, or window that fills it"/>
       <arg name="id" type="new_id" interface="larkspur_shell_space_v1"/>

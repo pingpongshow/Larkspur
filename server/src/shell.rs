@@ -28,6 +28,7 @@ use crate::{
     layers::is_shell,
     menus::{menus, Menus},
     protocols::{
+        capture::larkspur_capture_v1::Kind as Wanted,
         shell::{
             larkspur_shell_app_v1::{self, Command, Kind, LarkspurShellAppV1},
             larkspur_shell_v1::{self, LarkspurShellV1, MediaKey, StatusPart, WindowState},
@@ -196,6 +197,12 @@ impl Shell {
     }
 
     /// An app asks for the sound of an alert. It may ask as often as it likes.
+    pub fn recording(&self, is_on: bool) {
+        if let Some(object) = &self.object {
+            object.recording(is_on as u32);
+        }
+    }
+
     pub fn bell(&self) {
         if let Some(object) = &self.object {
             object.bell();
@@ -688,6 +695,7 @@ impl GlobalDispatch<LarkspurShellV1, ()> for Larkspur {
         state.shell.switcher = None;
         state.devices.forget_told();
         state.close_overview();
+        state.shell.recording(state.capture.is_recording());
     }
 
     fn can_view(client: Client, _: &()) -> bool {
@@ -703,6 +711,11 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
         match &request {
             larkspur_shell_v1::Request::UseLayout { index } => state.use_layout(*index),
             larkspur_shell_v1::Request::Lock => state.lock(),
+            larkspur_shell_v1::Request::TakePicture { kind: WEnum::Value(kind) } => {
+                use larkspur_shell_v1::Picture;
+                state.take_picture(match kind { Picture::Screen => Wanted::Screen, Picture::Area => Wanted::Area, _ => Wanted::Panel }, false)
+            }
+            larkspur_shell_v1::Request::StopRecording => state.stop_recording(),
             larkspur_shell_v1::Request::EndSession => {
                 tracing::info!("logging out");
                 state.loop_signal.stop()

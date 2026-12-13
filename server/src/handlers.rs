@@ -1,6 +1,11 @@
 //! Wayland protocol handlers.
 
-use std::time::{Duration, Instant};
+use std::{
+    io::Write,
+    os::fd::OwnedFd,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use smithay::{
     backend::{
@@ -42,7 +47,7 @@ use smithay::{
             data_device::{
                 set_data_device_focus, DataDeviceHandler, DataDeviceState,
             },
-            SelectionHandler,
+            SelectionHandler, SelectionTarget,
         },
         shell::xdg::{
             ShellClient,
@@ -397,7 +402,17 @@ impl DataDeviceHandler for Larkspur {
 }
 
 impl SelectionHandler for Larkspur {
-    type SelectionUserData = ();
+    /// What the window server itself has on the clipboard.
+    type SelectionUserData = Arc<Vec<u8>>;
+
+    fn send_selection(&mut self, _: SelectionTarget, _: String, to: OwnedFd, _: Seat<Self>, content: &Arc<Vec<u8>>) {
+        let content = content.clone();
+        // The reader may be slow, or never read at all.
+        std::thread::spawn(move || {
+            let _ = rustix::fs::fcntl_getfl(&to).and_then(|flags| rustix::fs::fcntl_setfl(&to, flags - rustix::fs::OFlags::NONBLOCK));
+            let _ = std::fs::File::from(to).write_all(&content);
+        });
+    }
 }
 
 impl BufferHandler for Larkspur {
@@ -459,7 +474,7 @@ impl XdgActivationHandler for Larkspur {
         let Some(client) = data.client_id.clone().and_then(|id| self.display_handle.backend_handle().get_client_data(id).ok()) else {
             return false;
         };
-        let is_shell = client.downcast_ref::<ClientState>().is_some_and(|c| c.role == Role::Shell);
+        let is_shell = client.downcast_ref::<ClientState>().is_some_and(|c| matches!(c.role, Role::Shell | Role::Capture));
         let owner = self.active_window().and_then(|w| w.surface().wl_surface().client());
         if is_shell || owner.map(|c| c.id()) == data.client_id {
             data.user_data.insert_if_missing_threadsafe(|| Trusted);

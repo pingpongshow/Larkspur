@@ -151,6 +151,19 @@ enum larkspur_shell_v1_overview {
 };
 #endif /* LARKSPUR_SHELL_V1_OVERVIEW_ENUM */
 
+#ifndef LARKSPUR_SHELL_V1_PICTURE_ENUM
+#define LARKSPUR_SHELL_V1_PICTURE_ENUM
+/**
+ * @ingroup iface_larkspur_shell_v1
+ * as in larkspur_capture_v1
+ */
+enum larkspur_shell_v1_picture {
+	LARKSPUR_SHELL_V1_PICTURE_SCREEN = 0,
+	LARKSPUR_SHELL_V1_PICTURE_AREA = 1,
+	LARKSPUR_SHELL_V1_PICTURE_PANEL = 2,
+};
+#endif /* LARKSPUR_SHELL_V1_PICTURE_ENUM */
+
 #ifndef LARKSPUR_SHELL_V1_STATUS_PART_ENUM
 #define LARKSPUR_SHELL_V1_STATUS_PART_ENUM
 /**
@@ -195,6 +208,14 @@ enum larkspur_shell_v1_media_key {
  * @struct larkspur_shell_v1_listener
  */
 struct larkspur_shell_v1_listener {
+	/**
+	 * whether a film is being made of the screen
+	 *
+	 * 
+	 */
+	void (*recording)(void *data,
+			  struct larkspur_shell_v1 *larkspur_shell_v1,
+			  uint32_t is_on);
 	/**
 	 * a screen has one more desktop, or window that fills it
 	 *
@@ -429,9 +450,15 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 #define LARKSPUR_SHELL_V1_SET_OVERVIEW_PART 4
 #define LARKSPUR_SHELL_V1_LOCK 5
 #define LARKSPUR_SHELL_V1_END_SESSION 6
-#define LARKSPUR_SHELL_V1_ADD_SPACE 7
-#define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 8
+#define LARKSPUR_SHELL_V1_TAKE_PICTURE 7
+#define LARKSPUR_SHELL_V1_STOP_RECORDING 8
+#define LARKSPUR_SHELL_V1_ADD_SPACE 9
+#define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 10
 
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_RECORDING_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
  */
@@ -560,6 +587,14 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 /**
  * @ingroup iface_larkspur_shell_v1
  */
+#define LARKSPUR_SHELL_V1_TAKE_PICTURE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_STOP_RECORDING_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
 #define LARKSPUR_SHELL_V1_ADD_SPACE_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -665,6 +700,26 @@ larkspur_shell_v1_end_session(struct larkspur_shell_v1 *larkspur_shell_v1)
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
 			 LARKSPUR_SHELL_V1_END_SESSION, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+static inline void
+larkspur_shell_v1_take_picture(struct larkspur_shell_v1 *larkspur_shell_v1, uint32_t kind)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_TAKE_PICTURE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, kind);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+static inline void
+larkspur_shell_v1_stop_recording(struct larkspur_shell_v1 *larkspur_shell_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_STOP_RECORDING, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0);
 }
 
 /**

@@ -18,6 +18,7 @@ let menuBar = MenuBar(server)
 let dock = Dock(server)
 let switcher = Switcher(server)
 let search = SearchPanel(server)
+Launcher.special["org.larkspur.Screenshot"] = { server.showCapturePanel() }
 let missionControl = MissionControl(server)
 missionControl.measure = { menuBar.measure($0) }
 missionControl.announce = { menuBar.announce($0) }

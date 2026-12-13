@@ -20,6 +20,7 @@ use smithay::{
 };
 
 use crate::{
+    capture::is_capture_surface,
     dock::Part,
     keys::KeyFocus,
     lock::is_lock_surface,
@@ -96,7 +97,9 @@ impl Larkspur {
         };
         let (loose, rest): (Vec<_>, Vec<_>) = map.layers().rev().partition(|layer| self.part_of(layer) == Part::Loose);
         let (overview, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|layer| self.part_of(layer) == Part::Overview);
-        loose.into_iter().chain(rest).chain(overview).filter_map(place).collect()
+        // What takes pictures lies above all.
+        let (tools, loose): (Vec<_>, Vec<_>) = loose.into_iter().partition(|layer| is_capture_surface(layer.wl_surface()));
+        tools.into_iter().chain(loose).chain(rest).chain(overview).filter_map(place).collect()
     }
 
     /// The surface of the shell at a point, and where it starts.
@@ -157,6 +160,8 @@ impl Larkspur {
         if is_lock_surface(surface) {
             return self.lock_committed();
         }
+        // It opens right below the mouse, which need not move for it.
+        self.pointer_stale |= is_capture_surface(surface);
         if top != self.shell.bar {
             self.shell.bar = top;
             self.make_room();

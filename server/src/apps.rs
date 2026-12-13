@@ -151,7 +151,7 @@ impl GlobalDispatch<LarkspurAppManagerV1, ()> for Larkspur {
 
     /// The input method works for other apps and is never one itself.
     fn can_view(client: Client, _: &()) -> bool {
-        client.get_data::<ClientState>().is_some_and(|c| matches!(c.role, Role::App | Role::Shell | Role::Lock))
+        client.get_data::<ClientState>().is_some_and(|c| matches!(c.role, Role::App | Role::Shell | Role::Lock | Role::Capture))
     }
 }
 
@@ -169,8 +169,8 @@ impl Dispatch<LarkspurAppManagerV1, ()> for Larkspur {
                 manager.post_error(Error::InvalidId, "an app identifier has 1 to 255 bytes");
             } else {
                 state.look.tell(&object);
-                // The lock screen only wants to know the look. It is not an app to switch to.
-                if crate::lock::is_lock(client) {
+                // These only want to know the look. They are no apps to switch to.
+                if crate::lock::is_lock(client) || crate::capture::is_capture(client) {
                     return;
                 }
                 state.apps.push(App { object, id: app_id, name, menu: None, badge: String::new() });

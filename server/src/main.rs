@@ -6,6 +6,7 @@
 mod alive;
 mod apps;
 mod backend;
+mod capture;
 mod cursor;
 mod debug;
 mod desks;

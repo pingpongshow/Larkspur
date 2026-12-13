@@ -28,6 +28,10 @@ public final class FileDialog {
         ask("OpenFile", title, [entry("directory", .bool(true))], on: window) { if let files = $0?.files { done(files[0]) } }
     }
     /// `done` gets nil if the user cancels.
+    public static func openFolder(_ title: String, in folder: String?, on window: Window? = nil, _ done: @escaping (String?) -> Void) {
+        ask("OpenFile", title, [entry("directory", .bool(true))] + common([], folder, []), on: window) { done($0?.files.first) }
+    }
+    /// `done` gets nil if the user cancels.
     public static func open(_ title: String, _ kinds: [Kind], several: Bool = true, in folder: String? = nil, choices: [Choice] = [], on window: Window? = nil,
                             _ done: @escaping (Answer?) -> Void) {
         ask("OpenFile", title, [entry("multiple", .bool(several))] + common(kinds, folder, choices), on: window, done)

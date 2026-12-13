@@ -2,7 +2,7 @@ import CWayland
 
 /// A monitor.
 public final class Screen {
-    let output: OpaquePointer
+    @_spi(Shell) public let output: OpaquePointer
     let global: UInt32
     /// The name of its socket, such as HDMI-A-1. Empty until it is known.
     public private(set) var name = ""

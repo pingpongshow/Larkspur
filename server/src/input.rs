@@ -22,12 +22,12 @@ use crate::{
     apps::Keys,
     grabs::{Action, WindowGrab},
     overview::Kind,
-    protocols::{shell::larkspur_shell_v1::{MediaKey, StatusPart}, window::larkspur_window_v1::Buttons},
+    protocols::{capture::larkspur_capture_v1::Kind as Wanted, shell::larkspur_shell_v1::{MediaKey, StatusPart}, window::larkspur_window_v1::Buttons},
     rules::rules,
     keys::{kernel_code, letter, translate, Chord, Translation},
     state::Larkspur,
     shortcuts::{Press, System},
-    switcher::{is_window_key, switch_key, Step, SwitchKey},
+    switcher::{digit, is_window_key, switch_key, Step, SwitchKey},
     window::Window,
     windows::{state, Mode},
 };
@@ -67,6 +67,8 @@ enum Shortcut {
     CloseOverview,
     StepDesk(i32),
     Desktop(usize),
+    Picture(Wanted, bool),
+    StopRecording,
     SwitchWindow { back: bool },
     SwitchVt(i32),
 }
@@ -200,6 +202,15 @@ impl Larkspur {
                     // The key left of 1, whatever the layout has there.
                     system = data.shortcuts.system(&Press::new(mods, number, Some('`')));
                 }
+                if let (None, Some(digit)) = (system, digit(number)) {
+                    // Some layouts have the digits on Shift.
+                    system = data.shortcuts.system(&Press::new(mods, number, Some(digit)));
+                }
+                if system.is_none() && key.raw_syms().iter().any(|s| s.raw() == keysyms::KEY_Print) {
+                    // Most keyboards of PCs have a key for this.
+                    let wanted = if mods.shift { Wanted::Screen } else { Wanted::Panel };
+                    return FilterResult::Intercept(Shortcut::Picture(wanted, mods.ctrl && mods.shift));
+                }
                 // Nothing to change to, so the key belongs to the app.
                 let system = system.filter(|(what, _)| *what != System::Layout || data.has_several_layouts());
                 if let Some((what, back)) = system {
@@ -223,6 +234,8 @@ impl Larkspur {
                         System::PreviousSpace => Shortcut::StepDesk(-1),
                         System::NextSpace => Shortcut::StepDesk(1),
                         System::Desktop(number) => Shortcut::Desktop(number.into()),
+                        System::Picture(wanted, to_clipboard) => Shortcut::Picture(wanted, to_clipboard),
+                        System::StopRecording => Shortcut::StopRecording,
                     });
                 }
                 if let Some(wanted) = app_rules.as_ref().and_then(|rules| rules.chosen(&press)) {
@@ -330,6 +343,8 @@ impl Larkspur {
             Some(Shortcut::CloseOverview) => self.leave_overview(),
             Some(Shortcut::StepDesk(by)) => self.step_desk(by),
             Some(Shortcut::Desktop(number)) => self.go_to_desktop(number),
+            Some(Shortcut::Picture(wanted, to_clipboard)) => self.take_picture(wanted, to_clipboard),
+            Some(Shortcut::StopRecording) => self.stop_recording(),
             Some(app_command) if matches!(
                 app_command,
                 Shortcut::QuitApp | Shortcut::ForceQuit | Shortcut::HideApp | Shortcut::HideOthers

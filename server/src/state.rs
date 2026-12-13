@@ -38,6 +38,7 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmC
 
 use crate::{
     devices::Devices,
+    capture,
     displays::Displays,
     protocols::displays::larkspur_displays_v1::LarkspurDisplaysV1,
     settings::Look,
@@ -85,6 +86,8 @@ pub struct Larkspur {
     pub screenshot: Option<(u32, PathBuf)>,
     /// Pictures of the screen that the remote desktop waits for.
     pub captures: Vec<Capture>,
+    /// The program that takes pictures of the screen.
+    pub capture: capture::Tool,
     pub last_capture: Option<Instant>,
     pub stats: Stats,
 
@@ -209,7 +212,7 @@ impl Larkspur {
         dh.create_global::<Self, LarkspurWindowManagerV1, _>(3, ());
         dh.create_global::<Self, LarkspurShellV1, _>(1, ());
         dh.create_global::<Self, GtkShell1, _>(4, ());
-        let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, |client| is_shell(client) || is_lock(client));
+        let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, |client| is_shell(client) || is_lock(client) || capture::is_capture(client));
         let has_shell = std::env::var("LARKSPUR_SHELL").is_ok_and(|command| !command.is_empty());
         if has_shell {
             dh.create_global::<Self, OrgKdeKwinAppmenuManager, _>(2, ());
@@ -270,6 +273,7 @@ impl Larkspur {
             tempo: 1.0,
             screenshot: None,
             captures: Vec::new(),
+            capture: capture::Tool::new(&dh),
             last_capture: None,
             stats: Stats::default(),
             start_time: Instant::now(),
@@ -348,6 +352,8 @@ pub enum Role {
     Shell,
     /// Asks for the password.
     Lock,
+    /// Takes pictures of the screen.
+    Capture,
 }
 
 impl std::fmt::Display for Role {
@@ -359,6 +365,7 @@ impl std::fmt::Display for Role {
             Role::X11 => "X11 support",
             Role::Shell => "shell",
             Role::Lock => "lock screen",
+            Role::Capture => "screenshot program",
         })
     }
 }

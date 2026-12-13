@@ -167,6 +167,8 @@ public class SurfaceHost {
         }
         lastFrameTime = animating ? now : nil
 
+        // A view may have closed it, such as one that has gone out of sight.
+        guard !isClosed else { return }
         let changed = dirty.intersects(bounds)
         dirty = changed ? dirty : Rect(0, 0, 0, 0)
         guard changed else {
@@ -269,7 +271,7 @@ public class SurfaceHost {
     }
 
     func cursorChanged(_ view: View) {
-        guard let pointer, hovered === view, pressed == nil, resizeEdges(at: pointer) == 0 else { return }
+        guard !isClosed, let pointer, hovered === view, pressed == nil, resizeEdges(at: pointer) == 0 else { return }
         Application.shared.setCursor(view.cursor)
     }
 

@@ -29,9 +29,11 @@ app.shouldQuit = {
 }
 
 let files = AppService.files(CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("--") })
-AppService.start("org.larkspur.Preview", files.isEmpty ? .activate : .open(files)) { request, token in
+let isMarkup = CommandLine.arguments.contains("--markup")
+AppService.start("org.larkspur.Preview", files.isEmpty ? .activate : isMarkup ? .action("markup", files) : .open(files)) { request, token in
     switch request {
     case .open(let files): PreviewWindow.open(files, token: token)
+    case .action("markup", let files): PreviewWindow.open(files, token: token, isMarkup: true)
     default: if let window = PreviewWindow.front ?? PreviewWindow.all.last { window.window.activate(token: token) } else { PreviewWindow.askToOpen() }
     }
 }

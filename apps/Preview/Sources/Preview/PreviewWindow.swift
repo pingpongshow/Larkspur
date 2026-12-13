@@ -26,13 +26,15 @@ final class PreviewWindow {
         }
     }
     /// Each PDF document in a window of its own, pictures that are opened together in one.
-    static func open(_ paths: [String], token: String? = nil) {
+    /// `isMarkup` shows the tools for drawing on pictures too.
+    static func open(_ paths: [String], token: String? = nil, isMarkup: Bool = false) {
         var pictures: [String] = []
         for path in paths {
             let real = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
             if let known = all.first(where: { $0.documents.contains { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path == real } }) {
                 known.show(known.documents.firstIndex { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path == real }!)
                 known.window.activate(token: token)
+                if isMarkup, !known.isMarkupShown { known.toggleMarkup() }
             } else if isPDF(path) { openPDF(path, token: token) } else { pictures.append(path) }
         }
         guard !pictures.isEmpty else { return }
@@ -44,7 +46,7 @@ final class PreviewWindow {
                 left -= 1
                 guard left == 0 else { return }
                 let found = opened.sorted { $0.key < $1.key }.map(\.value)
-                if !found.isEmpty { place(found, token) }
+                if !found.isEmpty, case let window = place(found, token), isMarkup, !window.isMarkupShown { window.toggleMarkup() }
                 for document in found.reversed() { PreviewSettings.opened(document.path) }
                 if let (path, why) = failed.first {
                     let name = (path as NSString).lastPathComponent

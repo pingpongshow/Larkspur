@@ -7,6 +7,7 @@
 
 use std::{
     collections::HashSet,
+    ops::Range,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -53,6 +54,7 @@ use smithay::{
 };
 
 use crate::{
+    capture::is_capture,
     render::SceneElement,
     state::{ClientState, Larkspur, Role},
 };
@@ -84,6 +86,8 @@ delegate_data_control!(Larkspur);
 /// A picture the program has asked for.
 pub struct Capture {
     screen: u32,
+    /// Whether what chooses the picture is in it too.
+    shows_tools: bool,
     frame: ZwlrScreencopyFrameV1,
     buffer: WlBuffer,
     /// Wait until something has changed since the last picture.
@@ -98,24 +102,27 @@ pub struct Mirror {
     tracker: OutputDamageTracker,
     pixels: Vec<u8>,
     size: Size<i32, Physical>,
-    cursor: bool,
+    kind: Kind,
 }
+
+/// With the pointer, and with what chooses the picture.
+type Kind = (bool, bool);
 
 const PIXEL: usize = 4;
 
 impl Mirror {
-    fn new(renderer: &mut GlesRenderer, size: Size<i32, Physical>, scale: f64, cursor: bool) -> Result<Self, Box<dyn std::error::Error>> {
+    fn new(renderer: &mut GlesRenderer, size: Size<i32, Physical>, scale: f64, kind: Kind) -> Result<Self, Box<dyn std::error::Error>> {
         Ok(Self {
             texture: renderer.create_buffer(Fourcc::Abgr8888, (size.w, size.h).into())?,
             tracker: OutputDamageTracker::new(size, scale, Transform::Normal),
             pixels: vec![0; size.w as usize * size.h as usize * PIXEL],
             size,
-            cursor,
+            kind,
         })
     }
 
     /// Returns what changed.
-    fn update(&mut self, renderer: &mut GlesRenderer, elements: &[SceneElement]) -> Result<Vec<Rectangle<i32, Physical>>, Box<dyn std::error::Error>> {
+    fn update(&mut self, renderer: &mut GlesRenderer, elements: &[&SceneElement]) -> Result<Vec<Rectangle<i32, Physical>>, Box<dyn std::error::Error>> {
         let mut target = renderer.bind(&mut self.texture)?;
         let result = self.tracker.render_output(renderer, &mut target, 1, elements, [0.0, 0.0, 0.0, 1.0])?;
         let screen = Rectangle::from_size(self.size);
@@ -137,8 +144,9 @@ impl Mirror {
 
 impl Larkspur {
     /// Hands out the pictures that were asked for. `pointer` is how many of the
-    /// elements, which start at the front, make up the pointer.
-    pub fn fulfil_captures(&mut self, screen: usize, elements: &[SceneElement], pointer: usize) {
+    /// elements, which start at the front, make up the pointer, and `tools` are
+    /// those of the program that takes pictures.
+    pub fn fulfil_captures(&mut self, screen: usize, elements: &[SceneElement], pointer: usize, tools: Range<usize>) {
         let on = self.screens[screen].id;
         self.captures.retain(|capture| {
             let exists = self.screens.iter().any(|s| s.id == capture.screen);
@@ -147,26 +155,37 @@ impl Larkspur {
             }
             exists && capture.frame.is_alive()
         });
-        let Some(cursor) = self.captures.iter().find(|c| c.screen == on).map(|c| c.cursor) else { return };
+        let mut kinds: Vec<Kind> = self.captures.iter().filter(|c| c.screen == on).map(|c| (c.cursor, c.shows_tools)).collect();
+        kinds.sort();
+        kinds.dedup();
+        for kind in kinds {
+            let wanted = elements.iter().enumerate().filter(|(i, _)| (kind.0 || *i >= pointer) && (kind.1 || !tools.contains(i)));
+            let wanted: Vec<_> = wanted.map(|(_, element)| element).collect();
+            self.fulfil_kind(screen, on, &wanted, kind);
+        }
+    }
+
+    fn fulfil_kind(&mut self, screen: usize, on: u32, elements: &[&SceneElement], kind: Kind) {
         self.last_capture = Some(Instant::now());
-        let changed = match self.update_mirror(screen, if cursor { elements } else { &elements[pointer..] }, cursor) {
+        let is_meant = |c: &Capture| c.screen == on && (c.cursor, c.shows_tools) == kind;
+        let changed = match self.update_mirror(screen, elements, kind) {
             Ok(changed) => changed,
             Err(err) => {
                 tracing::error!("cannot copy the screen: {err}");
-                self.screens[screen].mirror = None;
+                self.screens[screen].mirrors.retain(|m| m.kind != kind);
                 self.captures.retain(|capture| {
-                    if capture.screen == on {
+                    if is_meant(capture) {
                         capture.frame.failed();
                     }
-                    capture.screen != on
+                    !is_meant(capture)
                 });
                 return;
             }
         };
-        let mirror = self.screens[screen].mirror.as_ref().unwrap();
+        let mirror = self.screens[screen].mirrors.iter().find(|m| m.kind == kind).unwrap();
         let time = self.start_time.elapsed();
         self.captures.retain(|capture| {
-            if capture.screen != on || capture.cursor != cursor || capture.when_changed && changed.is_empty() {
+            if !is_meant(capture) || capture.when_changed && changed.is_empty() {
                 return true;
             }
             capture.deliver(mirror, &changed, time);
@@ -174,15 +193,21 @@ impl Larkspur {
         });
     }
 
-    fn update_mirror(&mut self, screen: usize, elements: &[SceneElement], cursor: bool) -> Result<Vec<Rectangle<i32, Physical>>, Box<dyn std::error::Error>> {
+    fn update_mirror(&mut self, screen: usize, elements: &[&SceneElement], kind: Kind) -> Result<Vec<Rectangle<i32, Physical>>, Box<dyn std::error::Error>> {
         let screen = &mut self.screens[screen];
         let size = screen.pixels();
         let renderer = &mut self.backend.renderer;
-        if screen.mirror.as_ref().is_none_or(|m| m.size != size || m.cursor != cursor) {
-            let scale = screen.scale();
-            screen.mirror = Some(Mirror::new(renderer, size, scale, cursor)?);
-        }
-        screen.mirror.as_mut().unwrap().update(renderer, elements)
+        screen.mirrors.retain(|m| m.size == size);
+        let known = screen.mirrors.iter().position(|m| m.kind == kind);
+        let index = match known {
+            Some(index) => index,
+            None => {
+                let scale = screen.scale();
+                screen.mirrors.push(Mirror::new(renderer, size, scale, kind)?);
+                screen.mirrors.len() - 1
+            }
+        };
+        screen.mirrors[index].update(renderer, elements)
     }
 }
 
@@ -242,11 +267,11 @@ impl GlobalDispatch<ZwlrScreencopyManagerV1, RemoteOnly> for Larkspur {
     fn bind(state: &mut Self, _: &DisplayHandle, _: &Client, new: New<ZwlrScreencopyManagerV1>, _: &RemoteOnly, init: &mut DataInit<'_, Self>) {
         init.init(new, ());
         // A newcomer has nothing yet, so all of the screen counts as changed.
-        state.screens.iter_mut().for_each(|s| s.mirror = None);
+        state.screens.iter_mut().for_each(|s| s.mirrors.clear());
     }
 
     fn can_view(client: Client, _: &RemoteOnly) -> bool {
-        is_remote_desktop(&client)
+        is_remote_desktop(&client) || is_capture(&client)
     }
 }
 
@@ -286,7 +311,7 @@ impl Dispatch<ZwlrScreencopyManagerV1, ()> for Larkspur {
 
 impl Dispatch<ZwlrScreencopyFrameV1, FrameData> for Larkspur {
     fn request(
-        state: &mut Self, _: &Client, frame: &ZwlrScreencopyFrameV1, request: zwlr_screencopy_frame_v1::Request, data: &FrameData,
+        state: &mut Self, client: &Client, frame: &ZwlrScreencopyFrameV1, request: zwlr_screencopy_frame_v1::Request, data: &FrameData,
         _: &DisplayHandle, _: &mut DataInit<'_, Self>,
     ) {
         use zwlr_screencopy_frame_v1::{Error, Request};
@@ -301,7 +326,7 @@ impl Dispatch<ZwlrScreencopyFrameV1, FrameData> for Larkspur {
         let (cursor, area) = (data.cursor, data.area);
         // Dark displays show nothing, also to somebody elsewhere.
         state.somebody_is_looking();
-        state.captures.push(Capture { screen: data.screen, frame: frame.clone(), buffer, when_changed, cursor, area });
+        state.captures.push(Capture { screen: data.screen, shows_tools: !is_capture(client), frame: frame.clone(), buffer, when_changed, cursor, area });
         // Something may have changed since the last picture.
         state.needs_redraw = true;
     }

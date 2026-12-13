@@ -83,8 +83,9 @@ final class KeyboardPage: Page {
             let restore = Button("Restore Defaults") { [unowned self] in store.change { now in for action in actions { now.set(action.usual, for: action) } } }
             add(title, new.map { Row($0.0.title, $0.1) } + [Inset(Stack(.horizontal, [Spacer(), restore]), Insets(top: 8, left: 12, bottom: 8, right: 12))])
         }
-        group("System", KeyboardSettings.Action.allCases.filter { !$0.isForDesktops })
+        group("System", KeyboardSettings.Action.allCases.filter { !$0.isForDesktops && !$0.isForPictures })
         group("Windows and Desktops", KeyboardSettings.Action.allCases.filter(\.isForDesktops))
+        group("Screenshots", KeyboardSettings.Action.allCases.filter(\.isForPictures))
     }
 
     private func modifierKeys() {

@@ -1,6 +1,7 @@
 //! Draws the scene: cursor, windows with server-side shadows, wallpaper.
 
 use std::{
+    ops::Range,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -40,6 +41,7 @@ use smithay::{
 };
 
 use crate::{
+    capture::is_capture_surface,
     cursor::{self, Cursors},
     desks::Seen,
     elements::{Clip, ScaledSurface, ShaderElement},
@@ -297,8 +299,8 @@ impl Larkspur {
 
     /// Returns whether there is a new picture. A display has then been sent it.
     fn render(&mut self, i: usize) -> Result<bool, Box<dyn std::error::Error>> {
-        let (elements, pointer) = self.build_scene(i)?;
-        self.fulfil_captures(i, &elements, pointer);
+        let (elements, pointer, tools) = self.build_scene(i)?;
+        self.fulfil_captures(i, &elements, pointer, tools);
         let covered = self.is_covered(i);
         let screen = &mut self.screens[i];
         let renderer = &mut self.backend.renderer;
@@ -345,8 +347,10 @@ impl Larkspur {
         Ok(true)
     }
 
-    /// Elements in front-to-back order, and how many of them are the pointer.
-    fn build_scene(&mut self, i: usize) -> Result<(Vec<SceneElement>, usize), Box<dyn std::error::Error>> {
+    /// Elements in front-to-back order, how many of them are the pointer, and
+    /// which ones belong to what takes pictures.
+    #[allow(clippy::type_complexity)]
+    fn build_scene(&mut self, i: usize) -> Result<(Vec<SceneElement>, usize, Range<usize>), Box<dyn std::error::Error>> {
         let screen = &self.screens[i];
         let view = View {
             screen: screen.id,
@@ -379,7 +383,16 @@ impl Larkspur {
         let is_missing = self.shell.dock.is_missing();
         let shelf_visible = is_missing && !self.shelf_is_hidden();
         let mut dock_is_drawn = false;
-        let layers = self.layers_on(i);
+        // What takes pictures lies above all else of the desktop.
+        let (tools, layers): (Vec<_>, Vec<_>) = self.layers_on(i).into_iter().partition(|(layer, _)| is_capture_surface(layer.wl_surface()));
+        let first_tool = stack.elements.len();
+        for (layer, at) in tools {
+            let (renderer, origin, surface) = (&mut self.backend.renderer, view.point(at).to_i32_round(), layer.wl_surface());
+            let shadows = self.shell.shadows.entry(surface.id()).or_default();
+            popup_elements(renderer, &self.scene, surface, Point::default(), origin, view, (view.scale, 1.0), None, shadows, &mut stack);
+            surface_elements(renderer, &self.scene, surface, origin, view.scale, view.scale, 1.0, None, None, &mut stack);
+        }
+        let tools = first_tool..stack.elements.len();
         // A sheet is in the picture of its window while that comes out of the Dock.
         let go_along: Vec<_> = self.space.elements()
             .filter(|w| is_sheet(w) && state(w).genie.is_none() && state(&self.base_of(w)).genie.is_some())
@@ -471,16 +484,42 @@ impl Larkspur {
             let area = Rectangle::new((x, 0).into(), view.pixels);
             stack.elements.extend(self.screens[i].wallpaper.pictures(area, names, None).map(SceneElement::from));
         }
-        Ok((stack.finish(&mut self.backend.renderer, &mut self.scene.materials, view)?, pointer))
+        let (elements, tools) = stack.finish_with(tools, &mut self.backend.renderer, &mut self.scene.materials, view)?;
+        Ok((elements, pointer, tools))
+    }
+
+    /// The pixels of a window alone, as it looks now, with its sheets: their
+    /// size, and each as blue, green, red and how much it covers.
+    pub fn picture_of(&mut self, window: &Window, with_shadow: bool) -> Result<(Size<i32, Physical>, f64, Vec<u8>), Box<dyn std::error::Error>> {
+        let frame = self.drawn_frame(window).ok_or("it cannot be seen")?;
+        let scale = self.screens[self.screen_of(window)].scale();
+        let margin = if with_shadow && state(window).mode != Mode::Fullscreen { SHADOW_MARGIN } else { 0.0 };
+        let area = Frame::new(frame.loc - Point::from((margin, margin)), frame.size + (2.0 * margin, 2.0 * margin).into());
+        let pixels = area.size.to_physical(scale).to_i32_round::<i32>();
+        let view = View { screen: u32::MAX, area, scale, pixels };
+        let parts: Vec<_> = self.space.elements().rev().filter(|w| *w == window || is_sheet(w) && self.line_of(w).contains(window)).cloned().collect();
+        let mut stack = Stack { elements: Vec::new(), sheets: Vec::new() };
+        let renderer = &mut self.backend.renderer;
+        for part in &parts {
+            let look = Look { at: self.space.element_location(part), ..Look::default() };
+            window_elements(&look, part, renderer, &self.scene, view, &mut stack);
+        }
+        let elements = stack.finish(renderer, &mut self.scene.materials, view)?;
+        let mut texture: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, (pixels.w, pixels.h).into())?;
+        let mut target = renderer.bind(&mut texture)?;
+        OutputDamageTracker::new(pixels, scale, Transform::Normal).render_output(renderer, &mut target, 0, &elements, [0.0; 4])?;
+        let mapping = renderer.copy_framebuffer(&target, Rectangle::from_size((pixels.w, pixels.h).into()), Fourcc::Argb8888)?;
+        Ok((pixels, scale, renderer.map_texture(&mapping)?.to_vec()))
     }
 
     /// While locked this is all there is. Nothing of the desktop is even looked at.
-    fn build_lock(&mut self, i: usize, view: View) -> Result<(Vec<SceneElement>, usize), Box<dyn std::error::Error>> {
+    #[allow(clippy::type_complexity)]
+    fn build_lock(&mut self, i: usize, view: View) -> Result<(Vec<SceneElement>, usize, Range<usize>), Box<dyn std::error::Error>> {
         let mut stack = Stack { elements: self.cursor_elements(view)?, sheets: Vec::new() };
         stack.elements.extend(self.shade(view));
         let pointer = stack.elements.len();
         self.stack_lock(i, view, &mut stack);
-        Ok((stack.finish(&mut self.backend.renderer, &mut self.scene.materials, view)?, pointer))
+        Ok((stack.finish(&mut self.backend.renderer, &mut self.scene.materials, view)?, pointer, 0..0))
     }
 
     fn stack_lock(&mut self, i: usize, view: View, stack: &mut Stack) {
@@ -777,6 +816,19 @@ impl Stack {
         materials: &mut Materials,
         view: View,
     ) -> Result<Vec<SceneElement>, DamageError<GlesError>> {
+        Ok(self.finish_with(0..0, renderer, materials, view)?.0)
+    }
+
+    /// Says too where some of the elements, and the materials behind them, are
+    /// afterwards.
+    #[allow(clippy::type_complexity)]
+    fn finish_with(
+        self,
+        part: Range<usize>,
+        renderer: &mut GlesRenderer,
+        materials: &mut Materials,
+        view: View,
+    ) -> Result<(Vec<SceneElement>, Range<usize>), DamageError<GlesError>> {
         let scale = view.scale;
         // Built in reverse, so that adding an element never moves the others.
         let Stack { mut elements, sheets } = self;
@@ -804,10 +856,13 @@ impl Stack {
             let element = materials.place(renderer, &pending.sheet, behind, is_seen, view.screen, view.pixels, scale)?;
             done.push(element.into());
         }
+        let untouched = elements.len();
         done.extend(elements.into_iter().rev());
         done.reverse();
         materials.end_frame(view.screen);
-        Ok(done)
+        let place = |index: usize| if index < untouched { index } else { done.len() - starts[index] };
+        let part = if part.is_empty() { 0..0 } else { place(part.start)..place(part.end) };
+        Ok((done, part))
     }
 }
 /// Where the content of a surface goes on screen. Normally that is simply its

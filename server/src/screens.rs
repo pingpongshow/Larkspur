@@ -70,7 +70,7 @@ pub struct Screen {
     pub target: Target,
     pub tracker: OutputDamageTracker,
     pub wallpaper: Wallpaper,
-    pub mirror: Option<Mirror>,
+    pub mirrors: Vec<Mirror>,
     /// Something changed on it since the last frame was drawn.
     pub needs_redraw: bool,
     /// A frame is on its way to the display; wait for it before drawing again.
@@ -89,7 +89,7 @@ impl Screen {
     /// What it had on a GPU that was reset.
     pub fn forget_graphics(&mut self) {
         self.wallpaper = Wallpaper::default();
-        self.mirror = None;
+        self.mirrors.clear();
         self.tracker = OutputDamageTracker::from_output(&self.output);
         if let Target::Virtual { texture, .. } = &mut self.target {
             *texture = None;
@@ -434,7 +434,7 @@ impl Larkspur {
             global,
             target,
             wallpaper: Wallpaper::default(),
-            mirror: None,
+            mirrors: Vec::new(),
             needs_redraw: true,
             frame_pending: false,
             last_frame: Instant::now(),

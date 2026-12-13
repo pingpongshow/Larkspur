@@ -4,6 +4,8 @@ import Foundation
 
 /// Starts programs as apps of their own, which go on when the shell ends.
 public enum Launcher {
+    /// What opens in another way than by starting a program, by its name.
+    @_spi(Shell) nonisolated(unsafe) public static var special: [String: () -> Void] = [:]
     public struct Failure: Error { public var message: String }
 
     /// Starts an app, for one of its actions if given. `ended` runs when the
@@ -11,6 +13,7 @@ public enum Launcher {
     /// passes the request on to another process.
     public static func open(_ entry: DesktopEntry, action: DesktopEntry.Action? = nil, files: [String] = [],
                      started: @escaping (Result<pid_t, Failure>) -> Void = { _ in }, ended: @escaping () -> Void = {}) {
+        if let special = special[entry.id] { special(); started(.success(0)); return ended() }
         guard var words = entry.arguments(action?.command, files: files) else {
             return started(.failure(Failure(message: "Its description is damaged.")))
         }

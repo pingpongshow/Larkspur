@@ -4,6 +4,7 @@
 #include "cursor-shape-v1-client-protocol.h"
 #include "fractional-scale-v1-client-protocol.h"
 #include "larkspur-app-v1-client-protocol.h"
+#include "larkspur-capture-v1-client-protocol.h"
 #include "larkspur-displays-v1-client-protocol.h"
 #include "larkspur-lock-v1-client-protocol.h"
 #include "larkspur-material-v1-client-protocol.h"
@@ -17,6 +18,7 @@
 #define namespace namespace_
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #undef namespace
+#include "wlr-screencopy-unstable-v1-client-protocol.h"
 
 // An anonymous shared memory file of the given size, or -1.
 int cwl_shared_memory(size_t size);
@@ -37,6 +39,8 @@ CWL_INTERFACE(xdg_activation_v1)
 CWL_INTERFACE(zxdg_exporter_v2)
 CWL_INTERFACE(zxdg_importer_v2)
 CWL_INTERFACE(larkspur_app_manager_v1)
+CWL_INTERFACE(larkspur_capture_v1)
+CWL_INTERFACE(zwlr_screencopy_manager_v1)
 CWL_INTERFACE(larkspur_displays_v1)
 CWL_INTERFACE(larkspur_lock_v1)
 CWL_INTERFACE(larkspur_material_manager_v1)

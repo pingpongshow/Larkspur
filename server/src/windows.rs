@@ -885,7 +885,8 @@ impl Larkspur {
         }
     }
 
-    /// After a menu of the shell the window in use gets the keyboard again. A
+    /// After a menu of the shell the window in use gets the keyboard again, or
+    /// the panel that is open. A
     /// menu of a window gives it back to that window, also when what was chosen
     /// has already opened another one, such as a sheet.
     pub fn return_keyboard(&mut self) {
@@ -893,7 +894,8 @@ impl Larkspur {
             return;
         }
         let keyboard = self.seat.get_keyboard().unwrap();
-        let wanted = self.key_window.as_ref().map(|w| KeyFocus(w.surface().wl_surface().clone()));
+        let window = || self.key_window.as_ref().map(|w| w.surface().wl_surface().clone());
+        let wanted = self.shell.panel.clone().or_else(window).map(KeyFocus);
         let is_behind = || {
             let now = keyboard.current_focus();
             wanted.is_some() && now != wanted && now.is_none_or(|now| self.all_windows().any(|w| *w.surface().wl_surface() == now.0))

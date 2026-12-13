@@ -105,7 +105,7 @@ public final class ToolbarButton: PressControl {
     public override func draw(_ canvas: Canvas) {
         let strength = isPressed ? 0.14 : isOn ? 0.1 : isHovered && isEnabled ? 0.06 : 0
         if strength > 0 { canvas.fill(bounds, radius: 6, theme.text.opacity(strength)) }
-        let color = !isEnabled ? theme.disabledText : window?.isActive == true ? theme.text.opacity(0.78) : theme.secondaryText.opacity(0.7)
+        let color = !isEnabled ? theme.disabledText : window?.isActive != false ? theme.text.opacity(0.78) : theme.secondaryText.opacity(0.7)
         if let picture { picture(canvas, bounds, color) } else { canvas.draw(symbol, in: bounds, size: 19, color) }
         drawFocusRing(canvas)
     }
