@@ -1,0 +1,30 @@
+<!-- The VM, for libvirt. start.sh fills in @ROOT@ and @NAME@. It is never "defined",
+     so the server forgets it when it stops and nothing is kept outside @ROOT@. -->
+<domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'>
+  <name>@NAME@</name>
+  <memory unit='GiB'>12</memory>
+  <vcpu>8</vcpu>
+  <os><type arch='x86_64' machine='q35'>hvm</type></os>
+  <features><acpi/><apic/></features>
+  <cpu mode='host-passthrough'><topology sockets='1' cores='8' threads='1'/></cpu>
+  <devices>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2' discard='unmap'/>
+      <source file='@ROOT@/disk.qcow2'/><target dev='vda' bus='virtio'/>
+    </disk>
+    <disk type='file' device='cdrom'>
+      <source file='@ROOT@/seed.iso'/><target dev='sda' bus='sata'/><readonly/>
+    </disk>
+    <serial type='pty'/>
+    <rng model='virtio'><backend model='random'>/dev/urandom</backend></rng>
+    <!-- Draws on the server's Intel graphics, which stays free for everything else. -->
+    <graphics type='egl-headless'><gl rendernode='/dev/dri/renderD128'/></graphics>
+    <video><model type='virtio' heads='1' primary='yes'><acceleration accel3d='yes'/></model></video>
+    <memballoon model='none'/>
+  </devices>
+  <!-- The network is passt, started by start.sh. -->
+  <qemu:commandline>
+    <qemu:arg value='-netdev'/><qemu:arg value='stream,id=net0,server=off,addr.type=unix,addr.path=@ROOT@/passt.sock'/>
+    <qemu:arg value='-device'/><qemu:arg value='virtio-net-pci,netdev=net0,bus=pcie.0,addr=0x10'/>
+  </qemu:commandline>
+</domain>

@@ -22,5 +22,5 @@ if [ ! -x ~/.cargo/bin/cargo ]; then
   echo "$(cut -d' ' -f1 rustup-init.sha256)  rustup-init" | sha256sum -c -
   chmod +x rustup-init; ./rustup-init -y --profile default
 fi
-rm -rf "$T"
+cd /; rm -rf "$T" # Swift crashes in a folder that is gone.
 /opt/swift/usr/bin/swift --version; ~/.cargo/bin/rustc --version
