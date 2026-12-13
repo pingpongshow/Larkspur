@@ -1,0 +1,402 @@
+import CGraphics
+import CWayland
+import Foundation
+
+public final class Window: SurfaceHost {
+    public enum Kind {
+        case document
+        /// A palette above the app's windows. It leaves the keyboard to them,
+        /// except while typing into a text field of its own.
+        case panel
+        /// Must be closed before the app's other windows can be used.
+        case modal
+        /// Appears on another window, and must be closed before that can be used.
+        case sheet(on: Window)
+        /// Like a modal window, but without a title bar: it can be dragged by any
+        /// part that does nothing else.
+        case alert
+    }
+    public let kind: Kind
+    public var title: String {
+        didSet {
+            guard title != oldValue else { return }
+            xdg_toplevel_set_title(toplevel, title)
+            titleBar.setNeedsDisplay()
+            accessibilityNeedsUpdate()
+        }
+    }
+    /// Holds the app's views; it fills the window below the title bar.
+    public let content = View()
+    public var onClose: () -> Void = {}
+    /// The user wants to close the window. Return false to keep it open, for
+    /// example to ask about unsaved changes first.
+    public var shouldClose: () -> Bool = { true }
+    /// Drawn as in use. Also true for the main window while a panel or sheet
+    /// has the keyboard.
+    public private(set) var isActive = false
+    /// Whether keys go to this window.
+    public var isKey: Bool { Application.shared.keyWindow === self }
+    /// The window the menu bar belongs to.
+    public private(set) var isMain = false
+    /// A sheet or modal window must be closed first.
+    public private(set) var isBlocked = false
+    /// The file shown, and whether it has changes that are not saved yet.
+    public var document: (url: URL?, isEdited: Bool) = (nil, false) { didSet { rulesChanged() } }
+    public private(set) var isMaximized = false
+    public private(set) var isFullscreen = false
+    public private(set) weak var focusedView: View?
+
+    private var toplevel: OpaquePointer!
+    private let titleBar: TitleBar
+    /// The height of the title bar, which also holds the toolbar.
+    public let titleBarHeight: Double
+    /// The content also fills the area behind the title bar, as with a sidebar
+    /// that reaches up to the window's buttons.
+    public let isFullHeight: Bool
+    public let toolbar: Toolbar?
+    private let shade = Shade()
+    private var extended: OpaquePointer?
+    private var sheets: [Window] = []
+    private let naturalSize: Size
+    /// Menus that are open on this window, with submenus after their parents.
+    var popups: [Popup] = []
+
+    private var accessibilityBridge: AccessibilityBridge?
+    private var accessibilityChanged = true
+
+    override var window: Window? { self }
+    override var cornerRadius: Double { isFullscreen ? 0 : Theme.cornerRadius }
+
+    /// `size` is the content area, without the title bar.
+    public init(title: String, size: Size, minimumSize: Size = Size(240, 120), kind: Kind = .document,
+                toolbar: Toolbar? = nil, isFullHeight: Bool = false) {
+        let app = Application.shared
+        self.title = title
+        self.kind = kind
+        self.toolbar = toolbar
+        self.isFullHeight = isFullHeight
+        let resizable = minimumSize != size
+        switch kind {
+        case .document:
+            titleBarHeight = toolbar == nil ? Theme.titleBarHeight : Theme.toolbarHeight
+            titleBar = TitleBar([.close, .minimize, .zoom], toolbar, isFullHeight: isFullHeight)
+        case .panel: (titleBarHeight, titleBar) = (Theme.panelTitleBarHeight, TitleBar([.close]))
+        case .modal: (titleBarHeight, titleBar) = (Theme.titleBarHeight, TitleBar([]))
+        case .sheet, .alert: (titleBarHeight, titleBar) = (0, TitleBar([]))
+        }
+        naturalSize = Size(size.width, size.height + titleBarHeight)
+        super.init(size: naturalSize)
+        toplevel = xdg_surface_get_toplevel(xdgSurface)
+        root.addSubview(content)
+        if titleBarHeight > 0 { root.addSubview(titleBar) }
+        root.addSubview(shade)
+
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        xdg_toplevel_add_listener(toplevel, Self.toplevelListener, me)
+        xdg_toplevel_set_title(toplevel, title)
+        xdg_toplevel_set_app_id(toplevel, ProcessInfo.processInfo.processName)
+        xdg_toplevel_set_min_size(toplevel, Int32(minimumSize.width), Int32(minimumSize.height + titleBarHeight))
+        if !resizable {
+            xdg_toplevel_set_max_size(toplevel, Int32(self.size.width), Int32(self.size.height))
+        }
+        if let manager = app.windowManager {
+            extended = larkspur_window_manager_v1_get_window(manager, toplevel)
+            larkspur_window_v1_add_listener(extended, Self.extendedListener, me)
+        }
+        setUpKind()
+        rulesChanged()
+        wl_surface_commit(surface)
+        accessibilityBridge = AccessibilityBridge(window: self)
+    }
+
+    /// Closes the window as its close button does.
+    public func requestClose() { if shouldClose() { close() } }
+
+    public func close() {
+        guard !isClosed else { return }
+        for sheet in sheets { sheet.close() }
+        if case .sheet(let parent) = kind { parent.sheets.removeAll { $0 === self } }
+        MenuSession.current?.close(ifOn: self)
+        accessibilityBridge = nil
+        focus(nil)
+        destroy {
+            if let extended { larkspur_window_v1_destroy(extended) }
+            xdg_toplevel_destroy(toplevel)
+        }
+        onClose()
+    }
+
+    public func minimize() { xdg_toplevel_set_minimized(toplevel) }
+    public func toggleMaximized() {
+        isMaximized ? xdg_toplevel_unset_maximized(toplevel) : xdg_toplevel_set_maximized(toplevel)
+    }
+    public func toggleFullscreen() {
+        isFullscreen ? xdg_toplevel_unset_fullscreen(toplevel) : xdg_toplevel_set_fullscreen(toplevel, nil)
+    }
+
+    // MARK: Place among other windows
+
+    private var toolbarHoles: [Rect] = []
+    private var alertHoles: [Rect] = []
+    /// Where an alert reacts to the mouse itself.
+    func setAlertHoles(_ holes: [Rect]) { if holes != alertHoles { alertHoles = holes; rulesChanged() } }
+    /// The title starts beside a sidebar that reaches up to the top.
+    func setSidebarWidth(_ width: Double) { titleBar.sidebar = width }
+
+    private func setUpKind() {
+        if case .sheet(let parent) = kind {
+            parent.sheets.append(self)
+            xdg_toplevel_set_parent(toplevel, parent.toplevel)
+        }
+        guard let extended else { return }
+        switch kind {
+        case .document: break
+        case .panel:
+            larkspur_window_v1_set_level(extended, LARKSPUR_WINDOW_V1_LEVEL_FLOATING.rawValue)
+            larkspur_window_v1_set_role(extended, LARKSPUR_WINDOW_V1_ROLE_PANEL.rawValue)
+        case .modal, .alert: larkspur_window_v1_set_level(extended, LARKSPUR_WINDOW_V1_LEVEL_MODAL.rawValue)
+        case .sheet(let parent): larkspur_window_v1_set_sheet_parent(extended, parent.extended)
+        }
+    }
+
+    /// Takes effect with the next commit.
+    private func rulesChanged() {
+        guard let extended else { return }
+        var height = isFullscreen ? 0 : titleBarHeight
+        titleBar.frame = Rect(0, height - titleBarHeight, size.width, titleBarHeight)
+        titleBar.layout()
+        let region = wl_compositor_create_region(Application.shared.compositor)
+        let buttons = titleBar.controls
+        for hole in [buttons] + (toolbar?.controls ?? []) {
+            wl_region_add(region, Int32(hole.x), Int32(hole.y), Int32(hole.width), Int32(hole.height))
+        }
+        if case .alert = kind {
+            height = size.height
+            for hole in alertHoles { wl_region_add(region, Int32(hole.x), Int32(hole.y), Int32(hole.width), Int32(hole.height)) }
+        }
+        larkspur_window_v1_set_title_bar(extended, Int32(height), region)
+        wl_region_destroy(region)
+
+        var which: UInt32 = 0
+        switch kind {
+        case .document:
+            which = LARKSPUR_WINDOW_V1_BUTTONS_CLOSE.rawValue | LARKSPUR_WINDOW_V1_BUTTONS_MINIMIZE.rawValue
+                | LARKSPUR_WINDOW_V1_BUTTONS_ZOOM.rawValue
+        case .panel: which = LARKSPUR_WINDOW_V1_BUTTONS_CLOSE.rawValue
+        case .modal, .sheet, .alert: break
+        }
+        larkspur_window_v1_set_buttons(extended, which, Int32(buttons.x) + 10, Int32(buttons.y) + 10, 20)
+        larkspur_window_v1_set_document(extended, document.url?.absoluteString, document.isEdited ? 1 : 0)
+        titleBar.setNeedsDisplay()
+        needsCommit = true
+    }
+
+    func keyStatusChanged() {
+        guard !isClosed else { return }
+        root.forEachView { $0.windowActivityChanged() }
+        accessibilityBridge?.windowActivityChanged()
+    }
+
+    func beginMove() {
+        pressed = nil // The server owns the mouse until the drag ends.
+        xdg_toplevel_move(toplevel, Application.shared.seat, Application.shared.lastSerial)
+    }
+
+    // MARK: Focus
+
+    public func focus(_ view: View?) { focus(view, byKeyboard: false) }
+
+    private func focus(_ view: View?, byKeyboard: Bool) {
+        guard view !== focusedView, view.map({ $0.acceptsFocus && $0.window === self }) ?? true else { return }
+        let old = focusedView
+        focusedView = view
+        old?.focusChanged()
+        view?.focusChanged()
+        if byKeyboard { view?.focusedByKeyboard() }
+        if view is TextInputClient, !isKey, case .panel = kind, let extended { larkspur_window_v1_request_keyboard(extended) }
+        if byKeyboard { view?.scrollToVisible() }
+        Application.shared.textFocusChanged(in: self)
+        accessibilityNeedsUpdate()
+    }
+
+    private func moveFocus(backward: Bool) {
+        var order: [View] = []
+        for view in [toolbar, content] as [View?] { view?.forEachView { if $0.acceptsFocus { order.append($0) } } }
+        guard !order.isEmpty else { return }
+        guard let i = order.firstIndex(where: { $0 === focusedView }) else {
+            return focus(backward ? order.last : order.first, byKeyboard: true)
+        }
+        focus(order[(i + (backward ? order.count - 1 : 1)) % order.count], byKeyboard: true)
+    }
+
+    override func viewWillDisappear(_ view: View) {
+        if focusedView?.isDescendant(of: view) == true { focus(nil) }
+        super.viewWillDisappear(view)
+    }
+
+    func textInputChanged() { Application.shared.inputMethod?.update() }
+
+    override func keyDown(_ event: KeyEvent) {
+        // The focused view first, then its parents, then the window.
+        var view = focusedView
+        while let v = view {
+            if v.keyDown(event) || isClosed { return }
+            view = v.superview
+        }
+        if Application.shared.mainMenu?.perform(event) == true { return }
+        switch event.key {
+        case .tab where event.modifiers.isSubset(of: [.shift, .control]):
+            moveFocus(backward: event.modifiers.contains(.shift))
+        case .returnKey where event.modifiers.isEmpty && !event.isRepeat:
+            var button: Button?
+            content.forEachView { if let b = $0 as? Button, b.isDefault, b.isEnabled { button = button ?? b } }
+            button?.press()
+        case .escape where event.modifiers.isEmpty && cancelButton != nil, .character(".") where event.modifiers == .command && cancelButton != nil:
+            if !event.isRepeat { cancelButton?.press() }
+        case .escape where isFullscreen: toggleFullscreen()
+        case .character("q") where event.modifiers == .command: Application.shared.quit()
+        default: break
+        }
+    }
+
+    private var cancelButton: Button? {
+        var button: Button?
+        content.forEachView { if let b = $0 as? Button, b.isCancel, b.isEnabled { button = button ?? b } }
+        return button
+    }
+
+    // MARK: Accessibility
+
+    func accessibilityNeedsUpdate() { accessibilityChanged = true }
+
+    /// Also runs while minimised, when nothing is drawn.
+    func updateAccessibility() {
+        guard accessibilityChanged, isConfigured, !isClosed else { return }
+        titleBar.isAccessibilityHidden = isFullscreen
+        accessibilityChanged = false
+        var layers = [(root, Point(0, 0))], at = Point(0, 0)
+        for popup in popups {
+            at = Point(at.x + popup.position.x, at.y + popup.position.y)
+            layers.append((popup.root, at))
+        }
+        accessibilityBridge?.update(layers, focus: MenuSession.current?.accessibilityFocus(in: self) ?? focusedView?.accessibilityFocus)
+    }
+
+    func perform(_ request: AccessibilityBridge.Request) {
+        var target: View?
+        for root in [root] + popups.map(\.root) { root.forEachView { if $0.accessibilityID == request.target { target = $0 } } }
+        guard let target, target.accessibility?.isEnabled == true else { return }
+        switch request.kind {
+        case .press: target.accessibilityPress()
+        case .focus: focus(target)
+        case .blur: if target === focusedView { focus(nil) }
+        case .edit(let edit): target.accessibilityEdit(edit)
+        case .scroll(let direction): target.accessibilityScroll(direction)
+        case .show: target.scrollToVisible()
+        case .adjust(let up): target.accessibilityAdjust(up: up)
+        case .setNumber(let value): target.accessibilitySet(value)
+        case .select, .other: break
+        }
+    }
+
+    // MARK: Drawing
+
+    override func contentChanged() { accessibilityChanged = true }
+    override func placeViews() {
+        let bar = isFullscreen ? 0 : titleBarHeight
+        titleBar.frame = Rect(0, bar - titleBarHeight, size.width, titleBarHeight)
+        shade.frame = Rect(size: size)
+        content.frame = isFullHeight ? Rect(size: size) : Rect(0, bar, size.width, size.height - bar)
+        // The server needs to know where the toolbar's controls are now.
+        titleBar.layout()
+        if (toolbar?.controls ?? []) != toolbarHoles { toolbarHoles = toolbar?.controls ?? []; rulesChanged() }
+    }
+
+    /// Combines xdg_toplevel's edge values: top 1, bottom 2, left 4, right 8.
+    override func resizeEdges(at p: Point) -> UInt32 {
+        // Larkspur does this itself, so that a busy app can be resized too.
+        guard extended == nil, !isFullscreen, Rect(size: size).contains(p) else { return 0 }
+        let near = 4.0, corner = 14.0
+        let (left, right) = (p.x, size.width - p.x), (top, bottom) = (p.y, size.height - p.y)
+        guard min(left, right, top, bottom) < near else { return 0 }
+        var edges: UInt32 = 0
+        // Near a corner, a wider reach makes both edges easy to grab.
+        if top < near || (top < corner && min(left, right) < near) { edges |= 1 }
+        else if bottom < near || (bottom < corner && min(left, right) < near) { edges |= 2 }
+        if left < near || (left < corner && min(top, bottom) < near) { edges |= 4 }
+        else if right < near || (right < corner && min(top, bottom) < near) { edges |= 8 }
+        return edges
+    }
+    override func beginResize(at p: Point) -> Bool {
+        let edges = resizeEdges(at: p)
+        if edges != 0 { xdg_toplevel_resize(toplevel, Application.shared.seat, Application.shared.lastSerial, edges) }
+        return edges != 0
+    }
+
+    // MARK: Server events
+
+    private func stateChanged(width: Int32, height: Int32, states: Set<UInt32>) {
+        pendingSize = width > 0 && height > 0 ? Size(Double(width), Double(height)) : isConfigured ? nil : naturalSize
+        let fullscreen = states.contains(XDG_TOPLEVEL_STATE_FULLSCREEN.rawValue)
+        if fullscreen != isFullscreen {
+            isFullscreen = fullscreen
+            rulesChanged()
+            needsLayout = true
+            invalidate(Rect(size: size))
+        }
+        isMaximized = states.contains(XDG_TOPLEVEL_STATE_MAXIMIZED.rawValue)
+        let active = states.contains(XDG_TOPLEVEL_STATE_ACTIVATED.rawValue)
+        if active != isActive {
+            isActive = active
+            root.forEachView { $0.windowActivityChanged() }
+            accessibilityBridge?.windowActivityChanged()
+        }
+    }
+
+    private static func from(_ data: UnsafeMutableRawPointer?) -> Window {
+        Unmanaged.fromOpaque(data!).takeUnretainedValue()
+    }
+
+    private static let toplevelListener = Listeners.make({
+        var l = xdg_toplevel_listener()
+        l.configure = { data, _, width, height, states in
+            let list = states!.pointee
+            let values = UnsafeBufferPointer(start: list.data?.assumingMemoryBound(to: UInt32.self), count: list.size / 4)
+            from(data).stateChanged(width: width, height: height, states: Set(values))
+        }
+        l.close = { data, _ in from(data).requestClose() }
+        l.configure_bounds = { _, _, _, _ in }
+        l.wm_capabilities = { _, _, _ in }
+        return l
+    }())
+
+    private static let extendedListener = Listeners.make(larkspur_window_v1_listener(
+        state: { data, _, main, blocked in
+            let window = from(data)
+            window.isMain = main != 0
+            window.isBlocked = blocked != 0
+            window.shade.isOn = blocked != 0
+        }))
+
+}
+
+/// Dims a window that has to wait for another one.
+private final class Shade: View {
+    private var amount = Spring(0, response: 0.3, damping: 1)
+    override var isOverlay: Bool { true }
+    var isOn = false {
+        didSet {
+            amount.target = isOn ? 1 : 0
+            setNeedsDisplay()
+        }
+    }
+    override func animate(by dt: Double) -> Bool {
+        guard !amount.isSettled else { return false }
+        amount.advance(by: dt)
+        setNeedsDisplay()
+        return !amount.isSettled
+    }
+    override func draw(_ canvas: Canvas) {
+        if amount.value > 0.001 { canvas.fill(bounds, Color(0, 0, 0, 0.14 * amount.value)) }
+    }
+}

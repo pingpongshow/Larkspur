@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="larkspur_app_v1">
+  <description summary="tells the window server which app a window belongs to">
+    On Larkspur an app and its windows have separate lives: an app can run with
+    no windows open, and the Dock, the menu bar and app switching all deal in
+    apps. This protocol gives an app an identity of its own.
+
+    An app that uses it is called native below. It understands the Command key
+    and receives the keyboard unchanged. For every other app the window server
+    translates Mac-style shortcuts into the ones that app expects.
+
+    This is a draft. Until it is declared stable, any version may break clients.
+  </description>
+
+  <interface name="larkspur_app_manager_v1" version="1">
+    <description summary="creates the app object"/>
+    <enum name="error">
+      <entry name="already_created" value="0" summary="this connection already has an app"/>
+      <entry name="invalid_id" value="1" summary="the identifier is empty or too long"/>
+    </enum>
+    <request name="destroy" type="destructor">
+      <description summary="destroy the manager">The app object is not affected.</description>
+    </request>
+    <request name="create_app">
+      <description summary="identify the app behind this connection">
+        A connection has at most one app; asking for a second one is the error
+        already_created. The identifier is in reverse-DNS form, such as
+        org.larkspur.Files, has 1 to 255 bytes and matches the app's bundle.
+
+        Create the app before the first window, so that no key press can arrive
+        earlier in translated form.
+      </description>
+      <arg name="id" type="new_id" interface="larkspur_app_v1"/>
+      <arg name="app_id" type="string" summary="reverse-DNS identifier"/>
+      <arg name="name" type="string" summary="name to show to people, in their language"/>
+    </request>
+  </interface>
+
+  <interface name="larkspur_app_v1" version="1">
+    <description summary="a running app">
+      The app counts as running until this object is destroyed or the connection
+      ends, whether or not it has windows.
+    </description>
+    <request name="destroy" type="destructor">
+      <description summary="the app is no longer running"/>
+    </request>
+    <request name="set_name">
+      <description summary="change the displayed name"/>
+      <arg name="name" type="string"/>
+    </request>
+    <request name="hide">
+      <description summary="hide every window of the app">
+        The windows come back together when the app is next activated.
+      </description>
+    </request>
+    <event name="reopen">
+      <description summary="the app was chosen while it has no windows">
+        Sent when someone clicks the app in the Dock, for example. The app
+        normally opens a new window.
+      </description>
+    </event>
+    <event name="quit">
+      <description summary="the app was asked to quit">
+        The app may first ask about unsaved work, and may decline.
+      </description>
+    </event>
+  </interface>
+</protocol>

@@ -1,0 +1,12 @@
+[Unit]
+Description=Make sure there is a screen
+After=systemd-udev-trigger.service systemd-modules-load.service
+Before=larkspur.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/larkspur/bin/larkspur-screen
+
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,226 @@
+//! Test hooks, enabled only when LARKSPUR_DEBUG is set. A private socket in
+//! XDG_RUNTIME_DIR accepts one command per connection:
+//! `stats`, `reset`, `windows`, `animating`, `cursor`, `pointer`, `popups`, `apps`, `screen`,
+//! `screenshot PATH [SCREEN]`, `screens` (name x y width height scale Hz kind),
+//! `screen-add WIDTH HEIGHT SCALE` and `screen-remove NAME` (screens in memory),
+//! `screen-unplug NAME` and `screen-plug NAME` (real ones, without touching the cable),
+//! `blur` (materials, with a picture, updates so far, and their cost if timed),
+//! `blur-timing on|off` (slow; waits for the GPU), `blur-forget` (redo every material).
+//! `focus` prints the titles of the window with the keyboard, the main one, blocked ones, and all from back to front.
+//! `windows` prints `x y width height state app-id` from back to front.
+
+use std::{
+    io::{Read, Write},
+    os::unix::net::UnixListener,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+use calloop::{generic::Generic, Interest, LoopHandle, Mode, PostAction};
+
+use smithay::{
+    desktop::{PopupManager},
+    utils::Rectangle,
+};
+
+use crate::{
+    material::BlurStats,
+    screens::Target,
+    state::Larkspur,
+    window::Window,
+    windows::{self, state},
+};
+
+#[derive(Default)]
+pub struct Stats {
+    last_shown: Option<Instant>,
+    /// Time between consecutive displayed frames, in ms. Idle gaps are skipped.
+    intervals: Vec<f32>,
+    /// CPU time spent building and submitting each frame, in ms.
+    draw_times: Vec<f32>,
+}
+
+impl Stats {
+    pub fn drawn(&mut self, time: Duration) {
+        self.draw_times.push(time.as_secs_f32() * 1000.0);
+        if self.draw_times.len() > 20_000 {
+            self.draw_times.drain(..10_000);
+        }
+    }
+
+    pub fn shown(&mut self) {
+        let now = Instant::now();
+        if let Some(gap) = self.last_shown.replace(now).map(|last| now - last) {
+            if gap < Duration::from_millis(200) {
+                self.intervals.push(gap.as_secs_f32() * 1000.0);
+            }
+        }
+        if self.intervals.len() > 20_000 {
+            self.intervals.drain(..10_000);
+        }
+    }
+
+    fn report(&self) -> String {
+        summary("frame interval", &self.intervals) + &summary("draw time", &self.draw_times)
+    }
+}
+
+fn summary(name: &str, values: &[f32]) -> String {
+    let mut v = values.to_vec();
+    v.sort_by(f32::total_cmp);
+    let at = |p: f32| v.get((v.len() as f32 * p) as usize).copied().unwrap_or(0.0);
+    format!(
+        "{name}: n={} median={:.2} p95={:.2} p99={:.2} max={:.2} ms\n",
+        v.len(), at(0.5), at(0.95), at(0.99), v.last().copied().unwrap_or(0.0)
+    )
+}
+
+pub fn init(handle: &LoopHandle<'static, Larkspur>) -> Result<(), Box<dyn std::error::Error>> {
+    let path = PathBuf::from(std::env::var("XDG_RUNTIME_DIR")?).join("larkspur-debug.sock");
+    let _ = std::fs::remove_file(&path);
+    let listener = UnixListener::bind(&path)?;
+    listener.set_nonblocking(true)?;
+    tracing::warn!("test hooks enabled at {}", path.display());
+    handle.insert_source(
+        Generic::new(listener, Interest::READ, Mode::Level),
+        |_, listener, state| {
+            while let Ok((mut stream, _)) = listener.accept() {
+                let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
+                let mut buf = [0u8; 512];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let command = String::from_utf8_lossy(&buf[..n]).trim().to_string();
+                let _ = stream.write_all(state.debug_command(&command).as_bytes());
+            }
+            Ok(PostAction::Continue)
+        },
+    )?;
+    Ok(())
+}
+
+
+impl Larkspur {
+    fn debug_command(&mut self, command: &str) -> String {
+        match command.split_once(' ').unwrap_or((command, "")) {
+            ("stats", _) => self.stats.report(),
+            ("busy", _) => format!("{}\n", self.space.elements().any(|w| self.is_busy(w))),
+            ("gpu-reset", _) => {
+                self.recover_graphics();
+                "ok\n".into()
+            }
+            ("bar", _) => format!("{}\n", self.space.elements().last().map_or(0, |w| w.bar())),
+            ("reset", _) => {
+                self.stats = Stats::default();
+                "ok\n".into()
+            }
+            ("windows", _) => self
+                .all_windows()
+                .filter_map(|w| {
+                    let hidden = self.hidden.iter().find(|(h, _)| h == w);
+                    let g = match hidden {
+                        Some((_, at)) => Rectangle::new(*at, w.geometry().size),
+                        None => self.drawn_frame(w)?.to_i32_round::<i32>(),
+                    };
+                    let mode = match state(w).mode {
+                        _ if self.is_minimized(w) => "minimized",
+                        _ if !self.is_shown(w) => "hidden",
+                        windows::Mode::Normal => "normal",
+                        windows::Mode::Zoomed => "zoomed",
+                        windows::Mode::Fullscreen => "fullscreen",
+                    };
+                    let app = w.app_id().replace(char::is_whitespace, "_");
+                    Some(format!("{} {} {} {} {mode} {app}\n", g.loc.x, g.loc.y, g.size.w, g.size.h))
+                })
+                .collect(),
+            ("focus", _) => {
+                let title = |w: Option<&Window>| w.map_or("none".into(), |w| w.title());
+                let blocked: Vec<_> = self.all_windows().filter(|w| self.blocker(w).is_some()).map(|w| w.title()).collect();
+                let order: Vec<_> = self.space.elements().map(|w| w.title()).collect();
+                let key = self.active_window();
+                format!("key={}\nmain={}\nblocked={}\norder={}\n", title(key.as_ref()), title(self.main_window.as_ref()), blocked.join("|"), order.join("|"))
+            }
+            ("screen", _) => {
+                let size = self.screen().size;
+                format!("{} {} {}\n", size.w, size.h, self.screens[0].scale())
+            }
+            ("screens", _) => (0..self.screens.len())
+                .map(|i| {
+                    let (area, screen) = (self.area(i), &self.screens[i]);
+                    let kind = match &screen.target {
+                        Target::Display { surface, .. } if surface.vrr_enabled() => "adaptive",
+                        Target::Display { .. } => "display",
+                        Target::Virtual { stand_in: true, .. } => "stand-in",
+                        Target::Virtual { .. } => "virtual",
+                    };
+                    let hz = 1.0 / screen.period().as_secs_f64();
+                    let (at, size) = (area.loc, area.size);
+                    format!("{} {} {} {} {} {} {hz:.0} {kind}\n", screen.name, at.x, at.y, size.w, size.h, screen.scale())
+                })
+                .collect(),
+            ("screen-add", what) => {
+                let mut parts = what.split_whitespace();
+                let mut next = || parts.next().and_then(|p| p.parse::<f64>().ok());
+                let (Some(w), Some(h), Some(scale)) = (next(), next(), next()) else { return "usage\n".into() };
+                let name = format!("Test-{}", self.screens.extra.len() + 1);
+                self.screens.extra.push((name.clone(), (w as i32, h as i32), scale));
+                self.update_screens();
+                format!("{name}\n")
+            }
+            ("screen-remove", name) => {
+                self.screens.extra.retain(|(n, ..)| n != name);
+                self.update_screens();
+                "ok\n".into()
+            }
+            ("screen-unplug", name) => {
+                self.screens.unplugged.insert(name.into());
+                self.update_screens();
+                "ok\n".into()
+            }
+            ("screen-plug", name) => {
+                self.screens.unplugged.remove(name);
+                self.update_screens();
+                "ok\n".into()
+            }
+            ("pointer", _) => {
+                let pointer = self.seat.get_pointer().unwrap();
+                let at = pointer.current_location();
+                let (over, held) = (pointer.current_focus().is_some(), pointer.is_grabbed());
+                format!("{:.1} {:.1} over-app={over} held={held} cursor={:?} edge={:?}\n", at.x, at.y, self.cursor_status, self.edge_cursor)
+            }
+            ("popups", _) => {
+                let count = self
+                    .space
+                    .elements()
+                    .map(|w| PopupManager::popups_for_surface(w.surface().wl_surface()).count())
+                    .sum::<usize>();
+                format!("{count}\n")
+            }
+            ("apps", _) => self.apps.iter().map(|app| format!("{} {}\n", app.id, app.name)).collect(),
+            ("blur", _) => {
+                let materials = &self.scene.materials;
+                let (all, pictures) = materials.count();
+                let cost = summary("blur time", &materials.stats.times);
+                format!("{all} {pictures} {}\n{cost}", materials.stats.updates)
+            }
+            ("blur-timing", on) => {
+                self.scene.materials.stats = BlurStats { timing: on == "on", ..Default::default() };
+                "ok\n".into()
+            }
+            ("blur-forget", _) => {
+                self.scene.materials.forget();
+                self.needs_redraw = true;
+                "ok\n".into()
+            }
+            ("animating", _) => format!("{}\n", self.animating || self.needs_redraw || self.screens.iter().any(|s| s.needs_redraw)),
+            ("cursor", _) => format!("{:?}\n", self.cursor_icon()),
+            ("screenshot", path) if !path.is_empty() => {
+                // `PATH SCREEN`, or the main screen.
+                let (path, name) = path.split_once(' ').unwrap_or((path, &self.screens[0].name));
+                let Some(screen) = self.screens.iter().find(|s| s.name == name) else { return "no such screen\n".into() };
+                self.screenshot = Some((screen.id, path.into()));
+                self.needs_redraw = true;
+                "ok\n".into()
+            }
+            _ => "unknown command\n".into(),
+        }
+    }
+}

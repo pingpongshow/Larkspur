@@ -1,0 +1,353 @@
+diff -ru a/src/backend/renderer/gles/mod.rs b/src/backend/renderer/gles/mod.rs
+--- a/src/backend/renderer/gles/mod.rs	2026-12-13 01:46:26.260280667 +0000
++++ b/src/backend/renderer/gles/mod.rs	2026-12-13 01:46:26.288280946 +0000
+@@ -876,7 +876,10 @@
+                         ptr.offset(offset as isize) as *const _,
+                     );
+                 } else {
+-                    for region in damage.iter() {
++                    // Apps may call more changed than there is, and OpenGL
++                    // would then skip the update altogether.
++                    let whole = Rectangle::from_size((width, height).into());
++                    for region in damage.iter().filter_map(|region| region.intersection(whole)) {
+                         trace!("Uploading partial shm texture");
+                         self.gl.PixelStorei(ffi::UNPACK_SKIP_PIXELS, region.loc.x);
+                         self.gl.PixelStorei(ffi::UNPACK_SKIP_ROWS, region.loc.y);
+diff -ru a/src/desktop/wayland/popup/manager.rs b/src/desktop/wayland/popup/manager.rs
+--- a/src/desktop/wayland/popup/manager.rs	2026-12-13 01:46:26.264280707 +0000
++++ b/src/desktop/wayland/popup/manager.rs	2026-12-13 01:46:26.292280986 +0000
+@@ -258,7 +258,7 @@
+                 .geometry
+                 .loc
+         });
+-        parent = with_states(&parent, |states| {
++        let next = with_states(&parent, |states| {
+             states
+                 .data_map
+                 .get::<Mutex<XdgPopupSurfaceRoleAttributes>>()
+@@ -266,10 +266,11 @@
+                 .lock()
+                 .unwrap()
+                 .parent
+-                .as_ref()
+-                .cloned()
+-                .unwrap()
++                .clone()
+         });
++        // A popup that is gone has none.
++        let Some(next) = next else { break };
++        parent = next;
+     }
+ 
+     offset
+diff -ru a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2026-12-13 01:46:26.264280707 +0000
++++ b/src/lib.rs	2026-12-13 01:46:26.276280826 +0000
+@@ -1,3 +1,4 @@
++#![allow(warnings)] // Not ours to tidy.
+ #![cfg_attr(docsrs, feature(doc_auto_cfg))]
+ #![warn(missing_docs, missing_debug_implementations, rust_2018_idioms)]
+ // Allow acronyms like EGL
+diff -ru a/src/utils/geometry.rs b/src/utils/geometry.rs
+--- a/src/utils/geometry.rs	2026-12-13 01:46:26.264280707 +0000
++++ b/src/utils/geometry.rs	2026-12-13 01:46:26.296281025 +0000
+@@ -355,17 +355,12 @@
+ impl<N: Coordinate, Kind> Point<N, Kind> {
+     /// Convert this [`Point`] to a [`Size`] with the same coordinates
+     ///
+-    /// Checks that the coordinates are positive with a `debug_assert!()`.
++    /// Negative coordinates become zero.
+     #[inline]
+     pub fn to_size(self) -> Size<N, Kind> {
+-        debug_assert!(
+-            self.x.non_negative() && self.y.non_negative(),
+-            "Attempting to create a `Size` of negative size: {:?}",
+-            (self.x, self.y)
+-        );
+         Size {
+-            w: self.x,
+-            h: self.y,
++            w: self.x.max(N::ZERO),
++            h: self.y.max(N::ZERO),
+             _kind: std::marker::PhantomData,
+         }
+     }
+@@ -694,8 +689,7 @@
+ 
+ /// A size as defined by its width and height
+ ///
+-/// Constructors of this type ensure that the values are always positive via
+-/// `debug_assert!()`, however manually changing the values of the fields
++/// Constructors of this type replace negative values by zero, however manually changing the values of the fields
+ /// can break this invariant.
+ ///
+ /// Operations on sizes are saturating.
+@@ -711,14 +705,10 @@
+ impl<N: Coordinate, Kind> Size<N, Kind> {
+     /// Create a new Size
+     pub fn new(w: N, h: N) -> Size<N, Kind> {
+-        debug_assert!(
+-            w.non_negative() && h.non_negative(),
+-            "Attempting to create a `Size` of negative size: {:?}",
+-            (w, h)
+-        );
++        // Apps choose many of these numbers, so this must not be fatal.
+         Size {
+-            w,
+-            h,
++            w: w.max(N::ZERO),
++            h: h.max(N::ZERO),
+             _kind: std::marker::PhantomData,
+         }
+     }
+diff -ru a/src/wayland/compositor/tree.rs b/src/wayland/compositor/tree.rs
+--- a/src/wayland/compositor/tree.rs	2026-12-13 01:46:26.264280707 +0000
++++ b/src/wayland/compositor/tree.rs	2026-12-13 01:46:26.296281025 +0000
+@@ -97,6 +97,9 @@
+     Break,
+ }
+ 
++/// How deeply subsurfaces may be nested.
++const MAX_DEPTH: usize = 64;
++
+ impl PrivateSurfaceData {
+     pub fn new() -> Mutex<PrivateSurfaceData> {
+         Mutex::new(PrivateSurfaceData {
+@@ -350,6 +353,15 @@
+         }
+     }
+ 
++    fn levels_above(surface: &WlSurface) -> usize {
++        std::iter::successors(Some(surface.clone()), Self::get_parent).count()
++    }
++
++    fn levels_below(surface: &WlSurface) -> usize {
++        let children = Self::get_children(surface);
++        1 + children.iter().map(Self::levels_below).max().unwrap_or(0)
++    }
++
+     /// Sets the parent of a surface
+     ///
+     /// if this surface already has a role, does nothing and fails, otherwise
+@@ -362,6 +374,11 @@
+         if child == parent || Self::is_ancestor(child, parent) {
+             return Err(AlreadyHasRole);
+         }
++        // Trees are walked by functions that call themselves, so an app must not
++        // be able to make them endlessly deep.
++        if Self::levels_above(parent) + Self::levels_below(child) > MAX_DEPTH {
++            return Err(AlreadyHasRole);
++        }
+ 
+         // change child's parent
+         {
+@@ -417,6 +434,9 @@
+     ///
+     /// Fails if `relative_to` is not a sibling or parent of `surface`.
+     pub fn reorder(surface: &WlSurface, to: Location, relative_to: &WlSurface) -> Result<(), ()> {
++        if surface.id() == relative_to.id() {
++            return Err(());
++        }
+         let parent = Self::get_parent(surface).ok_or(())?;
+ 
+         fn index_of(surface: &WlSurface, slice: &[WlSurface]) -> Option<usize> {
+@@ -429,7 +449,7 @@
+         }
+ 
+         let mut parent_guard = Self::lock_user_data(&parent);
+-        let my_index = index_of(surface, &parent_guard.children).unwrap();
++        let my_index = index_of(surface, &parent_guard.children).ok_or(())?;
+         let mut other_index = match index_of(relative_to, &parent_guard.children) {
+             Some(idx) => idx,
+             None => return Err(()),
+diff -ru a/src/wayland/dmabuf/mod.rs b/src/wayland/dmabuf/mod.rs
+--- a/src/wayland/dmabuf/mod.rs	2026-12-13 01:46:26.268280746 +0000
++++ b/src/wayland/dmabuf/mod.rs	2026-12-13 01:46:26.296281025 +0000
+@@ -1119,7 +1119,7 @@
+         if !self.formats.contains_key(&format) {
+             params.post_error(
+                 zwp_linux_buffer_params_v1::Error::InvalidFormat,
+-                format!("Format {:?}/{:x} is not supported.", format, format as u32),
++                format!("Format {:x} is not supported.", format as u32),
+             );
+             return None;
+         }
+@@ -1130,6 +1130,7 @@
+                 zwp_linux_buffer_params_v1::Error::InvalidDimensions,
+                 "invalid width",
+             );
++            return None;
+         }
+ 
+         if height < 1 {
+@@ -1137,6 +1138,7 @@
+                 zwp_linux_buffer_params_v1::Error::InvalidDimensions,
+                 "invalid height",
+             );
++            return None;
+         }
+ 
+         // 3. Validate all the planes
+@@ -1174,7 +1176,7 @@
+                     return None;
+                 }
+ 
+-                if (plane.offset + plane.stride) as u64 > size {
++                if plane.offset as u64 + plane.stride as u64 > size {
+                     params.post_error(
+                         zwp_linux_buffer_params_v1::Error::OutOfBounds,
+                         format!("Invalid stride {} for plane {}.", plane.stride, plane.plane_idx),
+diff -ru a/src/wayland/mod.rs b/src/wayland/mod.rs
+--- a/src/wayland/mod.rs	2026-12-13 01:46:26.268280746 +0000
++++ b/src/wayland/mod.rs	2026-12-13 01:46:26.300281065 +0000
+@@ -48,6 +48,13 @@
+ pub mod alpha_modifier;
+ pub mod buffer;
+ pub mod commit_timing;
++/// Whether events may still mention this surface. Not while its app is going
++/// away: it still looks alive then, and sending such an event panics.
++pub(crate) fn still_there(surface: &wayland_server::protocol::wl_surface::WlSurface) -> bool {
++    use wayland_server::Resource;
++    surface.is_alive() && surface.client().is_some()
++}
++
+ pub mod compositor;
+ pub mod content_type;
+ pub mod cursor_shape;
+diff -ru a/src/wayland/pointer_gestures.rs b/src/wayland/pointer_gestures.rs
+--- a/src/wayland/pointer_gestures.rs	2026-12-13 01:46:26.268280746 +0000
++++ b/src/wayland/pointer_gestures.rs	2026-12-13 01:46:26.300281065 +0000
+@@ -331,7 +331,7 @@
+     ) {
+         let inner = self.known_swipe_gestures.lock().unwrap();
+         for ptr in &*inner {
+-            if ptr.id().same_client_as(&surface.id()) {
++            if ptr.id().same_client_as(&surface.id()) && crate::wayland::still_there(surface) {
+                 f(ptr.clone())
+             }
+         }
+@@ -344,7 +344,7 @@
+     ) {
+         let inner = self.known_pinch_gestures.lock().unwrap();
+         for ptr in &*inner {
+-            if ptr.id().same_client_as(&surface.id()) {
++            if ptr.id().same_client_as(&surface.id()) && crate::wayland::still_there(surface) {
+                 f(ptr.clone())
+             }
+         }
+@@ -353,7 +353,7 @@
+     fn for_each_focused_hold_gesture(&self, surface: &WlSurface, mut f: impl FnMut(ZwpPointerGestureHoldV1)) {
+         let inner = self.known_hold_gestures.lock().unwrap();
+         for ptr in &*inner {
+-            if ptr.id().same_client_as(&surface.id()) {
++            if ptr.id().same_client_as(&surface.id()) && crate::wayland::still_there(surface) {
+                 f(ptr.clone())
+             }
+         }
+diff -ru a/src/wayland/seat/keyboard.rs b/src/wayland/seat/keyboard.rs
+--- a/src/wayland/seat/keyboard.rs	2026-12-13 01:46:26.268280746 +0000
++++ b/src/wayland/seat/keyboard.rs	2026-12-13 01:46:26.296281025 +0000
+@@ -71,10 +71,13 @@
+             kbd.repeat_info(guard.repeat_rate, guard.repeat_delay);
+         }
+         if let Some((focused, serial)) = guard.focus.as_ref() {
+-            if focused.same_client_as(&kbd.id()) {
++            if let Some(surface) = focused
++                .wl_surface()
++                .filter(|s| focused.same_client_as(&kbd.id()) && crate::wayland::still_there(s))
++            {
+                 let serialized = guard.mods_state.serialized;
+                 let keys = serialize_pressed_keys(guard.pressed_keys.iter().copied());
+-                kbd.enter((*serial).into(), &focused.wl_surface().unwrap(), keys);
++                kbd.enter((*serial).into(), &surface, keys);
+                 // Modifiers must be send after enter event.
+                 kbd.modifiers(
+                     (*serial).into(),
+@@ -152,7 +155,7 @@
+                 continue;
+             };
+ 
+-            if kbd.id().same_client_as(&surface.id()) {
++            if kbd.id().same_client_as(&surface.id()) && crate::wayland::still_there(surface) {
+                 f(kbd.clone())
+             }
+         }
+diff -ru a/src/wayland/seat/pointer.rs b/src/wayland/seat/pointer.rs
+--- a/src/wayland/seat/pointer.rs	2026-12-13 01:46:26.268280746 +0000
++++ b/src/wayland/seat/pointer.rs	2026-12-13 01:46:26.296281025 +0000
+@@ -226,7 +226,7 @@
+                 continue;
+             };
+ 
+-            if ptr.id().same_client_as(&surface.id()) {
++            if ptr.id().same_client_as(&surface.id()) && crate::wayland::still_there(surface) {
+                 f(ptr.clone())
+             }
+         }
+diff -ru a/src/wayland/seat/touch.rs b/src/wayland/seat/touch.rs
+--- a/src/wayland/seat/touch.rs	2026-12-13 01:46:26.268280746 +0000
++++ b/src/wayland/seat/touch.rs	2026-12-13 01:46:26.300281065 +0000
+@@ -46,7 +46,7 @@
+                 continue;
+             };
+ 
+-            if ptr.id().same_client_as(&surface.id()) && last_seq.map(|last| last < seq).unwrap_or(true) {
++            if ptr.id().same_client_as(&surface.id()) && crate::wayland::still_there(surface) && last_seq.map(|last| last < seq).unwrap_or(true) {
+                 *last_seq = Some(seq);
+                 f(ptr.clone());
+             }
+diff -ru a/src/wayland/shell/xdg/handlers/surface.rs b/src/wayland/shell/xdg/handlers/surface.rs
+--- a/src/wayland/shell/xdg/handlers/surface.rs	2026-12-13 01:46:26.272280786 +0000
++++ b/src/wayland/shell/xdg/handlers/surface.rs	2026-12-13 01:46:26.300281065 +0000
+@@ -169,6 +169,19 @@
+                 let surface = &data.wl_surface;
+                 let shell = &data.wm_base;
+ 
++                // Walking up from a popup must come to an end, and soon.
++                let parent_of = |popup: &wl_surface::WlSurface| {
++                    compositor::with_states(popup, |states| {
++                        let data = states.data_map.get::<XdgPopupSurfaceData>()?;
++                        data.lock().unwrap().parent.clone()
++                    })
++                };
++                let line = std::iter::successors(parent_surface.clone(), parent_of);
++                if line.enumerate().any(|(depth, above)| above == *surface || depth > 32) {
++                    shell.post_error(xdg_wm_base::Error::InvalidPopupParent, "invalid popup parent");
++                    return;
++                }
++
+                 let attributes = XdgPopupSurfaceRoleAttributes {
+                     parent: parent_surface,
+                     server_pending: Some(PopupState {
+diff -ru a/src/wayland/shm/handlers.rs b/src/wayland/shm/handlers.rs
+--- a/src/wayland/shm/handlers.rs	2026-12-13 01:46:26.272280786 +0000
++++ b/src/wayland/shm/handlers.rs	2026-12-13 01:46:26.300281065 +0000
+@@ -190,6 +190,7 @@
+             Request::Resize { size } => {
+                 if size <= 0 {
+                     pool.post_error(wl_shm::Error::InvalidFd, "invalid wl_shm_pool size");
++                    return;
+                 }
+ 
+                 if let Err(err) = arc_pool.resize(NonZeroUsize::try_from(size as usize).unwrap()) {
+diff -ru a/src/wayland/text_input/text_input_handle.rs b/src/wayland/text_input/text_input_handle.rs
+--- a/src/wayland/text_input/text_input_handle.rs	2026-12-13 01:46:26.272280786 +0000
++++ b/src/wayland/text_input/text_input_handle.rs	2026-12-13 01:46:26.300281065 +0000
+@@ -26,7 +26,7 @@
+     where
+         F: FnMut(&ZwpTextInputV3, &WlSurface, u32),
+     {
+-        if let Some(surface) = self.focus.as_ref().filter(|surface| surface.is_alive()) {
++        if let Some(surface) = self.focus.as_ref().filter(|surface| crate::wayland::still_there(surface)) {
+             for text_input in self.instances.iter() {
+                 let instance_id = text_input.instance.id();
+                 if instance_id.same_client_as(&surface.id()) {
+@@ -46,7 +46,7 @@
+             None => return,
+         };
+ 
+-        let surface = match self.focus.as_ref().filter(|surface| surface.is_alive()) {
++        let surface = match self.focus.as_ref().filter(|surface| crate::wayland::still_there(surface)) {
+             Some(surface) => surface,
+             None => return,
+         };

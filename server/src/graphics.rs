@@ -1,0 +1,138 @@
+//! Draws text and shapes into memory with the library that apps use, so that
+//! what the server draws looks the same. See `graphics/include`.
+
+use std::{ffi::c_void, marker::PhantomData, ptr};
+
+use smithay::utils::{Buffer, Size};
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct CRect {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Color {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub a: f32,
+}
+
+impl Color {
+    pub const fn new(hex: u32, a: f32) -> Self {
+        const fn part(hex: u32, shift: u32) -> f32 {
+            ((hex >> shift) & 0xff) as f32 / 255.0
+        }
+        Self { r: part(hex, 16), g: part(hex, 8), b: part(hex, 0), a }
+    }
+    pub fn darker(self, amount: f32) -> Self {
+        let k = 1.0 - amount;
+        Self { r: self.r * k, g: self.g * k, b: self.b * k, a: self.a }
+    }
+}
+
+#[repr(C)]
+struct CStyle {
+    family: *const std::ffi::c_char,
+    size: f32,
+    weight: i32,
+    color: Color,
+    align: i32,
+    max_lines: i32,
+    tab_width: f32,
+}
+
+#[repr(C)]
+struct CMetrics {
+    width: f32,
+    height: f32,
+    baseline: f32,
+    lines: i32,
+    truncated: bool,
+}
+
+unsafe extern "C" {
+    fn mg_canvas_create_raster(pixels: *mut c_void, width: i32, height: i32, stride: usize) -> *mut c_void;
+    fn mg_canvas_destroy(canvas: *mut c_void);
+    fn mg_canvas_scale(canvas: *mut c_void, x: f32, y: f32);
+    fn mg_canvas_clip(canvas: *mut c_void, r: CRect, radius: f32);
+    fn mg_canvas_fill(canvas: *mut c_void, r: CRect, radius: f32, color: Color);
+    fn mg_canvas_stroke(canvas: *mut c_void, r: CRect, radius: f32, width: f32, color: Color);
+    fn mg_canvas_line(canvas: *mut c_void, x0: f32, y0: f32, x1: f32, y1: f32, width: f32, color: Color);
+    fn mg_text_create(text: *const u16, length: usize, style: *const CStyle, from: usize, to: usize, width: f32) -> *mut c_void;
+    fn mg_text_destroy(text: *mut c_void);
+    fn mg_text_get_metrics(text: *const c_void) -> CMetrics;
+    fn mg_text_draw(text: *mut c_void, canvas: *mut c_void, x: f32, y: f32);
+}
+
+/// x, y, width, height.
+pub type Area = (f32, f32, f32, f32);
+
+fn rect(r: Area) -> CRect {
+    CRect { x: r.0, y: r.1, width: r.2, height: r.3 }
+}
+
+pub struct Canvas<'a> {
+    raw: *mut c_void,
+    pixels: PhantomData<&'a mut [u8]>,
+}
+
+impl Canvas<'_> {
+    pub fn clip(&mut self, r: Area, radius: f32) {
+        unsafe { mg_canvas_clip(self.raw, rect(r), radius) }
+    }
+    pub fn fill(&mut self, r: Area, radius: f32, color: Color) {
+        unsafe { mg_canvas_fill(self.raw, rect(r), radius, color) }
+    }
+    pub fn stroke(&mut self, r: Area, radius: f32, width: f32, color: Color) {
+        unsafe { mg_canvas_stroke(self.raw, rect(r), radius, width, color) }
+    }
+    pub fn line(&mut self, from: (f32, f32), to: (f32, f32), width: f32, color: Color) {
+        unsafe { mg_canvas_line(self.raw, from.0, from.1, to.0, to.1, width, color) }
+    }
+    /// One line in the middle of an area, cut off with an ellipsis if too long.
+    pub fn title(&mut self, text: &str, r: Area, size: f32, weight: i32, color: Color) {
+        let utf16: Vec<u16> = text.encode_utf16().collect();
+        if utf16.is_empty() || r.2 < 1.0 {
+            return;
+        }
+        let family = c"Inter";
+        let style = CStyle { family: family.as_ptr(), size, weight, color, align: 1, max_lines: 1, tab_width: 0.0 };
+        // SAFETY: the text and style live until the call returns, and the
+        // library keeps neither.
+        unsafe {
+            let layout = mg_text_create(utf16.as_ptr(), utf16.len(), &style, 0, 0, r.2);
+            if layout.is_null() {
+                return;
+            }
+            let height = mg_text_get_metrics(layout).height;
+            mg_text_draw(layout, self.raw, r.0, r.1 + (r.3 - height) / 2.0);
+            mg_text_destroy(layout);
+        }
+    }
+}
+
+/// Draws a picture in premultiplied BGRA. `body` works in points, of which
+/// `scale` pixels make one.
+pub fn draw(size: Size<i32, Buffer>, scale: f64, body: impl FnOnce(&mut Canvas<'_>)) -> Vec<u8> {
+    let stride = size.w.max(0) as usize * 4;
+    let mut pixels = vec![0u8; stride * size.h.max(0) as usize];
+    if pixels.is_empty() {
+        return pixels;
+    }
+    // SAFETY: the canvas is destroyed before the pixels go anywhere.
+    unsafe {
+        let raw = mg_canvas_create_raster(pixels.as_mut_ptr().cast(), size.w, size.h, stride);
+        if raw != ptr::null_mut() {
+            mg_canvas_scale(raw, scale as f32, scale as f32);
+            body(&mut Canvas { raw, pixels: PhantomData });
+            mg_canvas_destroy(raw);
+        }
+    }
+    pixels
+}

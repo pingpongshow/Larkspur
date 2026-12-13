@@ -1,0 +1,48 @@
+#!/bin/bash
+# Every automated test, in every configuration. Takes about twenty minutes, so use it
+# before a milestone. After a change, run only the tests it could affect.
+# Needs test-apps.sh to have run once in the VM.
+cd "$(dirname "$0")"; failed=0
+run() { echo "== $1"; shift; env "$@" 2>&1 | grep -E "^FAIL|PASSED|FAILED|^round|rror|panic"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1; }
+echo "== unit tests"
+./swift.sh kit test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
+./ssh.sh 'cd larkspur/server && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
+run "session, 1x" ./test.sh
+export SKIP_BUILD=1
+./ssh.sh '~/build/graphics/graphics-test | tail -1' || failed=1
+run "session, busy CPU" LOAD=1 ./test.sh session_test load
+run "session, 4K at 2x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh session_test hidpi
+run "session, 4K at 1.5x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 ./test.sh session_test fractional
+run "session, no GPU" LARKSPUR_SOFTWARE=1 ./test.sh session_test software
+run "session, dark" LARKSPUR_APPEARANCE=dark ./test.sh session_test dark
+run "resizing, 4K at 2x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh resize_soak
+for scale in 1 1.5 2; do run "pointer, ${scale}x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=$scale ./test.sh pointer_test; done
+run "window kinds" APP="exec \$HOME/larkspur/apps/Gallery/.build/release/Gallery" ./test.sh windows_test
+run "several screens" APP="exec \$HOME/larkspur/apps/Gallery/.build/release/Gallery" ./test.sh screens_test
+gallery='exec $HOME/larkspur/apps/Gallery/.build/release/Gallery'
+for page in text controls browser scrolling; do run "page: $page" APP="GALLERY=$page $gallery" ./test.sh ${page}_test; done
+for page in controls browser; do run "accessibility of $page" APP_KIND=$page APP="GALLERY=$page $gallery" ./test.sh accessibility_controls_test; done
+run "our title bars" APP="exec foot" ./test.sh title_bar_test
+run "our title bars, 1.5x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 APP="exec foot" ./test.sh title_bar_test title_bar_fractional
+run "frozen app" ./test.sh frozen_test
+run "graphics restart" ./test.sh gpu_reset_test
+run "hoarding app" ./test.sh flood_test
+run "input method crash" ./test-input-method.sh input_method_crash_test
+run "X11 apps" APP="sleep infinity" ./test.sh x11_test
+run "X11 apps, 4K at 2x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh x11_test x11_hidpi
+run "random requests" ./test.sh fuzz
+run "accessibility" ./test.sh accessibility_test
+run "screen reader" ./test.sh orca_test
+run "accents" XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_VARIANT=intl LAYOUT=intl ./test.sh layout_test accents
+run "Russian keyboard" XKB_DEFAULT_LAYOUT=ru LAYOUT=ru ./test.sh layout_test russian
+run "Chinese input" ./test-input-method.sh
+run "hostile app" ./test-input-method.sh hostile_test
+run "another app's menus" APP="exec weston-terminal" ./test.sh menu_test
+run "shortcuts in a terminal" APP="exec foot bash /home/dev/larkspur/tests/apps/terminal.sh" ./test.sh terminal_test
+materials='exec $HOME/larkspur/apps/Materials/.build/release/Materials'
+run "blur, 1x" APP="$materials" ./test.sh material_test
+run "blur, 4K at 2x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$materials" ./test.sh material_test material_4k
+run "blur, 4K at 1.5x, dark" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 APP="$materials" ./test.sh material_test material_dark
+for app in firefox gtk electron; do run "Linux app: $app" APP="sleep infinity" APP_KIND=$app ./test.sh foreign_test $app; done
+[ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
+exit $failed

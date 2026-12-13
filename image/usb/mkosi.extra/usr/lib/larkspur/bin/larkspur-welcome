@@ -1,0 +1,18 @@
+#!/bin/bash
+# The text in the first terminal window, followed by an ordinary shell.
+for _ in {1..20}; do addresses=$(/usr/lib/larkspur/bin/larkspur-addresses); [ -n "$addresses" ] && break; sleep 0.5; done
+cat <<T
+
+  Larkspur test system, running from the USB stick.
+  The drives in this PC are not used or changed.
+
+  Network address   ${addresses:-none yet; plug in a cable or connect to Wi-Fi}
+  Name              $(hostname).local
+
+  Connect to Wi-Fi  sudo nmtui
+  Run another app   /usr/lib/larkspur/bin/Materials &
+                    firefox-esr &
+  Turn off          sudo poweroff
+
+T
+exec bash

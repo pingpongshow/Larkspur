@@ -1,0 +1,5 @@
+module CGraphics [system] {
+    header "shim.h"
+    link "larkspur-graphics"
+    export *
+}

@@ -1,0 +1,10 @@
+#cloud-config
+users:
+  - name: dev
+    groups: [sudo, video, render, input]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys: ["@SSH_KEY@"]
+ssh_pwauth: false
+growpart: {mode: auto, devices: ["/"]}

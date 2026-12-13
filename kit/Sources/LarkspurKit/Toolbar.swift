@@ -1,0 +1,98 @@
+import Foundation
+
+/// Buttons and other controls in a window's title bar. What does not fit moves
+/// into a menu at the end.
+public final class Toolbar: View {
+    /// Before the window's title.
+    public let leading: [View]
+    /// At the end of the bar.
+    public let trailing: [View]
+    private let more: ToolbarButton
+    /// Where the title may go, found while placing the items.
+    private(set) var titleArea = Rect(0, 0, 0, 0)
+    private static let spacing = 4.0
+
+    public init(leading: [View] = [], trailing: [View] = []) {
+        self.leading = leading; self.trailing = trailing
+        more = ToolbarButton(.more, "More") {}
+        super.init()
+        for view in leading + trailing + [more] { addSubview(view) }
+        more.menuOnPress = {
+            Menu(trailing.compactMap { $0 as? ToolbarButton }.filter(\.isHidden).map { button in
+                MenuItem(button.label, symbol: button.symbol, isEnabled: button.isEnabled, state: button.isOn ? .on : .off) { button.press() }
+            })
+        }
+    }
+    public override var accessibility: Accessibility? { Accessibility(.toolbar) }
+
+    /// `buttons` is where the window's buttons end, `sidebar` the part of the
+    /// bar that lies over a sidebar.
+    func place(width: Double, height: Double, buttons: Double, sidebar: Double) {
+        let start = max(buttons, Theme.isRightToLeft ? 0 : sidebar + 10)
+        frame = Rect(0, 0, width, height)
+        let rtl = Theme.isRightToLeft
+        func put(_ view: View, _ x: Double, _ size: Size) {
+            view.frame = Rect(rtl ? width - x - size.width : x, ((height - size.height) / 2).rounded(), size.width, size.height)
+        }
+        // The window's buttons stay at the left in every language.
+        var x = rtl ? sidebar + 10 : start
+        for view in leading {
+            let size = view.naturalSize()
+            put(view, x, size)
+            x += size.width + Self.spacing
+        }
+        let sizes = trailing.map { $0.naturalSize() }, minimumTitle = 80.0
+        let room = width - x - (rtl ? start : 10) - minimumTitle
+        var total = sizes.reduce(0) { $0 + $1.width + Self.spacing }, shown = trailing.count
+        let overflows = total > room
+        if overflows {
+            total += 32 + Self.spacing
+            while shown > 0, total > room { shown -= 1; total -= sizes[shown].width + Self.spacing }
+        }
+        for (i, view) in trailing.enumerated() { view.isHidden = i >= shown }
+        more.isHidden = !overflows
+        var end = width - (rtl ? start : 10) - total
+        titleArea = Rect(rtl ? width - end : x + 6, 0, max(0, end - x - 12), height)
+        for i in 0..<shown { put(trailing[i], end, sizes[i]); end += sizes[i].width + Self.spacing }
+        if overflows { put(more, end, Size(32, 28)) }
+    }
+    /// Where the window must not be dragged.
+    var controls: [Rect] { subviews.filter { !$0.isHidden }.map(\.frame) }
+}
+
+/// A symbol without a frame, which lights up under the mouse.
+public final class ToolbarButton: PressControl {
+    public var symbol: Symbol { didSet { setNeedsDisplay() } }
+    /// Read by screen readers, and shown when the button moves into a menu.
+    public let label: String
+    /// For buttons that stay on, such as a view that is showing.
+    public var isOn = false { didSet { setNeedsDisplay() } }
+    public var action: () -> Void
+    /// Opens this menu instead.
+    public var menuOnPress: (() -> Menu)?
+    private var isHovered = false { didSet { setNeedsDisplay() } }
+
+    public init(_ symbol: Symbol, _ label: String, action: @escaping () -> Void) {
+        self.symbol = symbol; self.label = label; self.action = action
+        super.init()
+    }
+    public override func press() { if let menuOnPress { menuOnPress().open(below: self) } else { action() } }
+    public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(32, 28) }
+    public override func mouseEntered() { isHovered = true }
+    public override func mouseExited() { isHovered = false }
+    public override var accessibility: Accessibility? {
+        var element = Accessibility(.button, label: label)
+        element.isEnabled = isEnabled
+        element.actions = [.press]
+        element.opensMenu = menuOnPress != nil
+        if isOn { element.toggle = .on }
+        return element
+    }
+    public override func draw(_ canvas: Canvas) {
+        let strength = isPressed ? 0.14 : isOn ? 0.1 : isHovered && isEnabled ? 0.06 : 0
+        if strength > 0 { canvas.fill(bounds, radius: 6, theme.text.opacity(strength)) }
+        let color = !isEnabled ? theme.disabledText : window?.isActive == true ? theme.text.opacity(0.78) : theme.secondaryText.opacity(0.7)
+        canvas.draw(symbol, in: bounds, size: 19, color)
+        drawFocusRing(canvas)
+    }
+}

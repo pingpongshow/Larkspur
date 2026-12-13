@@ -1,0 +1,20 @@
+#!/bin/bash
+# Everything but /data is forgotten at a restart. Keep the login identity,
+# Wi-Fi networks, remote desktop password and logs there. Without it the system still works.
+set -uo pipefail
+if mountpoint -q /data; then
+  mkdir -p /data/{ssh,network,journal} /var/log/journal /etc/NetworkManager/system-connections
+  chmod 700 /data/ssh /data/network
+  mount --bind /data/network /etc/NetworkManager/system-connections
+  mount --bind /data/journal /var/log/journal
+  [ -e /data/ssh/ssh_host_ed25519_key ] || ssh-keygen -q -t ed25519 -N '' -C larkspur -f /data/ssh/ssh_host_ed25519_key
+  cp -p /data/ssh/ssh_host_* /etc/ssh/
+  remote=/data/remote
+else
+  remote=/var/lib/larkspur-remote
+  ssh-keygen -q -t ed25519 -N '' -C larkspur -f /etc/ssh/ssh_host_ed25519_key
+fi
+/usr/lib/larkspur/bin/larkspur-remote-setup $remote
+chown -R larkspur:larkspur $remote
+ln -sfn $remote /run/larkspur-remote
+sync -f $remote

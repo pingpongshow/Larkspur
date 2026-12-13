@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="larkspur_material_v1">
+  <description summary="translucent materials that blur what is behind a window">
+    A material is a region where the window server draws a blurred and tinted
+    picture of whatever lies behind the surface. The app leaves those pixels
+    transparent and draws only its content on top.
+
+    Apps name a purpose, not a blur radius. The window server chooses the look,
+    so that it stays consistent, follows the light or dark appearance, and can
+    become opaque where that is needed for legibility or speed. At present
+    only menus and panels are translucent; the parts of a window are opaque.
+
+    A surface can have any number of materials, and a window any number of
+    surfaces. Apps never see the pixels behind them.
+
+    This is a draft. Until it is declared stable, any version may break clients.
+  </description>
+
+  <interface name="larkspur_material_manager_v1" version="1">
+    <description summary="creates materials"/>
+    <request name="destroy" type="destructor">
+      <description summary="destroy the manager">Existing materials stay.</description>
+    </request>
+    <request name="create_material">
+      <description summary="add a material to a surface">
+        It has no area, and so is invisible, until set_area is called.
+      </description>
+      <arg name="id" type="new_id" interface="larkspur_material_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+  </interface>
+
+  <interface name="larkspur_material_v1" version="1">
+    <description summary="one region of one surface">
+      All requests take effect with the next wl_surface.commit, together with the
+      content. Materials of a surface lie below its content, the newest on top.
+      When the surface is destroyed its materials become inert.
+    </description>
+    <enum name="error">
+      <entry name="invalid_area" value="0" summary="negative width, height or corner radius"/>
+    </enum>
+    <enum name="kind">
+      <entry name="window" value="0" summary="the background of a whole window"/>
+      <entry name="sidebar" value="1" summary="a source list beside the content"/>
+      <entry name="title_bar" value="2" summary="title bars and toolbars"/>
+      <entry name="menu" value="3" summary="menus and pop-up lists"/>
+      <entry name="panel" value="4" summary="floating panels, search, the Dock"/>
+    </enum>
+    <enum name="appearance">
+      <entry name="automatic" value="0" summary="follow the system"/>
+      <entry name="light" value="1"/>
+      <entry name="dark" value="2"/>
+    </enum>
+    <request name="destroy" type="destructor">
+      <description summary="remove the material">Takes effect with the next commit.</description>
+    </request>
+    <request name="set_area">
+      <description summary="position and size, in surface coordinates">
+        The area may reach under opaque content, which avoids gaps at edges that
+        do not fall on whole pixels. The part outside the surface is not drawn.
+      </description>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+    </request>
+    <request name="set_corners">
+      <description summary="radius of each corner, in surface coordinates">
+        All are zero at first. Match them to corners that are also corners of
+        the window's shape, for example only the top two for a title bar. Within
+        the window, leave a corner at zero and draw the content around it, so
+        that both do not fade out on the same pixels. A radius is limited to
+        half of the shorter side.
+      </description>
+      <arg name="top_left" type="fixed"/>
+      <arg name="top_right" type="fixed"/>
+      <arg name="bottom_right" type="fixed"/>
+      <arg name="bottom_left" type="fixed"/>
+    </request>
+    <request name="set_kind">
+      <description summary="what the material is for">The initial kind is window.</description>
+      <arg name="kind" type="uint" enum="kind"/>
+    </request>
+    <request name="set_appearance">
+      <description summary="light or dark">The initial value is automatic.</description>
+      <arg name="appearance" type="uint" enum="appearance"/>
+    </request>
+  </interface>
+</protocol>

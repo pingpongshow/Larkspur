@@ -1,0 +1,34 @@
+[Unit]
+Description=Larkspur desktop
+After=systemd-user-sessions.service systemd-logind.service dbus.socket larkspur-data.service larkspur-screen.service
+Wants=dbus.socket systemd-logind.service
+Conflicts=getty@tty1.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+OnFailure=larkspur-trouble.service
+
+[Service]
+User=larkspur
+PAMName=larkspur
+WorkingDirectory=~
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+# The session has a unit of its own, so logs are found by this name instead.
+SyslogIdentifier=larkspur
+UtmpIdentifier=tty1
+UtmpMode=user
+# The second file is for tests, which run other programs in the session.
+EnvironmentFile=/usr/lib/larkspur/session.env
+EnvironmentFile=-/run/larkspur/session.env
+ExecStart=/usr/lib/larkspur/bin/larkspur-server ${LARKSPUR_COMMAND}
+Restart=always
+RestartSec=1
+TimeoutStopSec=5
+
+[Install]
+WantedBy=graphical.target

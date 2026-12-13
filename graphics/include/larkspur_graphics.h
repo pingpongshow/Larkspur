@@ -1,0 +1,139 @@
+/*
+ * Larkspur graphics: 2D drawing and text for the UI toolkit.
+ *
+ * A plain C interface over Skia, so that callers in any language depend on this
+ * header and not on Skia's unstable C++ one. All functions must be called from
+ * one thread. Colours are sRGB, not premultiplied. Text offsets are in UTF-16
+ * code units. Lengths are in points; the canvas scale maps them to pixels.
+ */
+#ifndef LARKSPUR_GRAPHICS_H
+#define LARKSPUR_GRAPHICS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined(__cplusplus)
+extern "C" {
+#endif
+
+#define MG_API __attribute__((visibility("default")))
+
+typedef struct mg_context mg_context;
+typedef struct mg_window mg_window;
+typedef struct mg_canvas mg_canvas;
+typedef struct mg_text mg_text;
+typedef struct mg_path mg_path;
+
+typedef struct { float x, y, width, height; } mg_rect;
+typedef struct { int32_t x, y, width, height; } mg_irect;
+typedef struct { float r, g, b, a; } mg_color;
+
+/* ---- GPU ---- */
+
+/* Opens the GPU for a Wayland connection (a wl_display). NULL when there is no
+ * usable GPU; draw with mg_canvas_create_raster instead. */
+MG_API mg_context *mg_context_create(void *wl_display);
+MG_API void mg_context_destroy(mg_context *);
+/* For logs, e.g. "Apple M2 (G14G)". Owned by the context. */
+MG_API const char *mg_context_renderer(const mg_context *);
+
+/* GPU buffers for one wl_surface. Destroy before the wl_surface. */
+MG_API mg_window *mg_window_create(mg_context *, void *wl_surface, int32_t width, int32_t height);
+MG_API void mg_window_destroy(mg_window *);
+MG_API void mg_window_resize(mg_window *, int32_t width, int32_t height);
+
+/* Starts a frame. `age` is how many frames old the buffer's content is, or 0 if
+ * it is undefined and everything must be drawn. NULL means the GPU was lost:
+ * destroy the window and context. The canvas is valid until mg_window_end. */
+MG_API mg_canvas *mg_window_begin(mg_window *, int32_t *age);
+/* Sends the frame. `damage` is in pixels with a top-left origin; with a count
+ * of 0 the whole frame changed. Returns false when the GPU was lost. */
+MG_API bool mg_window_end(mg_window *, const mg_irect *damage, int32_t count);
+
+/* ---- Software drawing ---- */
+
+/* Draws into premultiplied BGRA memory. The pixels must outlive the canvas. */
+MG_API mg_canvas *mg_canvas_create_raster(void *pixels, int32_t width, int32_t height, size_t stride);
+MG_API void mg_canvas_destroy(mg_canvas *); /* Raster canvases only. */
+
+/* ---- Canvas ---- */
+
+MG_API void mg_canvas_save(mg_canvas *);
+MG_API void mg_canvas_restore(mg_canvas *);
+MG_API void mg_canvas_translate(mg_canvas *, float x, float y);
+MG_API void mg_canvas_scale(mg_canvas *, float x, float y);
+MG_API void mg_canvas_rotate(mg_canvas *, float degrees);
+MG_API void mg_canvas_clip(mg_canvas *, mg_rect, float radius);
+/* Clips to whole pixels, ignoring the current scale. */
+MG_API void mg_canvas_clip_pixels(mg_canvas *, mg_irect);
+MG_API void mg_canvas_clear(mg_canvas *, mg_color);
+MG_API void mg_canvas_fill(mg_canvas *, mg_rect, float radius, mg_color);
+/* The line runs inside the rectangle's edge. */
+MG_API void mg_canvas_stroke(mg_canvas *, mg_rect, float radius, float width, mg_color);
+MG_API void mg_canvas_line(mg_canvas *, float x0, float y0, float x1, float y1, float width, mg_color);
+
+/* A soft shadow of a rectangle, fading out over about `blur`. */
+MG_API void mg_canvas_shadow(mg_canvas *, mg_rect, float radius, float blur, mg_color);
+
+/* A shape given as SVG path data. NULL if it cannot be read. */
+MG_API mg_path *mg_path_create(const char *svg);
+MG_API void mg_path_destroy(mg_path *);
+MG_API void mg_canvas_fill_path(mg_canvas *, const mg_path *, mg_color);
+/* Lines have round ends and corners. */
+MG_API void mg_canvas_stroke_path(mg_canvas *, const mg_path *, float width, mg_color);
+
+/* ---- Text ---- */
+
+/* Leading and trailing follow the direction of the text itself. */
+typedef enum { MG_ALIGN_LEADING, MG_ALIGN_CENTER, MG_ALIGN_TRAILING, MG_ALIGN_LEFT, MG_ALIGN_RIGHT } mg_align;
+
+typedef struct {
+    const char *family;   /* Falls back per character when a glyph is missing. */
+    float size;
+    int32_t weight;       /* 100 to 900 */
+    mg_color color;
+    mg_align align;
+    int32_t max_lines;    /* 0 for no limit; a limit ends in an ellipsis. */
+    float tab_width;      /* Tabs reach to the next multiple; 0 draws them as spaces. */
+} mg_text_style;
+
+typedef struct {
+    float width;          /* Of the longest line. */
+    float height;
+    float baseline;       /* Of the first line, from the top. */
+    int32_t lines;
+    bool truncated;
+} mg_text_metrics;
+
+/* `utf16` is not kept. An underlined range marks text being composed by an
+ * input method; pass an empty range for none. The paragraph direction follows
+ * its first strong character. */
+MG_API mg_text *mg_text_create(const uint16_t *utf16, size_t length, const mg_text_style *,
+                               size_t underline_start, size_t underline_end, float max_width);
+MG_API void mg_text_destroy(mg_text *);
+MG_API mg_text_metrics mg_text_get_metrics(const mg_text *);
+MG_API void mg_text_draw(mg_text *, mg_canvas *, float x, float y);
+MG_API void mg_text_set_color(mg_text *, mg_color);
+
+/* A caret position: the x of its left edge and the line it is on. */
+MG_API mg_rect mg_text_caret(mg_text *, size_t offset);
+/* The closest offset between two characters to a point. */
+MG_API size_t mg_text_offset_at(mg_text *, float x, float y);
+/* True if the character at `offset` runs right to left. */
+MG_API bool mg_text_is_rtl_at(mg_text *, size_t offset);
+/* Boxes covering a range. Returns how many exist; writes at most `capacity`. */
+MG_API size_t mg_text_range_rects(mg_text *, size_t start, size_t end, mg_rect *out, size_t capacity);
+
+/* ---- Text boundaries (Unicode rules, dictionary-based where needed) ---- */
+
+/* The start and end of the word, space or punctuation run around `offset`. */
+MG_API void mg_word_at(const uint16_t *utf16, size_t length, size_t offset, size_t *start, size_t *end);
+/* Where a word-wise move lands: the end of the next word or the start of the
+ * previous one, skipping spaces and punctuation. */
+MG_API size_t mg_word_move(const uint16_t *utf16, size_t length, size_t offset, bool forward);
+
+#if defined(__cplusplus)
+}
+#endif
+#endif

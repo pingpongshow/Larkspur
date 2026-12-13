@@ -1,0 +1,17 @@
+#!/bin/bash
+# Runs INSIDE the dev VM: installs build dependencies.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+sudo apt-get update -q
+sudo apt-get install -yq --no-install-recommends build-essential git curl ca-certificates gnupg pkg-config clang cmake ninja-build rsync \
+  libwayland-dev libxcb1-dev libxcb-cursor-dev xwayland xterm x11-apps python3-pil wayland-protocols libxkbcommon-dev libudev-dev libinput-dev libgbm-dev libdrm-dev libseat-dev seatd libegl-dev libgles-dev libpixman-1-dev libsystemd-dev \
+  libegl1 libgles2 libgl1-mesa-dri mesa-utils mesa-utils-bin kmscube weston foot grim wayland-utils \
+  libicu-dev libharfbuzz-dev libfreetype-dev libfontconfig-dev fonts-inter \
+  libcurl4-openssl-dev libedit2 libncurses-dev libpython3-dev libsqlite3-0 libstdc++-14-dev libxml2-dev libz3-dev tzdata unzip zlib1g-dev binutils-gold
+sudo systemctl enable --now seatd
+sudo apt-get install -yq --no-install-recommends python3-evdev gir1.2-atspi-2.0 at-spi2-core orca wl-clipboard fcitx5 fcitx5-chinese-addons fonts-noto-core fonts-noto-cjk
+# Lets the tests create a virtual mouse and keyboard. Dev VM only.
+echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/70-uinput-tests.rules >/dev/null
+echo uinput | sudo tee /etc/modules-load.d/uinput.conf >/dev/null
+sudo udevadm control --reload && sudo modprobe uinput && sudo udevadm settle
+sudo loginctl enable-linger "$USER"

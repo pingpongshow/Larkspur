@@ -1,0 +1,128 @@
+// Exercises drawing, text layout, hit testing and word rules without a screen.
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "larkspur_graphics.h"
+
+static int failures = 0;
+#define CHECK(x) do { if (!(x)) { failures++; std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #x); } } while (0)
+
+static const uint16_t *u16(const std::u16string &s) { return reinterpret_cast<const uint16_t *>(s.data()); }
+static mg_text *make(const std::u16string &s, float width = 1000, int lines = 0, mg_align align = MG_ALIGN_LEADING) {
+    mg_text_style style{"Inter", 16, 400, {0, 0, 0, 1}, align, lines, 0};
+    return mg_text_create(u16(s), s.size(), &style, 0, 0, width);
+}
+
+int main() {
+    { // Pixels: fill, rounded corner, stroke stays inside, clip.
+        const int n = 64;
+        std::vector<uint32_t> px(n * n, 0);
+        mg_canvas *c = mg_canvas_create_raster(px.data(), n, n, n * 4);
+        mg_canvas_fill(c, {0, 0, 64, 64}, 16, {1, 0, 0, 1});
+        mg_canvas_stroke(c, {20, 20, 20, 20}, 0, 1, {0, 0, 1, 1});
+        mg_canvas_save(c);
+        mg_canvas_scale(c, 2, 2); // Must not affect a pixel clip.
+        mg_canvas_clip_pixels(c, {50, 30, 4, 4});
+        mg_canvas_clear(c, {0, 1, 0, 1});
+        mg_canvas_restore(c);
+        mg_canvas_destroy(c);
+        CHECK(px[0] == 0);                               // Corner cut away
+        CHECK(px[32 * n + 5] == 0xFFFF0000);             // BGRA red
+        CHECK(px[20 * n + 25] == 0xFF0000FF);            // Stroke on the edge
+        CHECK(px[19 * n + 25] == 0xFFFF0000);            // and not outside it
+        CHECK(px[31 * n + 51] == 0xFF00FF00);
+        CHECK(px[31 * n + 55] == 0xFFFF0000);
+    }
+    { // Every caret maps back to its own offset, left to right.
+        std::u16string s = u"Hello, wörld";
+        mg_text *t = make(s);
+        float last = -1;
+        for (size_t i = 0; i <= s.size(); i++) {
+            mg_rect r = mg_text_caret(t, i);
+            CHECK(r.x > last && r.height > 10);
+            CHECK(mg_text_offset_at(t, r.x, r.y + r.height / 2) == i);
+            last = r.x;
+        }
+        CHECK(std::fabs(last - mg_text_get_metrics(t).width) < 0.5f);
+        mg_text_destroy(t);
+    }
+    { // Arabic runs right to left from the right edge.
+        std::u16string s = u"مرحبا";
+        mg_text *t = make(s, 300);
+        CHECK(mg_text_is_rtl_at(t, 0));
+        CHECK(std::fabs(mg_text_caret(t, 0).x - 300) < 0.5f);
+        CHECK(mg_text_caret(t, s.size()).x < mg_text_caret(t, 1).x);
+        mg_text_destroy(t);
+    }
+    { // Tabs line up, and count as one character.
+        mg_text_style style{"Inter", 16, 400, {0, 0, 0, 1}, MG_ALIGN_LEADING, 0, 40};
+        const auto x = [&](const std::u16string &s, size_t i) {
+            mg_text *t = mg_text_create(u16(s), s.size(), &style, 0, 0, 1000);
+            float at = mg_text_caret(t, i).x;
+            CHECK(mg_text_offset_at(t, at + 1, 5) == i);
+            mg_text_destroy(t);
+            return at;
+        };
+        CHECK(std::fabs(x(u"a\tb", 2) - 40) < 0.6f);
+        CHECK(std::fabs(x(u"il\tb", 3) - 40) < 0.6f);
+        CHECK(std::fabs(x(u"\t\tb", 2) - 80) < 0.6f);
+        CHECK(std::fabs(x(u"a much longer word\tb", 19) / 40 - std::round(x(u"a much longer word\tb", 19) / 40)) < 0.02f);
+    }
+    { // Shapes and shadows.
+        const int n = 40;
+        std::vector<uint32_t> px(n * n, 0);
+        mg_canvas *c = mg_canvas_create_raster(px.data(), n, n, n * 4);
+        mg_path *p = mg_path_create("M0 0 H20 V20 Z");
+        CHECK(p && !mg_path_create("nonsense"));
+        mg_canvas_fill_path(c, p, {1, 0, 0, 1});
+        mg_canvas_shadow(c, {25, 25, 10, 10}, 3, 6, {0, 0, 0, 1});
+        mg_path_destroy(p);
+        mg_canvas_destroy(c);
+        CHECK(px[4 * n + 12] == 0xFFFF0000 && px[12 * n + 4] == 0);
+        CHECK(px[30 * n + 30] >> 24 > 150 && px[30 * n + 22] >> 24 > 5 && px[30 * n + 22] >> 24 < 100);
+    }
+    { // Empty text still has a caret; newline starts a new line.
+        mg_text *t = make(u"");
+        CHECK(mg_text_caret(t, 0).height > 10);
+        CHECK(mg_text_offset_at(t, 50, 5) == 0);
+        mg_text_destroy(t);
+        t = make(u"a\n");
+        CHECK(mg_text_caret(t, 2).y > mg_text_caret(t, 1).y);
+        mg_text_destroy(t);
+    }
+    { // Wrapping and truncation.
+        mg_text *t = make(u"one two three four five six", 80);
+        CHECK(mg_text_get_metrics(t).lines > 2);
+        mg_text_destroy(t);
+        t = make(u"one two three four five six", 80, 1);
+        CHECK(mg_text_get_metrics(t).lines == 1 && mg_text_get_metrics(t).truncated);
+        mg_text_destroy(t);
+    }
+    { // Selection boxes: one for a plain range, more across mixed directions.
+        mg_rect r[8];
+        mg_text *t = make(u"abc مرحبا def");
+        CHECK(mg_text_range_rects(t, 0, 3, r, 8) == 1);
+        CHECK(mg_text_range_rects(t, 2, 6, r, 8) >= 2);
+        mg_text_destroy(t);
+    }
+    { // Words, including a script without spaces.
+        std::u16string s = u"can't stop, now";
+        size_t a, b;
+        mg_word_at(u16(s), s.size(), 2, &a, &b);
+        CHECK(a == 0 && b == 5);
+        CHECK(mg_word_move(u16(s), s.size(), 0, true) == 5);
+        CHECK(mg_word_move(u16(s), s.size(), 5, true) == 10);
+        CHECK(mg_word_move(u16(s), s.size(), 15, false) == 12);
+        CHECK(mg_word_move(u16(s), s.size(), 12, false) == 6);
+        CHECK(mg_word_move(u16(s), s.size(), 15, true) == 15);
+        CHECK(mg_word_move(u16(s), s.size(), 0, false) == 0);
+        std::u16string zh = u"你好世界";
+        mg_word_at(u16(zh), zh.size(), 0, &a, &b);
+        CHECK(a == 0 && b == 2);
+        std::u16string none; CHECK(mg_word_move(u16(none), 0, 0, true) == 0);
+    }
+    std::printf(failures ? "%d FAILED\n" : "graphics: all passed\n", failures);
+    return failures != 0;
+}

@@ -1,0 +1,7 @@
+# Started by the window server once apps can connect. Desktop services such as
+# the portals belong to graphical-session.target and so live as long as we do.
+[Unit]
+Description=Larkspur session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target

@@ -1,0 +1,7 @@
+#!/bin/bash
+# What the test system shows after it starts.
+bin=/usr/lib/larkspur/bin
+$bin/Hello &
+sleep 1  # The second window goes in front.
+foot --title="Larkspur test system" --font="Noto Sans Mono:size=10" --window-size-chars=74x20 $bin/larkspur-welcome &
+wait

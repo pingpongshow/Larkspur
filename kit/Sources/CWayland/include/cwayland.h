@@ -1,0 +1,33 @@
+#pragma once
+#include <wayland-client.h>
+#include "cursor-shape-v1-client-protocol.h"
+#include "fractional-scale-v1-client-protocol.h"
+#include "larkspur-app-v1-client-protocol.h"
+#include "larkspur-material-v1-client-protocol.h"
+#include "larkspur-window-v1-client-protocol.h"
+#include "pointer-gestures-unstable-v1-client-protocol.h"
+#include "text-input-unstable-v3-client-protocol.h"
+#include "viewporter-client-protocol.h"
+#include "xdg-shell-client-protocol.h"
+
+// An anonymous shared memory file of the given size, or -1.
+int cwl_shared_memory(size_t size);
+// A pipe whose ends close on exec. Returns 0 on success.
+int cwl_pipe(int fds[2]);
+
+// Wayland keeps these pointers, so Swift must not take the address of a copy.
+#define CWL_INTERFACE(name) \
+    static inline const struct wl_interface *cwl_##name(void) { return &name##_interface; }
+CWL_INTERFACE(wl_compositor)
+CWL_INTERFACE(wl_shm)
+CWL_INTERFACE(wl_seat)
+CWL_INTERFACE(wl_data_device_manager)
+CWL_INTERFACE(xdg_wm_base)
+CWL_INTERFACE(larkspur_app_manager_v1)
+CWL_INTERFACE(larkspur_material_manager_v1)
+CWL_INTERFACE(larkspur_window_manager_v1)
+CWL_INTERFACE(wp_viewporter)
+CWL_INTERFACE(wp_fractional_scale_manager_v1)
+CWL_INTERFACE(wp_cursor_shape_manager_v1)
+CWL_INTERFACE(zwp_text_input_manager_v3)
+CWL_INTERFACE(zwp_pointer_gestures_v1)

@@ -1,0 +1,1 @@
+PARTLABEL=larkspur-data /data ext4 nofail,noatime,x-systemd.device-timeout=10s 0 2

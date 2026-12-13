@@ -1,0 +1,313 @@
+use smithay::{
+    backend::{
+        input::{
+            AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, GestureBeginEvent, GestureEndEvent,
+            GesturePinchUpdateEvent as _, GestureSwipeUpdateEvent as _, InputBackend, InputEvent,
+            KeyState, KeyboardKeyEvent, Keycode, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
+        },
+        session::Session,
+    },
+    input::{
+        keyboard::{keysyms, FilterResult},
+        pointer::{
+            AxisFrame, ButtonEvent, Focus, GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent,
+            GesturePinchEndEvent, GesturePinchUpdateEvent, GestureSwipeBeginEvent, GestureSwipeEndEvent,
+            GestureSwipeUpdateEvent, GrabStartData, MotionEvent,
+        },
+    },
+    utils::{Logical, Point, Serial, SERIAL_COUNTER},
+};
+
+use crate::{
+    apps::Keys,
+    grabs::{Action, WindowGrab},
+    protocols::window::larkspur_window_v1::Buttons,
+    rules::rules,
+    keys::{kernel_code, letter, translate, Chord, Translation},
+    state::Larkspur,
+    window::Window,
+    windows::{state, Mode},
+};
+
+enum Shortcut {
+    Quit,
+    CloseWindow,
+    MinimizeWindow,
+    ToggleFullscreen,
+    QuitApp,
+    ForceQuit,
+    /// Keys an app expects in place of the ones pressed.
+    Chords(Vec<Chord>),
+    Nothing,
+    SwitchVt(i32),
+}
+
+impl Larkspur {
+    pub fn process_input_event<I: InputBackend>(&mut self, event: InputEvent<I>) {
+        match event {
+            InputEvent::Keyboard { event } => self.press_key(event.key_code(), event.state(), event.time_msec()),
+            InputEvent::PointerMotion { event } => {
+                let pos = self.seat.get_pointer().unwrap().current_location() + event.delta();
+                self.pointer_moved(pos, event.time_msec());
+            }
+            InputEvent::PointerMotionAbsolute { event } => {
+                // Touch screens and virtual machines stand for the main screen.
+                let screen = self.screen();
+                let pos = event.position_transformed(screen.size) + screen.loc.to_f64();
+                self.pointer_moved(pos, event.time_msec());
+            }
+            InputEvent::PointerButton { event } => {
+                self.press_button(event.button_code(), event.state(), event.time_msec())
+            },
+            InputEvent::PointerAxis { event } => self.scroll::<I>(event),
+            _ => self.gesture(event),
+        }
+    }
+
+    pub fn press_key(&mut self, code: Keycode, key_state: KeyState, time: u32) {
+        if self.screen_reader_takes(code, key_state, time) {
+            return;
+        }
+        let pressed = key_state == KeyState::Pressed;
+        // Letting go of the real key, or pressing another, ends its replacement.
+        if pressed || self.held_chord.as_ref().is_some_and(|held| held.pressed == code) {
+            self.release_chord(time);
+        }
+        let keyboard = self.seat.get_keyboard().unwrap();
+        let keys = keyboard.current_focus().map_or(Keys::Native, |focus| self.keys_of(&focus.0));
+        if let Some(focus) = keyboard.current_focus().filter(|_| pressed) {
+            self.ask_if_alive(&focus.0);
+        }
+        let shortcut = keyboard.input(
+            self,
+            code,
+            key_state,
+            SERIAL_COUNTER.next_serial(),
+            time,
+            |_, mods, key| {
+                if !pressed {
+                    return FilterResult::Forward;
+                }
+                match key.modified_sym().raw() {
+                    keysyms::KEY_BackSpace | keysyms::KEY_Terminate_Server if mods.ctrl && mods.alt => {
+                        return FilterResult::Intercept(Shortcut::Quit);
+                    }
+                    n @ keysyms::KEY_XF86Switch_VT_1..=keysyms::KEY_XF86Switch_VT_12 => {
+                        let vt = n - keysyms::KEY_XF86Switch_VT_1 + 1;
+                        return FilterResult::Intercept(Shortcut::SwitchVt(vt as i32));
+                    }
+                    _ => {}
+                }
+                // As on the Mac, for an app that does not react.
+                if mods.logo && mods.alt && mods.shift && !mods.ctrl && key.raw_syms().iter().any(|s| s.raw() == keysyms::KEY_Escape) {
+                    return FilterResult::Intercept(Shortcut::ForceQuit);
+                }
+                let letter = letter(&key);
+                if mods.logo && !mods.alt && !mods.shift {
+                    match letter {
+                        Some('m') if !mods.ctrl => return FilterResult::Intercept(Shortcut::MinimizeWindow),
+                        Some('f') if mods.ctrl => return FilterResult::Intercept(Shortcut::ToggleFullscreen),
+                        Some('w') if !mods.ctrl && keys == Keys::Native => {
+                            return FilterResult::Intercept(Shortcut::CloseWindow)
+                        }
+                        Some('q') if !mods.ctrl && keys == Keys::Native => {
+                            return FilterResult::Intercept(Shortcut::QuitApp)
+                        }
+                        _ => {}
+                    }
+                }
+                match translate(keys, mods, kernel_code(key.raw_code()), letter) {
+                    Translation::Same => FilterResult::Forward,
+                    Translation::Chords(chords) => FilterResult::Intercept(Shortcut::Chords(chords)),
+                    Translation::Nothing => FilterResult::Intercept(Shortcut::Nothing),
+                    Translation::CloseWindow => FilterResult::Intercept(Shortcut::CloseWindow),
+                    Translation::QuitApp => FilterResult::Intercept(Shortcut::QuitApp),
+                }
+            },
+        );
+        match shortcut {
+            Some(Shortcut::Quit) => self.loop_signal.stop(),
+            Some(Shortcut::SwitchVt(vt)) => {
+                if let Err(err) = self.backend.session.change_vt(vt) {
+                    tracing::warn!("cannot switch to console {vt}: {err}");
+                }
+            }
+            Some(Shortcut::CloseWindow) => {
+                if let Some(window) = self.active_window().filter(|w| rules(w).allow(Buttons::Close)) {
+                    window.surface().send_close();
+                }
+            }
+            Some(Shortcut::MinimizeWindow) => {
+                if let Some(window) = self.active_window() {
+                    self.minimize(&window);
+                }
+            }
+            Some(Shortcut::ToggleFullscreen) => {
+                if let Some(window) = self.active_window() {
+                    let mode = state(&window).mode;
+                    if mode == Mode::Fullscreen {
+                        self.leave_fullscreen(&window);
+                    } else {
+                        self.set_mode(&window, Mode::Fullscreen);
+                    }
+                }
+            }
+            Some(Shortcut::QuitApp) => {
+                if let Some(window) = self.active_window() {
+                    self.quit_app(&window);
+                }
+            }
+            Some(Shortcut::ForceQuit) => {
+                if let Some(window) = self.active_window() {
+                    self.force_quit(&window);
+                }
+            }
+            Some(Shortcut::Chords(chords)) => self.press_chords(code, &chords, time),
+            Some(Shortcut::Nothing) | None => {}
+        }
+    }
+
+    pub fn pointer_moved(&mut self, pos: Point<f64, Logical>, time: u32) {
+        self.point_at(self.keep_on_screen(pos), time);
+    }
+
+    pub fn press_button(&mut self, button: u32, button_state: ButtonState, time: u32) {
+        let pointer = self.seat.get_pointer().unwrap();
+        let location = pointer.current_location();
+        let left = button == 0x110; // BTN_LEFT
+        let serial = SERIAL_COUNTER.next_serial();
+        if button_state == ButtonState::Pressed && !pointer.is_grabbed() {
+            if let Some(window) = self.minimized_under(location) {
+                self.pressed_thumbnail = left.then_some(window);
+            } else if let Some((window, edge)) = self.edge_under(location) {
+                self.focus_window(Some(window.clone()));
+                if left {
+                    let start = GrabStartData { focus: None, button, location };
+                    if let Some(grab) = WindowGrab::new(self, window, start, Action::Resize(edge)) {
+                        pointer.set_grab(self, grab, serial, Focus::Clear);
+                    }
+                }
+            } else {
+                let hit = self.window_under(location).map(|(window, under)| (window, under.map(|(surface, _)| surface)));
+                self.focus_window(hit.as_ref().map(|(window, _)| window.clone()));
+                match hit {
+                    Some((window, None)) if left => {
+                        if self.blocker(&window).is_some() || !self.press_frame_button(&window, location) {
+                            if self.on_title_bar(&window, location) {
+                                self.press_title_bar(&window, button, location, serial, time)
+                            }
+                        }
+                    }
+                    Some((window, Some(surface))) if left && self.in_title_bar(&window, &surface, location) => {
+                        self.press_title_bar(&window, button, location, serial, time)
+                    }
+                    _ => self.title_click = None,
+                }
+            }
+        } else if button_state == ButtonState::Released && left {
+            // Releasing somewhere else cancels, as for any button.
+            self.release_frame_button(location);
+            let pressed = self.pressed_thumbnail.take();
+            if let Some(window) = pressed.filter(|w| self.minimized_under(location).as_ref() == Some(w)) {
+                self.restore(&window);
+            }
+        }
+        pointer.button(
+            self,
+            &ButtonEvent {
+                button,
+                state: button_state,
+                serial,
+                time,
+            },
+        );
+        pointer.frame(self);
+    }
+
+    /// Moves or zooms a window without its app, which may be busy.
+    fn press_title_bar(&mut self, window: &Window, button: u32, location: Point<f64, Logical>, serial: Serial, time: u32) {
+        let pointer = self.seat.get_pointer().unwrap();
+        pointer.motion(self, None, &MotionEvent { location, serial, time });
+        let near = |at: Point<f64, Logical>| (at.x - location.x).abs().max((at.y - location.y).abs()) < 4.0;
+        let last = self.title_click.take();
+        let window = self.base_of(window);
+        if last.is_some_and(|(w, at, place)| w == window && time.wrapping_sub(at) < 400 && near(place)) {
+            if rules(&window).allow(Buttons::Zoom) {
+                self.toggle_zoom(&window);
+            }
+            return;
+        }
+        self.title_click = Some((window.clone(), time, location));
+        let start = GrabStartData { focus: None, button, location };
+        if let Some(mut grab) = WindowGrab::new(self, window, start, Action::Move) {
+            grab.slack = 3.0;
+            pointer.set_grab(self, grab, serial, Focus::Clear);
+        }
+    }
+
+    pub fn toggle_zoom(&mut self, window: &Window) {
+        let mode = if state(window).mode == Mode::Zoomed { Mode::Normal } else { Mode::Zoomed };
+        self.set_mode(window, mode);
+    }
+
+    fn scroll<I: InputBackend>(&mut self, event: I::PointerAxisEvent) {
+        let mut frame = AxisFrame::new(event.time_msec()).source(event.source());
+        // The fingers left the trackpad; apps start momentum from here. One axis
+        // can also pause while the other goes on.
+        let still = |axis| event.amount(axis).is_none_or(|amount| amount == 0.0);
+        let ends = event.source() == AxisSource::Finger && still(Axis::Horizontal) && still(Axis::Vertical);
+        for axis in [Axis::Horizontal, Axis::Vertical] {
+            let v120 = event.amount_v120(axis);
+            let amount = event.amount(axis).or(v120.map(|v| v * 15.0 / 120.0)).unwrap_or(0.0);
+            if amount != 0.0 {
+                frame = frame.value(axis, amount);
+                if let Some(v120) = v120 {
+                    frame = frame.v120(axis, v120 as i32);
+                }
+            } else if ends {
+                frame = frame.stop(axis);
+            }
+        }
+        self.scroll_by(frame);
+    }
+
+    /// Passes on what fingers do on a trackpad, apart from pointing and scrolling.
+    fn gesture<I: InputBackend>(&mut self, event: InputEvent<I>) {
+        let pointer = self.seat.get_pointer().unwrap();
+        let serial = SERIAL_COUNTER.next_serial();
+        match event {
+            InputEvent::GestureSwipeBegin { event: e } => {
+                pointer.gesture_swipe_begin(self, &GestureSwipeBeginEvent { serial, time: e.time_msec(), fingers: e.fingers() })
+            }
+            InputEvent::GestureSwipeUpdate { event: e } => {
+                pointer.gesture_swipe_update(self, &GestureSwipeUpdateEvent { time: e.time_msec(), delta: e.delta() })
+            }
+            InputEvent::GestureSwipeEnd { event: e } => {
+                pointer.gesture_swipe_end(self, &GestureSwipeEndEvent { serial, time: e.time_msec(), cancelled: e.cancelled() })
+            }
+            InputEvent::GesturePinchBegin { event: e } => {
+                pointer.gesture_pinch_begin(self, &GesturePinchBeginEvent { serial, time: e.time_msec(), fingers: e.fingers() })
+            }
+            InputEvent::GesturePinchUpdate { event: e } => {
+                let (delta, scale, rotation) = (e.delta(), e.scale(), e.rotation());
+                pointer.gesture_pinch_update(self, &GesturePinchUpdateEvent { time: e.time_msec(), delta, scale, rotation })
+            }
+            InputEvent::GesturePinchEnd { event: e } => {
+                pointer.gesture_pinch_end(self, &GesturePinchEndEvent { serial, time: e.time_msec(), cancelled: e.cancelled() })
+            }
+            InputEvent::GestureHoldBegin { event: e } => {
+                pointer.gesture_hold_begin(self, &GestureHoldBeginEvent { serial, time: e.time_msec(), fingers: e.fingers() })
+            }
+            InputEvent::GestureHoldEnd { event: e } => {
+                pointer.gesture_hold_end(self, &GestureHoldEndEvent { serial, time: e.time_msec(), cancelled: e.cancelled() })
+            }
+            _ => {}
+        }
+    }
+
+    pub fn scroll_by(&mut self, frame: AxisFrame) {
+        let pointer = self.seat.get_pointer().unwrap();
+        pointer.axis(self, frame);
+        pointer.frame(self);
+    }
+}

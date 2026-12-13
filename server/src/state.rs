@@ -1,0 +1,287 @@
+use std::{ffi::OsString, path::PathBuf, sync::Arc, time::Instant};
+
+use calloop::{generic::Generic, EventLoop, Interest, LoopHandle, LoopSignal, Mode, PostAction, RegistrationToken};
+use smithay::{
+    backend::renderer::ImportDma,
+    desktop::{PopupGrab, PopupManager, Space},
+    input::{
+        pointer::{CursorIcon, CursorImageStatus},
+        Seat, SeatState,
+    },
+    reexports::wayland_server::{
+        backend::{ClientData, ClientId, DisconnectReason},
+        Client, Display, DisplayHandle,
+    },
+    utils::{Logical, Point},
+    wayland::{
+        compositor::{CompositorClientState, CompositorState},
+        cursor_shape::CursorShapeManagerState,
+        dmabuf::{DmabufFeedbackBuilder, DmabufState},
+        fractional_scale::FractionalScaleManagerState,
+        input_method::InputMethodManagerState,
+        output::OutputManagerState,
+        pointer_gestures::PointerGesturesState,
+        selection::{data_device::DataDeviceState, wlr_data_control::DataControlState},
+        shell::xdg::{decoration::XdgDecorationState, XdgShellState},
+        xdg_activation::XdgActivationState,
+        tablet_manager::TabletManagerState,
+        text_input::TextInputManagerState,
+        viewporter::ViewporterState,
+        virtual_keyboard::VirtualKeyboardManagerState,
+        shm::ShmState,
+        socket::ListeningSocketSource,
+    },
+};
+
+use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmCapabilities;
+
+use crate::{
+    alive::Questions,
+    apps::App,
+    keys::HeldChord,
+    protocols::{
+        app::larkspur_app_manager_v1::LarkspurAppManagerV1,
+        material::larkspur_material_manager_v1::LarkspurMaterialManagerV1,
+        window::{larkspur_window_manager_v1::LarkspurWindowManagerV1, larkspur_window_v1::Buttons},
+    },
+    backend::Backend,
+    debug::Stats,
+    remote::{self, Capture},
+    render::Scene,
+    screen_reader::ScreenReader,
+    screens::Screens,
+    spring::{Spring, SpringRect},
+    window::Window,
+    x11,
+};
+
+pub struct Larkspur {
+    // Field order matters: screens must go before the device that owns them.
+    pub screens: Screens,
+    pub backend: Backend,
+    pub scene: Scene,
+    /// The GPU does not work at the moment.
+    pub graphics_lost: bool,
+    /// Something changed that any screen may show.
+    pub needs_redraw: bool,
+    /// The last frame was part of an animation.
+    pub animating: bool,
+    pub last_tick: Instant,
+    /// The screen to take a picture of, and the file for it.
+    pub screenshot: Option<(u32, PathBuf)>,
+    /// Pictures of the screen that the remote desktop waits for.
+    pub captures: Vec<Capture>,
+    pub last_capture: Option<Instant>,
+    pub stats: Stats,
+
+    pub start_time: Instant,
+    pub socket_name: OsString,
+    pub display_handle: DisplayHandle,
+    pub loop_handle: LoopHandle<'static, Larkspur>,
+    pub loop_signal: LoopSignal,
+
+    /// Open windows at their final positions, back to front.
+    pub space: Space<Window>,
+    /// Minimised windows, oldest first.
+    pub shelf: Vec<Window>,
+    /// Windows kept off the screen for now, and where they belong: the palettes
+    /// of inactive apps, and sheets that wait or whose window is minimised.
+    pub hidden: Vec<(Window, Point<i32, Logical>)>,
+    /// The window whose commands the menu bar shows.
+    pub main_window: Option<Window>,
+    /// The last press in a title bar, to notice double-clicks.
+    pub title_click: Option<(Window, u32, Point<f64, Logical>)>,
+    /// The button of a drawn title bar that the mouse went down on.
+    pub held_button: Option<(Window, Buttons)>,
+    /// Where X11 apps connect, and what waits for the first one.
+    pub x11: Option<x11::Display>,
+    pub x11_waiting: Vec<RegistrationToken>,
+    pub activation_state: XdgActivationState,
+    /// What apps were last asked, to see whether they still answer.
+    pub questions: Questions,
+    pub wait_pointer_turns: bool,
+    pub panel: SpringRect,
+    pub panel_opacity: Spring,
+    pub shelf_frames_scheduled: bool,
+    /// A minimised window the mouse button went down on.
+    pub pressed_thumbnail: Option<Window>,
+    /// Windows moved, so what is under the pointer may have changed.
+    pub pointer_stale: bool,
+    /// Shown instead of the app's cursor during a drag, or beside a window.
+    pub grab_cursor: Option<CursorIcon>,
+    pub edge_cursor: Option<CursorIcon>,
+    pub popups: PopupManager,
+    /// The open menu that holds the pointer and keyboard.
+    pub menu: Option<PopupGrab<Larkspur>>,
+    /// Running native apps.
+    pub apps: Vec<App>,
+    pub held_chord: Option<HeldChord>,
+    pub screen_reader: ScreenReader,
+    pub windows_opened: i32,
+    pub cursor_status: CursorImageStatus,
+
+    pub compositor_state: CompositorState,
+    pub xdg_shell_state: XdgShellState,
+    pub shm_state: ShmState,
+    pub dmabuf_state: DmabufState,
+    pub _output_manager_state: OutputManagerState,
+    pub seat_state: SeatState<Larkspur>,
+    pub data_device_state: DataDeviceState,
+    pub data_control_state: DataControlState,
+    pub seat: Seat<Self>,
+}
+
+impl Larkspur {
+    pub fn new(
+        event_loop: &mut EventLoop<'static, Larkspur>,
+        display: Display<Self>,
+        mut backend: Backend,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        let dh = display.handle();
+        let mut seat_state = SeatState::new();
+        let mut seat = seat_state.new_wl_seat(&dh, "seat0");
+        seat.add_keyboard(Default::default(), 400, 30)?;
+        seat.add_pointer();
+
+        let mut dmabuf_state = DmabufState::new();
+        let feedback =
+            DmabufFeedbackBuilder::new(backend.gpu_dev_id, backend.renderer.dmabuf_formats())
+                .build()?;
+        // These only announce themselves; nothing needs to be kept.
+        ViewporterState::new::<Self>(&dh);
+        FractionalScaleManagerState::new::<Self>(&dh);
+        TabletManagerState::new::<Self>(&dh);
+        CursorShapeManagerState::new::<Self>(&dh);
+        XdgDecorationState::new::<Self>(&dh);
+        PointerGesturesState::new::<Self>(&dh);
+        TextInputManagerState::new::<Self>(&dh);
+        dh.create_global::<Self, LarkspurAppManagerV1, _>(1, ());
+        dh.create_global::<Self, LarkspurMaterialManagerV1, _>(1, ());
+        dh.create_global::<Self, LarkspurWindowManagerV1, _>(1, ());
+        // Both could read or fake typing, so only our own input method gets them.
+        InputMethodManagerState::new::<Self, _>(&dh, is_input_method);
+        VirtualKeyboardManagerState::new::<Self, _>(&dh, is_input_method);
+
+        let data_control_state = remote::announce(&dh);
+
+        dmabuf_state.create_global_with_default_feedback::<Self>(&dh, &feedback);
+
+        Ok(Self {
+            scene: Scene::new(&mut backend.renderer)?,
+            graphics_lost: false,
+            screens: Screens::default(),
+            backend,
+            needs_redraw: true,
+            animating: false,
+            shelf: Vec::new(),
+            hidden: Vec::new(),
+            main_window: None,
+            title_click: None,
+            held_button: None,
+            x11: x11::Display::open().inspect_err(|err| tracing::warn!("X11 apps cannot run: {err}")).ok(),
+            x11_waiting: Vec::new(),
+            activation_state: XdgActivationState::new::<Self>(&dh),
+            questions: Questions::new(),
+            wait_pointer_turns: false,
+            panel: SpringRect::at(Default::default()),
+            panel_opacity: Spring::at(0.0),
+            shelf_frames_scheduled: false,
+            pressed_thumbnail: None,
+            pointer_stale: false,
+            grab_cursor: None,
+            edge_cursor: None,
+            last_tick: Instant::now(),
+            screenshot: None,
+            captures: Vec::new(),
+            last_capture: None,
+            stats: Stats::default(),
+            start_time: Instant::now(),
+            compositor_state: CompositorState::new::<Self>(&dh),
+            xdg_shell_state: XdgShellState::new_with_capabilities::<Self>(
+                &dh,
+                [WmCapabilities::Fullscreen, WmCapabilities::Maximize, WmCapabilities::Minimize],
+            ),
+            shm_state: ShmState::new::<Self>(&dh, vec![]),
+            dmabuf_state,
+            _output_manager_state: OutputManagerState::new_with_xdg_output::<Self>(&dh),
+            data_device_state: DataDeviceState::new::<Self>(&dh),
+            data_control_state,
+            seat_state,
+            seat,
+            space: Space::default(),
+            popups: PopupManager::default(),
+            menu: None,
+            apps: Vec::new(),
+            held_chord: None,
+            screen_reader: ScreenReader::start(),
+            windows_opened: 0,
+            cursor_status: CursorImageStatus::default_named(),
+            loop_handle: event_loop.handle(),
+            loop_signal: event_loop.get_signal(),
+            socket_name: listen(display, event_loop)?,
+            display_handle: dh,
+        })
+    }
+}
+
+fn listen(
+    display: Display<Larkspur>,
+    event_loop: &mut EventLoop<'static, Larkspur>,
+) -> Result<OsString, Box<dyn std::error::Error>> {
+    let socket = ListeningSocketSource::new_auto()?;
+    let name = socket.socket_name().to_os_string();
+    event_loop.handle().insert_source(socket, |stream, _, state| {
+        if let Err(err) = state
+            .display_handle
+            .insert_client(stream, Arc::new(ClientState::default()))
+        {
+            tracing::warn!("rejected client: {err}");
+        }
+    })?;
+    event_loop.handle().insert_source(
+        Generic::new(display, Interest::READ, Mode::Level),
+        |_, display, state| {
+            // SAFETY: the display is never dropped while the loop runs.
+            unsafe { display.get_mut().dispatch_clients(state)? };
+            Ok(PostAction::Continue)
+        },
+    )?;
+    Ok(name)
+}
+
+#[derive(Default)]
+pub struct ClientState {
+    pub compositor_state: CompositorClientState,
+    pub role: Role,
+}
+
+/// What a program may do beyond what every app can.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Role {
+    #[default]
+    App,
+    InputMethod,
+    RemoteDesktop,
+    /// Stands for every X11 app.
+    X11,
+}
+
+impl std::fmt::Display for Role {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Role::App => "app",
+            Role::InputMethod => "input method",
+            Role::RemoteDesktop => "remote desktop",
+            Role::X11 => "X11 support",
+        })
+    }
+}
+
+fn is_input_method(client: &Client) -> bool {
+    client.get_data::<ClientState>().is_some_and(|c| c.role == Role::InputMethod)
+}
+
+impl ClientData for ClientState {
+    fn initialized(&self, _: ClientId) {}
+    fn disconnected(&self, _: ClientId, _: DisconnectReason) {}
+}

@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="larkspur_window_v1">
+  <description summary="Mac-like window behaviour on top of xdg-shell">
+    Adds what xdg_toplevel lacks: levels, sheets, panels, title bar regions, and
+    what the window buttons and the document are.
+
+    Nothing here depends on one surface per window. Coordinates are relative to
+    the window geometry, so a later version can build a window from several
+    layers.
+
+    This is a draft. Until it is declared stable, any version may break clients.
+  </description>
+
+  <interface name="larkspur_window_manager_v1" version="1">
+    <description summary="extends xdg_toplevel windows"/>
+    <enum name="error">
+      <entry name="already_extended" value="0" summary="the window already has a larkspur_window_v1"/>
+    </enum>
+    <request name="destroy" type="destructor">
+      <description summary="destroy the manager">Existing objects stay.</description>
+    </request>
+    <request name="get_window">
+      <description summary="extend a window">Do this before its first commit.</description>
+      <arg name="id" type="new_id" interface="larkspur_window_v1"/>
+      <arg name="toplevel" type="object" interface="xdg_toplevel"/>
+    </request>
+  </interface>
+
+  <interface name="larkspur_window_v1" version="1">
+    <description summary="extra state of a window">
+      State is double-buffered: it takes effect with the next wl_surface.commit.
+      The object becomes inert when the window is destroyed.
+    </description>
+    <enum name="error">
+      <entry name="invalid_parent" value="0" summary="a sheet's parent is itself, or is its own sheet"/>
+      <entry name="invalid_value" value="1" summary="unknown level, role or button set"/>
+    </enum>
+    <enum name="level">
+      <description summary="which windows stay in front of which">
+        Menus and the Dock are above all of these and not available to apps.
+      </description>
+      <entry name="normal" value="0"/>
+      <entry name="floating" value="1" summary="tool palettes; above all normal windows, and hidden while the app is inactive"/>
+      <entry name="modal" value="2" summary="above the other windows of the app, and blocks them"/>
+    </enum>
+    <enum name="role">
+      <entry name="document" value="0" summary="can be the main window"/>
+      <entry name="panel" value="1" summary="takes the keyboard only on request; never the main window"/>
+    </enum>
+    <enum name="buttons" bitfield="true">
+      <entry name="close" value="1"/>
+      <entry name="minimize" value="2"/>
+      <entry name="zoom" value="4"/>
+    </enum>
+    <request name="destroy" type="destructor">
+      <description summary="return to plain xdg_toplevel behaviour"/>
+    </request>
+    <request name="set_level"><arg name="level" type="uint" enum="level"/></request>
+    <request name="set_role"><arg name="role" type="uint" enum="role"/></request>
+    <request name="set_sheet_parent">
+      <description summary="attach this window to another one as a sheet">
+        A sheet appears below the title bar of its parent, moves with it and
+        blocks it until closed. A window can have one sheet at a time; more wait
+        their turn. Null makes it an ordinary window again, as does closing the
+        parent.
+      </description>
+      <arg name="parent" type="object" interface="larkspur_window_v1" allow-null="true"/>
+    </request>
+    <request name="set_title_bar">
+      <description summary="the region that moves the window">
+        Dragging inside it moves the window and double-clicking zooms it, without
+        a round trip through the app, which does not hear of the mouse there.
+        Exclusions cut holes for controls.
+      </description>
+      <arg name="height" type="int" summary="height from the top edge; 0 for none"/>
+      <arg name="exclusions" type="object" interface="wl_region" allow-null="true"/>
+    </request>
+    <request name="set_buttons">
+      <description summary="which window buttons work, and where they are">
+        The app still draws them. The window server uses this for the zoom
+        menu, accessibility and full-screen transitions.
+      </description>
+      <arg name="enabled" type="uint" enum="buttons"/>
+      <arg name="x" type="int" summary="centre of the first button"/>
+      <arg name="y" type="int"/>
+      <arg name="spacing" type="int" summary="distance between centres"/>
+    </request>
+    <request name="set_document">
+      <description summary="the document shown">
+        Lets the title bar, the window menu and app switching show it.
+      </description>
+      <arg name="uri" type="string" allow-null="true"/>
+      <arg name="edited" type="uint" summary="1 when there are unsaved changes"/>
+    </request>
+    <request name="request_keyboard">
+      <description summary="give a panel the keyboard">
+        Clicking a panel does not take the keyboard from the main window. A panel
+        asks for it when a text field inside is clicked. Ignored while the app is
+        not the active one. This takes effect at once, without a commit.
+      </description>
+    </request>
+    <event name="state">
+      <description summary="what this window is now">
+        Sent before the xdg_surface.configure it belongs to. The main window is
+        the one whose commands the menu bar shows; it can differ from the one
+        with the keyboard.
+      </description>
+      <arg name="main" type="uint"/>
+      <arg name="blocked" type="uint" summary="1 while a sheet or modal window must be answered first"/>
+    </event>
+  </interface>
+</protocol>

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Runs INSIDE the dev VM: installs the Linux apps that the tests drive.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+sudo apt-get install -yq --no-install-recommends firefox-esr gnome-text-editor npm adwaita-icon-theme \
+  dbus-user-session xdg-desktop-portal-gtk fonts-noto-color-emoji libnss3 libasound2t64 >/dev/null
+mkdir -p ~/electron && cd ~/electron
+[ -f package.json ] || npm init -y >/dev/null
+npm install electron@45.7.0 --no-fund --no-audit >/dev/null 2>&1
+# Its own download step; it checks the published checksum.
+node node_modules/electron/install.js
+node_modules/electron/dist/electron --version

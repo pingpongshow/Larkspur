@@ -1,0 +1,10 @@
+#!/bin/bash
+# Shown on the plain screen when the desktop fails several times in a row.
+clear
+echo "The Larkspur desktop could not start. Its last messages:"
+echo
+journalctl -b -t larkspur -o cat -n 25 --no-pager
+echo
+echo "Graphics: $(lspci | grep -iE 'vga|display|3d' | cut -d: -f3-)"
+echo "Network address: $(/usr/lib/larkspur/bin/larkspur-addresses | tr '\n' ' ')"
+echo "Please take a photo of this screen. The power button turns the PC off."

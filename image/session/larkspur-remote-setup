@@ -1,0 +1,22 @@
+#!/bin/bash
+# Prepares the remote desktop's settings, once, with a password of its own.
+#   larkspur-remote-setup DIRECTORY
+# It listens on this computer only. Viewers come in through an SSH connection,
+# which encrypts everything and lets in nobody without the right key. The
+# password is there because Apple's Screen Sharing insists on one.
+set -euo pipefail
+umask 077
+mkdir -p "$1"; cd "$1"
+[ ! -s config ] || exit 0
+ssh-keygen -q -m PEM -t rsa -b 3072 -N '' -f rsa.pem <<<y >/dev/null
+password=$(head -c 256 /dev/urandom | LC_ALL=C tr -dc a-z0-9 | head -c 16)
+cat >config.new <<C
+address=127.0.0.1
+port=5900
+enable_auth=true
+relax_encryption=true
+username=larkspur
+password=$password
+rsa_private_key_file=$PWD/rsa.pem
+C
+mv config.new config

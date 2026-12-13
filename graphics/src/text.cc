@@ -1,0 +1,229 @@
+#include "canvas.h"
+
+#include <fontconfig/fontconfig.h>
+#include <unicode/ubrk.h>
+#include <unicode/uchar.h>
+#include <unicode/ubidi.h>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <memory>
+
+#include "include/core/SkFontMgr.h"
+#include "include/ports/SkFontMgr_fontconfig.h"
+#include "include/ports/SkFontScanner_FreeType.h"
+#include "modules/skparagraph/include/FontCollection.h"
+#include "modules/skparagraph/include/Paragraph.h"
+#include "modules/skparagraph/include/ParagraphBuilder.h"
+#include "modules/skparagraph/include/ParagraphStyle.h"
+#include "modules/skparagraph/include/TextStyle.h"
+#include "modules/skunicode/include/SkUnicode_icu.h"
+
+namespace tl = skia::textlayout;
+
+struct mg_text {
+    std::unique_ptr<tl::Paragraph> paragraph;
+    size_t length; // UTF-16
+    bool rtl;      // Paragraph direction
+    bool ends_with_newline;
+};
+
+static sk_sp<tl::FontCollection> fonts() {
+    static sk_sp<tl::FontCollection> collection = [] {
+        auto c = sk_make_sp<tl::FontCollection>();
+        c->setDefaultFontManager(SkFontMgr_New_FontConfig(FcConfigReference(nullptr), SkFontScanner_Make_FreeType()));
+        c->enableFontFallback();
+        return c;
+    }();
+    return collection;
+}
+
+static sk_sp<SkUnicode> unicode() {
+    static sk_sp<SkUnicode> instance = SkUnicodes::ICU::Make();
+    return instance;
+}
+
+static SkPaint text_paint(mg_color color) {
+    SkPaint paint(to_sk(color));
+    paint.setAntiAlias(true);
+    return paint;
+}
+
+mg_text *mg_text_create(const uint16_t *utf16, size_t length, const mg_text_style *style,
+                        size_t underline_start, size_t underline_end, float max_width) {
+    const auto *chars = reinterpret_cast<const char16_t *>(utf16);
+    const bool rtl = length > 0 && ubidi_getBaseDirection(chars, static_cast<int32_t>(length)) == UBIDI_RTL;
+
+    tl::TextStyle text;
+    text.setFontFamilies({SkString(style->family)});
+    text.setFontSize(style->size);
+    text.setFontStyle(SkFontStyle(style->weight, SkFontStyle::kNormal_Width, SkFontStyle::kUpright_Slant));
+    text.setForegroundPaint(text_paint(style->color));
+    // Glyph shapes and spacing stay true at every size and scale.
+    text.setFontHinting(SkFontHinting::kNone);
+    text.setSubpixel(true);
+
+    tl::ParagraphStyle paragraph;
+    paragraph.setTextStyle(text);
+    paragraph.turnHintingOff();
+    paragraph.setApplyRoundingHack(false);
+    paragraph.setTextDirection(rtl ? tl::TextDirection::kRtl : tl::TextDirection::kLtr);
+    paragraph.setTextAlign(style->align == MG_ALIGN_CENTER     ? tl::TextAlign::kCenter
+                           : style->align == MG_ALIGN_TRAILING ? tl::TextAlign::kEnd
+                           : style->align == MG_ALIGN_LEFT     ? tl::TextAlign::kLeft
+                           : style->align == MG_ALIGN_RIGHT    ? tl::TextAlign::kRight
+                                                               : tl::TextAlign::kStart);
+    if (style->max_lines > 0) {
+        paragraph.setMaxLines(style->max_lines);
+        paragraph.setEllipsis(std::u16string(u"…"));
+    }
+
+    auto builder = tl::ParagraphBuilder::make(paragraph, fonts(), unicode());
+    underline_end = std::min(underline_end, length);
+    underline_start = std::min(underline_start, underline_end);
+
+    // A tab is a gap that ends at the next stop, counted from the start of the
+    // text. A gap takes up one character, so offsets stay the same.
+    float column = 0;
+    const auto width_of = [&](size_t start, size_t end) {
+        auto measure = tl::ParagraphBuilder::make(paragraph, fonts(), unicode());
+        measure->pushStyle(text);
+        measure->addText(std::u16string(chars + start, end - start));
+        auto built = measure->Build();
+        built->layout(std::numeric_limits<float>::max());
+        return built->getMaxIntrinsicWidth();
+    };
+    size_t after_tab = 0;
+    const auto add = [&](size_t start, size_t end, const tl::TextStyle &look) {
+        builder->pushStyle(look);
+        for (size_t i = start; style->tab_width > 0 && i < end; i++) {
+            if (chars[i] != u'\t') continue;
+            builder->addText(std::u16string(chars + start, i - start));
+            column += width_of(after_tab, i);
+            float gap = style->tab_width - std::fmod(column, style->tab_width);
+            if (gap < style->size / 4) gap += style->tab_width;
+            column += gap;
+            builder->addPlaceholder(tl::PlaceholderStyle(gap, 1, tl::PlaceholderAlignment::kBaseline, tl::TextBaseline::kAlphabetic, 0));
+            start = after_tab = i + 1;
+        }
+        builder->addText(std::u16string(chars + start, end - start));
+        builder->pop();
+    };
+    add(0, underline_start, text);
+    if (underline_end > underline_start) {
+        tl::TextStyle marked = text;
+        marked.setDecoration(tl::TextDecoration::kUnderline);
+        marked.setDecorationMode(tl::TextDecorationMode::kGaps);
+        marked.setDecorationColor(to_sk(style->color).toSkColor());
+        add(underline_start, underline_end, marked);
+    }
+    add(underline_end, length, text);
+    auto built = builder->Build();
+    built->layout(max_width);
+    return new mg_text{std::move(built), length, rtl, length > 0 && chars[length - 1] == u'\n'};
+}
+
+void mg_text_destroy(mg_text *t) { delete t; }
+
+mg_text_metrics mg_text_get_metrics(const mg_text *t) {
+    auto &p = *t->paragraph;
+    return {p.getLongestLine(), p.getHeight(), p.getAlphabeticBaseline(), static_cast<int32_t>(p.lineNumber()), p.didExceedMaxLines()};
+}
+
+void mg_text_draw(mg_text *t, mg_canvas *c, float x, float y) { t->paragraph->paint(c->sk(), x, y); }
+
+void mg_text_set_color(mg_text *t, mg_color color) {
+    t->paragraph->updateForegroundPaint(0, t->length, text_paint(color));
+}
+
+mg_rect mg_text_caret(mg_text *t, size_t offset) {
+    auto &p = *t->paragraph;
+    offset = std::min(offset, t->length);
+    tl::Paragraph::GlyphInfo glyph;
+    const auto edge = [](const tl::Paragraph::GlyphInfo &g, bool leading) -> mg_rect {
+        const SkRect &r = g.fGraphemeLayoutBounds;
+        const bool left = (g.fDirection == tl::TextDirection::kLtr) == leading;
+        return {left ? r.left() : r.right(), r.top(), 0, r.height()};
+    };
+    // After the previous character is where typing continues, so prefer it
+    // unless it ends a line.
+    const bool on_empty_last_line = offset == t->length && t->ends_with_newline;
+    if (offset > 0 && !on_empty_last_line && p.getGlyphInfoAtUTF16Offset(offset - 1, &glyph) &&
+        (offset == t->length || p.getLineNumberAtUTF16Offset(offset) == p.getLineNumberAtUTF16Offset(offset - 1))) {
+        return edge(glyph, false);
+    }
+    if (offset < t->length && p.getGlyphInfoAtUTF16Offset(offset, &glyph)) return edge(glyph, true);
+    // Empty text, or the empty last line after a newline.
+    std::vector<tl::LineMetrics> lines;
+    p.getLineMetrics(lines);
+    if (lines.empty()) return {0, 0, 0, p.getHeight()};
+    const auto &line = lines.back();
+    return {static_cast<float>(line.fLeft + (t->rtl ? line.fWidth : 0)), static_cast<float>(line.fBaseline - line.fAscent), 0,
+            static_cast<float>(line.fAscent + line.fDescent)};
+}
+
+size_t mg_text_offset_at(mg_text *t, float x, float y) {
+    if (t->length == 0) return 0;
+    const auto hit = t->paragraph->getGlyphPositionAtCoordinate(x, y);
+    return std::min(static_cast<size_t>(std::max(hit.position, 0)), t->length);
+}
+
+bool mg_text_is_rtl_at(mg_text *t, size_t offset) {
+    tl::Paragraph::GlyphInfo glyph;
+    if (t->length == 0) return false;
+    if (!t->paragraph->getGlyphInfoAtUTF16Offset(std::min(offset, t->length - 1), &glyph)) return t->rtl;
+    return glyph.fDirection == tl::TextDirection::kRtl;
+}
+
+size_t mg_text_range_rects(mg_text *t, size_t start, size_t end, mg_rect *out, size_t capacity) {
+    const auto boxes = t->paragraph->getRectsForRange(start, std::min(end, t->length), tl::RectHeightStyle::kMax, tl::RectWidthStyle::kTight);
+    for (size_t i = 0; i < std::min(capacity, boxes.size()); i++) {
+        const SkRect &r = boxes[i].rect;
+        out[i] = {r.left(), r.top(), r.width(), r.height()};
+    }
+    return boxes.size();
+}
+
+namespace {
+struct WordBreaks {
+    UBreakIterator *it;
+    WordBreaks(const uint16_t *text, size_t length) {
+        UErrorCode error = U_ZERO_ERROR;
+        it = ubrk_open(UBRK_WORD, nullptr, reinterpret_cast<const UChar *>(text), static_cast<int32_t>(length), &error);
+        if (U_FAILURE(error)) it = nullptr;
+    }
+    ~WordBreaks() { if (it) ubrk_close(it); }
+};
+} // namespace
+
+void mg_word_at(const uint16_t *text, size_t length, size_t offset, size_t *start, size_t *end) {
+    *start = 0;
+    *end = length;
+    WordBreaks words(text, length);
+    if (!words.it || length == 0) return;
+    const int32_t at = static_cast<int32_t>(std::min(offset, length - 1));
+    const int32_t next = ubrk_following(words.it, at);
+    *end = next == UBRK_DONE ? length : static_cast<size_t>(next);
+    const int32_t previous = ubrk_previous(words.it);
+    *start = previous == UBRK_DONE ? 0 : static_cast<size_t>(previous);
+}
+
+size_t mg_word_move(const uint16_t *text, size_t length, size_t offset, bool forward) {
+    WordBreaks words(text, length);
+    if (!words.it) return forward ? length : 0;
+    // The status after a boundary says what kind of run ends there.
+    const auto is_word = [&] { return ubrk_getRuleStatus(words.it) >= UBRK_WORD_NONE_LIMIT; };
+    if (forward) {
+        for (int32_t p = ubrk_following(words.it, static_cast<int32_t>(offset)); p != UBRK_DONE; p = ubrk_next(words.it)) {
+            if (is_word()) return static_cast<size_t>(p);
+        }
+        return length;
+    }
+    size_t best = 0;
+    int32_t from = ubrk_first(words.it);
+    for (int32_t p = ubrk_next(words.it); p != UBRK_DONE && static_cast<size_t>(from) < offset; from = p, p = ubrk_next(words.it)) {
+        if (is_word()) best = static_cast<size_t>(from);
+    }
+    return best;
+}

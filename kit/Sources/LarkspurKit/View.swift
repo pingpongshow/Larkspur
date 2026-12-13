@@ -1,0 +1,250 @@
+/// A rectangle that draws itself and handles events. Coordinates are in points
+/// relative to the parent, with the origin at the top left.
+open class View {
+    public var frame: Rect {
+        willSet { if newValue != frame { setNeedsDisplay() } }
+        didSet { if frame != oldValue { setNeedsDisplay() } }
+    }
+    public private(set) var subviews: [View] = []
+    public private(set) weak var superview: View?
+    weak var rootHost: SurfaceHost?
+
+    public init(frame: Rect = Rect(0, 0, 0, 0)) { self.frame = frame }
+
+    /// What it is drawn on: its window, or a menu.
+    var host: SurfaceHost? { rootHost ?? superview?.host }
+    /// For views in a menu, the window the menu belongs to.
+    public var window: Window? { host?.window }
+    public var bounds: Rect { Rect(0, 0, frame.width, frame.height) }
+    public var theme: Theme { Theme.current }
+
+    public func addSubview(_ view: View) {
+        precondition(view.superview == nil, "view already has a parent")
+        view.superview = self
+        subviews.append(view)
+        view.setNeedsDisplay()
+        host?.setNeedsLayout()
+    }
+
+    public func removeFromSuperview() {
+        guard let parent = superview else { return }
+        setNeedsDisplay()
+        host?.viewWillDisappear(self)
+        parent.subviews.removeAll { $0 === self }
+        superview = nil
+        parent.host?.setNeedsLayout()
+    }
+
+    /// Redraws this view. Call after changing anything it draws.
+    public func setNeedsDisplay() {
+        guard let host else { return }
+        var area = bounds.insetBy(-drawingOutset)
+        for view in sequence(first: self, next: \.superview) {
+            if view !== self, view.clipsToBounds { area = area.intersection(view.bounds) }
+            area = area.offsetBy(view.frame.x, view.frame.y)
+        }
+        host.invalidate(area)
+    }
+    public func setNeedsLayout() { host?.setNeedsLayout() }
+
+    /// Leaves out this view and everything in it.
+    public var isHidden = false {
+        didSet {
+            guard isHidden != oldValue else { return }
+            if isHidden { host?.viewWillDisappear(self) }
+            setNeedsDisplay()
+            setNeedsLayout()
+        }
+    }
+    /// Only drawn over others; the mouse reaches what is below.
+    var isOverlay: Bool { false }
+    /// Cuts off subviews at the edge of this view.
+    public var clipsToBounds = false { didSet { setNeedsDisplay() } }
+    /// The size at which everything in it fits, at a given width or at any.
+    open func naturalSize(forWidth width: Double? = nil) -> Size { frame.size }
+
+    /// Scrolls whatever is around this view until a part of it can be seen.
+    public func scrollToVisible(_ r: Rect? = nil) {
+        var r = r ?? bounds
+        for view in sequence(first: self, next: \.superview) {
+            if let scroller = view.superview?.superview as? ScrollView, scroller.document === view { scroller.scrollToVisible(r) }
+            r = r.offsetBy(view.frame.x, view.frame.y)
+        }
+    }
+
+    /// A scroll view around this view moved or resized.
+    func visibleAreaChanged() {}
+
+    /// How far `draw` reaches outside the frame, for example for a focus ring.
+    open var drawingOutset: Double { 0 }
+    open func draw(_ canvas: Canvas) {}
+    /// Place the subviews.
+    open func layout() {}
+    /// Runs before each frame. Return true while an animation is in progress.
+    open func animate(by dt: Double) -> Bool { false }
+    /// The window became active or inactive, or gained or lost the keyboard.
+    open func windowActivityChanged() {}
+
+    // MARK: Mouse
+
+    open var acceptsMouse: Bool { false }
+    open var cursor: CursorShape { .arrow }
+    open func mouseEntered() {}
+    open func mouseExited() {}
+    open func mouseDown(_ event: MouseEvent) {}
+    open func mouseDragged(_ event: MouseEvent) {}
+    open func mouseUp(_ event: MouseEvent) {}
+    /// The mouse moved over this view or anything in it, with no button down.
+    open func mouseMoved(_ event: MouseEvent) {}
+    /// Return false to leave it to the parent view. Whoever takes the beginning
+    /// of a movement gets all of it.
+    open func scroll(_ event: ScrollEvent) -> Bool { false }
+    open func magnify(_ event: MagnifyEvent) -> Bool { false }
+
+    /// The menu for a click with the right button, or with two fingers.
+    open func menu(for event: MouseEvent) -> Menu? { nil }
+
+    // MARK: Keyboard
+
+    /// Whether Tab can reach this view.
+    open var acceptsFocus: Bool { false }
+    /// Whether a click also gives it the keyboard, as in a text field.
+    open var takesFocusOnClick: Bool { false }
+    public var isFocused: Bool { window?.focusedView === self }
+    open func focusChanged() {}
+    /// Tab brought the keyboard here; follows `focusChanged`.
+    open func focusedByKeyboard() {}
+    /// Return false to pass the key to the parent view.
+    open func keyDown(_ event: KeyEvent) -> Bool { false }
+
+    // MARK: Accessibility
+
+    /// Describes this view to a screen reader. Nil for views that only arrange
+    /// or decorate; what is inside them is still found.
+    open var accessibility: Accessibility? { nil }
+    /// A better name than the view would give itself.
+    public var accessibilityLabel: String? { didSet { window?.accessibilityNeedsUpdate() } }
+    /// Leaves out this view and everything in it.
+    public var isAccessibilityHidden = false { didSet { window?.accessibilityNeedsUpdate() } }
+    /// What in this view is in use, if not all of it, such as a list's selected row.
+    var accessibilityFocus: UInt64 { accessibilityID }
+    /// Assistive software pressed this view.
+    open func accessibilityPress() {}
+    /// Assistive software moved this view one step, or to a value.
+    open func accessibilityAdjust(up: Bool) {}
+    open func accessibilitySet(_ value: Double) {}
+    /// Assistive software asks to see more.
+    open func accessibilityScroll(_ direction: AccessibilityScroll) {}
+    /// Assistive software edits this view's text.
+    open func accessibilityEdit(_ edit: AccessibilityTextEdit) {}
+
+    /// Leaves room for the pieces of this view's text.
+    let accessibilityID: UInt64 = {
+        lastAccessibilityID += 1 << 32
+        return lastAccessibilityID
+    }()
+    private static nonisolated(unsafe) var lastAccessibilityID: UInt64 = 0
+
+    // MARK: Tree
+
+    public func convertToWindow(_ p: Point) -> Point {
+        let q = Point(p.x + frame.x, p.y + frame.y)
+        return superview?.convertToWindow(q) ?? q
+    }
+    public func convertFromWindow(_ p: Point) -> Point {
+        let q = superview?.convertFromWindow(p) ?? p
+        return Point(q.x - frame.x, q.y - frame.y)
+    }
+
+    func isDescendant(of view: View) -> Bool {
+        sequence(first: self, next: \.superview).contains { $0 === view }
+    }
+
+    /// Moves edges to whole pixels, so that rectangles side by side meet exactly.
+    func snapped(_ r: Rect) -> Rect {
+        let scale = host?.pixelScale ?? 1, origin = convertToWindow(Point(0, 0))
+        func snap(_ v: Double, _ o: Double) -> Double { ((v + o) * scale).rounded() / scale - o }
+        let (left, top) = (snap(r.x, origin.x), snap(r.y, origin.y))
+        return Rect(left, top, snap(r.x + r.width, origin.x) - left, snap(r.y + r.height, origin.y) - top)
+    }
+
+    func drawTree(_ canvas: Canvas, dirty: Rect) {
+        guard !isHidden else { return }
+        let local = dirty.offsetBy(-frame.x, -frame.y)
+        canvas.translated(frame.x, frame.y) {
+            if bounds.insetBy(-drawingOutset).intersects(local) { draw(canvas) }
+            if clipsToBounds {
+                let visible = local.intersection(bounds)
+                guard !visible.isEmpty else { return }
+                canvas.clipped(to: bounds) { for view in subviews { view.drawTree(canvas, dirty: visible) } }
+            } else {
+                for view in subviews { view.drawTree(canvas, dirty: local) }
+            }
+        }
+    }
+
+    /// Those that are hidden are left out.
+    func forEachView(_ body: (View) -> Void) {
+        guard !isHidden else { return }
+        body(self)
+        for view in subviews { view.forEachView(body) }
+    }
+
+    /// The front-most mouse-accepting view at a point in the parent's coordinates.
+    func hitTest(_ p: Point) -> View? {
+        guard !isHidden, frame.contains(p) else { return nil }
+        let local = Point(p.x - frame.x, p.y - frame.y)
+        for view in subviews.reversed() {
+            if let hit = view.hitTest(local) { return hit }
+        }
+        return acceptsMouse ? self : nil
+    }
+
+    /// The front-most view at a point, whether it accepts the mouse or not.
+    func deepestView(at p: Point) -> View? {
+        guard !isOverlay, !isHidden, frame.contains(p) else { return nil }
+        let local = Point(p.x - frame.x, p.y - frame.y)
+        return subviews.reversed().lazy.compactMap { $0.deepestView(at: local) }.first ?? self
+    }
+}
+
+/// Base of interactive controls: enabled state and an animated focus ring.
+open class Control: View {
+    public var isEnabled = true {
+        didSet {
+            guard isEnabled != oldValue else { return }
+            if !isEnabled, isFocused { window?.focus(nil) }
+            setNeedsDisplay()
+        }
+    }
+    private var ring = Spring(0, response: 0.25, damping: 1)
+    var ringRadius: Double { 7 }
+    /// What the focus ring goes around.
+    var ringRect: Rect { bounds }
+
+    open override var acceptsMouse: Bool { isEnabled }
+    open override var acceptsFocus: Bool { isEnabled }
+    open override var drawingOutset: Double { 4 }
+    open override func focusChanged() { updateRing() }
+    open override func windowActivityChanged() { updateRing(); setNeedsDisplay() }
+
+    private func updateRing() {
+        ring.target = isFocused && window?.isKey == true ? 1 : 0
+        setNeedsDisplay()
+    }
+
+    open override func animate(by dt: Double) -> Bool {
+        guard !ring.isSettled else { return false }
+        ring.advance(by: dt)
+        setNeedsDisplay()
+        return !ring.isSettled
+    }
+
+    /// Grows out of the control as it gains focus.
+    func drawFocusRing(_ canvas: Canvas) {
+        guard ring.value > 0.001 else { return }
+        let reach = 3 * ring.value
+        canvas.stroke(ringRect.insetBy(-reach), radius: ringRadius + reach, width: reach,
+                      theme.accent.opacity(0.5 * ring.value))
+    }
+}

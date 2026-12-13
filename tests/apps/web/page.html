@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Larkspur test page</title>
+<style>
+  body { font: 16px system-ui; margin: 24px; }
+  textarea { width: 400px; height: 120px; font: 16px monospace; }
+  .tall { height: 3000px; background: linear-gradient(#cde, #fed); }
+</style>
+<textarea autofocus spellcheck="false"></textarea>
+<select><option>One</option><option>Two</option><option>Three</option></select>
+<p id="keys">Keys arrive here.</p>
+<div class="tall"></div>
+<script>
+// Reports what reaches the page, so a test can check it.
+const text = document.querySelector("textarea");
+const tell = (kind, value) => {
+  const line = kind + ": " + value;
+  if (window.report) window.report(line); // Electron
+  else fetch("/report", { method: "POST", body: line });
+};
+text.addEventListener("input", () => tell("text", JSON.stringify(text.value)));
+addEventListener("keydown", (e) => {
+  const held = ["ctrlKey", "metaKey", "altKey", "shiftKey"].filter((m) => e[m]).map((m) => m.slice(0, -3));
+  document.querySelector("#keys").textContent = [...held, e.key].join("+");
+  tell("key", [...held, e.key].join("+"));
+});
+document.querySelector("select").addEventListener("change", (e) => tell("choice", e.target.value));
+addEventListener("scroll", () => tell("scroll", Math.round(scrollY)));
+addEventListener("load", () => tell("ready", devicePixelRatio));
+</script>

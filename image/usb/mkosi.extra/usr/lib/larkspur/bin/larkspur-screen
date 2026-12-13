@@ -1,0 +1,22 @@
+#!/bin/bash
+# Without a screen there would be nothing to show through the remote desktop.
+# If none is connected, let one connector act as if it had a 1920x1080 monitor.
+# A monitor plugged into that connector later shows the same picture.
+set -uo pipefail
+shopt -s nullglob
+connectors() { printf '%s\n' /sys/class/drm/card*-*/status; }
+for _ in {1..40}; do
+  grep -qx connected $(connectors) /dev/null && exit 0
+  [ -z "$(connectors | head -c1)" ] || seen=$((${seen:-0} + 1))
+  # Graphics drivers and slow monitors need a moment.
+  [ "${seen:-0}" -lt 12 ] || break
+  sleep 0.5
+done
+for kind in HDMI DP eDP DVI VGA Virtual; do
+  for status in /sys/class/drm/card*-$kind-*/status; do
+    name=$(basename "$(dirname "$status")"); name=${name#card*-}
+    echo "$name:larkspur/1920x1080.bin" >/sys/module/drm/parameters/edid_firmware
+    echo on >"$status" && { echo "no monitor found; using $name without one"; exit 0; }
+  done
+done
+echo "no monitor and no connector found"

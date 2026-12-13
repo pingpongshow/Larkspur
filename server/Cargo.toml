@@ -1,0 +1,28 @@
+[package]
+name = "larkspur-server"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+bitflags = "2" # Used by the generated protocol code.
+calloop = { version = "0.14", features = ["signals"] }
+tracing = "0.1"
+zbus = "5.19"
+wayland-scanner = "0.31"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dependencies.smithay]
+version = "=0.7.0"
+default-features = false
+features = [
+    "backend_drm", "backend_gbm", "backend_egl", "backend_libinput", "backend_udev",
+    "backend_session_libseat", "renderer_gl", "use_system_lib", "wayland_frontend", "desktop",
+]
+
+# Smithay 0.7.0 from crates.io with corrections: see vendor/README.md.
+[patch.crates-io]
+smithay = { path = "vendor/smithay" }
+
+[profile.dev]
+opt-level = 1

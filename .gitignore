@@ -1,0 +1,9 @@
+.DS_Store
+target/
+.build/
+*.qcow2
+*.iso
+*.img
+image/dev-vm/.local/
+__pycache__/
+image/usb/.local/

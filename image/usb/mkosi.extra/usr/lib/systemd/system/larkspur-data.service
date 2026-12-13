@@ -1,0 +1,15 @@
+[Unit]
+Description=Bring back settings and logs from the stick
+DefaultDependencies=no
+After=data.mount local-fs.target
+Before=ssh.service NetworkManager.service systemd-journal-flush.service sysinit.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/larkspur/bin/larkspur-data
+
+[Install]
+WantedBy=sysinit.target

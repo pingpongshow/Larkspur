@@ -1,0 +1,21 @@
+#!/bin/bash
+# Runs inside the new system, after its packages are installed.
+set -euo pipefail
+useradd --create-home --shell /bin/bash --groups sudo,input,video,render larkspur
+mkdir -p /data
+# Installing our package compiled the settings; make sure ours are in there.
+grep -q Larkspur /usr/share/glib-2.0/schemas/gschemas.compiled || grep -qa Inter /usr/share/glib-2.0/schemas/gschemas.compiled
+chmod 440 /etc/sudoers.d/larkspur
+chown -R larkspur:larkspur /home/larkspur
+install -d -m700 -o larkspur -g larkspur /home/larkspur/.ssh
+install -m600 -o larkspur -g larkspur /etc/ssh/larkspur-developer.pub /home/larkspur/.ssh/authorized_keys
+# The session starts the remote desktop itself.
+rm -f /etc/ssh/ssh_host_*  # Every stick makes its own.
+systemctl enable larkspur.service larkspur-screen.service larkspur-data.service ssh.service NetworkManager.service avahi-daemon.service chrony.service
+systemctl set-default graphical.target
+# None of these may touch the PC's security chip, its clock or its disks.
+# Sleep is fine, but there is nowhere to save the memory to.
+systemctl mask systemd-tpm2-setup.service systemd-tpm2-setup-early.service systemd-pcrphase.service \
+  systemd-pcrphase-sysinit.service systemd-pcrmachine.service systemd-timesyncd.service \
+  systemd-pstore.service grub-common.service getty@tty1.service hibernate.target hybrid-sleep.target suspend-then-hibernate.target \
+  apt-daily.timer apt-daily-upgrade.timer fstrim.timer e2scrub_all.timer
