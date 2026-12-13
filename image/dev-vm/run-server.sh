@@ -4,7 +4,7 @@
 #   LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 LARKSPUR_INPUT_METHOD=fcitx5
 here="$(cd "$(dirname "$0")" && pwd)"
 cmd=$(printf %q "${1:-}")
-vars=""; for v in $(compgen -e | grep -E '^(LARKSPUR|XKB)_'); do vars+=" -E $(printf %q "$v=${!v}")"; done
+vars=""; for v in $(compgen -e | grep -E '^((LARKSPUR|XKB)_|DBUS_SYSTEM_BUS_ADDRESS$)'); do vars+=" -E $(printf %q "$v=${!v}")"; done
 "$here/ssh.sh" "systemctl --user stop larkspur 2>/dev/null; systemctl --user reset-failed larkspur 2>/dev/null
 systemd-run --user --quiet --unit=larkspur -E LARKSPUR_DEBUG=1 -E LIBSEAT_BACKEND=seatd -E RUST_BACKTRACE=1 -E PATH=/opt/larkspur/bin:\$PATH $vars \
   \$HOME/larkspur/server/target/debug/larkspur-server $cmd

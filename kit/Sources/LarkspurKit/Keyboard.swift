@@ -9,6 +9,7 @@ final class Keyboard {
     private var state: OpaquePointer?
     private var compose: OpaquePointer?
     private(set) var modifiers: Modifiers = []
+    private(set) var isCapsLocked = false
     var repeatRate = 30.0, repeatDelay = 0.4
     private var repeatTimer: EventLoop.Timer?
     private var repeatingKey: UInt32?
@@ -54,6 +55,7 @@ final class Keyboard {
         if active("Control") { modifiers.insert(.control) }
         if active("Mod1") { modifiers.insert(.option) }
         if active("Mod4") { modifiers.insert(.command) }
+        isCapsLocked = active("Lock")
     }
 
     /// `code` is the kernel's key number.

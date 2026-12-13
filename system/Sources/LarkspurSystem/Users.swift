@@ -7,6 +7,8 @@ public final class Users {
     public static let shared = Users()
     public struct User: Equatable {
         public var path: String, uid: Int, login: String, name: String, isAdministrator: Bool, picture: String?, isMe: Bool
+        /// Some accounts open without one.
+        public var needsPassword = true
         public var title: String { name.isEmpty ? login : name }
     }
     public private(set) var all: [User] = []
@@ -41,7 +43,7 @@ public final class Users {
                     if case .success(let values) = $0, let v = values.first?.dictionary, v["SystemAccount"]?.bool != true || path == mine, let uid = v["Uid"]?.int {
                         let picture = v["IconFile"]?.string ?? ""
                         found.append(User(path: path, uid: uid, login: v["UserName"]?.string ?? "", name: v["RealName"]?.string ?? "", isAdministrator: v["AccountType"]?.int == 1,
-                                          picture: FileManager.default.isReadableFile(atPath: picture) ? picture : nil, isMe: uid == Int(getuid())))
+                                          picture: FileManager.default.isReadableFile(atPath: picture) ? picture : nil, isMe: uid == Int(getuid()), needsPassword: v["PasswordMode"]?.int != 2))
                     }
                     left -= 1
                     guard left == 0 else { return }
@@ -110,4 +112,32 @@ public final class Users {
         return isRight ? nil : "An account name starts with a small letter and has only small letters, digits, - and _."
     }
     public static let shortestPassword = 8
+}
+
+/// Whoever is logged in without a password when the computer starts. The login
+/// service reads a file that only administrators can write.
+public enum AutomaticLogin {
+    private static let file = "/etc/larkspur/automatic-login", helper = "/usr/lib/larkspur/bin/larkspur-automatic-login"
+    public static var exists: Bool { FileManager.default.isExecutableFile(atPath: helper) }
+    public static var login: String? {
+        let text = (try? String(contentsOfFile: file, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
+    }
+    /// `done` gets what went wrong, or "" if the user changed their mind.
+    public static func set(_ login: String?, _ done: @escaping (String?) -> Void) {
+        Application.shared.loop.inBackground({ () -> String? in
+            let process = Process(), output = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/pkexec")
+            process.arguments = [helper] + (login.map { [$0] } ?? [])
+            (process.standardInput, process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, output)
+            do { try process.run() } catch { return "This computer has no program for it." }
+            let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            switch process.terminationStatus {
+            case 0: return nil
+            case 126: return ""
+            default: return text.isEmpty ? "The system refused." : text
+            }
+        }, then: done)
+    }
 }

@@ -49,6 +49,8 @@ enum Shortcut {
     FocusDock,
     ToggleDockHiding,
     Search,
+    Lock,
+    LogOut,
     NextLayout,
     Status(StatusPart),
     Media(MediaKey, bool),
@@ -88,6 +90,13 @@ fn media_key(symbol: u32) -> Option<MediaKey> {
 
 impl Larkspur {
     pub fn process_input_event<I: InputBackend>(&mut self, event: InputEvent<I>) {
+        let is_input = !matches!(event, InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. });
+        // What is let go of was pressed before, so apps have to hear of it.
+        let is_end = matches!(&event, InputEvent::Keyboard { event } if event.state() == KeyState::Released)
+            || matches!(&event, InputEvent::PointerButton { event } if event.state() == ButtonState::Released);
+        if is_input && self.somebody_is_there() && !is_end {
+            return;
+        }
         match event {
             InputEvent::Keyboard { event } => {
                 // The user may have given the modifier keys other places.
@@ -110,7 +119,7 @@ impl Larkspur {
                 self.press_button(event.button_code(), event.state(), event.time_msec())
             },
             InputEvent::PointerAxis { event } => self.scroll::<I>(event),
-            _ if self.system_gesture(&event) => {}
+            _ if !self.lock.is_locked() && self.system_gesture(&event) => {}
             _ => self.gesture(event),
         }
     }
@@ -118,6 +127,9 @@ impl Larkspur {
     pub fn press_key(&mut self, code: Keycode, key_state: KeyState, time: u32) {
         if self.screen_reader_takes(code, key_state, time) {
             return;
+        }
+        if self.lock.is_locked() {
+            return self.press_key_locked(code, key_state, time);
         }
         let pressed = key_state == KeyState::Pressed;
         // Option or Command may change what a drop would do.
@@ -197,6 +209,8 @@ impl Larkspur {
                         System::Dock => Shortcut::FocusDock,
                         System::DockHiding => Shortcut::ToggleDockHiding,
                         System::Search => Shortcut::Search,
+                        System::Lock => Shortcut::Lock,
+                        System::LogOut => Shortcut::LogOut,
                         System::Layout => Shortcut::NextLayout,
                         System::StatusMenus => Shortcut::Status(StatusPart::Menus),
                         System::Notifications => Shortcut::Status(StatusPart::Notifications),
@@ -286,6 +300,8 @@ impl Larkspur {
                 }
             }
             Some(Shortcut::ShowForceQuit) => self.shell.show_force_quit(),
+            Some(Shortcut::Lock) => self.lock(),
+            Some(Shortcut::LogOut) => self.shell.log_out(),
             Some(Shortcut::FocusMenuBar) => self.shell.focus_menu_bar(),
             Some(Shortcut::FocusDock) => self.shell.focus_dock(),
             Some(Shortcut::ToggleDockHiding) => self.shell.toggle_dock_hiding(),
@@ -331,6 +347,51 @@ impl Larkspur {
         }
     }
 
+    /// The lock screen gets every key but those for sound and light, and the
+    /// way to another console, which asks for a password of its own.
+    fn press_key_locked(&mut self, code: Keycode, key_state: KeyState, time: u32) {
+        self.watch_focus();
+        let pressed = key_state == KeyState::Pressed;
+        if !pressed {
+            if let Some((_, key)) = self.media_key.take_if(|(held, _)| *held == code) {
+                self.shell.media_key(key, false, false);
+            }
+        }
+        let keyboard = self.seat.get_keyboard().unwrap();
+        let serial = SERIAL_COUNTER.next_serial();
+        let shortcut = keyboard.input(self, code, key_state, serial, time, |data, mods, key| {
+            if !pressed {
+                return FilterResult::Forward;
+            }
+            if let n @ keysyms::KEY_XF86Switch_VT_1..=keysyms::KEY_XF86Switch_VT_12 = key.modified_sym().raw() {
+                return FilterResult::Intercept(Shortcut::SwitchVt((n - keysyms::KEY_XF86Switch_VT_1 + 1) as i32));
+            }
+            if let Some(media) = key.raw_syms().iter().chain([&key.modified_sym()]).find_map(|s| media_key(s.raw())) {
+                return FilterResult::Intercept(Shortcut::Media(media, mods.shift && mods.alt));
+            }
+            let press = Press::new(mods, kernel_code(key.raw_code()), letter(&key));
+            if data.has_several_layouts() && data.shortcuts.system(&press).is_some_and(|(what, _)| what == System::Layout) {
+                return FilterResult::Intercept(Shortcut::NextLayout);
+            }
+            FilterResult::Forward
+        });
+        match shortcut {
+            Some(Shortcut::SwitchVt(vt)) => {
+                if let Err(err) = self.backend.session.change_vt(vt) {
+                    tracing::warn!("cannot switch to console {vt}: {err}");
+                }
+            }
+            Some(Shortcut::Media(key, fine)) => {
+                if let Some((_, old)) = self.media_key.replace((code, key)) {
+                    self.shell.media_key(old, false, false);
+                }
+                self.shell.media_key(key, true, fine)
+            }
+            Some(Shortcut::NextLayout) => self.next_layout(),
+            _ => {}
+        }
+    }
+
     pub fn pointer_moved(&mut self, pos: Point<f64, Logical>, time: u32) {
         self.point_at(self.keep_on_screen(pos), time);
         // What hangs on the mouse moves along.
@@ -358,7 +419,11 @@ impl Larkspur {
         let button = if self.counts_as_right_click(button, button_state, location) { BTN_RIGHT } else { button };
         let left = button == BTN_LEFT;
         let serial = SERIAL_COUNTER.next_serial();
-        if button_state == ButtonState::Pressed && !pointer.is_grabbed() {
+        if self.lock.is_locked() {
+            // Only the lock screen is there. A grab of its own menus may go on.
+            self.point_at(location, time);
+            self.watch_focus();
+        } else if button_state == ButtonState::Pressed && !pointer.is_grabbed() {
             if self.layer_under(location).is_some() {
                 // The menu bar leaves the window in use as it is.
                 self.title_click = None;

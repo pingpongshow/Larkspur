@@ -65,6 +65,12 @@
       <arg name="surface" type="object" interface="wl_surface"/>
       <arg name="top" type="fixed"/>
     </request>
+    <request name="lock">
+      <description summary="lock the screen at once"/>
+    </request>
+    <request name="end_session">
+      <description summary="the user has logged out, and apps have quit"/>
+    </request>
     <request name="add_space">
       <description summary="one more desktop at the end of the row of a screen"/>
       <arg name="screen" type="string" summary="the name of its wl_output"/>
@@ -166,6 +172,9 @@
     <event name="status">
       <description summary="the shortcut for something at the end of the menu bar"/>
       <arg name="part" type="uint" enum="status_part"/>
+    </event>
+    <event name="log_out">
+      <description summary="the user wants to log out; ask, and let apps quit"/>
     </event>
     <event name="layouts">
       <description summary="the keyboard layouts, and which one is in use">

@@ -1,0 +1,26 @@
+# greetd shows the login screen and starts sessions. It comes from Debian; this
+# is how Larkspur uses it.
+[Unit]
+Description=Larkspur login and desktop
+After=systemd-user-sessions.service systemd-logind.service plymouth-quit-wait.service dbus.socket accounts-daemon.service getty@tty1.service
+Wants=dbus.socket systemd-logind.service accounts-daemon.service
+Conflicts=getty@tty1.service greetd.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+ExecStartPre=/usr/lib/larkspur/bin/larkspur-login-setup
+ExecStart=/usr/sbin/greetd --config /run/larkspur-login/greetd.toml
+RuntimeDirectory=larkspur-login
+RuntimeDirectoryPreserve=yes
+SyslogIdentifier=larkspur-login
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+KeyringMode=shared
+Restart=always
+RestartSec=1
+TimeoutStopSec=10
+
+[Install]
+WantedBy=graphical.target
+Alias=display-manager.service

@@ -25,7 +25,7 @@ mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
 install -m755 $server $shell $search $lib/bin/
 install -m755 $root/opt/larkspur/bin/xwayland-satellite $lib/bin/
-for app in Files Settings Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
+for app in Files Settings Login Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
 install -m644 $root/opt/larkspur/lib/{liblarkspur-graphics,libaccesskit}.so.0 $lib/lib/
 # Only the Swift libraries that our programs lead to.
 # By its full name: $root/opt/swift links to /opt, which is this VM's own arm64 copy.
@@ -33,11 +33,16 @@ swift=$root/opt/swift-6.4.3/usr/lib/swift/linux
 needs() { readelf -d "$1" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'; }
 add() { local n; for n in $(needs "$1"); do
   if [ -e $swift/$n ] && [ ! -e $lib/lib/$n ]; then install -m644 $swift/$n $lib/lib/; add $swift/$n; fi; done; }
-for app in Files Settings Hello Materials Gallery larkspur-shell; do add $lib/bin/$app; done
+for app in Files Settings Login Hello Materials Gallery larkspur-shell; do add $lib/bin/$app; done
 for f in $lib/bin/*; do $strip $f; patchelf --set-rpath '$ORIGIN/../lib' $f; done
 for f in $lib/lib/*; do patchelf --set-rpath '$ORIGIN' $f; done
 
 install -m755 $src/image/session/larkspur-remote-setup $lib/bin/
+login=$src/image/session/login
+install -m755 $login/larkspur-{login-setup,greeter,session,automatic-login} $lib/bin/
+install -Dm644 $login/larkspur.service $pkg/usr/lib/systemd/system/larkspur.service
+install -Dm644 -t $pkg/etc/pam.d $login/pam/*
+install -Dm644 $login/org.larkspur.login.policy $pkg/usr/share/polkit-1/actions/org.larkspur.login.policy
 install -Dm644 $src/image/session/larkspur-session.target $pkg/usr/lib/systemd/user/larkspur-session.target
 install -Dm644 $src/image/session/document-portal.conf $pkg/usr/lib/systemd/user/xdg-document-portal.service.d/larkspur.conf
 install -Dm644 $src/image/session/larkspur-portals.conf $pkg/usr/share/xdg-desktop-portal/larkspur-portals.conf
@@ -66,7 +71,7 @@ install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-search,xwayland-satellite,Files,Settings,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-search,xwayland-satellite,Files,Settings,Login,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done
@@ -81,7 +86,7 @@ depends=$(for f in ${programs[@]}; do needs $f; done | sort -u | while read -r n
 done | sort -u | paste -sd, | sed 's/,/, /g')
 [ -n "$depends" ]
 version=0.1~$(date -u +%Y%m%d%H%M%S)
-echo /etc/firefox-esr/larkspur.js >$pkg/DEBIAN/conffiles
+(cd $pkg; find etc -type f | sed "s|^|/|") >$pkg/DEBIAN/conffiles
 cat >$pkg/DEBIAN/control <<C
 Package: larkspur
 Version: $version
@@ -89,7 +94,7 @@ Architecture: $debian
 Section: x11
 Priority: optional
 Maintainer: Larkspur <larkspur@localhost>
-Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, libpam-systemd, wayvnc, openssh-client
+Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, libpam-systemd, greetd, accountsservice, polkitd, pkexec, wayvnc, openssh-client
 Description: Larkspur desktop
  Window server, toolkit and first apps.
 C

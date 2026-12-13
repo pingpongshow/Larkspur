@@ -7,6 +7,7 @@
 //! `tempo FACTOR` (how fast animations run),
 //! `blur` (materials, with a picture, updates so far, and their cost if timed),
 //! `blur-timing on|off` (slow; waits for the GPU), `blur-forget` (redo every material).
+//! `lock` says what is locked, `lock now` does it, `idle SECONDS` pretends that nothing has happened for so long.
 //! `focus` prints the titles of the window with the keyboard, the main one, blocked ones, and all from back to front.
 //! `layers` prints `x y width height name` of every part of the shell on a screen.
 //! `popup-frames` prints `x y width height` of every open menu, `shell` the app in use, hidden ones and the height of each menu bar, `spaces` the desktops and `overview` where windows are drawn in it.
@@ -110,6 +111,15 @@ impl Larkspur {
             ("busy", _) => format!("{}\n", self.space.elements().any(|w| self.is_busy(w))),
             ("gpu-reset", _) => {
                 self.recover_graphics();
+                "ok\n".into()
+            }
+            ("lock", "now") => {
+                self.lock();
+                "ok\n".into()
+            }
+            ("lock", _) => self.lock.describe(),
+            ("idle", seconds) => {
+                self.pretend_idle(seconds.parse().unwrap_or(0.0));
                 "ok\n".into()
             }
             ("devices", _) => self.devices.describe(),

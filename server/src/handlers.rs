@@ -204,7 +204,7 @@ impl XdgShellHandler for Larkspur {
         let Some(seat) = Seat::<Self>::from_resource(&seat) else { return };
         let popup = PopupKind::Xdg(popup);
         let Ok(root) = find_popup_root_surface(&popup) else { return };
-        if !self.may_have_menus(&root) {
+        if !self.may_have_menus(&root) || self.keeps_keyboard_from(Some(&root)) {
             return;
         }
         // Going from one menu of the menu bar to the next, the first has just

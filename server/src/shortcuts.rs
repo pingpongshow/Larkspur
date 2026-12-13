@@ -94,6 +94,8 @@ pub enum System {
     Dock,
     DockHiding,
     Search,
+    Lock,
+    LogOut,
     /// The next keyboard layout.
     Layout,
     /// All windows side by side, those of one app, or none of them.
@@ -117,6 +119,8 @@ const SYSTEM: &[(System, &str, &str)] = &[
     (System::Dock, "dock", "ctrl+f3"),
     (System::DockHiding, "dockHiding", "cmd+option+d"),
     (System::Search, "search", "cmd+space"),
+    (System::Lock, "lock", "ctrl+cmd+q"),
+    (System::LogOut, "logOut", "cmd+shift+q"),
     (System::Layout, "layout", "ctrl+space"),
     (System::MissionControl, "missionControl", "ctrl+up"),
     (System::AppWindows, "appWindows", "ctrl+down"),

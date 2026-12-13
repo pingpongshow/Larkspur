@@ -337,6 +337,13 @@ struct larkspur_shell_v1_listener {
 		       struct larkspur_shell_v1 *larkspur_shell_v1,
 		       uint32_t part);
 	/**
+	 * the user wants to log out; ask, and let apps quit
+	 *
+	 * 
+	 */
+	void (*log_out)(void *data,
+			struct larkspur_shell_v1 *larkspur_shell_v1);
+	/**
 	 * the keyboard layouts, and which one is in use
 	 *
 	 * Sent at the start and when either changes. The names are as in
@@ -420,8 +427,10 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 #define LARKSPUR_SHELL_V1_USE_LAYOUT 2
 #define LARKSPUR_SHELL_V1_SHOW_OVERVIEW 3
 #define LARKSPUR_SHELL_V1_SET_OVERVIEW_PART 4
-#define LARKSPUR_SHELL_V1_ADD_SPACE 5
-#define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 6
+#define LARKSPUR_SHELL_V1_LOCK 5
+#define LARKSPUR_SHELL_V1_END_SESSION 6
+#define LARKSPUR_SHELL_V1_ADD_SPACE 7
+#define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 8
 
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -490,6 +499,10 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 /**
  * @ingroup iface_larkspur_shell_v1
  */
+#define LARKSPUR_SHELL_V1_LOG_OUT_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
 #define LARKSPUR_SHELL_V1_LAYOUTS_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -536,6 +549,14 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_SET_OVERVIEW_PART_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_LOCK_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_END_SESSION_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
  */
@@ -624,6 +645,26 @@ larkspur_shell_v1_set_overview_part(struct larkspur_shell_v1 *larkspur_shell_v1,
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
 			 LARKSPUR_SHELL_V1_SET_OVERVIEW_PART, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, surface, top);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+static inline void
+larkspur_shell_v1_lock(struct larkspur_shell_v1 *larkspur_shell_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_LOCK, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+static inline void
+larkspur_shell_v1_end_session(struct larkspur_shell_v1 *larkspur_shell_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_END_SESSION, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0);
 }
 
 /**

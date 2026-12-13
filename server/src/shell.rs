@@ -166,6 +166,12 @@ impl Shell {
         }
     }
 
+    pub fn log_out(&self) {
+        if let Some(object) = &self.object {
+            object.log_out();
+        }
+    }
+
     pub fn status(&self, part: StatusPart) {
         if let Some(object) = &self.object {
             object.status(part);
@@ -696,6 +702,11 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
     ) {
         match &request {
             larkspur_shell_v1::Request::UseLayout { index } => state.use_layout(*index),
+            larkspur_shell_v1::Request::Lock => state.lock(),
+            larkspur_shell_v1::Request::EndSession => {
+                tracing::info!("logging out");
+                state.loop_signal.stop()
+            }
             larkspur_shell_v1::Request::ShowOverview { kind: WEnum::Value(kind) } => state.show_overview(*kind),
             larkspur_shell_v1::Request::SetOverviewPart { surface, top } => state.set_overview_part(surface.clone(), *top),
             larkspur_shell_v1::Request::AddSpace { screen } => {

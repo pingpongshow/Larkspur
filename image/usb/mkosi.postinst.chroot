@@ -2,6 +2,10 @@
 # Runs inside the new system, after its packages are installed.
 set -euo pipefail
 useradd --create-home --shell /bin/bash --groups sudo,input,video,render larkspur
+# For the lock screen. It opens nothing from the network: SSH takes only the key.
+echo larkspur:larkspur | chpasswd
+# Larkspur starts greetd itself, with other settings.
+systemctl disable greetd.service
 mkdir -p /data
 # Installing our package compiled the settings; make sure ours are in there.
 grep -q Larkspur /usr/share/glib-2.0/schemas/gschemas.compiled || grep -qa Inter /usr/share/glib-2.0/schemas/gschemas.compiled

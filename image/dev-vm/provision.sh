@@ -4,7 +4,7 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 sudo apt-get update -q
 sudo apt-get install -yq --no-install-recommends build-essential git curl ca-certificates gnupg pkg-config clang cmake ninja-build rsync \
-  libwayland-dev libxcb1-dev libxcb-cursor-dev xwayland xterm x11-apps python3-pil wayland-protocols libxkbcommon-dev libudev-dev libinput-dev libgbm-dev libdrm-dev libseat-dev seatd libegl-dev libgles-dev libpixman-1-dev libsystemd-dev libpulse-dev libcups2-dev \
+  libwayland-dev libxcb1-dev libxcb-cursor-dev xwayland xterm x11-apps python3-pil wayland-protocols libxkbcommon-dev libudev-dev libinput-dev libgbm-dev libdrm-dev libseat-dev seatd libegl-dev libgles-dev libpixman-1-dev libsystemd-dev libpulse-dev libcups2-dev libpam0g-dev \
   libegl1 libgles2 libgl1-mesa-dri mesa-utils mesa-utils-bin kmscube weston foot grim wayland-utils \
   libicu-dev libharfbuzz-dev libfreetype-dev libfontconfig-dev fonts-inter \
   libcurl4-openssl-dev libedit2 libncurses-dev libpython3-dev libsqlite3-0 libstdc++-14-dev libxml2-dev libz3-dev tzdata unzip zlib1g-dev binutils-gold

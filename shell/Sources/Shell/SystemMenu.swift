@@ -14,19 +14,27 @@ final class SystemMenu {
 
     enum Power: String, CaseIterable {
         case sleep = "Suspend", restart = "Reboot", shutDown = "PowerOff"
+        /// That is not for logind, but for the window server.
+        case logOut = ""
         var title: String {
             switch self {
             case .sleep: "Sleep"
             case .restart: "Restart"
             case .shutDown: "Shut Down"
+            case .logOut: "Log Out"
             }
+        }
+        var question: (title: String, message: String) {
+            self == .logOut ? ("Are you sure you want to quit all apps and log out now?", "If you do nothing, you will be logged out in 60 seconds.")
+                : ("Are you sure you want to \(title.lowercased()) your computer now?", "If you do nothing, the computer will \(title.lowercased()) in 60 seconds.")
         }
     }
     private static let logind = ("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager")
 
     init(_ server: WindowServer) {
         self.server = server
-        for power in Power.allCases {
+        KeyboardSettings.store.onChange = { [unowned self] in update() }
+        for power in Power.allCases where power != .logOut {
             let (name, path, interface) = Self.logind
             Bus.system.call(name, path, interface, "Can" + power.rawValue) { [weak self] result in
                 guard let self, case .success(let values) = result, let answer = values.first?.string else { return }
@@ -51,10 +59,18 @@ final class SystemMenu {
             item(.sleep, "Sleep") { [unowned self] in carryOut(.sleep) },
             item(.restart, "Restart…") { [unowned self] in ask(.restart) },
             item(.shutDown, "Shut Down…") { [unowned self] in ask(.shutDown) },
+            .separator,
+            MenuItem("Lock Screen", shortcut: KeyboardSettings.store.settings.shortcut(for: .lock), isEnabled: server.canLock) { [unowned self] in server.lock() },
+            MenuItem("Log Out \(Self.me)…", shortcut: KeyboardSettings.store.settings.shortcut(for: .logOut)) { [unowned self] in logOut() },
         ]
     }
 
     func showForceQuit() { forceQuit.show() }
+    func logOut() { ask(.logOut) }
+    private static let me: String = {
+        let full = NSFullUserName().split(separator: ",").first.map(String.init) ?? ""
+        return full.isEmpty ? NSUserName() : full
+    }()
 
     /// The same for the search, with other words for each.
     var actions: [SystemAction] {
@@ -71,11 +87,14 @@ final class SystemMenu {
         ] + power(.sleep, .moon, ["Suspend", "Standby"]) { [unowned self] in carryOut(.sleep) }
             + power(.restart, .restart, ["Reboot"]) { [unowned self] in ask(.restart) }
             + power(.shutDown, .power, ["Power Off", "Turn Off"]) { [unowned self] in ask(.shutDown) }
+            + (server.canLock ? [SystemAction(title: "Lock Screen", symbol: .lock, keywords: ["Password", "Away"]) { [unowned self] in server.lock() }] : [])
+            + [SystemAction(title: "Log Out", symbol: .user, keywords: ["Sign Out", "Leave", "End Session"]) { [unowned self] in logOut() }]
     }
 
     // MARK: Power
 
     private func carryOut(_ power: Power) {
+        if power == .logOut { return server.endSession() }
         let (name, path, interface) = Self.logind
         Bus.system.call(name, path, interface, power.rawValue, [.bool(true)], timeout: 60, canAsk: true) { result in
             guard case .failure(let error) = result else { return }
@@ -86,8 +105,7 @@ final class SystemMenu {
     /// Asks first, and goes ahead by itself after a minute.
     private func ask(_ power: Power) {
         if let question { return question.activate() }
-        let alert = Alert("Are you sure you want to \(power.title.lowercased()) your computer now?",
-                          message: "If you do nothing, the computer will \(power.title.lowercased()) in 60 seconds.")
+        let alert = Alert(power.question.title, message: power.question.message)
         var timer: EventLoop.Timer?
         alert.button(power.title) { [unowned self] in timer?.cancel(); end(power) }
         alert.button("Cancel", role: .cancel) { timer?.cancel() }

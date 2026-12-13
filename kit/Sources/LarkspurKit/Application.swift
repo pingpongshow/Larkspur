@@ -60,6 +60,9 @@ public final class Application {
     private var fingersScroll = false
     /// The keys held down now.
     @_spi(Shell) public var modifiers: Modifiers { keyboard.modifiers }
+    @_spi(Shell) public var isCapsLocked: Bool { keyboard.isCapsLocked }
+    /// Runs after a modifier key was pressed, let go of or locked.
+    @_spi(Shell) public var onModifiersChange: () -> Void = {}
     private var cursorDevice: OpaquePointer?
     private var pointerSerial: UInt32 = 0
     private var shownCursor: CursorShape?
@@ -517,6 +520,7 @@ public final class Application {
         }
         l.modifiers = { data, _, _, depressed, latched, locked, group in
             app(data).keyboard.updateModifiers(depressed: depressed, latched: latched, locked: locked, group: group)
+            app(data).onModifiersChange()
         }
         l.repeat_info = { data, _, rate, delay in
             app(data).keyboard.repeatRate = Double(rate)

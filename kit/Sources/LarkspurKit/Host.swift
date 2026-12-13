@@ -19,7 +19,7 @@ public class SurfaceHost {
     @_spi(Shell) public private(set) var scale = 1.0
     var pixelScale: Double { scale }
     private(set) var isConfigured = false
-    private(set) var isClosed = false
+    public private(set) var isClosed = false
 
     private var drawing: DrawingSurface?
     var needsLayout = true

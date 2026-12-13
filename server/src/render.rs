@@ -13,6 +13,7 @@ use smithay::{
             damage::{Error as DamageError, OutputDamageTracker},
             element::{
                 memory::MemoryRenderBufferRenderElement,
+                solid::SolidColorRenderElement,
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
                 Element, Id, Kind, RenderElement,
             },
@@ -71,6 +72,7 @@ smithay::backend::renderer::element::render_elements! {
     Frame = Picture,
     Warp = Warp,
     Cursor = MemoryRenderBufferRenderElement<GlesRenderer>,
+    Shade = SolidColorRenderElement,
 }
 
 pub struct Scene {
@@ -203,6 +205,9 @@ impl Larkspur {
             return;
         }
         self.spread_redraw();
+        if self.lock.is_dark {
+            return;
+        }
         for i in 0..self.screens.len() {
             if self.screens[i].needs_redraw && !self.screens[i].frame_pending {
                 self.draw_screen(i);
@@ -349,12 +354,19 @@ impl Larkspur {
             scale: screen.scale(),
             pixels: screen.pixels(),
         };
+        if self.lock.hides_all() {
+            return self.build_lock(i, view);
+        }
         let miniatures = self.miniatures(i, view);
         let mut seen = self.seen_on(i);
         self.gather(&mut seen, i);
         let seen: Vec<_> = seen.into_iter().map(|seen| (self.look_at(&seen), view.moved(seen.offset), seen.window)).collect();
         let mut stack = Stack { elements: self.cursor_elements(view)?, sheets: Vec::new() };
+        stack.elements.extend(self.shade(view));
         let pointer = stack.elements.len();
+        if self.lock.cover() > 0.0 {
+            self.stack_lock(i, view, &mut stack);
+        }
         let (carried, seen): (Vec<_>, Vec<_>) = seen.into_iter().partition(|(_, _, window)| {
             self.overview.dragged().is_some_and(|dragged| self.line_of(window).contains(dragged))
         });
@@ -460,6 +472,37 @@ impl Larkspur {
             stack.elements.extend(self.screens[i].wallpaper.pictures(area, names, None).map(SceneElement::from));
         }
         Ok((stack.finish(&mut self.backend.renderer, &mut self.scene.materials, view)?, pointer))
+    }
+
+    /// While locked this is all there is. Nothing of the desktop is even looked at.
+    fn build_lock(&mut self, i: usize, view: View) -> Result<(Vec<SceneElement>, usize), Box<dyn std::error::Error>> {
+        let mut stack = Stack { elements: self.cursor_elements(view)?, sheets: Vec::new() };
+        stack.elements.extend(self.shade(view));
+        let pointer = stack.elements.len();
+        self.stack_lock(i, view, &mut stack);
+        Ok((stack.finish(&mut self.backend.renderer, &mut self.scene.materials, view)?, pointer))
+    }
+
+    fn stack_lock(&mut self, i: usize, view: View, stack: &mut Stack) {
+        let opacity = self.lock.opacity();
+        for (layer, at) in self.lock_layers(i) {
+            let (renderer, origin, surface) = (&mut self.backend.renderer, view.point(at).to_i32_round(), layer.wl_surface());
+            let shadows = self.shell.shadows.entry(surface.id()).or_default();
+            popup_elements(renderer, &self.scene, surface, Point::default(), origin, view, (view.scale, 1.0), None, shadows, stack);
+            surface_elements(renderer, &self.scene, surface, origin, view.scale, view.scale, opacity, None, None, stack);
+        }
+        let (area, cover) = (Rectangle::from_size(view.pixels), self.lock.cover());
+        let pictures = self.screens[i].wallpaper.pictures(area, &self.lock.names, None);
+        stack.elements.extend(pictures.map(|picture| SceneElement::from(Picture { alpha: picture.alpha * cover, ..picture })));
+    }
+
+    /// Displays go dark softly.
+    fn shade(&self, view: View) -> Option<SceneElement> {
+        let dim = self.lock.dim.value.clamp(0.0, 1.0) as f32;
+        (dim > 0.0).then(|| {
+            let (area, commit) = (Rectangle::from_size(view.pixels), CommitCounter::from((dim * 10_000.0) as usize));
+            SolidColorRenderElement::new(self.lock.shade.clone(), area, commit, [0.0, 0.0, 0.0, dim], Kind::Unspecified).into()
+        })
     }
 
     /// How a window is drawn now.

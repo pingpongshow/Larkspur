@@ -60,6 +60,8 @@ static const struct wl_message larkspur_shell_v1_requests[] = {
 	{ "use_layout", "u", larkspur_shell_v1_types + 0 },
 	{ "show_overview", "u", larkspur_shell_v1_types + 0 },
 	{ "set_overview_part", "of", larkspur_shell_v1_types + 9 },
+	{ "lock", "", larkspur_shell_v1_types + 0 },
+	{ "end_session", "", larkspur_shell_v1_types + 0 },
 	{ "add_space", "s", larkspur_shell_v1_types + 0 },
 	{ "place_new_space", "offff", larkspur_shell_v1_types + 11 },
 };
@@ -81,6 +83,7 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 	{ "toggle_dock_hiding", "", larkspur_shell_v1_types + 0 },
 	{ "search", "", larkspur_shell_v1_types + 0 },
 	{ "status", "u", larkspur_shell_v1_types + 0 },
+	{ "log_out", "", larkspur_shell_v1_types + 0 },
 	{ "layouts", "su", larkspur_shell_v1_types + 0 },
 	{ "media_key", "uuu", larkspur_shell_v1_types + 0 },
 	{ "move_dock", "s", larkspur_shell_v1_types + 0 },
@@ -92,8 +95,8 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
 	"larkspur_shell_v1", 1,
-	7, larkspur_shell_v1_requests,
-	23, larkspur_shell_v1_events,
+	9, larkspur_shell_v1_requests,
+	24, larkspur_shell_v1_events,
 };
 
 static const struct wl_message larkspur_shell_app_v1_requests[] = {

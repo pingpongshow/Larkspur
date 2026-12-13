@@ -130,6 +130,12 @@ final class WindowServer {
     var onChange: () -> Void = {}
     var onFocusMenuBar: () -> Void = {}
     var onForceQuit: () -> Void = {}
+    var onLogOut: () -> Void = {}
+    /// Where there is a lock screen to ask for the password.
+    let canLock = ProcessInfo.processInfo.environment["LARKSPUR_LOCK"].map { !$0.isEmpty } ?? false
+    func lock() { larkspur_shell_v1_lock(object) }
+    /// Everything ends, and the login screen comes back.
+    func endSession() { larkspur_shell_v1_end_session(object) }
     var onFocusDock: () -> Void = {}
     var onToggleDockHiding: () -> Void = {}
     var onSearch: () -> Void = {}
@@ -241,6 +247,7 @@ final class WindowServer {
         toggle_dock_hiding: { data, _ in from(data).onToggleDockHiding() },
         search: { data, _ in from(data).onSearch() },
         status: { data, _, part in StatusPart(rawValue: part).map(from(data).onStatus) },
+        log_out: { data, _ in from(data).onLogOut() },
         layouts: { data, _, names, index in
             let server = from(data)
             (server.layouts, server.layout) = (text(names).split(separator: ",").map { KeyboardLayout.find(String($0)) }, Int(index))

@@ -149,7 +149,7 @@ final class PageList: Control {
     private let none = Label("No Results", font: Font(size: 13), isSecondary: true, alignment: .center)
     private static let groups: [[SettingsApp.Page]] = [
         [.wifi, .bluetooth, .network], [.appearance, .wallpaper, .dock, .displays, .menuBar, .accessibility],
-        [.notifications, .sound], [.keyboard, .mouse, .trackpad], [.users, .printers, .dateTime, .language, .search], [.battery, .about],
+        [.notifications, .sound], [.keyboard, .mouse, .trackpad], [.lock, .users, .printers, .dateTime, .language, .search], [.battery, .about],
     ]
     private var query = ""
 
@@ -244,7 +244,7 @@ extension SettingsApp.Page {
     var color: Color {
         switch self {
         case .dateTime, .language, .wifi, .bluetooth, .network, .accessibility, .displays: Color(hex: 0x2F7BEA)
-        case .appearance, .dock: Color(hex: 0x4E5260)
+        case .appearance, .dock, .lock: Color(hex: 0x4E5260)
         case .wallpaper: Color(hex: 0x2AA5B8)
         case .users, .printers, .search, .menuBar, .keyboard, .mouse, .trackpad, .about: Color(hex: 0x868B96)
         case .notifications: Color(hex: 0xE0483E)
@@ -286,6 +286,7 @@ extension SettingsApp.Page {
         case .keyboard: KeyboardPage()
         case .mouse: MousePage()
         case .trackpad: TrackpadPage()
+        case .lock: LockPage()
         case .users: UsersPage()
         case .printers: PrintersPage()
         case .dateTime: DateTimePage()

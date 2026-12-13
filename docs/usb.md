@@ -21,6 +21,8 @@ or change the PC's own drives. It is for testing, not for daily use.
   desktop password. Everything else is forgotten at a restart.
 - **Secure Boot** can stay on: it uses Debian's signed start programs and kernel.
 - **No monitor:** one connector then acts as a 1920x1080 screen. Not yet tried.
+- **The lock screen's password is `larkspur`.** The system logs in by itself when it starts. After Log Out, the same password
+  gets back in. SSH takes no password, only the key.
 - Anyone at the PC's keyboard can do everything, so do not leave it unattended.
 
 ## First run on real hardware (2026-12-12)

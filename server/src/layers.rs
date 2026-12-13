@@ -22,6 +22,7 @@ use smithay::{
 use crate::{
     dock::Part,
     keys::KeyFocus,
+    lock::is_lock_surface,
     settings::calm,
     overview::Kind,
     spring::Spring,
@@ -81,6 +82,7 @@ impl Larkspur {
         let origin = self.area(screen).loc.to_f64();
         let map = layer_map_for_output(&s.output);
         let place = |layer: &LayerSurface| {
+            (!is_lock_surface(layer.wl_surface())).then_some(())?;
             let (shown, slide) = match self.part_of(layer) {
                 Part::Bar => (s.bar.value, Point::from((0.0, (s.bar.value - 1.0) * self.shell.bar as f64))),
                 Part::Dock => (s.dock.value, self.dock_slide(screen)),
@@ -99,6 +101,9 @@ impl Larkspur {
 
     /// The surface of the shell at a point, and where it starts.
     pub fn layer_under(&self, at: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
+        if self.lock.is_locked() {
+            return self.lock_under(at);
+        }
         self.layers_on(self.screen_at(at)).into_iter().find_map(|(layer, loc)| {
             // On its way out it no longer reacts.
             if self.part_of(&layer) == Part::Overview && !self.overview.is_open {
@@ -149,6 +154,9 @@ impl Larkspur {
             }
         }
         drop(map);
+        if is_lock_surface(surface) {
+            return self.lock_committed();
+        }
         if top != self.shell.bar {
             self.shell.bar = top;
             self.make_room();
@@ -162,6 +170,9 @@ impl Larkspur {
             return;
         }
         self.shell.panel = None;
+        if self.keeps_keyboard_from(None) {
+            return;
+        }
         let keyboard = self.seat.get_keyboard().unwrap();
         if keyboard.current_focus().is_some_and(|focus| focus.0 == *surface) {
             let focus = self.key_window.as_ref().map(|w| KeyFocus(w.surface().wl_surface().clone()));
@@ -170,6 +181,9 @@ impl Larkspur {
     }
 
     pub fn focus_layer(&mut self, surface: WlSurface) {
+        if self.keeps_keyboard_from(Some(&surface)) {
+            return;
+        }
         let keyboard = self.seat.get_keyboard().unwrap();
         keyboard.set_focus(self, Some(KeyFocus(surface)), SERIAL_COUNTER.next_serial());
     }

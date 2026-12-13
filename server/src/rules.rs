@@ -266,7 +266,7 @@ impl Larkspur {
         }
         let surface = key.map(|w| KeyFocus(w.surface().wl_surface().clone()));
         let keyboard = self.seat.get_keyboard().unwrap();
-        if keyboard.current_focus() != surface {
+        if keyboard.current_focus() != surface && !self.keeps_keyboard_from(surface.as_ref().map(|s| &s.0)) {
             keyboard.set_focus(self, surface, SERIAL_COUNTER.next_serial());
         }
         self.tell_windows();

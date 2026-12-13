@@ -10,7 +10,7 @@ public enum SettingsApp {
         case appearance, wallpaper, dock, displays, menuBar, accessibility
         case notifications, sound
         case keyboard, mouse, trackpad
-        case users, printers, dateTime, language, search, battery, about
+        case lock, users, printers, dateTime, language, search, battery, about
 
         public var title: String {
             switch self {
@@ -28,6 +28,7 @@ public enum SettingsApp {
             case .keyboard: "Keyboard"
             case .mouse: "Mouse"
             case .trackpad: "Trackpad"
+            case .lock: "Lock Screen"
             case .users: "Users"
             case .printers: "Printers"
             case .dateTime: "Date & Time"
@@ -53,6 +54,7 @@ public enum SettingsApp {
             case .keyboard: .keyboard
             case .mouse: .mouse
             case .trackpad: .trackpad
+            case .lock: .lock
             case .users: .people
             case .printers: .printer
             case .dateTime: .calendar
@@ -79,6 +81,7 @@ public enum SettingsApp {
             case .keyboard: ["Shortcuts", "Modifier Keys", "Layout", "Language", "Key Repeat", "Caps Lock"]
             case .mouse: ["Pointer", "Scroll Direction", "Tracking Speed", "Left-Handed"]
             case .trackpad: ["Tap to Click", "Scroll Direction", "Gestures", "Tracking Speed"]
+            case .lock: ["Password", "Turn Displays Off", "Screen Saver", "Require Password", "Sleep", "Security"]
             case .users: ["Accounts", "Password", "Administrator", "People", "Family"]
             case .printers: ["Print", "Printing", "Scanner", "Paper"]
             case .dateTime: ["Clock", "Time Zone", "24-Hour Time", "Seconds"]

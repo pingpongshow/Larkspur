@@ -292,13 +292,9 @@ final class StatusView: View {
                 // An app listens. Nothing but this may look like it.
                 if isRecording { canvas.fill(Rect(rtl ? bounds.width - 13 : 6, 8.5, 7, 7), radius: 3.5, Color(hex: 0xF08A24)) }
             case .battery:
-                let battery = Battery.shared, rtl = Theme.isRightToLeft, text = percent, body = Rect(rtl ? 9 : bounds.width - 34, 6.5, 23, 11)
+                let rtl = Theme.isRightToLeft, text = percent
                 if !text.isEmpty { cache.draw(text, in: Rect(rtl ? 36 : 4, 0, bounds.width - 42, bounds.height), font: Self.small, color: color, alignment: .trailing, on: canvas) }
-                canvas.stroke(body, radius: 3.2, width: 1, color.opacity(0.5))
-                canvas.fill(Rect(rtl ? body.x - 3 : body.x + body.width + 1.2, 10, 1.8, 4), radius: 0.9, color.opacity(0.5))
-                let fill = battery.isPluggedIn ? Color(hex: 0x2FA84F) : battery.level <= 0.2 ? theme.destructive : color, w = max(2, 19 * battery.level)
-                canvas.fill(Rect(rtl ? body.x + body.width - 2 - w : body.x + 2, body.y + 2, w, 7), radius: 1.6, fill)
-                if battery.isPluggedIn { canvas.draw(.bolt, in: body, size: 13, weight: 1.8, theme.text) }
+                BatteryGlyph.draw(canvas, at: Point(rtl ? 9 : bounds.width - 34, 6.5), color)
             }
         }
 

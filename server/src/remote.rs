@@ -299,6 +299,8 @@ impl Dispatch<ZwlrScreencopyFrameV1, FrameData> for Larkspur {
             return frame.post_error(Error::AlreadyUsed, "each frame can be copied once");
         }
         let (cursor, area) = (data.cursor, data.area);
+        // Dark displays show nothing, also to somebody elsewhere.
+        state.somebody_is_looking();
         state.captures.push(Capture { screen: data.screen, frame: frame.clone(), buffer, when_changed, cursor, area });
         // Something may have changed since the last picture.
         state.needs_redraw = true;
@@ -359,6 +361,7 @@ impl Dispatch<ZwlrVirtualPointerV1, PointerData> for Larkspur {
         _: &DisplayHandle, _: &mut DataInit<'_, Self>,
     ) {
         use zwlr_virtual_pointer_v1::Request;
+        state.somebody_is_there();
         let mut remote = data.0.lock().unwrap();
         match request {
             Request::Motion { time, dx, dy } => {
@@ -495,6 +498,7 @@ impl Larkspur {
     /// Some viewers send "A" without ever pressing Shift. The program then asks
     /// for Shift during this key alone.
     fn remote_key(&mut self, key: u32, pressed: bool, modifiers: Option<u32>, time: u32) {
+        self.somebody_is_there();
         let keyboard = self.seat.get_keyboard().unwrap();
         let before = keyboard.modifier_state();
         let mut during = before;

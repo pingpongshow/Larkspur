@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="larkspur_lock_v1">
+  <description summary="the lock screen and the login screen">
+    Only the program that the window server itself starts for this can see it.
+    Its layer surfaces are shown while the screen is locked, and nothing else
+    is: not even when this program fails. The window server then starts it
+    again, and the screen stays locked.
+
+    This is a draft. Until it is declared stable, any version may break clients.
+  </description>
+
+  <interface name="larkspur_lock_v1" version="1">
+    <description summary="what is asked before the desktop may be seen"/>
+    <enum name="kind">
+      <entry name="lock" value="0" summary="one session waits behind it"/>
+      <entry name="login" value="1" summary="there is no session yet"/>
+    </enum>
+    <request name="destroy" type="destructor"/>
+    <request name="unlock">
+      <description summary="the password was right">
+        The surfaces fade away over the desktop, and `finished` follows. On the
+        login screen it means that the session is ready to start: the window
+        server ends, and makes room for it.
+      </description>
+    </request>
+    <request name="next_layout">
+      <description summary="change to the next keyboard layout"/>
+    </request>
+    <event name="state">
+      <description summary="ask now">
+        Sent at the start, and when the screen is locked once more before
+        `finished`.
+      </description>
+      <arg name="kind" type="uint" enum="kind"/>
+    </event>
+    <event name="layout">
+      <description summary="the keyboard layout in use">
+        As in `keyboard.json`, such as de(nodeadkeys). It is empty when there is
+        only one, as there is nothing to choose then.
+      </description>
+      <arg name="name" type="string"/>
+    </event>
+    <event name="awake">
+      <description summary="whether the displays are on">
+        Clocks need not move while nobody can see them.
+      </description>
+      <arg name="is_awake" type="uint"/>
+    </event>
+    <event name="finished">
+      <description summary="the surfaces can no longer be seen, so the program may end"/>
+    </event>
+  </interface>
+</protocol>

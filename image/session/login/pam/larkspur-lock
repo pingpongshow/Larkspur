@@ -1,0 +1,5 @@
+# Whether this is the password of whoever locked the screen.
+auth       optional    pam_faildelay.so delay=2000000
+@include common-auth
+-auth      optional    pam_gnome_keyring.so
+@include common-account

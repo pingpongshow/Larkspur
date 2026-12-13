@@ -42,6 +42,7 @@ use crate::{
     settings::Look,
     alive::Questions,
     apps::App,
+    lock::{is_lock, Lock},
     layers::is_shell,
     shell::Shell,
     rules::AppKey,
@@ -109,6 +110,7 @@ pub struct Larkspur {
     /// Apps that the user has hidden.
     pub hidden_apps: Vec<AppKey>,
     pub shell: Shell,
+    pub lock: Lock,
     pub switcher: crate::switcher::Switcher,
     pub shortcuts: crate::shortcuts::Shortcuts,
     /// The shell records a shortcut, so every key goes to it.
@@ -205,7 +207,7 @@ impl Larkspur {
         dh.create_global::<Self, LarkspurWindowManagerV1, _>(2, ());
         dh.create_global::<Self, LarkspurShellV1, _>(1, ());
         dh.create_global::<Self, GtkShell1, _>(4, ());
-        let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, is_shell);
+        let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, |client| is_shell(client) || is_lock(client));
         let has_shell = std::env::var("LARKSPUR_SHELL").is_ok_and(|command| !command.is_empty());
         if has_shell {
             dh.create_global::<Self, OrgKdeKwinAppmenuManager, _>(2, ());
@@ -232,6 +234,7 @@ impl Larkspur {
             front_app: None,
             hidden_apps: Vec::new(),
             shell: Shell::new(layers, has_shell),
+            lock: Lock::new(&dh, &event_loop.handle()),
             switcher: Default::default(),
             shortcuts: crate::shortcuts::Shortcuts::load(),
             capturing_keys: None,
@@ -239,7 +242,9 @@ impl Larkspur {
             right_click: false,
             title_click: None,
             held_button: None,
-            x11: x11::Display::open().inspect_err(|err| tracing::warn!("X11 apps cannot run: {err}")).ok(),
+            // The login screen runs no apps.
+            x11: std::env::var_os("LARKSPUR_LOGIN").is_none_or(|on| on.is_empty())
+                .then(|| x11::Display::open().inspect_err(|err| tracing::warn!("X11 apps cannot run: {err}")).ok()).flatten(),
             x11_waiting: Vec::new(),
             activation_state: XdgActivationState::new::<Self>(&dh),
             questions: Questions::new(),
@@ -338,6 +343,8 @@ pub enum Role {
     X11,
     /// Draws the menu bar and the Dock.
     Shell,
+    /// Asks for the password.
+    Lock,
 }
 
 impl std::fmt::Display for Role {
@@ -348,6 +355,7 @@ impl std::fmt::Display for Role {
             Role::RemoteDesktop => "remote desktop",
             Role::X11 => "X11 support",
             Role::Shell => "shell",
+            Role::Lock => "lock screen",
         })
     }
 }

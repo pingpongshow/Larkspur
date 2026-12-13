@@ -184,6 +184,7 @@ impl Larkspur {
         self.wallpapers.reload();
         self.reload_devices();
         self.reload_displays();
+        self.reload_lock();
         self.update_look();
     }
 

@@ -1,0 +1,12 @@
+#!/bin/sh
+# One person's session, after they logged in. It ends when the window server does.
+bin=/usr/lib/larkspur/bin
+cd "$HOME" || cd /
+export LARKSPUR_SHELL=$bin/larkspur-shell LARKSPUR_LOCK=$bin/Login
+# NAME=VALUE in each line, as systemd has them. The first file is for a special
+# system, the second for tests.
+for file in /usr/lib/larkspur/session.env /run/larkspur/session.env; do
+  [ -r $file ] || continue
+  while IFS= read -r line; do case $line in [A-Z]*=*) export "$line" ;; esac; done <$file
+done
+exec systemd-cat -t larkspur $bin/larkspur-server ${LARKSPUR_COMMAND:+"$LARKSPUR_COMMAND"}

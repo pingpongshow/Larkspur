@@ -12,7 +12,21 @@ final class UsersPage: Page {
         othersTitle = Heading("Other Users")
         add(othersTitle)
         others = add(nil, [addRow], note: "Everybody has their own files, apps and settings. Administrators may also change what concerns the whole computer, and add users.")
+        if AutomaticLogin.exists {
+            add(nil, [Row("Log in automatically as", automatic)], note: "Nobody is asked for a password when the computer starts. Only for computers that nobody else can reach.")
+        }
         watch(users.observe { [unowned self] in refresh() })
+    }
+    private lazy var automatic = PopUpButton(["Off"]) { [unowned self] i in
+        AutomaticLogin.set(i > 0 ? (shown ?? [])[i - 1].login : nil) { [weak self] problem in
+            self?.report("This cannot be changed.", problem)
+            self?.showAutomatic()
+        }
+    }
+    private func showAutomatic() {
+        let all = shown ?? [], login = AutomaticLogin.login
+        automatic.choices = ["Off"] + all.map(\.title)
+        automatic.selected = all.firstIndex { $0.login == login }.map { $0 + 1 } ?? 0
     }
     override func refresh() {
         guard users.all != shown else { return }
@@ -23,6 +37,7 @@ final class UsersPage: Page {
             return [row(user), Row("Password", password)]
         })
         others.show(users.all.filter { !$0.isMe }.map(row) + [addRow])
+        showAutomatic()
     }
     /// The last administrator has to stay one, or nobody could change anything any more.
     private func isOnlyAdministrator(_ user: Users.User) -> Bool { user.isAdministrator && users.all.filter(\.isAdministrator).count == 1 }

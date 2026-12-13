@@ -24,6 +24,8 @@ mod helpers;
 mod input;
 mod keys;
 mod layers;
+mod lock;
+mod logind;
 mod material;
 mod menus;
 mod motion;
@@ -96,8 +98,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     tracing::info!("ready on {}", state.socket_name.to_string_lossy());
     let x11 = state.x11.as_ref().map(|display| display.name());
-    session::begin(&state.socket_name, x11.as_deref());
+    // Nobody is there yet whose session it could be.
+    if !state.lock.is_login {
+        session::begin(&state.socket_name, x11.as_deref());
+    }
     state.wait_for_x11();
+    state.watch_for_rest();
+    state.run_lock(std::time::Duration::from_millis(200));
     for (role, setting) in [
         (Role::InputMethod, "LARKSPUR_INPUT_METHOD"),
         (Role::RemoteDesktop, "LARKSPUR_REMOTE_DESKTOP"),
@@ -127,10 +134,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         state.tell_shell();
         state.tell_layout();
         state.tell_displays();
+        state.watch_focus();
+        state.tell_lock();
         state.render_if_needed();
+        state.darken();
         let _ = state.display_handle.flush_clients();
     })?;
-    session::end();
+    if !state.lock.is_login {
+        session::end();
+    }
     tracing::info!("clean exit");
     Ok(())
 }

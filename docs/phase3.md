@@ -9,7 +9,7 @@
 | 3. Mission Control and Spaces | **Built**, see below |
 | 4. Notifications, Control Center, menu bar extras | **Built**, see below |
 | 5. Settings | **Built**, see below |
-| 6. Login and lock screen | |
+| 6. Login and lock screen | **Built**, see below |
 | 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | |
 | 8. App bundles and launch service | |
 | 9. Installer | |
@@ -156,8 +156,29 @@ has to be running for another to work.
 
 Not done: turning or mirroring displays, night light, addresses set by hand, networks that need a name and a certificate,
 time zone by place, double-click speed, high contrast and zoom.
-The password dialog, users, clock and language have been tried with pretended services; the real ones need the login of step 6.
 Mouse and trackpad, Wi-Fi, Bluetooth and VPN have only been tried with pretend devices and a pretended computer.
+
+## Login and lock screen
+
+![The lock screen](phase3-lock.png)
+
+Both are one small program, `apps/Login`. What matters is who decides: the **window server** does, and that program only asks for the password.
+
+- **While it is locked, the window server draws the wallpaper and that program's surfaces, and nothing else.** No key, click or shortcut
+  reaches the desktop. If the program crashes or hangs, the screen stays locked and the server starts it again.
+  Other programs cannot see the interface that unlocks, and a request to unlock over D-Bus is ignored.
+- **If the window server itself fails,** the session ends and the login screen comes. The desktop is never shown without a password.
+- It locks with **Control-Command-Q**, from the system menu or search, when displays have been off for a while, and before the computer
+  sleeps: sleep waits until the desktop is gone from the screen, so that it cannot flash up afterwards.
+- **Displays turn off** after some minutes without input. Films, remote viewers and programs that ask for it keep them on.
+  The first key or click only turns them on again. Settings has a page for all of it.
+- **The password** goes to PAM, Debian's own checker, with rules in `/etc/pam.d/larkspur-lock`.
+- **Login:** everybody with an account, the last one first, "Other…" for a name, and Sleep, Restart, Shut Down. It runs as a user of its own
+  with no rights, under `greetd`, a small Debian service that checks the password and starts the session.
+- **Log Out** (Shift-Command-Q) asks apps to quit first, like Restart. Automatic login can be switched on in Settings, Users.
+- The clock is on every screen; it warns about Caps Lock and shows the keyboard layout if there are several.
+
+Not done: two people logged in at the same time, notifications on the lock screen, fingerprint readers, and the user's own wallpaper on the login screen.
 
 ## The parts behind it
 

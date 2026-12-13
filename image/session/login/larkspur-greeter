@@ -1,0 +1,8 @@
+#!/bin/sh
+# The login screen: the window server with nothing but that program.
+bin=/usr/lib/larkspur/bin
+export LARKSPUR_LOGIN=1 LARKSPUR_LOCK=$bin/Login LARKSPUR_SESSION_COMMAND=$bin/larkspur-session LARKSPUR_LOGIN_STATE="$HOME"
+# For tests.
+file=/run/larkspur/greeter.env
+[ ! -r $file ] || while IFS= read -r line; do case $line in [A-Z]*=*) export "$line" ;; esac; done <$file
+exec systemd-cat -t larkspur-login $bin/larkspur-server

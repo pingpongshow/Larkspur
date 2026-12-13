@@ -215,9 +215,44 @@ class Accounts(Thing):
 def user(uid, login, name, kind=0): return User(f"/org/freedesktop/Accounts/User{uid}", **{WHO + ".User": dict(Uid=dbus.UInt64(uid), UserName=login, RealName=name, AccountType=dbus.Int32(kind), IconFile="", SystemAccount=False)})
 accounts = Accounts("/org/freedesktop/Accounts", **{WHO: {}}); user(os.getuid(), "dev", "Robin Fields", 1); user(1400, "kim", "Kim Meadow")
 
+# --- The login service: one session, and a computer that only pretends to sleep
+LOGIN = "org.freedesktop.login1"; held = []
+class Login(Thing):
+    @dbus.service.method(LOGIN + ".Manager", in_signature="s", out_signature="o")
+    def GetSession(self, id): return O(session.path)
+    @dbus.service.method(LOGIN + ".Manager", in_signature="u", out_signature="o")
+    def GetSessionByPID(self, pid): return O(session.path)
+    @dbus.service.method(LOGIN + ".Manager", in_signature="ssss", out_signature="h")
+    def Inhibit(self, what, who, why, mode):
+        ours, theirs = os.pipe(); held.append(ours); log.append(f"hold {what} {mode}")
+        def let(fd, _): os.close(fd); held.remove(fd); log.append("let"); return False
+        GLib.io_add_watch(ours, GLib.IO_HUP, let); out = dbus.types.UnixFd(theirs); os.close(theirs); return out
+    @dbus.service.method(LOGIN + ".Manager", out_signature="s")
+    def CanSuspend(self): return "yes"
+    @dbus.service.method(LOGIN + ".Manager", out_signature="s")
+    def CanReboot(self): return "yes"
+    @dbus.service.method(LOGIN + ".Manager", out_signature="s")
+    def CanPowerOff(self): return "yes"
+    @dbus.service.method(LOGIN + ".Manager", in_signature="b")
+    def Suspend(self, ask): log.append("suspend")
+    @dbus.service.method(LOGIN + ".Manager", in_signature="b")
+    def Reboot(self, ask): log.append("reboot")
+    @dbus.service.method(LOGIN + ".Manager", in_signature="b")
+    def PowerOff(self, ask): log.append("power off")
+    @dbus.service.signal(LOGIN + ".Manager", signature="b")
+    def PrepareForSleep(self, begins): pass
+class Session(Thing):
+    @dbus.service.method(LOGIN + ".Session", in_signature="b")
+    def SetLockedHint(self, on): log.append(f"locked {bool(on)}")
+    @dbus.service.signal(LOGIN + ".Session")
+    def Lock(self): pass
+    @dbus.service.signal(LOGIN + ".Session")
+    def Unlock(self): pass
+login = Login("/org/freedesktop/login1", **{LOGIN + ".Manager": dict(BlockInhibited="")}); session = Session("/org/freedesktop/login1/session/_37", **{LOGIN + ".Session": {}})
+
 class Control(dbus.service.Object):
     @dbus.service.method("larkspur.Fake", in_signature="s", out_signature="s")
     def Run(self, code): return str(eval(code, globals()))
 Control(bus, "/fake")
-names = [dbus.service.BusName(n, bus) for n in (NM, "org.bluez", "org.freedesktop.UPower", PPD, PK, TIME, NAME, LOCALE, WHO, "larkspur.Fake")]
+names = [dbus.service.BusName(n, bus) for n in (NM, "org.bluez", "org.freedesktop.UPower", PPD, PK, TIME, NAME, LOCALE, WHO, LOGIN, "larkspur.Fake")]
 GLib.MainLoop().run()

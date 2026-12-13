@@ -33,6 +33,7 @@ final class MenuBar {
             active?.view.menus.openFirst()
         }
         server.onForceQuit = { [unowned self] in system.showForceQuit() }
+        server.onLogOut = { [unowned self] in system.logOut() }
         registrar.onChange = { [unowned self] in refresh() }
         clock.onChange = { [unowned self] in for (_, view) in bars { view.status.time = $0 } }
         updateScreens()

@@ -79,6 +79,7 @@ final class Authorization {
             ("org.freedesktop.timedate1.set-timezone", "change the time zone"), ("org.freedesktop.timedate1.", "change the clock"),
             ("org.freedesktop.hostname1.", "rename this computer"), ("org.freedesktop.locale1.", "change the language of this computer"),
             ("org.freedesktop.accounts.change-own-", "change your account"), ("org.freedesktop.accounts.", "change the users of this computer"),
+            ("org.larkspur.login.automatic", "change who is logged in automatically"),
             ("org.freedesktop.NetworkManager.", "change the network settings"), ("org.freedesktop.udisks2.", "change a disk"),
             ("org.freedesktop.login1.reboot", "restart although others use this computer"), ("org.freedesktop.login1.power-off", "shut down although others use this computer"),
         ]

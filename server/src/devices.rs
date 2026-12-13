@@ -231,6 +231,11 @@ impl Larkspur {
         }
     }
 
+    pub fn layout_name(&mut self) -> String {
+        let index = self.layout() as usize;
+        self.devices.layouts.get(index).cloned().unwrap_or_default()
+    }
+
     pub fn has_several_layouts(&self) -> bool {
         self.devices.layouts.len() > 1
     }

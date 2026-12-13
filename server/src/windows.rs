@@ -613,7 +613,7 @@ impl Larkspur {
     /// Advances every animation. Returns whether any is still running.
     pub fn advance_windows(&mut self, dt: f64) -> bool {
         self.place_sheets();
-        let bars_move = self.advance_bars(dt);
+        let bars_move = self.advance_bars(dt) | self.advance_lock(dt);
         let slots = self.slots();
         let mut active = bars_move | self.advance_ghosts(dt);
         active |= self.advance_desks(dt);
@@ -889,6 +889,9 @@ impl Larkspur {
     /// menu of a window gives it back to that window, also when what was chosen
     /// has already opened another one, such as a sheet.
     pub fn return_keyboard(&mut self) {
+        if self.keeps_keyboard_from(None) {
+            return;
+        }
         let keyboard = self.seat.get_keyboard().unwrap();
         let wanted = self.key_window.as_ref().map(|w| KeyFocus(w.surface().wl_surface().clone()));
         let is_behind = || {
@@ -932,6 +935,8 @@ impl Larkspur {
         let (mut under, mut bar) = (None, None);
         if let Some(surface) = self.layer_under(location) {
             under = Some(surface);
+        } else if self.lock.is_locked() {
+            self.cursor_status = crate::lock::plain_cursor();
         } else if self.overview.is_active() {
             // The shell lies over the windows, and they are elsewhere now.
             self.cursor_status = CursorImageStatus::default_named();

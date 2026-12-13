@@ -55,6 +55,8 @@ public struct Symbol: Equatable, Sendable {
     public static let person = Symbol(path: "M11.6 4.4 A1.6 1.6 0 1 1 8.4 4.4 A1.6 1.6 0 1 1 11.6 4.4 M4.5 7.4 L8.4 8.4 H11.6 L15.5 7.4 M8.4 8.4 V11.8 L7.2 17 M11.6 8.4 V11.8 L12.8 17 M8.4 11.8 H11.6")
     public static let calendar = Symbol(path: "M4.5 5 H15.5 A1.5 1.5 0 0 1 17 6.5 V15 A1.5 1.5 0 0 1 15.5 16.5 H4.5 A1.5 1.5 0 0 1 3 15 V6.5 A1.5 1.5 0 0 1 4.5 5 Z M3 8.6 H17 M6.8 3.2 V6 M13.2 3.2 V6 M6.6 12.4 H6.7 M10 12.4 H10.1 M13.4 12.4 H13.5")
     public static let globe = Symbol(path: "M17 10 A7 7 0 1 1 3 10 A7 7 0 1 1 17 10 M3 10 H17 M10 3 C5.6 7 5.6 13 10 17 C14.4 13 14.4 7 10 3")
+    /// Head and shoulders, for somebody with an account.
+    public static let user = Symbol(path: "M13.2 6.8 A3.2 3.2 0 1 1 6.8 6.8 A3.2 3.2 0 1 1 13.2 6.8 M3.8 16.6 C3.8 13.2 6.4 11.9 10 11.9 C13.6 11.9 16.2 13.2 16.2 16.6")
     public static let people = Symbol(path: "M10.6 6.8 A2.8 2.8 0 1 1 5 6.8 A2.8 2.8 0 1 1 10.6 6.8 M2.4 16 C2.4 9.8 13.2 9.8 13.2 16 M12.4 4.2 A2.7 2.7 0 0 1 12.8 9.4 M14.6 11.6 C16.6 12.2 17.6 13.8 17.6 16")
     public static let printer = Symbol(path: "M6 7.5 V3.5 H14 V7.5 M6 14 H4.5 A1.5 1.5 0 0 1 3 12.5 V9 A1.5 1.5 0 0 1 4.5 7.5 H15.5 A1.5 1.5 0 0 1 17 9 V12.5 A1.5 1.5 0 0 1 15.5 14 H14 M6 11.5 H14 V17 H6 Z M14.4 9.6 H14.5")
     public static let trackpad = Symbol(path: "M4.5 4 H15.5 A1.5 1.5 0 0 1 17 5.5 V14.5 A1.5 1.5 0 0 1 15.5 16 H4.5 A1.5 1.5 0 0 1 3 14.5 V5.5 A1.5 1.5 0 0 1 4.5 4 Z M3 12.5 H17 M10 12.5 V16")

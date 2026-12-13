@@ -73,9 +73,14 @@ public struct Theme: Sendable {
     /// Runs after any of these changed.
     @_spi(Shell) public static var onChange: () -> Void = {}
 
+    /// For what lies on a picture and not on windows: it looks the same at any
+    /// time of the day. Set before the app starts.
+    @_spi(Shell) public nonisolated(unsafe) static var fixedAppearance: Appearance?
+
     /// The app is passed on because this may come while it is still being made,
     /// when `Application.shared` would wait for itself.
     static func set(_ appearance: Appearance, _ accent: AccentColor, reducesMotion: Bool, in app: Application) {
+        let appearance = fixedAppearance ?? appearance
         guard (appearance, accent, reducesMotion) != (self.appearance, accentColor, self.reducesMotion) else { return }
         (self.appearance, accentColor, self.reducesMotion) = (appearance, accent, reducesMotion)
         current = appearance == .dark ? .dark(accent) : .light(accent)
