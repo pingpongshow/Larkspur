@@ -4,6 +4,7 @@
 //! `screenshot PATH [SCREEN]`, `screens` (name x y width height scale Hz kind),
 //! `screen-add WIDTH HEIGHT SCALE` and `screen-remove NAME` (screens in memory),
 //! `screen-unplug NAME` and `screen-plug NAME` (real ones, without touching the cable),
+//! `tempo FACTOR` (how fast animations run),
 //! `blur` (materials, with a picture, updates so far, and their cost if timed),
 //! `blur-timing on|off` (slow; waits for the GPU), `blur-forget` (redo every material).
 //! `focus` prints the titles of the window with the keyboard, the main one, blocked ones, and all from back to front.
@@ -110,6 +111,10 @@ impl Larkspur {
                 "ok\n".into()
             }
             ("bar", _) => format!("{}\n", self.space.elements().last().map_or(0, |w| w.bar())),
+            ("tempo", factor) => {
+                self.tempo = factor.parse().unwrap_or(1.0);
+                "ok\n".into()
+            }
             ("reset", _) => {
                 self.stats = Stats::default();
                 "ok\n".into()

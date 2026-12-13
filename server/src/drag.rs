@@ -17,6 +17,8 @@ pub struct Dragging {
     icon: Option<WlSurface>,
     /// Where the picture lies, seen from the pointer.
     offset: Point<i32, Logical>,
+    /// Where the pointer was at first.
+    start: Point<f64, Logical>,
 }
 
 impl Dragging {
@@ -38,16 +40,21 @@ impl Larkspur {
 
 impl ClientDndGrabHandler for Larkspur {
     fn started(&mut self, _: Option<WlDataSource>, icon: Option<WlSurface>, seat: Seat<Self>) {
+        let start = seat.get_pointer().unwrap().current_location();
         if let Some(icon) = &icon {
-            let screen = self.screen_at(seat.get_pointer().unwrap().current_location());
+            let screen = self.screen_at(start);
             set_scale(icon, self.screens[screen].scale());
         }
-        self.dragging = Some(Dragging { icon, offset: Point::default() });
+        self.dragging = Some(Dragging { icon, offset: Point::default(), start });
         self.needs_redraw = true;
     }
 
-    fn dropped(&mut self, _: Option<WlSurface>, _: bool, _: Seat<Self>) {
-        self.dragging = None;
+    fn dropped(&mut self, _: Option<WlSurface>, is_taken: bool, _: Seat<Self>) {
+        let dragging = self.dragging.take().filter(|_| !is_taken);
+        if let Some((icon, offset, start)) = dragging.as_ref().and_then(|d| d.icon().map(|(icon, offset)| (icon.clone(), offset, d.start))) {
+            // The pointer is locked until this returns.
+            self.loop_handle.insert_idle(move |state| state.fly_back(&icon, offset, start));
+        }
         self.pointer_stale = true;
         self.needs_redraw = true;
     }

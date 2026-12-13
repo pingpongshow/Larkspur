@@ -22,6 +22,7 @@ mod keys;
 mod layers;
 mod material;
 mod menus;
+mod motion;
 mod protocols;
 mod remote;
 mod render;
@@ -63,6 +64,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let backend = backend::init(&mut event_loop)?;
     let mut state = Larkspur::new(&mut event_loop, display, backend)?;
     state.update_screens();
+    state.shell.dock.reload();
 
     event_loop
         .handle()

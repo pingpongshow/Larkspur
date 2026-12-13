@@ -19,6 +19,7 @@ final class Dock: DockActions {
         self.server = server
         view.actions = self
         store.onChange = { [unowned self] in settingsChanged() }
+        store.onStored = { server.settingsChanged() }
         badges.onChange = { [unowned self] in refresh() }
         Trash.shared.onChange = { [unowned self] in refresh() }
         server.onFocusDock = { [unowned self] in focus() }

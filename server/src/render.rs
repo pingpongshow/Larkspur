@@ -1,7 +1,6 @@
 //! Draws the scene: cursor, windows with server-side shadows, wallpaper.
 
 use std::{
-    collections::HashMap,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -11,7 +10,7 @@ use smithay::{
     backend::{
         allocator::Fourcc,
         renderer::{
-            damage::Error as DamageError,
+            damage::{Error as DamageError, OutputDamageTracker},
             element::{
                 memory::MemoryRenderBufferRenderElement,
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
@@ -43,6 +42,8 @@ use crate::{
     cursor::{self, Cursors},
     elements::{Clip, ScaledSurface, ShaderElement},
     frame::{self, Picture},
+    motion::{Ghost, Level, Shadows, Still, StillSheet, Warp},
+    rules::is_sheet,
     material::{look, Key, MaterialElement, Materials, Sheet, SurfaceMaterials},
     protocols::material::larkspur_material_v1::{Appearance, Kind as Purpose},
     screens::{Screen, Target, View, UNSEEN},
@@ -66,6 +67,7 @@ smithay::backend::renderer::element::render_elements! {
     Shader = ShaderElement,
     Material = MaterialElement,
     Frame = Picture,
+    Warp = Warp,
     Cursor = MemoryRenderBufferRenderElement<GlesRenderer>,
 }
 
@@ -73,6 +75,7 @@ pub struct Scene {
     shadow: GlesPixelProgram,
     minify: GlesTexProgram,
     rounded: GlesTexProgram,
+    warp: GlesTexProgram,
     wallpaper: GlesPixelProgram,
     pub materials: Materials,
     cursors: Cursors,
@@ -98,8 +101,19 @@ impl Scene {
                     UniformName::new("taps", UniformType::_1f),
                     UniformName::new("to_window", UniformType::_4f),
                     UniformName::new("window", UniformType::_2f),
-                    UniformName::new("shape", UniformType::_2f),
+                    UniformName::new("shape", UniformType::_3f),
                     UniformName::new("edge", UniformType::_4f),
+                ],
+            )?,
+            warp: renderer.compile_custom_texture_shader(
+                include_str!("warp.frag"),
+                &[
+                    UniformName::new("area", UniformType::_3f),
+                    UniformName::new("window", UniformType::_4f),
+                    UniformName::new("slot", UniformType::_4f),
+                    UniformName::new("stage", UniformType::_3f),
+                    UniformName::new("crop", UniformType::_4f),
+                    UniformName::new("pixels", UniformType::_2f),
                 ],
             )?,
             wallpaper,
@@ -127,12 +141,21 @@ impl Scene {
             Uniform::new("taps", 1.0f32),
             Uniform::new("to_window", [64.0f32, 64.0, 0.0, 0.0]),
             Uniform::new("window", [64.0f32; 2]),
-            Uniform::new("shape", [WINDOW_CORNER, 1.0]),
+            Uniform::new("shape", [WINDOW_CORNER, 1.0, 0.0]),
             Uniform::new("edge", [0.0f32; 4]),
         ];
         let shrink = [Uniform::new("pixel", [1.0f32 / 64.0; 2]), Uniform::new("taps", 2.0f32)];
 
-        for format in [Fourcc::Argb8888, picture_format] {
+        let bend = [
+            Uniform::new("area", [64.0f32, 64.0, 0.0]),
+            Uniform::new("window", [0.0f32, 64.0, 0.0, 32.0]),
+            Uniform::new("slot", [24.0f32, 40.0, 48.0, 64.0]),
+            Uniform::new("stage", [0.5f32; 3]),
+            Uniform::new("crop", [0.0f32, 0.0, 1.0, 1.0]),
+            Uniform::new("pixels", [64.0f32; 2]),
+        ];
+
+        for format in [Fourcc::Argb8888, Fourcc::Abgr8888, picture_format] {
             let mut canvas: GlesTexture = renderer.create_buffer(format, (size.w, size.h).into())?;
             let mut target = renderer.bind(&mut canvas)?;
             let mut frame = renderer.render(&mut target, size, Transform::Normal)?;
@@ -142,7 +165,8 @@ impl Scene {
                     element.draw(&mut frame, element.src(), all, &[all], opaque)?;
                 }
                 material.draw(&mut frame, material.src(), all, &[all], opaque)?;
-                for (program, uniforms) in [(None, &[][..]), (Some(&self.minify), &shrink[..]), (Some(&self.rounded), &cut[..])] {
+                let programs = [(None, &[][..]), (Some(&self.minify), &shrink[..]), (Some(&self.rounded), &cut[..]), (Some(&self.warp), &bend[..])];
+                for (program, uniforms) in programs {
                     frame.render_texture_from_to(
                         &texture, src, all, &[all], opaque, Transform::Normal, 1.0, program, uniforms,
                     )?;
@@ -208,7 +232,7 @@ impl Larkspur {
         let period = self.screens[i].period();
         let dt = if self.animating { (started - self.last_tick).as_secs_f64().min(0.05) } else { period.as_secs_f64() };
         self.last_tick = started;
-        self.animating = self.advance_windows(dt);
+        self.animating = self.advance_windows(dt * self.tempo);
         self.needs_redraw |= self.animating;
         self.spread_redraw();
         self.screens[i].needs_redraw = self.animating;
@@ -259,6 +283,7 @@ impl Larkspur {
         self.graphics_lost = false;
         self.scene = scene;
         self.shell.shadows.clear();
+        self.forget_motion();
         for window in self.all_windows() {
             let mut st = state(window);
             st.shadows.clear();
@@ -333,10 +358,18 @@ impl Larkspur {
         };
         let mut stack = Stack { elements: self.cursor_elements(view)?, sheets: Vec::new() };
         let pointer = stack.elements.len();
+        for ghost in self.ghosts.iter_mut().rev().filter(|g| matches!(g.level, Level::Dragged | Level::Menu)) {
+            ghost_elements(ghost, &self.scene, view, &mut stack);
+        }
         let is_missing = self.shell.dock.is_missing();
         let shelf_visible = is_missing && !self.shelf_is_hidden();
         let mut dock_is_drawn = false;
         let layers = self.layers_on(i);
+        // A sheet is in the picture of its window while that comes out of the Dock.
+        let go_along: Vec<_> = self.space.elements()
+            .filter(|w| is_sheet(w) && state(w).genie.is_none() && state(&self.base_of(w)).genie.is_some())
+            .cloned()
+            .collect();
         let renderer = &mut self.backend.renderer;
 
         for (layer, at) in layers {
@@ -353,6 +386,10 @@ impl Larkspur {
                 for window in &self.shelf {
                     window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
                 }
+                // Those that come out of it are still in front of its glass.
+                for window in self.space.elements().rev().filter(|w| state(w).genie.is_some()) {
+                    window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
+                }
                 let added = stack.elements.len() - before;
                 for pending in &mut sheets {
                     pending.index += added;
@@ -366,7 +403,7 @@ impl Larkspur {
         // Without a Dock, minimized windows and the panel behind them. Those on
         // their way to it can be seen in any case.
         for window in self.shelf.iter().filter(|_| !dock_is_drawn) {
-            let moving = state(window).visual.is_some_and(|v| !v.settled());
+            let moving = { let st = state(window); st.genie.is_some() || st.visual.is_some_and(|v| !v.settled()) };
             let waits = !is_missing && self.shell.dock.dock.is_none();
             if shelf_visible || waits || moving {
                 window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
@@ -389,8 +426,19 @@ impl Larkspur {
                 },
             });
         }
+        // Windows whose neighbour in front is gone too are drawn in front.
+        let is_gone = |above: &Option<Window>| above.as_ref().is_none_or(|w| !self.space.elements().any(|e| e == w));
+        for ghost in self.ghosts.iter_mut().rev().filter(|g| matches!(&g.level, Level::Window(above) if is_gone(above))) {
+            ghost_elements(ghost, &self.scene, view, &mut stack);
+        }
         for window in self.space.elements().rev() {
-            window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
+            let in_genie = state(window).genie.is_some();
+            if !(in_genie && dock_is_drawn || go_along.contains(window)) {
+                window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
+            }
+            for ghost in self.ghosts.iter_mut().rev().filter(|g| matches!(&g.level, Level::Window(Some(above)) if above == window)) {
+                ghost_elements(ghost, &self.scene, view, &mut stack);
+            }
         }
         let wallpaper = self.screens[i].wallpaper.place(Rectangle::from_size(view.pixels), [0.0; 4]);
         stack.elements.push(wallpaper.into());
@@ -621,9 +669,18 @@ fn window_elements(
     if geometry.is_empty() {
         return;
     }
-    let (content, bar) = (window.content(), window.bar());
+    let content = window.content();
     let scale = view.scale;
     let mut st = state(window);
+    if let Some(genie) = &mut st.genie {
+        stack.elements.push(genie.element(view, &scene.warp).into());
+        if let Some([corner, reach]) = genie.still.shadow.filter(|_| genie.shadow() > 0.0) {
+            let (strength, area) = (genie.shadow(), view.rect(genie.home));
+            let sheets = stack.sheets.len();
+            cast_shadow(&mut genie.shadows, (view.screen, None), scene, area, scale, [strength, corner, reach], sheets, stack);
+        }
+        return;
+    }
     // Everything it draws, with its menus and shadow.
     let Some(location) = st.shown.or_else(|| Some(space.element_location(window)?.to_f64())).or(st.visual.map(|v| v.rect().loc)) else { return };
     let mut reach = window.bbox_with_popups().to_f64();
@@ -651,40 +708,258 @@ fn window_elements(
     let surface = window.surface().wl_surface();
     popup_elements(renderer, scene, surface, content.loc, origin, view, (unit, opacity), placement, &mut st.shadows, stack);
     let first_own_sheet = stack.sheets.len();
-    let mut clip = None;
-    if bar > 0 {
-        drop(st);
-        // Up to where the content starts, however both were rounded.
-        let factor = placement.map_or(Scale::from(1.0), |p| p.factor);
-        let height = (origin.y - area.loc.y).max(1);
-        let still = if placement.is_some() { view.rect(Rectangle::from_size(geometry.size.to_f64())).size.w } else { area.size.w };
-        let on_screen = Rectangle::new(area.loc, (area.size.w, (height as f64 * factor.y).round() as i32).into());
-        match frame::place(renderer, window, view.screen, (still, height).into(), on_screen, scale, opacity) {
-            Ok(picture) => stack.elements.push(picture.into()),
-            Err(err) => tracing::warn!("cannot draw a title bar: {err}"),
-        }
-        st = state(window);
-        clip = Some(Clip {
-            window: area,
-            radius: WINDOW_CORNER as f64 * unit,
-            edge_width: unit / scale.max(1.0),
-            edge: frame::colors().edge,
-            program: scene.rounded.clone(),
-        });
+    // On its way to fill the screen or back, it loses or gets its round corners.
+    let is_changing = st.cover.value > 0.0 && st.cover.value < 1.0 && window.bbox() == geometry;
+    let cut = is_changing.then(|| {
+        let radius = WINDOW_CORNER as f64 * match placement {
+            // What the app draws is round already, and stretched.
+            Some(Placement { factor, .. }) if st.mode != Mode::Fullscreen => scale * factor.x.max(factor.y),
+            _ => unit * (1.0 - st.cover.value),
+        };
+        Clip { window: area, radius, top_radius: radius, edge_width: 0.0, edge: [0.0; 4], program: scene.rounded.clone() }
+    });
+    let mut shows_content = true;
+    if let Some(dissolve) = &st.dissolve {
+        let frame = st.visual.map_or(Frame::new(location, geometry.size.to_f64()), |v| v.rect());
+        let at = dissolve.still.around(dissolve.place.unwrap_or(frame));
+        stack.elements.push(Picture {
+            id: dissolve.id.clone(),
+            commit: dissolve.commit,
+            texture: dissolve.still.texture.clone(),
+            size: (dissolve.still.pixels.w, dissolve.still.pixels.h).into(),
+            area: view.rect(at),
+            alpha: dissolve.opacity.value as f32 * if dissolve.place.is_some() { 1.0 } else { opacity },
+            clip: cut.clone(),
+        }.into());
+        shows_content = dissolve.is_ready;
     }
-    surface_elements(renderer, scene, surface, origin, scale, unit, opacity, placement, clip, stack);
+    drop(st);
+    if shows_content {
+        content_elements(window, renderer, scene, view.screen, scale, (area, origin, unit, opacity), placement, cut.clone(), stack);
+    }
+    let corner = cut.as_ref().map_or(WINDOW_CORNER, |cut| (cut.radius / unit) as f32);
+    if let Some(cut) = cut {
+        for pending in &mut stack.sheets[first_own_sheet..] {
+            round_with(&mut pending.sheet, &cut);
+        }
+    }
+    let mut st = state(window);
 
     // An app that draws outside its own frame brings its own shadow, and one
     // that covers the screen has nothing to cast it on.
     if window.bbox() != geometry || (st.mode == Mode::Fullscreen && st.visual.is_none()) {
         return;
     }
-    let strength = (0.6 + 0.4 * st.emphasis.value as f32) * opacity;
-    cast_shadow(&mut st.shadows, (view.screen, None), scene, area, unit, [strength, WINDOW_CORNER, 1.0], first_own_sheet, stack);
+    let strength = (0.6 + 0.4 * st.emphasis.value as f32) * opacity * (1.0 - st.cover.value as f32);
+    cast_shadow(&mut st.shadows, (view.screen, None), scene, area, unit, [strength, corner, 1.0], first_own_sheet, stack);
 }
 
-/// By screen; those of menus also by their surface.
-type Shadows = HashMap<(u32, Option<ObjectId>), ShaderElement>;
+/// What the window itself shows: its title bar, if we draw it, and its surfaces.
+#[allow(clippy::too_many_arguments)]
+fn content_elements(
+    window: &Window,
+    renderer: &mut GlesRenderer,
+    scene: &Scene,
+    screen: u32,
+    scale: f64,
+    (area, origin, unit, opacity): (Rectangle<i32, Physical>, Point<i32, Physical>, f64, f32),
+    placement: Option<Placement>,
+    mut clip: Option<Clip>,
+    stack: &mut Stack,
+) {
+    let (geometry, bar) = (window.geometry(), window.bar());
+    let surface = window.surface().wl_surface();
+    if bar > 0 {
+        // Up to where the content starts, however both were rounded.
+        let factor = placement.map_or(Scale::from(1.0), |p| p.factor);
+        let height = (origin.y - area.loc.y).max(1);
+        let still = if placement.is_some() { (geometry.size.w as f64 * scale).round() as i32 } else { area.size.w };
+        let on_screen = Rectangle::new(area.loc, (area.size.w, (height as f64 * factor.y).round() as i32).into());
+        match frame::place(renderer, window, screen, (still, height).into(), on_screen, scale, opacity) {
+            Ok(picture) => stack.elements.push(picture.into()),
+            Err(err) => tracing::warn!("cannot draw a title bar: {err}"),
+        }
+        clip = Some(Clip {
+            window: area,
+            radius: WINDOW_CORNER as f64 * unit,
+            top_radius: 0.0,
+            edge_width: unit / scale.max(1.0),
+            edge: frame::colors().edge,
+            program: scene.rounded.clone(),
+        });
+    }
+    surface_elements(renderer, scene, surface, origin, scale, unit, opacity, placement, clip, stack);
+}
+
+/// Stands for a screen while pictures of windows are taken.
+const PICTURES: u32 = u32::MAX;
+
+/// Adds what is left of something that closed.
+fn ghost_elements(ghost: &mut Ghost, scene: &Scene, view: View, stack: &mut Stack) {
+    let (still, frame) = (&ghost.still, ghost.frame.rect());
+    let around = still.around(frame);
+    let margin = Point::from((SHADOW_MARGIN, SHADOW_MARGIN));
+    if !Frame::new(around.loc - margin, around.size + (2.0 * SHADOW_MARGIN, 2.0 * SHADOW_MARGIN).into()).overlaps(view.area) {
+        return;
+    }
+    let (area, opacity) = (view.rect(around), ghost.opacity.value.clamp(0.0, 1.0) as f32);
+    let first_own_sheet = stack.sheets.len();
+    stack.elements.push(Picture {
+        id: ghost.id.clone(),
+        commit: ghost.commit,
+        texture: still.texture.clone(),
+        size: (still.pixels.w, still.pixels.h).into(),
+        area,
+        alpha: opacity,
+        clip: None,
+    }.into());
+    let factor = Scale::from((area.size.w as f64 / still.pixels.w as f64, area.size.h as f64 / still.pixels.h as f64));
+    let place = |r: Rectangle<i32, Physical>| {
+        let mut r = r.to_f64().upscale(factor).to_i32_round::<i32>();
+        r.loc += area.loc;
+        r
+    };
+    for sheet in &still.sheets {
+        let shape = place(sheet.shape);
+        stack.sheets.push(Pending {
+            index: stack.elements.len(),
+            behind: stack.elements.len(),
+            sheet: Sheet {
+                key: sheet.key.clone(),
+                shape,
+                visible: place(sheet.visible),
+                corners: corners(sheet.corners.map(|r| r * factor.x), shape.size),
+                look: sheet.look,
+                edge: [0.0; 4],
+                unit: sheet.unit * factor.x,
+                opacity,
+            },
+        });
+    }
+    if let Some([corner, reach]) = still.shadow {
+        let strength = (0.6 + 0.4 * ghost.emphasis) * opacity;
+        let unit = view.scale * (frame.size.w / still.size.w.max(1.0)).min(1.0);
+        cast_shadow(&mut ghost.shadows, (view.screen, None), scene, view.rect(frame), unit, [strength, corner, reach], first_own_sheet, stack);
+    }
+}
+
+impl Larkspur {
+    /// Takes a picture of a window, if asked together with its sheets.
+    pub fn picture(&mut self, window: &Window, with_sheets: bool) -> Option<Still> {
+        let geometry = window.geometry();
+        if geometry.is_empty() {
+            return None;
+        }
+        let screen = &self.screens[self.screen_of(window)];
+        let (id, scale) = (screen.id, screen.scale());
+        let all = window.bbox();
+        let origin = Point::<f64, Logical>::from((-all.loc.x as f64, -all.loc.y as f64)).to_physical(scale).to_i32_round::<i32>();
+        let at = |r: Rectangle<i32, Logical>| {
+            let (from, to) = (r.loc.to_f64().to_physical(scale), (r.loc + r.size).to_f64().to_physical(scale));
+            let (from, to) = (from.to_i32_round::<i32>(), to.to_i32_round::<i32>());
+            Rectangle::new(origin + from, ((to.x - from.x).max(1), (to.y - from.y).max(1)).into())
+        };
+        let mut stack = Stack { elements: Vec::new(), sheets: Vec::new() };
+        let sheets: Vec<_> = self.space.elements().rev()
+            .filter(|w| with_sheets && *w != window && is_sheet(w) && self.base_of(w) == *window)
+            .cloned()
+            .collect();
+        let renderer = &mut self.backend.renderer;
+        if let Some(home) = self.space.element_location(window) {
+            for sheet in &sheets {
+                let Some(there) = self.space.element_location(sheet) else { continue };
+                // Both seen from the surface of the window.
+                let frame = Rectangle::new(there - home + geometry.loc, sheet.geometry().size);
+                let area = at(frame);
+                let inset = sheet.geometry().loc.to_f64().to_physical(scale).to_i32_round::<i32>();
+                content_elements(sheet, renderer, &self.scene, id, scale, (area, area.loc - inset, scale, 1.0), None, None, &mut stack);
+            }
+        }
+        content_elements(window, renderer, &self.scene, id, scale, (at(geometry), origin, scale, 1.0), None, None, &mut stack);
+        let pixels = all.size.to_f64().to_physical(scale).to_i32_ceil();
+        let covers = Rectangle::new(all.loc - geometry.loc, all.size);
+        let shadow = (all == geometry).then_some([WINDOW_CORNER, 1.0]);
+        self.develop(stack, pixels, scale, covers, geometry.size, shadow)
+    }
+
+    pub fn picture_of_menu(&mut self, popup: &PopupKind, screen: usize) -> Option<Still> {
+        let own = popup.geometry();
+        let still = self.picture_around(popup.wl_surface(), own, screen)?;
+        let is_plain = bbox_from_surface_tree(popup.wl_surface(), (0, 0)) == own;
+        Some(Still { shadow: is_plain.then_some([MENU_CORNER, MENU_REACH]), ..still })
+    }
+
+    pub fn picture_of_surface(&mut self, surface: &WlSurface, screen: usize) -> Option<Still> {
+        let all = bbox_from_surface_tree(surface, (0, 0));
+        self.picture_around(surface, Rectangle::from_size(all.size), screen)
+    }
+
+    /// `own` is the part of the surface that counts as the thing itself.
+    fn picture_around(&mut self, surface: &WlSurface, own: Rectangle<i32, Logical>, screen: usize) -> Option<Still> {
+        let scale = self.screens[screen].scale();
+        let all = bbox_from_surface_tree(surface, (0, 0));
+        if all.is_empty() || own.is_empty() {
+            return None;
+        }
+        let mut stack = Stack { elements: Vec::new(), sheets: Vec::new() };
+        let origin = Point::<f64, Logical>::from((-all.loc.x as f64, -all.loc.y as f64)).to_physical(scale).to_i32_round();
+        surface_elements(&mut self.backend.renderer, &self.scene, surface, origin, scale, scale, 1.0, None, None, &mut stack);
+        let pixels = all.size.to_f64().to_physical(scale).to_i32_ceil();
+        self.develop(stack, pixels, scale, Rectangle::new(all.loc - own.loc, all.size), own.size, None)
+    }
+
+    fn develop(
+        &mut self,
+        stack: Stack,
+        pixels: Size<i32, Physical>,
+        scale: f64,
+        covers: Rectangle<i32, Logical>,
+        size: Size<i32, Logical>,
+        shadow: Option<[f32; 2]>,
+    ) -> Option<Still> {
+        if stack.elements.is_empty() || self.graphics_lost {
+            return None;
+        }
+        let Stack { mut elements, sheets } = stack;
+        // Solid backgrounds belong in the picture. Others show what is behind, so
+        // they are drawn anew in every frame.
+        let (solid, clear): (Vec<_>, Vec<_>) = sheets.into_iter().partition(|p| p.sheet.look.colour[3] >= 1.0);
+        let renderer = &mut self.backend.renderer;
+        for Pending { index, sheet, .. } in solid.into_iter().rev() {
+            match self.scene.materials.place(renderer, &sheet, &[], false, PICTURES, pixels, scale) {
+                Ok(element) => elements.insert(index, element.into()),
+                Err(err) => tracing::warn!("a background is missing in a picture: {err}"),
+            }
+        }
+        self.scene.materials.forget_screen(PICTURES);
+        let draw = |renderer: &mut GlesRenderer| -> Result<GlesTexture, Box<dyn std::error::Error>> {
+            let mut texture: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, (pixels.w, pixels.h).into())?;
+            let mut target = renderer.bind(&mut texture)?;
+            OutputDamageTracker::new(pixels, scale, Transform::Normal)
+                .render_output(renderer, &mut target, 0, &elements, [0.0; 4])?;
+            drop(target);
+            Ok(texture)
+        };
+        let texture = draw(renderer).inspect_err(|err| tracing::warn!("cannot take a picture of a window: {err}")).ok()?;
+        let sheets = clear.into_iter().map(|Pending { sheet, .. }| StillSheet {
+            key: sheet.key,
+            shape: sheet.shape,
+            visible: sheet.visible,
+            corners: sheet.corners,
+            look: sheet.look,
+            unit: sheet.unit,
+        });
+        Some(Still {
+            texture,
+            pixels,
+            // It was rounded up to whole pixels.
+            covers: Frame::new(covers.loc.to_f64(), (pixels.w as f64 / scale, pixels.h as f64 / scale).into()),
+            size: size.to_f64(),
+            sheets: sheets.collect(),
+            shadow,
+        })
+    }
+}
 
 /// Adds the menus that belong to a surface, whose content starts at `content`
 /// and which is drawn at `origin`.
@@ -828,6 +1103,22 @@ fn surface_elements(
         },
         |_, _, _| true,
     );
+}
+
+/// A background in a corner of its window is at least as round as that.
+fn round_with(sheet: &mut Sheet, clip: &Clip) {
+    let (shape, window) = (sheet.shape, clip.window);
+    let near = |a: i32, b: i32| (a - b).abs() <= 1;
+    let (left, top) = (near(shape.loc.x, window.loc.x), near(shape.loc.y, window.loc.y));
+    let right = near(shape.loc.x + shape.size.w, window.loc.x + window.size.w);
+    let bottom = near(shape.loc.y + shape.size.h, window.loc.y + window.size.h);
+    let at = [(top, left), (top, right), (bottom, right), (bottom, left)];
+    for (corner, (one, other)) in sheet.corners.iter_mut().zip(at) {
+        if one && other {
+            *corner = corner.max(clip.radius);
+        }
+    }
+    sheet.corners = corners(sheet.corners, shape.size);
 }
 
 /// Keeps rounded corners from running into each other.

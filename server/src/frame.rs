@@ -20,6 +20,7 @@ use smithay::{
 };
 
 use crate::{
+    elements::Clip,
     graphics::{self, Canvas, Color},
     protocols::window::larkspur_window_v1::Buttons,
     rules::rules,
@@ -88,14 +89,16 @@ pub struct Bar {
 }
 
 /// A picture of ours in the scene.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Picture {
-    id: Id,
-    commit: CommitCounter,
-    texture: GlesTexture,
-    size: Size<i32, Buffer>,
-    area: Rectangle<i32, Physical>,
-    alpha: f32,
+    pub id: Id,
+    pub commit: CommitCounter,
+    pub texture: GlesTexture,
+    pub size: Size<i32, Buffer>,
+    pub area: Rectangle<i32, Physical>,
+    pub alpha: f32,
+    /// Cuts it to a window with round corners.
+    pub clip: Option<Clip>,
 }
 
 impl Bar {
@@ -191,7 +194,7 @@ pub fn place(
             let texture = renderer.import_memory(&Bar::draw(&look), Fourcc::Argb8888, size, false)?;
             let (id, mut commit) = old.map_or_else(|| (Id::new(), CommitCounter::default()), |b| (b.picture.id, b.picture.commit));
             commit.increment();
-            Bar { look, picture: Picture { id, commit, texture, size, area, alpha } }
+            Bar { look, picture: Picture { id, commit, texture, size, area, alpha, clip: None } }
         }
     };
     if bar.picture.alpha != alpha {
@@ -321,6 +324,9 @@ impl RenderElement<GlesRenderer> for Picture {
         damage: &[Rectangle<i32, Physical>],
         opaque: &[Rectangle<i32, Physical>],
     ) -> Result<(), GlesError> {
-        frame.render_texture_from_to(&self.texture, src, dst, damage, opaque, Transform::Normal, self.alpha, None, &[])
+        let cut = self.clip.as_ref().map(|clip| (&clip.program, clip.uniforms(self.size.to_f64(), src, dst, 1.0)));
+        let (program, uniforms) = cut.unzip();
+        let uniforms = uniforms.unwrap_or_default();
+        frame.render_texture_from_to(&self.texture, src, dst, damage, opaque, Transform::Normal, self.alpha, program, &uniforms)
     }
 }

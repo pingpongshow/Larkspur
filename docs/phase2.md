@@ -8,7 +8,7 @@
 | 2. Dock | **Built**, see below |
 | 3. App switching | **Built**, see below |
 | 4. Shortcut translation | **Built**, see below |
-| 5. Motion | Open |
+| 5. Motion | Built; speeds and curves not yet compared with recordings of a Mac |
 | 6. Own artwork | Open. The flower in the menu bar is a first drawing |
 
 ![Firefox's own menus in our menu bar](phase2-menu-bar.png)
@@ -103,6 +103,24 @@ Cmd works as Control in every Linux app, and the keys for moving through text ar
 
 Tested in Firefox, Chromium, GNOME Text Editor, Electron, GNOME Files, LibreOffice Writer and foot.
 
+## Motion
+
+![A window on its way into the Dock](phase2-genie.png)
+
+- **Genie:** a minimized window bends towards its place in the Dock and slides in, and comes out the same
+  way, with the Dock at any edge. Shift makes it slow. Asked to come back half way, it turns around.
+  A sheet goes along in its window.
+- **Scale** is the other choice, in the Dock's settings under "Minimize windows with".
+- **Opening and closing:** windows grow a little and fade in, and fade away when closed. Sheets come out of
+  the title bar and go back there. Menus fade when they close, but not when another follows.
+- **Full screen:** the window grows while what it showed fades into what the app draws for the new size.
+  Its corners and shadow go gradually.
+- **A drag that nothing takes** flies back to where it began.
+- **With reduced motion** all of these only fade. `LARKSPUR_REDUCE_MOTION=1` turns it on until there are
+  settings for it.
+- The window server moves pictures of windows, taken when the motion starts. So it is smooth even if the app
+  is busy, and an app that has quit can still fade.
+
 ## Decisions
 
 - **All processes of a program are one app.** Some terminals start one for every window. Cmd-Tab,
@@ -126,7 +144,10 @@ Tested in Firefox, Chromium, GNOME Text Editor, Electron, GNOME Files, LibreOffi
   which comes with Mission Control in Phase 3. Files cannot be dropped on the row either.
 - The Dock has no Open at Login and no Show in Finder yet, and files cannot be dragged out of a
   stack. These come with the file manager and the login screen in Phase 3.
-- A picture that is dragged and refused disappears; it will fly back with step 5 (motion).
+- The speeds and curves of the animations are set by eye and from general knowledge of a Mac. The plan
+  asks for a comparison with recordings of one, which is still to be done.
+- A window of an app that crashes disappears without fading.
+- Once in an animation a frame comes about 50 ms late in the test VM, as before this step.
 - Most icons are those that apps bring. Our own come with step 6.
 - Restart and Shut Down have not been carried out in a test, only offered.
 - Menus of Electron apps stay inside their windows; the bar shows the basic menu for them.

@@ -80,6 +80,7 @@ impl CompositorHandler for Larkspur {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
+        self.before_commit(surface);
         on_commit_buffer_handler::<Self>(surface);
         if !is_sync_subsurface(surface) {
             self.layer_committed(surface);
@@ -137,16 +138,19 @@ impl XdgShellHandler for Larkspur {
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         if let Some(window) = self.window_for(surface.wl_surface()) {
+            self.disappear(&window);
             self.window_closed(&window);
         }
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _: PositionerState) {
+        self.menu_appears();
         self.keep_popup_on_screen(&surface);
         let _ = self.popups.track_popup(PopupKind::Xdg(surface));
     }
 
-    fn popup_destroyed(&mut self, _: PopupSurface) {
+    fn popup_destroyed(&mut self, popup: PopupSurface) {
+        self.menu_disappears(&PopupKind::Xdg(popup));
         self.needs_redraw = true;
     }
 

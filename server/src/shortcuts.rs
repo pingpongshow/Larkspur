@@ -247,27 +247,29 @@ fn modifier_keys(role: &str) -> Option<[u32; 2]> {
     })
 }
 
+/// Where the choices of the user for something are kept.
+fn settings_file(name: &str) -> Option<PathBuf> {
+    let set = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let folder = set("LARKSPUR_CONFIG")
+        .or_else(|| Some(set("XDG_CONFIG_HOME").or_else(|| Some(set("HOME")?.join(".config")))?.join("larkspur")))?;
+    Some(folder.join(name).with_extension("json"))
+}
+
+/// Reads such choices. None if there are none, or they make no sense.
+pub fn read_settings<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
+    let path = settings_file(name)?;
+    let text = std::fs::read_to_string(&path).ok()?;
+    serde_json::from_str(&text).inspect_err(|err| tracing::warn!("{}: {err}", path.display())).ok()
+}
+
 impl Shortcuts {
-    pub fn path() -> Option<PathBuf> {
-        let set = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-        let folder = set("LARKSPUR_CONFIG")
-            .or_else(|| Some(set("XDG_CONFIG_HOME").or_else(|| Some(set("HOME")?.join(".config")))?.join("larkspur")))?;
-        Some(folder.join("keyboard.json"))
-    }
-
     pub fn load() -> Self {
-        Self::new(Self::read().unwrap_or_default())
-    }
-
-    fn read() -> Option<File> {
-        let path = Self::path()?;
-        let text = std::fs::read_to_string(&path).ok()?;
-        serde_json::from_str(&text).inspect_err(|err| tracing::warn!("{}: {err}", path.display())).ok()
+        Self::new(read_settings::<File>("keyboard").unwrap_or_default())
     }
 
     /// The file may have changed. One that cannot be read changes nothing.
     pub fn reload(&mut self) {
-        let Some(file) = Self::read().filter(|file| *file != self.file) else { return };
+        let Some(file) = read_settings::<File>("keyboard").filter(|file| *file != self.file) else { return };
         let held = std::mem::take(&mut self.held);
         *self = Self { held, ..Self::new(file) };
     }

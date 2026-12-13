@@ -62,8 +62,8 @@ import Testing
         func read(_ text: String) throws -> DockSettings { try JSONDecoder().decode(DockSettings.self, from: Data(text.utf8)) }
         let usual = try read("{}")
         #expect(usual == DockSettings())
-        let odd = try read(#"{"size": 9999, "magnifiedSize": -3, "edge": "nowhere", "apps": ["a", "", "b", "a"], "new": 1, "stacks": [{"path": "/x"}, {"path": "/x"}, {"path": "relative"}]}"#)
-        #expect(odd.size == 128 && odd.magnifiedSize == 16 && odd.edge == .bottom && odd.apps == ["a", "b"] && odd.stacks.map(\.path) == ["/x"])
+        let odd = try read(#"{"size": 9999, "magnifiedSize": -3, "edge": "nowhere", "minimizeEffect": "scale", "apps": ["a", "", "b", "a"], "new": 1, "stacks": [{"path": "/x"}, {"path": "/x"}, {"path": "relative"}]}"#)
+        #expect(odd.size == 128 && odd.magnifiedSize == 16 && odd.edge == .bottom && odd.minimizeEffect == .scale && odd.apps == ["a", "b"] && odd.stacks.map(\.path) == ["/x"])
         #expect(try read(String(decoding: JSONEncoder().encode(odd), as: UTF8.self)) == odd)
     }
 

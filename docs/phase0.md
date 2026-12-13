@@ -115,7 +115,6 @@ The virtual display also has no real refresh signal. **Do not read these numbers
 
 - Accessibility was missing here; it is now built, see [accessibility.md](accessibility.md).
 - No multi-line text, momentum scrolling, menu bar, Dock or Cmd-Tab.
-- Minimizing shrinks the window; the genie effect is not built.
 - One screen only, and the list of Chinese candidates has fcitx5's own look.
 - Not tested: several minimized windows at once, an app that hangs while zooming, recovery from a
   GPU reset, an input method crash.

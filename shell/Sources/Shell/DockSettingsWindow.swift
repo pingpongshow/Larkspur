@@ -5,7 +5,7 @@ import Foundation
 final class DockSettingsWindow {
     private let store: DockStore
     private weak var window: Window?
-    private var size: Slider?, zoom: Slider?, zooms: Switch?, hides: Switch?, bounces: Switch?, dots: Switch?, place: SegmentedControl?
+    private var size: Slider?, zoom: Slider?, zooms: Switch?, hides: Switch?, bounces: Switch?, dots: Switch?, place: SegmentedControl?, effect: SegmentedControl?
     private static let edges: [DockSettings.Edge] = [.left, .bottom, .right]
 
     init(_ store: DockStore) { self.store = store }
@@ -19,9 +19,13 @@ final class DockSettingsWindow {
         let place = SegmentedControl(["Left", "Bottom", "Right"], selected: Self.edges.firstIndex(of: now.edge) ?? 1) { [unowned self] i in
             store.change { $0.edge = Self.edges[i] }
         }
+        let effect = SegmentedControl(["Genie", "Scale"], selected: DockSettings.Effect.allCases.firstIndex(of: now.minimizeEffect) ?? 0) { [unowned self] i in
+            store.change { $0.minimizeEffect = DockSettings.Effect.allCases[i] }
+        }
         let hides = Switch(isOn: now.hides) { [unowned self] on in store.change { $0.hides = on } }
         let bounces = Switch(isOn: now.bounces) { [unowned self] on in store.change { $0.bounces = on } }
         let dots = Switch(isOn: now.showsIndicators) { [unowned self] on in store.change { $0.showsIndicators = on } }
+        self.effect = effect
         (self.size, self.zoom, self.zooms, self.place, self.hides, self.bounces, self.dots) = (size, zoom, zooms, place, hides, bounces, dots)
 
         func row(_ title: String, _ control: View, stretches: Bool = false) -> Stack {
@@ -41,6 +45,7 @@ final class DockSettingsWindow {
             row("Magnification", zooms),
             wide("Magnified size", ends(zoom, "Small", "Large")),
             row("Position on screen", place),
+            row("Minimize windows with", effect),
             row("Automatically hide and show the Dock", hides),
             row("Animate opening apps", bounces),
             row("Show indicators for open apps", dots),
@@ -65,6 +70,8 @@ final class DockSettingsWindow {
         hides?.isOn = now.hides
         bounces?.isOn = now.bounces
         dots?.isOn = now.showsIndicators
+        effect?.select(DockSettings.Effect.allCases.firstIndex(of: now.minimizeEffect) ?? 0)
+        effect?.isEnabled = !Theme.reducesMotion
         place?.select(Self.edges.firstIndex(of: now.edge) ?? 1)
     }
 }

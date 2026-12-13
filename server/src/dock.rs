@@ -22,6 +22,7 @@ use smithay::{
 };
 
 use crate::{
+    shortcuts::read_settings,
     protocols::shell::{
         larkspur_shell_v1::Edge,
         larkspur_shell_window_v1::{self, LarkspurShellWindowV1},
@@ -62,6 +63,8 @@ pub struct DockState {
     push: Option<(usize, Instant)>,
     /// The screen it is to move to. The time is when it was asked to.
     to: Option<(String, Option<Instant>)>,
+    /// Windows shrink into it, instead of going like a genie.
+    pub scales: bool,
 }
 
 /// What a surface of the shell is.
@@ -86,7 +89,21 @@ impl Cacheable for Slots {
     }
 }
 
+/// What of the Dock's settings concerns us.
+#[derive(serde::Deserialize)]
+struct Choices {
+    #[serde(default, rename = "minimizeEffect")]
+    effect: String,
+}
+
 impl DockState {
+    /// The settings may have changed.
+    pub fn reload(&mut self) {
+        if let Some(Choices { effect }) = read_settings("dock") {
+            self.scales = effect == "scale";
+        }
+    }
+
     pub fn set(&mut self, surface: WlSurface, edge: Edge, thickness: u32, hides: bool) {
         let has_keyboard = self.dock.as_ref().is_some_and(|dock| dock.surface == surface && dock.has_keyboard);
         self.dock = Some(Dock { surface, edge, thickness: thickness as f64, hides, has_keyboard });
@@ -106,6 +123,11 @@ impl DockState {
     /// Without a Dock, minimized windows lie on a plain shelf of our own.
     pub fn is_missing(&self) -> bool {
         self.dock.is_none() && self.lost.is_none_or(|at| at.elapsed() > ABSENCE)
+    }
+
+    /// The edge of the screen where it is, or would be.
+    pub fn edge(&self) -> Edge {
+        self.dock.as_ref().map_or(Edge::Bottom, |dock| dock.edge)
     }
 }
 

@@ -21,8 +21,8 @@ uniform float taps;
 // Turns texture coordinates into pixels from the window's top left.
 uniform vec4 to_window;
 uniform vec2 window;
-// The radius at the bottom, and the width of the edge, in pixels.
-uniform vec2 shape;
+// The radius at the bottom, the width of the edge, and the radius at the top, in pixels.
+uniform vec3 shape;
 uniform vec4 edge;
 
 #if defined(DEBUG_FLAGS)
@@ -44,8 +44,7 @@ void main() {
     color.a = 1.0;
 #endif
     vec2 p = v_coords * to_window.xy + to_window.zw - window * 0.5;
-    // The title bar has the top corners.
-    float radius = p.y > 0.0 ? shape.x : 0.0;
+    float radius = p.y > 0.0 ? shape.x : shape.z;
     vec2 q = abs(p) - window * 0.5 + radius;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
     // Nothing at the top, where the content goes on into the title bar.

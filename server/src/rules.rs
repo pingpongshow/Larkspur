@@ -18,7 +18,6 @@ use crate::{
         larkspur_window_manager_v1::{self, LarkspurWindowManagerV1},
         larkspur_window_v1::{self, Buttons, LarkspurWindowV1, Level, Role},
     },
-    spring::{Spring, SpringRect},
     state::{ClientState, Larkspur, Role as ClientRole},
     window::Window,
     windows::{state, Mode},
@@ -364,8 +363,7 @@ impl Larkspur {
             None => self.active_screen(),
         });
         let to = if is_sheet(window) {
-            self.place_sheets();
-            return self.appear(window);
+            return self.place_sheets();
         } else if let Some(parent) = self.parent_of(window).and_then(|w| self.space.element_geometry(&w)) {
             parent.loc + Point::from(((parent.size.w - size.w) / 2, (parent.size.h - size.h) / 3))
         } else if rules.level == Level::Modal {
@@ -380,19 +378,6 @@ impl Larkspur {
         let room = (screen.size - size).to_point();
         let to = Point::from((to.x.clamp(screen.loc.x, screen.loc.x + room.x.max(0)), to.y.clamp(screen.loc.y, screen.loc.y + room.y.max(0))));
         self.relocate(window, to);
-    }
-
-    /// Grows a sheet into place.
-    fn appear(&mut self, window: &Window) {
-        let Some(frame) = self.space.element_geometry(window).filter(|f| !f.is_empty()) else { return };
-        let frame = frame.to_f64();
-        let (dx, dy) = (frame.size.w * 0.06, frame.size.h * 0.06);
-        let from = Rectangle::new(frame.loc + Point::from((dx, 0.0)), (frame.size.w - 2.0 * dx, frame.size.h - 2.0 * dy).into());
-        let mut st = state(window);
-        st.visual = Some(SpringRect::at(from));
-        st.opacity = Spring::at(0.0);
-        st.opacity.target = 1.0;
-        self.needs_redraw = true;
     }
 
     /// Keeps sheets on their windows, also while those move.

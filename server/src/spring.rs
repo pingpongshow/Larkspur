@@ -59,6 +59,11 @@ impl SpringRect {
         self.0.iter().all(|s| s.settled(0.25))
     }
 
+    /// Nearly there, whatever its speed.
+    pub fn is_near(&self, distance: f64) -> bool {
+        self.0.iter().all(|s| (s.value - s.target).abs() < distance)
+    }
+
     pub fn rect(&self) -> Frame {
         let [x, y, w, h] = self.0.map(|s| s.value);
         Rectangle::new(Point::from((x, y)), (w.max(1.0), h.max(1.0)).into())

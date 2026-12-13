@@ -73,6 +73,8 @@ pub struct Larkspur {
     /// The last frame was part of an animation.
     pub animating: bool,
     pub last_tick: Instant,
+    /// Less than 1 to look at animations closely, in tests.
+    pub tempo: f64,
     /// The screen to take a picture of, and the file for it.
     pub screenshot: Option<(u32, PathBuf)>,
     /// Pictures of the screen that the remote desktop waits for.
@@ -122,6 +124,8 @@ pub struct Larkspur {
     pub panel: SpringRect,
     pub panel_opacity: Spring,
     pub shelf_frames_scheduled: bool,
+    /// What has closed and still fades away, the oldest first.
+    pub ghosts: Vec<crate::motion::Ghost>,
     /// What is being dragged from one app to another.
     pub dragging: Option<crate::drag::Dragging>,
     /// A minimised window the mouse button went down on.
@@ -222,12 +226,14 @@ impl Larkspur {
             panel: SpringRect::at(Default::default()),
             panel_opacity: Spring::at(0.0),
             shelf_frames_scheduled: false,
+            ghosts: Vec::new(),
             dragging: None,
             pressed_thumbnail: None,
             pointer_stale: false,
             grab_cursor: None,
             edge_cursor: None,
             last_tick: Instant::now(),
+            tempo: 1.0,
             screenshot: None,
             captures: Vec::new(),
             last_capture: None,

@@ -33,6 +33,7 @@ use crate::{
     protocols::window::larkspur_window_v1::{Buttons, LarkspurWindowV1},
     keys::KeyFocus,
     rules::{app, is_panel, is_sheet, rules, standing, AppKey},
+    motion::{Dissolve, Genie, CALM},
     spring::{Frame, Spring, SpringRect},
     state::Larkspur,
     window::Window,
@@ -74,8 +75,16 @@ pub struct WindowState {
     /// And the place in the Dock it had last. Once it has arrived there, it
     /// moves with the Dock instead of following it.
     pub slot: Option<Frame>,
-    docked: bool,
+    pub docked: bool,
     pub visual: Option<SpringRect>,
+    /// Roughly how long `visual` takes.
+    pub pace: f64,
+    /// On its way into the Dock or out of it.
+    pub genie: Option<Genie>,
+    /// What it showed before it went full screen, or left that.
+    pub dissolve: Option<Dissolve>,
+    /// 1 while it fills the screen, and has no shadow.
+    pub cover: Spring,
     /// The frame this window is on its way to.
     pub goal: Option<Rectangle<i32, Logical>>,
     /// While the app redraws itself along the way to `goal`: where its newest
@@ -137,6 +146,10 @@ pub fn state(window: &Window) -> RefMut<'_, WindowState> {
             slot: None,
             docked: false,
             visual: None,
+            pace: MOTION,
+            genie: None,
+            dissolve: None,
+            cover: Spring::at(0.0),
             goal: None,
             shown: None,
             next_shown: None,
@@ -243,6 +256,9 @@ impl Larkspur {
     /// Where the window is drawn right now.
     pub fn drawn_frame(&self, window: &Window) -> Option<Frame> {
         let st = state(window);
+        if let Some(genie) = &st.genie {
+            return Some(genie.frame());
+        }
         match (st.shown, st.visual) {
             (Some(at), _) => Some(Rectangle::new(at, window.geometry().size.to_f64())),
             (None, Some(visual)) => Some(visual.rect()),
@@ -274,6 +290,10 @@ impl Larkspur {
                 st.visual = from.map(SpringRect::at);
                 st.shown = from.map(|f| f.loc);
             }
+            if *CALM {
+                (st.visual, st.shown) = (Some(SpringRect::at(to.to_f64())), Some(to.loc.to_f64()));
+            }
+            st.pace = MOTION;
             st.goal = Some(to);
             st.anchor = None;
         }
@@ -298,6 +318,9 @@ impl Larkspur {
         }
         self.close_menu();
         let is_open = !window.geometry().is_empty();
+        let covers = mode == Mode::Fullscreen || old == Mode::Fullscreen;
+        let place = self.drawn_frame(window);
+        let before = if covers && is_open { self.picture(window, false) } else { None };
         let usable = self.usable_area(screen);
         let screen = self.area(screen);
         let to = {
@@ -336,6 +359,15 @@ impl Larkspur {
             let serial = toplevel.send_configure();
             state(window).sent = Some((serial, Instant::now()));
             self.animate_to(window, to);
+            if let Some(before) = before {
+                let mut st = state(window);
+                (st.shown, st.next_shown) = (None, None);
+                st.dissolve = Some(Dissolve::new(before, place.filter(|_| *CALM)));
+                if *CALM && mode == Mode::Fullscreen {
+                    st.opacity = Spring::at(0.0);
+                    st.opacity.target = 1.0;
+                }
+            }
         } else {
             window.set_pending_size(to.size);
             self.relocate(window, to.loc);
@@ -398,11 +430,18 @@ impl Larkspur {
             let _ = PopupManager::dismiss_popup(&surface, &popup);
         }
         let from = self.drawn_frame(window);
+        let has_genie = self.has_genie();
+        let still = if has_genie && state(window).genie.is_none() { self.picture(window, true) } else { None };
         {
             let mut st = state(window);
+            st.dissolve = None;
+            st.pace = MOTION;
             st.home = Some(location);
             st.anchor = None;
-            (st.slot, st.docked) = (None, false);
+            if st.genie.is_none() {
+                st.slot = None;
+            }
+            st.docked = false;
             if st.visual.is_none() || st.shown.is_some() {
                 st.visual = from.map(SpringRect::at);
             }
@@ -411,6 +450,9 @@ impl Larkspur {
         }
         self.space.unmap_elem(window);
         self.shelf.push(window.clone());
+        if let Some(from) = from.filter(|_| has_genie) {
+            self.send_genie(window, still, from, true);
+        }
         window.set_activated(false);
         window.surface().send_pending_configure();
         self.refit_zoomed();
@@ -433,6 +475,13 @@ impl Larkspur {
         self.space.map_element(window.clone(), home, false);
         self.refit_zoomed();
         self.focus_window(Some(window.clone()));
+        if self.has_genie() {
+            let still = if state(window).genie.is_none() { self.picture(window, true) } else { None };
+            if let Some(home) = self.space.element_geometry(window) {
+                self.send_genie(window, still, home.to_f64(), false);
+            }
+        }
+        state(window).pace = MOTION;
         self.pointer_stale = true;
     }
 
@@ -534,7 +583,7 @@ impl Larkspur {
         self.place_sheets();
         let bars_move = self.advance_bars(dt);
         let slots = self.slots();
-        let mut active = bars_move;
+        let mut active = bars_move | self.advance_ghosts(dt);
         let mut arrived = false;
 
         let shelf = self.shell.dock.is_missing().then(|| slots.first().zip(slots.last())).flatten();
@@ -584,13 +633,35 @@ impl Larkspur {
                 active = true;
             }
 
+            st.cover.target = if st.mode == Mode::Fullscreen { 1.0 } else { 0.0 };
+            if *CALM || st.cover.settled(0.005) {
+                st.cover = Spring::at(st.cover.target);
+            } else {
+                st.cover.step(dt, MOTION);
+                active = true;
+            }
+
+            if st.genie.is_some() {
+                if st.advance_genie(dt, slot) {
+                    active = true;
+                    continue;
+                }
+                arrived = true;
+                active = true;
+            }
+            let fits = st.goal.is_none_or(|goal| goal.size == window.geometry().size);
+            if st.dissolve.as_mut().is_some_and(|dissolve| !dissolve.advance(dt, fits)) {
+                st.dissolve = None;
+            }
+            active |= st.dissolve.is_some();
+
             let Some(mut visual) = st.visual else { continue };
             let Some(to) = slot.or(st.goal.or(frame).map(|r| r.to_f64())) else { continue };
             if slot.is_some() && st.docked {
                 visual = SpringRect::at(to);
             } else {
                 visual.aim(to);
-                visual.step(dt, MOTION);
+                visual.step(dt, st.pace);
             }
             st.visual = Some(visual);
             let moving = !visual.settled();
@@ -675,6 +746,7 @@ impl Larkspur {
         }
         if !size.is_empty() && !std::mem::replace(&mut state(window).placed, true) {
             self.place_new(window);
+            self.appear(window);
         }
         if self.is_minimized(window) {
             self.schedule_shelf_frames();

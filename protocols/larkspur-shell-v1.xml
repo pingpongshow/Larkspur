@@ -43,8 +43,8 @@
     </request>
     <request name="settings_changed">
       <description summary="read the settings again">
-        The files with the user's choices, above all `keyboard.json`, may have
-        changed.
+        The files with the user's choices, `keyboard.json` and `dock.json`, may
+        have changed.
       </description>
     </request>
     <request name="capture_keys">

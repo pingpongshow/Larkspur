@@ -100,9 +100,34 @@ pub struct Clip {
     /// The whole window, title bar included, on screen.
     pub window: Rectangle<i32, Physical>,
     pub radius: f64,
+    /// 0 if a title bar has the top corners.
+    pub top_radius: f64,
     pub edge_width: f64,
     pub edge: [f32; 4],
     pub program: GlesTexProgram,
+}
+
+impl Clip {
+    /// Draws `src` of a texture of size `whole` at `dst`, averaging `taps` by `taps` texels.
+    pub fn uniforms(&self, whole: Size<f64, Buffer>, src: Rectangle<f64, Buffer>, dst: Rectangle<i32, Physical>, taps: f32) -> Vec<Uniform<'static>> {
+        let (x, y) = (dst.size.w as f64 / src.size.w.max(1.0), dst.size.h as f64 / src.size.h.max(1.0));
+        let (dx, dy) = (dst.loc.x - self.window.loc.x, dst.loc.y - self.window.loc.y);
+        let to_window = [
+            (whole.w * x) as f32,
+            (whole.h * y) as f32,
+            (dx as f64 - src.loc.x * x) as f32,
+            (dy as f64 - src.loc.y * y) as f32,
+        ];
+        let step = [(src.size.w / whole.w) as f32 / dst.size.w.max(1) as f32, (src.size.h / whole.h) as f32 / dst.size.h.max(1) as f32];
+        vec![
+            Uniform::new("pixel", step),
+            Uniform::new("taps", taps),
+            Uniform::new("to_window", to_window),
+            Uniform::new("window", [self.window.size.w as f32, self.window.size.h as f32]),
+            Uniform::new("shape", [self.radius as f32, self.edge_width as f32, self.top_radius as f32]),
+            Uniform::new("edge", self.edge),
+        ]
+    }
 }
 
 impl Element for ScaledSurface {
@@ -145,11 +170,11 @@ impl Element for ScaledSurface {
         // While its size changes, what is behind stays drawn.
         let Some(clip) = self.clip.as_ref().filter(|_| self.factor == Scale::from(1.0)) else { return Default::default() };
         let at = self.geometry(scale).loc;
-        let (radius, edge) = (clip.radius.ceil() as i32, clip.edge_width.ceil() as i32);
+        let (radius, edge, top) = (clip.radius.ceil() as i32, clip.edge_width.ceil() as i32, clip.top_radius.ceil() as i32);
         let mut inner = clip.window;
         inner.loc -= at;
-        inner.loc.x += edge;
-        inner.size -= (2 * edge, radius.max(edge)).into();
+        inner.loc += Point::from((edge, top));
+        inner.size -= (2 * edge, top + radius.max(edge)).into();
         self.surface.opaque_regions(scale).into_iter().filter_map(|r| r.intersection(inner)).collect()
     }
     fn alpha(&self) -> f32 {
@@ -180,26 +205,7 @@ impl RenderElement<GlesRenderer> for ScaledSurface {
                 WaylandSurfaceTexture::Texture(t) => t.size().to_f64(),
                 WaylandSurfaceTexture::SolidColor(_) => Size::from((whole.w, whole.h)),
             };
-            let (x, y) = (dst.size.w as f64 / src.size.w.max(1.0), dst.size.h as f64 / src.size.h.max(1.0));
-            let (dx, dy) = (dst.loc.x - clip.window.loc.x, dst.loc.y - clip.window.loc.y);
-            let to_window = [
-                (whole.w * x) as f32,
-                (whole.h * y) as f32,
-                (dx as f64 - src.loc.x * x) as f32,
-                (dy as f64 - src.loc.y * y) as f32,
-            ];
-            let step = [(src.size.w / whole.w) as f32 / dst.size.w.max(1) as f32, (src.size.h / whole.h) as f32 / dst.size.h.max(1) as f32];
-            frame.override_default_tex_program(
-                clip.program.clone(),
-                vec![
-                    Uniform::new("pixel", step),
-                    Uniform::new("taps", taps),
-                    Uniform::new("to_window", to_window),
-                    Uniform::new("window", [clip.window.size.w as f32, clip.window.size.h as f32]),
-                    Uniform::new("shape", [clip.radius as f32, clip.edge_width as f32]),
-                    Uniform::new("edge", clip.edge),
-                ],
-            );
+            frame.override_default_tex_program(clip.program.clone(), clip.uniforms(whole, src, dst, taps));
         } else if taps > 1.0 {
             let step = [1.0 / dst.size.w.max(1) as f32, 1.0 / dst.size.h.max(1) as f32];
             frame.override_default_tex_program(
