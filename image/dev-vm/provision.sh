@@ -9,6 +9,8 @@ sudo apt-get install -yq --no-install-recommends build-essential git curl ca-cer
   libicu-dev libharfbuzz-dev libfreetype-dev libfontconfig-dev fonts-inter \
   libcurl4-openssl-dev libedit2 libncurses-dev libpython3-dev libsqlite3-0 libstdc++-14-dev libxml2-dev libz3-dev tzdata unzip zlib1g-dev binutils-gold
 sudo systemctl enable --now seatd
+# For drawing our artwork, and for sound.
+sudo apt-get install -yq --no-install-recommends python3-numpy librsvg2-bin vorbis-tools pipewire pipewire-pulse pipewire-audio-client-libraries wireplumber libcanberra0 libcanberra-pulse sound-theme-freedesktop libglib2.0-bin
 sudo apt-get install -yq --no-install-recommends python3-evdev gir1.2-atspi-2.0 at-spi2-core orca wl-clipboard fcitx5 fcitx5-chinese-addons fonts-noto-core fonts-noto-cjk
 # Lets the tests create a virtual mouse and keyboard. Dev VM only.
 echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/70-uinput-tests.rules >/dev/null

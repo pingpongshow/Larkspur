@@ -178,6 +178,7 @@ final class WindowServer {
         focus_dock: { data, _ in from(data).onFocusDock() },
         toggle_dock_hiding: { data, _ in from(data).onToggleDockHiding() },
         move_dock: { data, _, screen in from(data).onMoveDock(text(screen)) },
+        bell: { _, _ in Sound.alert() },
         switcher_app: { data, _, app in if let app = from(data).app(app) { from(data).nextRow.append(app) } },
         switcher: { data, _, chosen in
             let server = from(data), chosen = server.app(chosen)

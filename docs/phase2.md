@@ -9,7 +9,7 @@
 | 3. App switching | **Built**, see below |
 | 4. Shortcut translation | **Built**, see below |
 | 5. Motion | Built; speeds and curves not yet compared with recordings of a Mac |
-| 6. Own artwork | Open. The flower in the menu bar is a first drawing |
+| 6. Own artwork | **Built**, see below |
 
 ![Firefox's own menus in our menu bar](phase2-menu-bar.png)
 
@@ -121,6 +121,29 @@ Tested in Firefox, Chromium, GNOME Text Editor, Electron, GNOME Files, LibreOffi
 - The window server moves pictures of windows, taken when the motion starts. So it is smooth even if the app
   is busy, and an app that has quit can still fade.
 
+## Artwork
+
+![The wallpaper window](phase2-wallpaper.png)
+
+Everything is our own, and written as programs that draw or compute it (`artwork/`, and `cursor.rs` for
+the pointers). So it can be made again in any size, and no license of others is involved.
+
+| What | Where it is used |
+|---|---|
+| **Icons** for apps, folders, kinds of files, devices and signs | Our apps, the Dock, alerts, and Linux apps through the icon theme `Larkspur`. Papers show the ending of the file's name |
+| **Pointers** | Drawn sharp for every scale. Linux apps, X11 apps too, get the same as the pointer theme `Larkspur`. The one for waiting is our flower, turning |
+| **Wallpapers:** Larkspur, Petals, Silk, Dunes, Aurora, Prism | Each in a light and a dark version, 3840x2400. It fades from one to the other with the appearance |
+| **Sounds:** eight alerts, and more than twenty for what happens | Alerts, the trash, removing from the Dock, and login. Linux apps get them as the sound theme `Larkspur` |
+
+- **Wallpaper…** in the flower menu chooses one of ours, a photo or a plain colour, and how it fills the
+  screen. Photos can be dropped on the window. They are read in a restricted process of
+  their own, so a damaged photo cannot take the window server down.
+- **Sound…** in the flower menu chooses the alert and its volume, and turns effects and the sound at login
+  on or off.
+- **A shortcut or key that nothing takes** makes the alert sound in our apps, as on a Mac. Linux apps reach
+  the same alert when they ask for the system's bell.
+- **New windows** open clear of the Dock, and are made smaller if they do not fit on the screen.
+
 ## Decisions
 
 - **All processes of a program are one app.** Some terminals start one for every window. Cmd-Tab,
@@ -148,7 +171,12 @@ Tested in Firefox, Chromium, GNOME Text Editor, Electron, GNOME Files, LibreOffi
   asks for a comparison with recordings of one, which is still to be done.
 - A window of an app that crashes disappears without fading.
 - Once in an animation a frame comes about 50 ms late in the test VM, as before this step.
-- Most icons are those that apps bring. Our own come with step 6.
+- All screens show the same wallpaper. A choice for each of them comes with the Settings app.
+- The sounds were checked by measuring recordings of them in the VM. Nobody has judged them by ear yet, and
+  no real loudspeaker has played them.
+- There are sounds for screenshots, the volume keys, devices, the battery and messages, but nothing in
+  Larkspur plays them until Phase 3. Linux apps that ask for them get them already.
+- Apps of others keep their own icons. Those are not put into our shape.
 - Restart and Shut Down have not been carried out in a test, only offered.
 - Menus of Electron apps stay inside their windows; the bar shows the basic menu for them.
 - Some Linux apps put Quit in their File menu as well.

@@ -49,6 +49,7 @@ final class Trash {
                 let folders = folders
                 Application.shared.loop.inBackground({ folders.flatMap(Self.erase) }) { [self] failed in
                     update()
+                    Sound.emptyTrash.play()
                     guard let first = failed.first else { return }
                     Alert("Some items could not be erased.", message: "“\(first)” may belong to another user, or be in use.", style: .warning).show()
                 }

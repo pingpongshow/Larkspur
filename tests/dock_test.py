@@ -23,7 +23,7 @@ ok = all(a[0] + a[2] <= b[0] + 1 for a, b in zip(list(z.values()), list(z.values
 mdbg.send("reset"); x, y = middle("Firefox ESR"); seen = []
 for i in range(120): move(x + i * 2.5, y)
 stats("sweeping over it")
-away(); check("it goes back to rest", frame("Foot") == rest, (frame("Foot"), rest))
+away(); still(); check("it goes back to rest", frame("Foot") == rest, (frame("Foot"), rest))
 
 # --- Starting apps
 go("Foot"); click(*middle("Foot")); time.sleep(0.25); shot("03-bounce")

@@ -9,6 +9,7 @@ final class SystemMenu {
     /// It also passes on changes of the settings file.
     private let keyboard: KeyboardSettingsWindow
     private let wallpaper: WallpaperSettingsWindow
+    private let sound = SoundSettingsWindow()
     private lazy var forceQuit = ForceQuitWindow(server)
     private weak var aboutWindow: Window?
     private weak var question: Window?
@@ -50,6 +51,7 @@ final class SystemMenu {
             MenuItem("About This Computer") { [unowned self] in showAbout() },
             .separator,
             MenuItem("Wallpaper…") { [unowned self] in wallpaper.show() },
+            MenuItem("Sound…") { [unowned self] in sound.show() },
             MenuItem("Keyboard…") { [unowned self] in keyboard.show() },
             .separator,
             MenuItem("Force Quit…", shortcut: Shortcut(.escape, [.command, .option])) { [unowned self] in showForceQuit() },

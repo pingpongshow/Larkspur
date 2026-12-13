@@ -232,6 +232,13 @@ struct larkspur_shell_v1_listener {
 			  struct larkspur_shell_v1 *larkspur_shell_v1,
 			  const char *screen);
 	/**
+	 * an app wants to alert the user with a sound
+	 *
+	 * 
+	 */
+	void (*bell)(void *data,
+		     struct larkspur_shell_v1 *larkspur_shell_v1);
+	/**
 	 * an app in the row of the switcher
 	 *
 	 * Sent for each of them, from left to right, before `switcher`.
@@ -331,6 +338,10 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 /**
  * @ingroup iface_larkspur_shell_v1
  */
+#define LARKSPUR_SHELL_V1_BELL_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
 #define LARKSPUR_SHELL_V1_SWITCHER_APP_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -408,8 +419,8 @@ larkspur_shell_v1_set_dock(struct larkspur_shell_v1 *larkspur_shell_v1, struct w
 /**
  * @ingroup iface_larkspur_shell_v1
  *
- * The files with the user's choices, above all `keyboard.json`, may have
- * changed.
+ * The files with the user's choices, `keyboard.json` and `dock.json`, may
+ * have changed.
  */
 static inline void
 larkspur_shell_v1_settings_changed(struct larkspur_shell_v1 *larkspur_shell_v1)

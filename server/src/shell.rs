@@ -156,6 +156,13 @@ impl Shell {
         }
     }
 
+    /// An app asks for the sound of an alert. It may ask as often as it likes.
+    pub fn bell(&self) {
+        if let Some(object) = &self.object {
+            object.bell();
+        }
+    }
+
     pub fn move_dock(&self, screen: String) {
         if let Some(object) = &self.object {
             object.move_dock(screen);

@@ -121,6 +121,9 @@
       </description>
       <arg name="screen" type="string" summary="the name of its wl_output"/>
     </event>
+    <event name="bell">
+      <description summary="an app wants to alert the user with a sound"/>
+    </event>
     <event name="switcher_app">
       <description summary="an app in the row of the switcher">
         Sent for each of them, from left to right, before `switcher`. That

@@ -273,6 +273,7 @@ final class Dock: DockActions {
     }
 
     func remove(_ key: DockItem.Key) {
+        Sound.remove.play()
         store.change { settings in
             switch key {
             case .app(let id): settings.apps.removeAll { $0 == id }
@@ -301,6 +302,7 @@ final class Dock: DockActions {
         switch item.key {
         case .trash:
             let failed = Trash.shared.put(files)
+            if failed.count < files.count { Sound.moveToTrash.play() }
             guard let first = failed.first else { return }
             Alert("Some items could not be moved to the Trash.", message: "“\(URL(fileURLWithPath: first).lastPathComponent)” may belong to another user, or be on a disk without a Trash.", style: .warning).show()
         case .app: if let entry = item.entry { launch(entry, files: files) }

@@ -1,6 +1,6 @@
 //! Wayland protocol handlers.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use smithay::{
     backend::{
@@ -11,7 +11,7 @@ use smithay::{
     delegate_fractional_scale, delegate_input_method_manager, delegate_output, delegate_pointer_gestures, delegate_seat,
     delegate_shm, delegate_tablet_manager, delegate_viewporter,
     delegate_virtual_keyboard_manager,
-    delegate_xdg_activation, delegate_xdg_shell,
+    delegate_xdg_activation, delegate_xdg_shell, delegate_xdg_system_bell,
     desktop::{
         find_popup_root_surface, get_popup_toplevel_coords, utils::bbox_from_surface_tree,
         PopupKeyboardGrab, PopupKind, PopupManager, PopupPointerGrab, PopupUngrabStrategy,
@@ -52,6 +52,7 @@ use smithay::{
         shm::{ShmHandler, ShmState},
         tablet_manager::TabletSeatHandler,
         xdg_activation::{XdgActivationHandler, XdgActivationState, XdgActivationToken, XdgActivationTokenData},
+        xdg_system_bell::XdgSystemBellHandler,
     },
 };
 
@@ -460,6 +461,16 @@ delegate_xdg_shell!(Larkspur);
 delegate_xdg_activation!(Larkspur);
 delegate_viewporter!(Larkspur);
 delegate_fractional_scale!(Larkspur);
+impl XdgSystemBellHandler for Larkspur {
+    fn ring(&mut self, _: Option<WlSurface>) {
+        // Some terminals ring for every key.
+        if self.last_bell.is_none_or(|at| at.elapsed() > Duration::from_millis(100)) {
+            self.last_bell = Some(Instant::now());
+            self.shell.bell();
+        }
+    }
+}
+delegate_xdg_system_bell!(Larkspur);
 delegate_cursor_shape!(Larkspur);
 delegate_tablet_manager!(Larkspur);
 delegate_pointer_gestures!(Larkspur);

@@ -267,7 +267,9 @@ public final class Window: BaseHost {
             if !event.isRepeat { cancelButton?.press() }
         case .escape where isFullscreen: toggleFullscreen()
         case .character("q") where event.modifiers == .command: Application.shared.quit()
-        default: break
+        case .escape: break
+        // Nobody wants this key.
+        default: if !event.isRepeat, !event.characters.isEmpty || event.modifiers.contains(.command) { Sound.alert() }
         }
     }
 

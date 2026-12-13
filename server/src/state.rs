@@ -121,6 +121,7 @@ pub struct Larkspur {
     /// What apps were last asked, to see whether they still answer.
     pub questions: Questions,
     pub pointer_turns: bool,
+    pub last_bell: Option<Instant>,
     pub wallpapers: crate::wallpaper::Wallpapers,
     pub panel: SpringRect,
     pub panel_opacity: Spring,
@@ -178,6 +179,7 @@ impl Larkspur {
         FractionalScaleManagerState::new::<Self>(&dh);
         TabletManagerState::new::<Self>(&dh);
         CursorShapeManagerState::new::<Self>(&dh);
+        smithay::wayland::xdg_system_bell::XdgSystemBellState::new::<Self>(&dh);
         XdgDecorationState::new::<Self>(&dh);
         PointerGesturesState::new::<Self>(&dh);
         TextInputManagerState::new::<Self>(&dh);
@@ -224,6 +226,7 @@ impl Larkspur {
             activation_state: XdgActivationState::new::<Self>(&dh),
             questions: Questions::new(),
             pointer_turns: false,
+            last_bell: None,
             wallpapers: Default::default(),
             panel: SpringRect::at(Default::default()),
             panel_opacity: Spring::at(0.0),

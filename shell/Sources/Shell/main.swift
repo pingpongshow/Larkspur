@@ -27,4 +27,5 @@ app.onScreensChange = {
     menuBar.updateScreens()
     dock.updateScreens()
 }
+greetOnce()
 app.run()

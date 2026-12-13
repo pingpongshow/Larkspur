@@ -8,7 +8,7 @@ use smithay::{
     reexports::wayland_server::{
         protocol::wl_surface::WlSurface, Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, Weak,
     },
-    wayland::compositor::with_states,
+    wayland::{compositor::with_states, xdg_system_bell::XdgSystemBellHandler},
 };
 
 use crate::{
@@ -80,11 +80,15 @@ impl GlobalDispatch<GtkShell1, ()> for Larkspur {
 
 impl Dispatch<GtkShell1, ()> for Larkspur {
     fn request(
-        _: &mut Self, _: &Client, _: &GtkShell1, request: gtk_shell1::Request, _: &(), _: &DisplayHandle,
+        state: &mut Self, _: &Client, _: &GtkShell1, request: gtk_shell1::Request, _: &(), _: &DisplayHandle,
         init: &mut DataInit<'_, Self>,
     ) {
-        if let gtk_shell1::Request::GetGtkSurface { gtk_surface, surface } = request {
-            init.init(gtk_surface, surface.downgrade());
+        match request {
+            gtk_shell1::Request::GetGtkSurface { gtk_surface, surface } => {
+                init.init(gtk_surface, surface.downgrade());
+            }
+            gtk_shell1::Request::SystemBell { .. } => state.ring(None),
+            _ => {}
         }
     }
 }
