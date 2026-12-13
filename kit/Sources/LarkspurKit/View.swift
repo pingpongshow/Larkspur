@@ -15,6 +15,8 @@ open class View {
     var host: SurfaceHost? { rootHost ?? superview?.host }
     /// For views in a menu, the window the menu belongs to.
     public var window: Window? { host?.window }
+    /// The window, or the part of the shell, that it is in.
+    var base: BaseHost? { host?.base }
     public var bounds: Rect { Rect(0, 0, frame.width, frame.height) }
     public var theme: Theme { Theme.current }
 
@@ -130,7 +132,7 @@ open class View {
     open var acceptsFocus: Bool { false }
     /// Whether a click also gives it the keyboard, as in a text field.
     open var takesFocusOnClick: Bool { false }
-    public var isFocused: Bool { window?.focusedView === self }
+    public var isFocused: Bool { base?.focusedView === self }
     open func focusChanged() {}
     /// Tab brought the keyboard here; follows `focusChanged`.
     open func focusedByKeyboard() {}
@@ -241,7 +243,7 @@ open class Control: View {
     public var isEnabled = true {
         didSet {
             guard isEnabled != oldValue else { return }
-            if !isEnabled, isFocused { window?.focus(nil) }
+            if !isEnabled, isFocused { base?.focus(nil) }
             setNeedsDisplay()
         }
     }
@@ -257,7 +259,7 @@ open class Control: View {
     open override func windowActivityChanged() { updateRing(); setNeedsDisplay() }
 
     private func updateRing() {
-        ring.target = isFocused && window?.isKey == true ? 1 : 0
+        ring.target = isFocused && base?.isKey == true ? 1 : 0
         setNeedsDisplay()
     }
 

@@ -54,6 +54,8 @@ final class MenuBar {
         bars.first { $0.bar.screen === screen }.map { ($0.bar.currentSize.width, $0.bar.scale) } ?? (1280, 2)
     }
 
+    var systemActions: [SystemAction] { system.actions }
+
     /// Lets a screen reader say something that is not in any window.
     func announce(_ text: String) { bars.first?.view.announcer.text = text }
 

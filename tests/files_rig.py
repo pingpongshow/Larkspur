@@ -63,3 +63,11 @@ def carry(a, b, *held, hold=0, seconds=0.5):
     pump(0.4)
 def call(member, *args): return subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path", "/org/freedesktop/FileManager1", "--method", "org.freedesktop.FileManager1." + member, *args], capture_output=True, text=True)
 find = steady(item)
+def search_service():
+    """One of its own for the test's home, as the usual one looks into that of the user."""
+    import atexit
+    env = {**os.environ, "HOME": HOME, "XDG_CACHE_HOME": "", "XDG_CONFIG_HOME": ""}
+    service = subprocess.Popen([os.path.expanduser("~/larkspur/services/search/target/release/larkspur-search")], env=env, stderr=open("/tmp/search.log", "w"))
+    atexit.register(service.kill)
+    time.sleep(1.5)
+    return service

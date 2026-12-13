@@ -223,8 +223,8 @@ public final class Application {
     }
     func redrawAllWindows() { for host in hosts.values { host.appearanceChanged() } }
 
-    func textFocusChanged(in window: Window) {
-        if window === keyHost { inputMethod?.setClient(window.focusedView as? TextInputClient) }
+    func textFocusChanged(in host: BaseHost) {
+        if host === keyHost { inputMethod?.setClient(host.focusedView as? TextInputClient) }
     }
 
     /// Typing hides the pointer so it does not cover the text; moving the
@@ -490,7 +490,7 @@ public final class Application {
             let app = app(data)
             app.lastSerial = serial
             app.keyHost = surface.flatMap { app.hosts[$0] }
-            app.inputMethod?.setClient((app.keyHost as? Window)?.focusedView as? TextInputClient)
+            app.inputMethod?.setClient((app.keyHost as? BaseHost)?.focusedView as? TextInputClient)
         }
         l.leave = { data, _, serial, _ in
             let app = app(data)

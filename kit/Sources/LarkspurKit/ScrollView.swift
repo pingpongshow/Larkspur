@@ -52,7 +52,7 @@ open class ScrollView: View {
     public var visibleRect: Rect { Rect(x.offset - contentInsets.left, y.offset - contentInsets.top, bounds.width, bounds.height) }
 
     public func scroll(to p: Point, animated: Bool = true) {
-        if animated, window != nil {
+        if animated, host != nil {
             x.glide(to: p.x); y.glide(to: p.y)
             barX.reveal(); barY.reveal()
             setNeedsDisplay()

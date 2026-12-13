@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.larkspur.Search
+Exec=@bin@/larkspur-search
+SystemdService=larkspur-search.service

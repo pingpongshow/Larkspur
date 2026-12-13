@@ -150,7 +150,7 @@ final class IconsView: ItemsView {
 /// Rows with the most important facts. Folders unfold in place.
 final class RowsView: ItemsView {
     enum Column: String, CaseIterable, Codable {
-        case name, modified, created, size, kind, tags
+        case name, folder, modified, created, size, kind, tags
         var title: String {
             switch self {
             case .name: "Name"
@@ -159,10 +159,11 @@ final class RowsView: ItemsView {
             case .size: "Size"
             case .kind: "Kind"
             case .tags: "Tags"
+            case .folder: "Where"
             }
         }
         var key: FileOrder.Key { FileOrder.Key(rawValue: rawValue)! }
-        var width: Double { switch self { case .name: 260; case .modified, .created: 176; case .size: 84; case .kind: 140; case .tags: 120 } }
+        var width: Double { switch self { case .name: 260; case .modified, .created: 176; case .size: 84; case .kind: 140; case .tags: 120; case .folder: 150 } }
     }
     let columns: [Column], places: ColumnLayout
     var onUnfold: (_ path: String, _ isExpanded: Bool, _ all: Bool) -> Void = { _, _, _ in }
@@ -260,6 +261,7 @@ final class RowsView: ItemsView {
         case .size: file.isFolder ? "--" : FileSize.text(file.size)
         case .kind: file.kind
         case .tags: file.tags.joined(separator: ", ")
+        case .folder: FileEntry.place(file.folder)
         }
         view.facts[column] = text
         return text

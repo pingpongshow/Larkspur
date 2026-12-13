@@ -11,16 +11,22 @@ public final class TextField: EditableText {
     public var onCancel: () -> Bool = { false }
     /// The keyboard went to another view.
     public var onLeave: () -> Void = {}
+    /// The keyboard came or went.
+    var onFocus: (Bool) -> Void = { _ in }
 
     private var textLayout: TextLayout?
     private var layoutColor: Color?
     private var placeholderCache = CachedText()
     private var scroll = 0.0
-    private let font = Font(size: 13)
-    private let inset = 8.0
+    private let font: Font
+    /// The only thing in its place, which needs no box and no ring.
+    private let isPlain: Bool
+    private var inset: Double { isPlain ? 2 : 8 }
+    /// Gets keys before the field does, for a list that goes with it.
+    public var onKey: (KeyEvent) -> Bool = { _ in false }
 
-    public init(_ text: String = "", placeholder: String = "", isSecure: Bool = false, frame: Rect = Rect(0, 0, 0, 0)) {
-        self.placeholder = placeholder
+    public init(_ text: String = "", placeholder: String = "", isSecure: Bool = false, font: Font = Font(size: 13), isPlain: Bool = false, frame: Rect = Rect(0, 0, 0, 0)) {
+        (self.placeholder, self.font, self.isPlain) = (placeholder, font, isPlain)
         self.isSecure = isSecure
         super.init(frame: frame)
         editor.replaceAll(with: clean(text))
@@ -94,6 +100,7 @@ public final class TextField: EditableText {
 
     public override func focusChanged() {
         super.focusChanged()
+        onFocus(isFocused)
         if !isFocused { onLeave() }
     }
     /// Typing then replaces what was there, as in every form.
@@ -103,8 +110,10 @@ public final class TextField: EditableText {
 
     public override func draw(_ canvas: Canvas) {
         let layout = currentLayout()
-        canvas.fill(bounds, radius: 7, theme.fieldBackground)
-        canvas.stroke(bounds, radius: 7, width: 1, theme.fieldBorder)
+        if !isPlain {
+            canvas.fill(bounds, radius: 7, theme.fieldBackground)
+            canvas.stroke(bounds, radius: 7, width: 1, theme.fieldBorder)
+        }
         canvas.clipped(to: bounds.insetBy(inset - 2, 1)) {
             let x = originX(layout) - scroll, y = textY(layout)
             if editor.text.isEmpty {
@@ -112,17 +121,17 @@ public final class TextField: EditableText {
             }
             let range = editor.selection
             if !range.isEmpty, isFocused {
-                let active = window?.isKey == true
+                let active = base?.isKey == true
                 for r in layout.rects(for: displayOffset(range.lowerBound)..<displayOffset(range.upperBound)) {
                     canvas.fill(snapped(r.offsetBy(x, y)), active ? theme.selection : theme.inactiveSelection)
                 }
             }
             canvas.draw(layout, at: Point(x, y))
-            if caretVisible, range.isEmpty, isFocused, window?.isKey == true {
+            if caretVisible, range.isEmpty, isFocused, base?.isKey == true {
                 canvas.fill(caretRect, radius: 1, theme.accent)
             }
         }
-        drawFocusRing(canvas)
+        if !isPlain { drawFocusRing(canvas) }
     }
 
     // MARK: Text
@@ -134,6 +143,7 @@ public final class TextField: EditableText {
     override func pasted(_ text: String) -> String { clean(text.trimmingCharacters(in: .newlines)) }
 
     public override func keyDown(_ event: KeyEvent) -> Bool {
+        if editor.marked == nil, onKey(event) { return true }
         if event.key == .returnKey { return event.modifiers.isEmpty && onSubmit(editor.text) }
         if event.key == .escape, event.modifiers.isEmpty { return onCancel() }
         return super.keyDown(event)

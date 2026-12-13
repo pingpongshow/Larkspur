@@ -10,6 +10,55 @@ public class BaseHost: SurfaceHost {
     /// Whether keys go to this window.
     public var isKey: Bool { Application.shared.keyBase === self }
 
+    /// Drawn as in use.
+    public var isActive: Bool { isKey }
+
+    // MARK: Focus
+
+    /// The view that keys go to.
+    public private(set) weak var focusedView: View?
+    /// Where Tab looks for the next one, in this order.
+    var focusRoots: [View] { [root] }
+    /// Someone wants to type here.
+    func textFieldFocused() {}
+
+    public func focus(_ view: View?) { focus(view, byKeyboard: false) }
+    func focus(_ view: View?, byKeyboard: Bool) {
+        guard view !== focusedView, view.map({ $0.acceptsFocus && $0.base === self }) ?? true else { return }
+        let old = focusedView
+        focusedView = view
+        old?.focusChanged()
+        view?.focusChanged()
+        if byKeyboard { view?.focusedByKeyboard() }
+        if view is TextInputClient { textFieldFocused() }
+        if byKeyboard { view?.scrollToVisible() }
+        Application.shared.textFocusChanged(in: self)
+        accessibilityNeedsUpdate()
+    }
+    func moveFocus(backward: Bool) {
+        var order: [View] = []
+        for view in focusRoots { view.forEachView { if $0.acceptsFocus { order.append($0) } } }
+        guard !order.isEmpty else { return }
+        guard let i = order.firstIndex(where: { $0 === focusedView }) else {
+            return focus(backward ? order.last : order.first, byKeyboard: true)
+        }
+        focus(order[(i + (backward ? order.count - 1 : 1)) % order.count], byKeyboard: true)
+    }
+    override func viewWillDisappear(_ view: View) {
+        if focusedView?.isDescendant(of: view) == true { focus(nil) }
+        super.viewWillDisappear(view)
+    }
+    func textInputChanged() { Application.shared.inputMethod?.update() }
+    /// Asks the focused view first, then its parents.
+    func focusedViewTakes(_ event: KeyEvent) -> Bool {
+        var view = focusedView
+        while let v = view {
+            if v.keyDown(event) || isClosed { return true }
+            view = v.superview
+        }
+        return false
+    }
+
     func keyStatusChanged() {
         guard !isClosed else { return }
         root.forEachView { $0.windowActivityChanged() }
@@ -19,8 +68,8 @@ public class BaseHost: SurfaceHost {
     // MARK: Accessibility
 
     var accessibilityTitle: String { "" }
-    var accessibilityFocus: UInt64? { nil }
-    func accessibilityFocusRequested(_ view: View?) {}
+    var accessibilityFocus: UInt64? { focusedView?.accessibilityFocus }
+    func accessibilityFocusRequested(_ view: View?) { focus(view) }
 
     func startAccessibility() { accessibilityBridge = AccessibilityBridge(window: self) }
     func stopAccessibility() { accessibilityBridge = nil }

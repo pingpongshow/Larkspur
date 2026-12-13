@@ -9,7 +9,9 @@ echo "== unit tests"
 ./swift.sh system test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
 ./swift.sh shell test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
 ./ssh.sh 'cd larkspur/server && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
+./ssh.sh 'cd larkspur/services/search && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
 run "session, 1x" ./test.sh
+./ssh.sh 'python3 ~/larkspur/tests/search_test.py --large' | grep -E "^FAIL|PASSED|FAILED" || failed=1
 export SKIP_BUILD=1
 ./ssh.sh '~/build/graphics/graphics-test | tail -1' || failed=1
 run "session, busy CPU" LOAD=1 ./test.sh session_test load
@@ -72,5 +74,9 @@ run "Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPU
 run "Files with other apps" SHELL_BAR=1 FILES=1 ./test.sh files_system_test
 run "Files: disks and servers" SHELL_BAR=1 FILES=1 ./test.sh files_places_test
 run "Files: previews" SHELL_BAR=1 FILES=1 ./test.sh files_previews_test
+run "searching in Files" SHELL_BAR=1 FILES=1 ./test.sh files_search_test
+run "searching in Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh files_search_test files_search_dark
+run "search" SHELL_BAR=1 FILES=1 ./test.sh search_panel_test
+run "search, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh search_panel_test search_dark
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

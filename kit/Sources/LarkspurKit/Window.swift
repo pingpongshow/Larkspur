@@ -33,7 +33,8 @@ public final class Window: BaseHost {
     public var shouldClose: () -> Bool = { true }
     /// Drawn as in use. Also true for the main window while a panel or sheet
     /// has the keyboard.
-    public private(set) var isActive = false
+    public override var isActive: Bool { isActivated }
+    private var isActivated = false
     /// The window the menu bar belongs to.
     public private(set) var isMain = false
     /// A sheet or modal window must be closed first.
@@ -42,7 +43,6 @@ public final class Window: BaseHost {
     public var document: (url: URL?, isEdited: Bool) = (nil, false) { didSet { rulesChanged() } }
     public private(set) var isMaximized = false
     public private(set) var isFullscreen = false
-    public private(set) weak var focusedView: View?
 
     /// The user can change its size.
     public let isResizable: Bool
@@ -228,48 +228,16 @@ public final class Window: BaseHost {
 
     // MARK: Focus
 
-    public func focus(_ view: View?) { focus(view, byKeyboard: false) }
-
-    private func focus(_ view: View?, byKeyboard: Bool) {
-        guard view !== focusedView, view.map({ $0.acceptsFocus && $0.window === self }) ?? true else { return }
-        let old = focusedView
-        focusedView = view
-        old?.focusChanged()
-        view?.focusChanged()
-        if byKeyboard { view?.focusedByKeyboard() }
-        if view is TextInputClient, !isKey, case .panel = kind, let extended { larkspur_window_v1_request_keyboard(extended) }
-        if byKeyboard { view?.scrollToVisible() }
-        Application.shared.textFocusChanged(in: self)
-        accessibilityNeedsUpdate()
+    override var focusRoots: [View] { [toolbar, content].compactMap { $0 } }
+    override func textFieldFocused() {
+        if !isKey, case .panel = kind, let extended { larkspur_window_v1_request_keyboard(extended) }
     }
-
-    private func moveFocus(backward: Bool) {
-        var order: [View] = []
-        for view in [toolbar, content] as [View?] { view?.forEachView { if $0.acceptsFocus { order.append($0) } } }
-        guard !order.isEmpty else { return }
-        guard let i = order.firstIndex(where: { $0 === focusedView }) else {
-            return focus(backward ? order.last : order.first, byKeyboard: true)
-        }
-        focus(order[(i + (backward ? order.count - 1 : 1)) % order.count], byKeyboard: true)
-    }
-
-    override func viewWillDisappear(_ view: View) {
-        if focusedView?.isDescendant(of: view) == true { focus(nil) }
-        super.viewWillDisappear(view)
-    }
-
-    func textInputChanged() { Application.shared.inputMethod?.update() }
 
     override func keyDown(_ event: KeyEvent) {
         if let view = focusedView, view.recordsKeys, view.keyDown(event) { return }
         // Shortcuts belong to the menus first, as these show what is possible.
         if event.modifiers.contains(.command), !isBlocked, Application.shared.menuBar.perform(event) { return }
-        // The focused view first, then its parents, then the window.
-        var view = focusedView
-        while let v = view {
-            if v.keyDown(event) || isClosed { return }
-            view = v.superview
-        }
+        if focusedViewTakes(event) { return }
         if !event.modifiers.contains(.command), !isBlocked, Application.shared.menuBar.perform(event) { return }
         switch event.key {
         case .tab where event.modifiers.isSubset(of: [.shift, .control]):
@@ -297,12 +265,10 @@ public final class Window: BaseHost {
     // MARK: Accessibility
 
     override var accessibilityTitle: String { title }
-    override var accessibilityFocus: UInt64? { focusedView?.accessibilityFocus }
     override func updateAccessibility() {
         titleBar.isAccessibilityHidden = isFullscreen
         super.updateAccessibility()
     }
-    override func accessibilityFocusRequested(_ view: View?) { focus(view) }
 
     // MARK: Drawing
 
@@ -350,8 +316,8 @@ public final class Window: BaseHost {
         }
         isMaximized = states.contains(XDG_TOPLEVEL_STATE_MAXIMIZED.rawValue)
         let active = states.contains(XDG_TOPLEVEL_STATE_ACTIVATED.rawValue)
-        if active != isActive {
-            isActive = active
+        if active != isActivated {
+            isActivated = active
             root.forEachView { $0.windowActivityChanged() }
             accessibilityActivityChanged()
         }

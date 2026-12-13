@@ -8,11 +8,13 @@ case $arch in
 x86-64)
   base=~/x86-64 debian=amd64 machine=X86-64 strip=x86_64-linux-gnu-strip root=~/x86-64/root
   server=$base/build/server/x86_64-unknown-linux-gnu/release/larkspur-server
+  search=$base/build/search/x86_64-unknown-linux-gnu/release/larkspur-search
   app() { echo $base/build/$1/out/Products/Release-linux-x86_64/$1; }
   shell=$base/build/shell/out/Products/Release-linux-x86_64/larkspur-shell ;;
 arm64)
   debian=arm64 machine=AArch64 strip=strip root=
   server=$src/server/target/release/larkspur-server
+  search=$src/services/search/target/release/larkspur-search
   app() { echo $src/apps/$1/.build/release/$1; }
   shell=$src/shell/.build/release/larkspur-shell ;;
 *) echo "unknown processor: $arch"; exit 2 ;;
@@ -21,7 +23,7 @@ work=$(mktemp -d); trap 'rm -rf $work' EXIT; chmod 755 $work
 pkg=$work/larkspur lib=$work/larkspur/usr/lib/larkspur
 mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
-install -m755 $server $shell $lib/bin/
+install -m755 $server $shell $search $lib/bin/
 install -m755 $root/opt/larkspur/bin/xwayland-satellite $lib/bin/
 for app in Files Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
 install -m644 $root/opt/larkspur/lib/{liblarkspur-graphics,libaccesskit}.so.0 $lib/lib/
@@ -45,8 +47,11 @@ fill org.larkspur.Files.desktop $pkg/usr/share/applications/org.larkspur.Files.d
 fill org.larkspur.Files.service $pkg/usr/share/dbus-1/services/org.larkspur.Files.service
 fill org.larkspur.Files.FileManager1.service $pkg/usr/share/dbus-1/services/org.larkspur.Files.FileManager1.service
 fill larkspur-files.service $pkg/usr/lib/systemd/user/larkspur-files.service
+fill org.larkspur.Search.service $pkg/usr/share/dbus-1/services/org.larkspur.Search.service
+fill larkspur-search.service $pkg/usr/lib/systemd/user/larkspur-search.service
+install -Dm644 $src/image/session/60-larkspur.conf $pkg/usr/lib/sysctl.d/60-larkspur.conf
 mkdir -p $pkg/usr/lib/systemd/user/larkspur-session.target.wants
-ln -s ../larkspur-files.service $pkg/usr/lib/systemd/user/larkspur-session.target.wants/larkspur-files.service
+for service in files search; do ln -s ../larkspur-$service.service $pkg/usr/lib/systemd/user/larkspur-session.target.wants/; done
 install -Dm644 $src/image/session/larkspur-mimeapps.list $pkg/usr/share/applications/larkspur-mimeapps.list
 python3 $src/artwork/icons.py $pkg/usr/share/icons/Larkspur
 # The same for every processor, so the copy for this VM can draw them.
@@ -58,7 +63,7 @@ install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,larkspur-shell,xwayland-satellite,Files,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-search,xwayland-satellite,Files,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done

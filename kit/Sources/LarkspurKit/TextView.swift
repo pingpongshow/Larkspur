@@ -332,7 +332,7 @@ public final class TextView: EditableText {
             layoutColor = color
         }
         let r = visible, selection = editor.selection
-        let active = window?.isKey == true && isFocused
+        let active = base?.isKey == true && isFocused
         let tint = active ? theme.selection : theme.inactiveSelection
         for i in index(atY: r.y)...index(atY: r.y + r.height) {
             let p = paragraphs[i], layout = layout(p)

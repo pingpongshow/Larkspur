@@ -22,6 +22,12 @@ public enum FilesApp {
                              [.array("s", files.map(address)), .string(token ?? "")], timeout: 15) { report($0, files) }
         }
     }
+    /// Opens a window with all files that fit.
+    public static func search(_ text: String) {
+        withToken { token in
+            Bus.session.call(id, path, standard, "ActivateAction", [.string("search"), .array("v", [.variant(.string(text))]), platform(token)], timeout: 15) { report($0, ["Search"]) }
+        }
+    }
     /// Passes on the right to come to the front.
     public static func platform(_ token: String?) -> BusValue {
         .array("{sv}", (token ?? "").isEmpty ? [] : [.entry(.string("activation-token"), .variant(.string(token!)))])

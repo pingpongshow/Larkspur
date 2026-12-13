@@ -13,7 +13,7 @@ if [ ! -e $root/.complete ]; then
   sudo rm -rf $root
   sudo mmdebstrap --quiet --variant=minbase --architectures=amd64 --include=ca-certificates,libstdc++-14-dev,libc6-dev,\
 libwayland-dev,libxkbcommon-dev,libegl-dev,libgles-dev,libgbm-dev,libdrm-dev,libinput-dev,libudev-dev,libseat-dev,libpixman-1-dev,libsystemd-dev,\
-libicu-dev,libharfbuzz-dev,libfreetype-dev,libfontconfig-dev,libpng-dev,libjpeg62-turbo-dev,libwebp-dev,libexpat1-dev,zlib1g-dev,libxcb1-dev,libxcb-cursor-dev,\
+libicu-dev,libharfbuzz-dev,libfreetype-dev,libfontconfig-dev,libpng-dev,libjpeg62-turbo-dev,libwebp-dev,libexpat1-dev,zlib1g-dev,libxcb1-dev,libxcb-cursor-dev,libsqlite3-dev,\
 libegl1,libgles2,libgl1-mesa-dri,fontconfig,fonts-inter,fonts-noto-core,fonts-noto-cjk,xkb-data,libxml2,libcurl4t64,tzdata trixie $root
   sudo touch $root/.complete
 fi
@@ -66,9 +66,9 @@ SYSROOT=$root TARGET=$TRIPLE bash $src/kit/build-accesskit.sh
 
 echo "== Helper for X11 apps"
 # Systems made before it was needed lack these.
-[ -e $root/usr/include/xcb/xcb_cursor.h ] || {
+[ -e $root/usr/include/xcb/xcb_cursor.h ] && [ -e $root/usr/include/sqlite3.h ] || {
   sudo cp /etc/resolv.conf $root/etc/resolv.conf
-  sudo chroot $root sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends libxcb1-dev libxcb-cursor-dev' >$base/apt.log 2>&1 || { tail $base/apt.log; exit 1; }
+  sudo chroot $root sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends libxcb1-dev libxcb-cursor-dev libsqlite3-dev' >$base/apt.log 2>&1 || { tail $base/apt.log; exit 1; }
 }
 SYSROOT=$root TARGET=$TRIPLE bash $src/server/build-x11-helper.sh
 
@@ -82,11 +82,11 @@ build apps/Gallery -c release
 build apps/Files -c release
 build shell -c release
 
-echo "== Window server"
+echo "== Window server and services"
 rustup target add $TRIPLE >/dev/null 2>&1
-(cd $src/server
-  export LARKSPUR_PREFIX=$root/opt/larkspur PKG_CONFIG_ALLOW_CROSS=1 CARGO_TARGET_DIR=$base/build/server
+(export LARKSPUR_PREFIX=$root/opt/larkspur PKG_CONFIG_ALLOW_CROSS=1
   export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=clang
   export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-Clink-arg=--target=x86_64-linux-gnu -Clink-arg=--sysroot=$root -Clink-arg=-fuse-ld=lld"
-  cargo build -q --target $TRIPLE; cargo build -q --release --target $TRIPLE)
+  cd $src/server; export CARGO_TARGET_DIR=$base/build/server; cargo build -q --target $TRIPLE; cargo build -q --release --target $TRIPLE
+  cd $src/services/search; CARGO_TARGET_DIR=$base/build/search cargo build -q --release --target $TRIPLE)
 echo "== Built for x86-64"

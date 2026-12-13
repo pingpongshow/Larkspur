@@ -10,12 +10,15 @@ put larkspur-portals.conf /usr/local/share/xdg-desktop-portal/larkspur-portals.c
 put 90_larkspur.gschema.override /usr/share/glib-2.0/schemas/90_larkspur.gschema.override
 [ ! -d /etc/firefox-esr ] || put firefox.js /etc/firefox-esr/larkspur.js
 # Our apps, which run from where they are built. Others find them by these names.
-share=/usr/local/share; filled=$(mktemp -d)
-fill() { sed "s|@bin@|$(cd ../..; pwd)/apps/$2/.build/release|" "$1" >"$filled/$(basename "$1")"; put "$filled/$(basename "$1")" "$3"; }
-fill files/org.larkspur.Files.desktop Files $share/applications/org.larkspur.Files.desktop
-fill files/org.larkspur.Files.service Files $share/dbus-1/services/org.larkspur.Files.service
-fill files/org.larkspur.Files.FileManager1.service Files $share/dbus-1/services/org.larkspur.Files.FileManager1.service
-fill files/larkspur-files.service Files /usr/local/lib/systemd/user/larkspur-files.service
+files=apps/Files/.build/release share=/usr/local/share; filled=$(mktemp -d)
+fill() { sed "s|@bin@|$(cd ../..; pwd)/$2|" "$1" >"$filled/$(basename "$1")"; put "$filled/$(basename "$1")" "$3"; }
+fill files/org.larkspur.Files.desktop $files $share/applications/org.larkspur.Files.desktop
+fill files/org.larkspur.Files.service $files $share/dbus-1/services/org.larkspur.Files.service
+fill files/org.larkspur.Files.FileManager1.service $files $share/dbus-1/services/org.larkspur.Files.FileManager1.service
+fill files/larkspur-files.service $files /usr/local/lib/systemd/user/larkspur-files.service
+fill files/org.larkspur.Search.service services/search/target/release $share/dbus-1/services/org.larkspur.Search.service
+fill files/larkspur-search.service services/search/target/release /usr/local/lib/systemd/user/larkspur-search.service
+put 60-larkspur.conf /etc/sysctl.d/60-larkspur.conf; [ "$(cat /proc/sys/fs/inotify/max_user_watches)" = 1048576 ] || sudo sysctl -qp /etc/sysctl.d/60-larkspur.conf
 put larkspur-mimeapps.list $share/applications/larkspur-mimeapps.list
 [ -z "$changed" ] || sudo update-desktop-database -q $share/applications
 rm -rf "$filled"

@@ -88,6 +88,7 @@ pub enum System {
     MenuBar,
     Dock,
     DockHiding,
+    Search,
 }
 
 const SYSTEM: &[(System, &str, &str)] = &[
@@ -96,6 +97,7 @@ const SYSTEM: &[(System, &str, &str)] = &[
     (System::MenuBar, "menuBar", "ctrl+f2"),
     (System::Dock, "dock", "ctrl+f3"),
     (System::DockHiding, "dockHiding", "cmd+option+d"),
+    (System::Search, "search", "cmd+space"),
 ];
 
 /// Programs that show another computer or a whole other world, which needs

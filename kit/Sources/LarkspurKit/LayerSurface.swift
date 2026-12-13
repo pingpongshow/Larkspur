@@ -53,7 +53,11 @@ import CWayland
     func adopt(_ popup: OpaquePointer) { zwlr_layer_surface_v1_get_popup(layer, popup) }
 
     override func placeViews() { content.frame = Rect(size: size) }
-    override func keyDown(_ event: KeyEvent) { onKeyDown(event) }
+    override func keyDown(_ event: KeyEvent) {
+        if focusedViewTakes(event) { return }
+        if event.key == .tab, focusedView != nil, event.modifiers.isSubset(of: [.shift]) { return moveFocus(backward: event.modifiers.contains(.shift)) }
+        onKeyDown(event)
+    }
     override func keyStatusChanged() {
         super.keyStatusChanged()
         onKeyChange(isKey)
@@ -67,8 +71,8 @@ import CWayland
         zwlr_layer_surface_v1_set_exclusive_zone(layer, Int32(space))
         needsCommit = true
     }
-    func setMargin(left: Double = 0, right: Double = 0, bottom: Double) {
-        zwlr_layer_surface_v1_set_margin(layer, 0, Int32(right.rounded()), Int32(bottom.rounded()), Int32(left.rounded()))
+    func setMargin(top: Double = 0, left: Double = 0, right: Double = 0, bottom: Double) {
+        zwlr_layer_surface_v1_set_margin(layer, Int32(top.rounded()), Int32(right.rounded()), Int32(bottom.rounded()), Int32(left.rounded()))
         needsCommit = true
     }
     /// Takes the keyboard from the window in use, or gives it back.
@@ -125,11 +129,13 @@ import CWayland
     public func setReserved(_ space: Double) { setExclusive(space) }
 }
 
-/// A panel in the middle of a screen, above everything, without the keyboard.
+/// A panel in the middle of a screen, or at a distance from its top, above
+/// everything. It has the keyboard only if it asks.
 @_spi(Shell) public final class ScreenPanel: LayerSurface {
     override var isTransparent: Bool { true }
-    public init?(_ title: String, on screen: Screen, size: Size, content: View) {
-        super.init(title, on: screen, size: size, anchors: Self.anchors(), exclusive: -1, content: content, isLoose: true)
+    public init?(_ title: String, on screen: Screen, size: Size, fromTop: Double? = nil, content: View) {
+        super.init(title, on: screen, size: size, anchors: fromTop == nil ? Self.anchors() : Self.anchors(ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP), exclusive: -1, content: content, isLoose: true)
+        if let fromTop { setMargin(top: fromTop, bottom: 0) }
     }
     /// Shows it. Say first which parts the mouse meets.
     public func show() { begin() }

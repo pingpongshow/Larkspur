@@ -99,7 +99,7 @@ public final class TableView: View {
     }
     public func scrollToRow(_ row: Int) { scroller.scrollToVisible(Rect(scroller.offset.x, rows.y(row) - padding, 1, rowHeight + 2 * padding)) }
     /// Gives the list the keyboard.
-    public func focus() { window?.focus(rows) }
+    public func focus() { base?.focus(rows) }
 
     fileprivate var padding: Double { style == .plain ? 0 : 6 }
 
@@ -120,7 +120,7 @@ public final class TableView: View {
         body(&selection)
         guard selection != old else { return }
         rows.setNeedsDisplay()
-        window?.accessibilityNeedsUpdate()
+        base?.accessibilityNeedsUpdate()
         if selection.rows != old.rows { onSelect(selection.rows) }
     }
     fileprivate func sort(_ column: Int) {
@@ -303,7 +303,7 @@ public final class TableView: View {
             }
         }
         override func draw(_ canvas: Canvas) {
-            let isSelected = table.selection.rows.contains(index), hasKeyboard = table.rows.isFocused && window?.isKey == true
+            let isSelected = table.selection.rows.contains(index), hasKeyboard = table.rows.isFocused && base?.isKey == true
             let isRounded = table.style != .plain
             if isSelected {
                 let fill = hasKeyboard ? theme.accent : theme.inactiveSelection
@@ -324,7 +324,7 @@ public final class TableView: View {
                 var r = Rect(x + (rtl ? after : before), 0, width - before - after, bounds.height)
                 if let symbol = column.symbol {
                     if let symbol = symbol(index) {
-                        let tint = isSelected && hasKeyboard ? color : table.style == .sidebar && window?.isActive == true ? theme.accent : theme.secondaryText
+                        let tint = isSelected && hasKeyboard ? color : table.style == .sidebar && base?.isActive == true ? theme.accent : theme.secondaryText
                         canvas.draw(symbol, in: Rect(rtl ? r.x + r.width - 18 : r.x, 0, 18, r.height), size: 18, tint)
                     }
                     r = Rect(rtl ? r.x : r.x + 24, 0, r.width - 24, r.height)

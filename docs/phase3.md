@@ -5,8 +5,8 @@
 | Step | Status |
 |---|---|
 | 1. Files | **Built**, see below |
-| 2. Search | Next |
-| 3. Mission Control and Spaces | |
+| 2. Search | **Built**, see below |
+| 3. Mission Control and Spaces | Next |
 | 4. Notifications, Control Center, menu bar extras | |
 | 5. Settings | |
 | 6. Login and lock screen | |
@@ -49,6 +49,28 @@ once, and everything that shows a folder leads to it: the Dock, the trash, other
 - Several folders as tabs in one window.
 - Burning discs, sharing from the menu, and comments in Get Info.
 - A video only shows a still picture in Quick Look, until there is a player.
+
+## Search
+
+![The search panel after two letters](phase3-search.png)
+
+Command-Space opens a panel over whatever is there. It finds apps, files and folders by name and by the words
+in them, what the system can do (sleep, wallpaper, keyboard settings), and answers sums and
+conversions (`12*3`, `10 km in miles`). Return opens, Command-Return shows a file in Files, Tab
+completes. What was chosen for some letters comes first the next time.
+
+- **In Files,** the field in the toolbar (Command-F) searches the home folder or only the folder that shows,
+  and by kind. Disks and servers outside the home folder are looked through by name.
+- **The service** (`services/search`, in Rust) is the only part that knows the files. It keeps names and words
+  in one database that only the user can read, follows changes as they happen, and reads text,
+  PDF, web and office documents in a process of its own that can write no file and make no TCP connection.
+- **The battery:** names are gathered at once, as that takes a second or two. Documents are
+  read one at a time with the lowest priority. On battery that rests twenty times as long as it works, and below 30% it stops.
+- **Measured** in the development VM with 200,000 files: 1.3 s for the first look, 0.7 s for a later
+  start, at most 26 ms for an answer, 37 MB of memory, 80 MB on disk, and no processor time at rest.
+
+Not done: searching mail, contacts and calendars (there are no such apps yet), and choosing folders to leave out,
+which comes with Settings (the service already obeys `~/.config/larkspur/search.json`).
 
 ## The parts behind it
 

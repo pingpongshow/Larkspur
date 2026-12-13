@@ -17,6 +17,10 @@ server.connect()
 let menuBar = MenuBar(server)
 let dock = Dock(server)
 let switcher = Switcher(server)
+let search = SearchPanel(server)
+search.measure = { menuBar.measure($0) }
+search.announce = { menuBar.announce($0) }
+search.actions = { menuBar.systemActions }
 switcher.measure = { menuBar.measure($0) }
 switcher.badge = { dock.badge(of: $0) }
 switcher.announce = { menuBar.announce($0) }
@@ -27,6 +31,7 @@ server.onChange = {
 app.onScreensChange = {
     menuBar.updateScreens()
     dock.updateScreens()
+    search.updateScreens()
 }
 greetOnce()
 app.run()

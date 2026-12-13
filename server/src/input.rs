@@ -47,6 +47,7 @@ enum Shortcut {
     FocusMenuBar,
     FocusDock,
     ToggleDockHiding,
+    Search,
     CancelDrag,
     ShowForceQuit,
     /// Keys an app expects in place of the ones pressed.
@@ -156,6 +157,7 @@ impl Larkspur {
                         System::MenuBar => Shortcut::FocusMenuBar,
                         System::Dock => Shortcut::FocusDock,
                         System::DockHiding => Shortcut::ToggleDockHiding,
+                        System::Search => Shortcut::Search,
                     });
                 }
                 if let Some(wanted) = app_rules.as_ref().and_then(|rules| rules.chosen(&press)) {
@@ -233,6 +235,7 @@ impl Larkspur {
             Some(Shortcut::FocusMenuBar) => self.shell.focus_menu_bar(),
             Some(Shortcut::FocusDock) => self.shell.focus_dock(),
             Some(Shortcut::ToggleDockHiding) => self.shell.toggle_dock_hiding(),
+            Some(Shortcut::Search) => self.shell.search(),
             Some(app_command) if matches!(
                 app_command,
                 Shortcut::QuitApp | Shortcut::ForceQuit | Shortcut::HideApp | Shortcut::HideOthers

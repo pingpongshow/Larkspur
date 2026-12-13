@@ -43,7 +43,7 @@ public final class SplitView: View {
         isCollapsed = new
         open.target = new ? 0 : 1
         if !animated { open = Spring(new ? 0 : 1, response: 0.3, damping: 1) }
-        if new, window?.focusedView?.isDescendant(of: side) == true { window?.focus(nil) }
+        if new, base?.focusedView?.isDescendant(of: side) == true { base?.focus(nil) }
         setNeedsLayout()
         setNeedsDisplay()
         onChange()

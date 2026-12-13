@@ -312,11 +312,19 @@ impl Larkspur {
     /// The Dock drew something: see whether it wants the keyboard, and how much
     /// space it takes.
     pub fn dock_committed(&mut self, surface: &WlSurface, screen: usize) {
-        if self.shell.dock.is_dock(surface) {
-            let wants = with_states(surface, |states| {
-                states.cached_state.get::<LayerSurfaceCachedState>().current().keyboard_interactivity
-            });
-            let wants = wants == KeyboardInteractivity::Exclusive;
+        let wants = with_states(surface, |states| states.cached_state.get::<LayerSurfaceCachedState>().current().keyboard_interactivity);
+        let wants = wants == KeyboardInteractivity::Exclusive;
+        if !self.shell.dock.is_dock(surface) {
+            // A panel where one types, such as the search.
+            let had = self.shell.panel.as_ref() == Some(surface);
+            if wants && !had {
+                self.shell.panel = Some(surface.clone());
+                self.close_menu();
+                self.focus_layer(surface.clone());
+            } else if had && !wants {
+                self.panel_gone(surface);
+            }
+        } else {
             let dock = self.shell.dock.dock.as_mut().unwrap();
             // Only a change counts: a click on a window takes it away again.
             if std::mem::replace(&mut dock.has_keyboard, wants) != wants {

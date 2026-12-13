@@ -61,7 +61,7 @@ public class EditableText: Control, TextInputClient {
         blink?.cancel()
         blink = nil
         caretVisible = true
-        guard isFocused, window?.isKey == true, isEditable else { return setNeedsDisplay() }
+        guard isFocused, base?.isKey == true, isEditable else { return setNeedsDisplay() }
         blink = Application.shared.loop.schedule(after: 0.53, every: 0.53) { [weak self] in
             guard let self else { return }
             caretVisible.toggle()
@@ -93,7 +93,7 @@ public class EditableText: Control, TextInputClient {
     func selectionChanged() {
         revealCaret()
         restartBlink()
-        if isFocused { window?.textInputChanged() }
+        if isFocused { base?.textInputChanged() }
         onSelect()
     }
     func commitComposition() {
@@ -177,7 +177,7 @@ public class EditableText: Control, TextInputClient {
 
     public override func menu(for event: MouseEvent) -> Menu? {
         guard isEnabled else { return nil }
-        window?.focus(self)
+        base?.focus(self)
         commitComposition()
         let hit = offset(at: event.location)
         // A click on selected text is about that text, otherwise about the word there.

@@ -55,6 +55,7 @@ enum MainMenu {
             live("Quick Look", Shortcut("y"), if: has) { browser?.quickLook() },
             separator,
             live("Get Info", Shortcut("i"), if: { has() || browser?.folder != nil }) { InfoWindow.show(has() ? files.map(\.path) : [browser?.folder].compactMap { $0 }) },
+            live("Show in Enclosing Folder", Shortcut("r"), if: { has() && browser?.folder == nil && browser?.place != .trash }) { browser?.show(files.map(\.path)) },
             live("Rename", if: one) { browser?.activeView?.focus(); browser?.activeView?.beginRenaming() },
             live("Duplicate", Shortcut("d"), if: has) { Operations.shared.duplicate(files.map(\.path), on: browser?.window) },
             live("Make Link", Shortcut("l"), if: has) { Operations.shared.makeLinks(files.map(\.path), on: browser?.window) },
@@ -68,6 +69,7 @@ enum MainMenu {
             live("Eject", Shortcut("e"), if: { disk() != nil }) { if let disk = disk() { Disks.shared.eject(disk, on: browser?.window) } },
         ])
         let edit = menu(MenuItem.edit, [
+            live("Find", Shortcut("f")) { (browser ?? Browser.open(.folder(Place.home))).beginSearch() },
             live("Move Item Here", Shortcut("v", option), if: { Clipboard.shared.hasFiles && browser?.canChangeFolder == true }) { if let folder = browser?.folder { Operations.shared.paste(into: folder, moving: true, on: browser?.window) } },
             live("Copy as Pathname", Shortcut("c", option), if: has) { Clipboard.shared.copy(files.map(\.path).joined(separator: "\n")) },
         ])
@@ -108,13 +110,17 @@ enum MainMenu {
     }
     private static func zoom(_ factor: Double) { FilesSettings.change { $0.iconSize = max(32, min(256, ($0.iconSize * factor / 4).rounded() * 4)) } }
 
-    static func sortItems() -> [MenuItem] {
-        let now = FilesSettings.now.order
-        return RowsView.Column.allCases.map { column in
-            MenuItem(column.title, state: now.key == column.key ? .on : .off) {
-                FilesSettings.change { $0.order = FileOrder(column.key, ascending: $0.order.key == column.key ? !$0.order.ascending : ![.modified, .created, .size].contains(column), foldersFirst: $0.order.foldersFirst) }
+    static func sortItems(_ browser: Browser? = browser) -> [MenuItem] {
+        let now = browser == nil ? FilesSettings.now.order : browser!.order
+        func change(_ new: FileOrder?) { if let browser { browser.changeOrder(new) } else if let new { FilesSettings.change { $0.order = new } } }
+        let own = browser?.place.ownOrder.map { [MenuItem($0, state: now == nil ? .on : .off) { change(nil) }, .separator] } ?? []
+        // Where files are differs only if they come from different folders.
+        let columns = RowsView.Column.allCases.filter { $0 != .folder || browser?.place.isGathered == true }
+        return own + columns.map { column in
+            MenuItem(column.title, state: now?.key == column.key ? .on : .off) {
+                change(FileOrder(column.key, ascending: now?.key == column.key ? now?.ascending == false : ![.modified, .created, .size].contains(column), foldersFirst: now?.foldersFirst ?? false))
             }
-        } + [.separator, MenuItem("Keep Folders on Top", state: now.foldersFirst ? .on : .off) { FilesSettings.change { $0.order.foldersFirst.toggle() } }]
+        } + [.separator, MenuItem("Keep Folders on Top", isEnabled: now != nil, state: now?.foldersFirst == true ? .on : .off) { if var new = now { new.foldersFirst.toggle(); change(new) } }]
     }
     static func columnItems() -> [MenuItem] {
         RowsView.Column.allCases.dropFirst().map { column in
@@ -165,13 +171,13 @@ enum MainMenu {
         let paths = files.map(\.path), window = browser.window
         guard let first = files.first else {
             guard let folder = browser.folder else {
-                return Menu(browser.place == .trash ? [MenuItem("Empty Trash…", isEnabled: Trash.shared.isFull) { Trash.shared.empty() }] : [MenuItem("Sort By", submenu: Menu(sortItems()))])
+                return Menu(browser.place == .trash ? [MenuItem("Empty Trash…", isEnabled: Trash.shared.isFull) { Trash.shared.empty() }] : [MenuItem("Sort By", submenu: Menu(sortItems(browser)))])
             }
             return Menu([
                 MenuItem("New Folder", isEnabled: browser.canChangeFolder) { browser.newFolder() },
                 .separator, MenuItem("Get Info") { InfoWindow.show([folder]) },
                 MenuItem("Paste", isEnabled: Clipboard.shared.hasFiles && browser.canChangeFolder) { Operations.shared.paste(into: folder, on: window) },
-                .separator, MenuItem("Sort By", submenu: Menu(sortItems())),
+                .separator, MenuItem("Sort By", submenu: Menu(sortItems(browser))),
                 MenuItem("Show Hidden Files", state: FilesSettings.now.showsHidden ? .on : .off) { FilesSettings.change { $0.showsHidden.toggle() } },
             ])
         }

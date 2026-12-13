@@ -13,5 +13,6 @@ cmp -s ~/build/graphics/liblarkspur-graphics.so /opt/larkspur/lib/liblarkspur-gr
 bash kit/build-accesskit.sh
 bash server/build-x11-helper.sh
 (cd server && cargo build -q 2>&1)
+(cd services/search && cargo build -q --release 2>&1)
 bash image/session/install.sh
 for app in shell apps/*/; do (cd $app && swift build -c release --no-color-diagnostics 2>&1 | cut -c1-240); done'

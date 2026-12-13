@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Looking for files in the Files app. Expects SHELL_BAR=1 FILES=1."""
+from files_rig import *
+OUT = "/tmp/elsewhere"; shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT + "/deep/er")
+for n in ("budget old.csv", "deep/Budget draft.txt", "deep/er/photo.png"): open(OUT + "/" + n, "w").write("x")
+os.makedirs(DOCS + "/Taxes", exist_ok=True); open(DOCS + "/Taxes/Budget notes.txt", "w").write("what we spent on lavender"); open(HOME + "/Pictures/budget chart.png", "w").write("x")
+search_service(); wait(lambda: "Alpha.txt" in shown()); settle()
+@steady
+def field(): return next(n for n in everything(window()) if n.get_name() == "Search" and role(n) in ("entry", "text"))
+@steady
+def text(): return Atspi.Text.get_text(field(), 0, -1)
+def focused(): return field().get_state_set().contains(Atspi.StateType.FOCUSED)
+def title(): return window().get_name()
+shot("01-toolbar")
+key(CMD, e.KEY_F); check("Command-F goes to the field", wait(focused)); type_text("budget")
+check("files from everywhere", wait(lambda: sorted(shown()) == ["Budget 2026.csv", "Budget notes.txt", "budget chart.png"]), shown()); check("the title says so", title() == "Search for “budget”", title()); settle(); shot("02-found")
+press_button("“Documents”") if has("“Documents”", "button") else node("“Documents”", "radio button").do_action(0); check("only in this folder", wait(lambda: sorted(shown()) == ["Budget 2026.csv", "Budget notes.txt"]), shown()); settle(); shot("03-here")
+key(CMD, e.KEY_2); check("as a list", wait(lambda: has("Where", "column header") or has("Where", "table column header"))); settle(); shot("04-list")
+key(CMD, e.KEY_F); type_text("lavender"); check("by the words in it", wait(lambda: shown() == ["Budget notes.txt"]), shown())
+key(e.KEY_ENTER); check("Return goes to the files", wait(lambda: selected() == ["Budget notes.txt"] and not focused()), selected()); settle(); shot("05-words")
+key(CMD, e.KEY_R); check("shown where it is", wait(lambda: title() == "Taxes" and selected() == ["Budget notes.txt"]), (title(), selected())); check("with an empty field", text() == "", text())
+key(CMD, e.KEY_LEFTBRACE); check("back to the search", wait(lambda: title() == "Search for “lavender”" and text() == "lavender" and shown() == ["Budget notes.txt"]), (title(), text(), shown()))
+key(CMD, e.KEY_F); key(e.KEY_ESC); check("Escape ends it", wait(lambda: title() == "Documents" and text() == ""), (title(), text())); key(e.KEY_ESC); check("and gives the files the keyboard", wait(lambda: not focused())); key(CMD, e.KEY_1)
+key(CMD, e.KEY_F); type_text("zzqq"); check("nothing", wait(lambda: shown() == [])); time.sleep(0.4); shot("06-nothing"); press_button("Clear"); check("the button empties it", wait(lambda: title() == "Documents" and len(shown()) >= 9), (title(), shown()))
+type_text("budget"); check("and one can type on", wait(lambda: "Budget 2026.csv" in shown() and title().startswith("Search")), shown())
+open(DOCS + "/Budget 2027.csv", "w").write("new"); check("new files appear", wait(lambda: "Budget 2027.csv" in shown(), 8), shown()); os.remove(DOCS + "/Budget 2027.csv"); check("and go", wait(lambda: "Budget 2027.csv" not in shown(), 8), shown())
+node("Kind", "combo box").do_action(0); time.sleep(0.5); shot("07-kinds"); pick("Spreadsheets"); check("only one kind", wait(lambda: shown() == ["Budget 2026.csv"]), shown()); key(CMD, e.KEY_F); key(e.KEY_ESC); wait(lambda: title() == "Documents")
+click(*place("Red")); check("a tag", wait(lambda: shown() == ["Notes.md"]), shown())
+call("ShowFolders", f"['file://{OUT}']", ""); check("another disk", wait(lambda: title() == "elsewhere")); wait(lambda: len(shown()) == 2); settle()
+key(CMD, e.KEY_F); type_text("budget"); check("is searched by name", wait(lambda: sorted(shown()) == ["Budget draft.txt", "budget old.csv"]), shown()); settle(); shot("08-elsewhere"); key(CMD, e.KEY_W); wait(lambda: len(titles()) == 1)
+key(CMD, e.KEY_F); type_text("budget"); wait(lambda: "Budget 2026.csv" in shown()); key(CMD, e.KEY_A); key(e.KEY_BACKSPACE); check("no text, no search", wait(lambda: not title().startswith("Search")), title())
+check("it still runs", "crashed" not in open(LOG).read())
+finish()

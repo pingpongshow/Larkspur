@@ -99,6 +99,7 @@ final class WindowServer {
     var onForceQuit: () -> Void = {}
     var onFocusDock: () -> Void = {}
     var onToggleDockHiding: () -> Void = {}
+    var onSearch: () -> Void = {}
     var onMoveDock: (_ screen: String) -> Void = { _ in }
     private var object: OpaquePointer?
 
@@ -178,6 +179,7 @@ final class WindowServer {
         },
         focus_dock: { data, _ in from(data).onFocusDock() },
         toggle_dock_hiding: { data, _ in from(data).onToggleDockHiding() },
+        search: { data, _ in from(data).onSearch() },
         move_dock: { data, _, screen in from(data).onMoveDock(text(screen)) },
         bell: { _, _ in Sound.alert() },
         switcher_app: { data, _, app in if let app = from(data).app(app) { from(data).nextRow.append(app) } },

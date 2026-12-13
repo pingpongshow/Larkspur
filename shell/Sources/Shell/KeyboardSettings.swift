@@ -6,9 +6,10 @@ import LarkspurSystem
 struct KeyboardSettings: Codable, Equatable {
     /// What the system does itself, with the usual shortcuts.
     enum Action: String, CaseIterable {
-        case switchApps, switchWindows, menuBar, dock, dockHiding
+        case search, switchApps, switchWindows, menuBar, dock, dockHiding
         var title: String {
             switch self {
+            case .search: "Search"
             case .switchApps: "Switch between apps"
             case .switchWindows: "Switch between windows of an app"
             case .menuBar: "Use the menu bar with the keyboard"
@@ -18,6 +19,7 @@ struct KeyboardSettings: Codable, Equatable {
         }
         var usual: Shortcut {
             switch self {
+            case .search: Shortcut(.space)
             case .switchApps: Shortcut(.tab)
             case .switchWindows: Shortcut("`")
             case .menuBar: Shortcut(.function(2), .control)

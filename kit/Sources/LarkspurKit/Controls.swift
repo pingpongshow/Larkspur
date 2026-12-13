@@ -27,7 +27,7 @@ open class PressControl: Control {
         isPressed ? color.mixed(with: Theme.appearance == .dark ? Color(1, 1, 1, color.a) : Color(0, 0, 0, color.a), amount) : color
     }
     /// The colour of what is on, which is grey while the window is not in use.
-    var onColor: Color { window?.isActive == true ? theme.accent : theme.inactiveButton }
+    var onColor: Color { base?.isActive == true ? theme.accent : theme.inactiveButton }
 }
 
 public final class Button: PressControl {
@@ -63,7 +63,7 @@ public final class Button: PressControl {
     }
 
     public override func draw(_ canvas: Canvas) {
-        let prominent = style == .prominent && window?.isActive == true
+        let prominent = style == .prominent && base?.isActive == true
         let fill = pressed(prominent ? theme.accent : theme.controlBackground)
         canvas.fill(bounds, radius: 7, isEnabled ? fill : fill.opacity(0.5))
         canvas.stroke(bounds, radius: 7, width: 1, theme.fieldBorder)
@@ -140,7 +140,7 @@ public final class Checkbox: MarkControl {
         canvas.stroke(box, radius: 4, width: 1, theme.fieldBorder.opacity(1.4))
         if shown > 0 {
             canvas.fill(box, radius: 4, pressed(onColor).opacity(shown * fade))
-            let ink = window?.isActive == true ? theme.onAccent : theme.text
+            let ink = base?.isActive == true ? theme.onAccent : theme.text
             canvas.draw(state == .mixed ? .dash : .check, in: box, size: 15 * (0.5 + 0.5 * amount.value), weight: 1.9, ink.opacity(shown * fade))
         }
         drawTitle(canvas)
@@ -197,7 +197,7 @@ public final class RadioGroup: View {
         }
         let next = (i + step + buttons.count) % buttons.count
         choose(next)
-        window?.focus(buttons[next])
+        base?.focus(buttons[next])
         return true
     }
     public override var accessibility: Accessibility? { Accessibility(.radioGroup) }
@@ -236,7 +236,7 @@ public final class RadioButton: MarkControl {
         canvas.stroke(ring, radius: 8, width: 1, theme.fieldBorder.opacity(1.4))
         if shown > 0 {
             canvas.fill(ring, radius: 8, pressed(onColor).opacity(shown * fade))
-            let ink = window?.isActive == true ? theme.onAccent : theme.text
+            let ink = base?.isActive == true ? theme.onAccent : theme.text
             canvas.fill(ring.insetBy(Self.mark / 2 - 3 * amount.value), radius: 3, ink.opacity(shown * fade))
         }
         drawTitle(canvas)
@@ -311,7 +311,7 @@ public final class Switch: Control {
     }
     public override func draw(_ canvas: Canvas) {
         let fade = isEnabled ? 1 : 0.5, on = max(0, min(1, position.value))
-        let color = theme.track.mixed(with: window?.isActive == true ? theme.accent : theme.inactiveButton, on)
+        let color = theme.track.mixed(with: base?.isActive == true ? theme.accent : theme.inactiveButton, on)
         canvas.fill(track, radius: track.height / 2, color.opacity(fade))
         // The knob widens a little under the finger.
         let side = track.height - 4, width = side + 3 * press.value
@@ -424,7 +424,7 @@ public final class Slider: Control {
         let track = Rect(2, middle - 2, bounds.width - 4, 4), knob = knobRect, fade = isEnabled ? 1 : 0.5
         canvas.fill(track, radius: 2, theme.track.opacity(fade))
         let filled = Theme.isRightToLeft ? Rect(knob.x + 10, track.y, track.x + track.width - knob.x - 10, 4) : Rect(track.x, track.y, knob.x + 10 - track.x, 4)
-        canvas.fill(filled, radius: 2, (window?.isActive == true ? theme.accent : theme.inactiveButton).opacity(fade))
+        canvas.fill(filled, radius: 2, (base?.isActive == true ? theme.accent : theme.inactiveButton).opacity(fade))
         if showsTicks, step > 0 {
             let count = Int(((range.upperBound - range.lowerBound) / step).rounded())
             for i in 0...max(1, min(count, 100)) {
@@ -474,7 +474,7 @@ public final class ProgressBar: View {
     }
     public override func draw(_ canvas: Canvas) {
         let track = Rect(0, ((bounds.height - 6) / 2).rounded(), bounds.width, 6)
-        let color = window?.isActive == true ? theme.accent : theme.inactiveButton
+        let color = base?.isActive == true ? theme.accent : theme.inactiveButton
         canvas.fill(track, radius: 3, theme.track)
         canvas.clipped(to: track, radius: 3) {
             if value == nil {
@@ -572,7 +572,7 @@ public final class PopUpButton: Control {
         canvas.stroke(bounds, radius: 7, width: 1, theme.fieldBorder)
         let rtl = Theme.isRightToLeft, side = bounds.height - 8
         let arrows = Rect(rtl ? 4 : bounds.width - 4 - side, 4, side, side)
-        let isInUse = window?.isActive == true && isEnabled
+        let isInUse = base?.isActive == true && isEnabled
         canvas.fill(arrows, radius: 5, isInUse ? theme.accent : theme.track.opacity(fade))
         canvas.draw(.chevronUpDown, in: arrows, size: 16, weight: 1.6, isInUse ? theme.onAccent : theme.text.opacity(fade))
         let width = bounds.width - Self.inset - side - 8

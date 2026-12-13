@@ -1,0 +1,15 @@
+# Knows the names and the words of all files. It only works when nobody else does.
+[Unit]
+Description=Larkspur Search
+PartOf=larkspur-session.target
+After=larkspur-session.target
+
+[Service]
+Type=dbus
+BusName=org.larkspur.Search
+ExecStart=@bin@/larkspur-search
+Slice=background.slice
+Restart=on-failure
+RestartSec=10
+MemoryHigh=400M
+NoNewPrivileges=yes

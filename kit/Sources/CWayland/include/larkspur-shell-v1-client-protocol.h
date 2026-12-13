@@ -222,6 +222,13 @@ struct larkspur_shell_v1_listener {
 	void (*toggle_dock_hiding)(void *data,
 				   struct larkspur_shell_v1 *larkspur_shell_v1);
 	/**
+	 * the shortcut to open the search, or to close it again
+	 *
+	 * 
+	 */
+	void (*search)(void *data,
+		       struct larkspur_shell_v1 *larkspur_shell_v1);
+	/**
 	 * the user wants the Dock on another screen
 	 *
 	 * The mouse was pushed against the edge there. The Dock is out
@@ -331,6 +338,10 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_TOGGLE_DOCK_HIDING_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_SEARCH_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
  */

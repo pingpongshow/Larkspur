@@ -12,7 +12,7 @@ final class Browser: ItemsOwner {
     private var sidebar: Sidebar!
     private var split: SplitView!
     private let holder = Holder()
-    private let pathBar = PathBar(), statusBar = StatusBar()
+    private let pathBar = PathBar(), statusBar = StatusBar(), searchBar = SearchBar(), searchField = SearchField()
 
     /// A place in the history, as it was left.
     private struct Visit { var place: Place, selection: Set<String> = [], offset = Point(0, 0) }
@@ -50,13 +50,18 @@ final class Browser: ItemsOwner {
         columnsButton = ToolbarButton(.columnsView, "as Columns") { FilesSettings.change { $0.layout = .columns } }
         sortButton = ToolbarButton(.sort, "Sort") {}
         folderButton = ToolbarButton(.newFolder, "New Folder") {}
-        let toolbar = Toolbar(leading: [backButton, forwardButton], trailing: [iconsButton, listButton, columnsButton, sortButton, folderButton])
+        let toolbar = Toolbar(leading: [backButton, forwardButton], trailing: [iconsButton, listButton, columnsButton, sortButton, folderButton], search: searchField)
         window = Window(title: place.title, size: Size(now.windowWidth, now.windowHeight), minimumSize: Size(420, 260), toolbar: toolbar, isFullHeight: true)
         sidebar = Sidebar(self)
         split = SplitView(side: SidebarBackground(sidebar), main: holder, length: now.sidebarWidth, limits: 140...320)
         split.onChange = { [unowned self] in if !split.isCollapsed { FilesSettings.change { $0.sidebarWidth = self.split.length } } }
         holder.owner = self
-        (holder.path, holder.status) = (pathBar, statusBar)
+        (holder.path, holder.status, holder.search) = (pathBar, statusBar, searchBar)
+        searchField.onChange = { [unowned self] in look(for: $0) }
+        searchField.onClear = { [unowned self] in endSearch() }
+        searchField.onLeave = { [unowned self] in endSearch(); activeView?.focus() }
+        searchField.onEnter = { [unowned self] in enterFound() }
+        searchBar.onChange = { [unowned self] edit in if var search = self.place.search { edit(&search); change(search) } }
         pathBar.owner = self
         statusBar.owner = self
         backButton.action = { [unowned self] in goBack() }
@@ -64,7 +69,7 @@ final class Browser: ItemsOwner {
         // The other mouse button shows the whole way back.
         backButton.otherMenu = { [unowned self] in historyMenu(back.reversed(), isBack: true) }
         forwardButton.otherMenu = { [unowned self] in historyMenu(forward.reversed(), isBack: false) }
-        sortButton.menuOnPress = { Menu(MainMenu.sortItems()) }
+        sortButton.menuOnPress = { [unowned self] in Menu(MainMenu.sortItems(self)) }
         folderButton.action = { [unowned self] in newFolder() }
         window.content.addSubview(Filling(split))
         window.onClose = { [unowned self] in
@@ -81,19 +86,32 @@ final class Browser: ItemsOwner {
     static func settingsChanged() { for browser in all { browser.settingsChanged() } }
     private func settingsChanged() {
         sidebar.reload()
-        if shown != settings.layout || shown == .list && shownColumns != settings.columns {
+        if shown != settings.layout || shownColumns != [] && shownColumns != listColumns {
             wanted = selection.isEmpty ? [] : Set(selection.map(\.path))
             let hadKeyboard = activeView?.isFocused == true
             rebuild()
             if hadKeyboard { activeView?.focus() }
             return
         }
-        for list in [listing].compactMap({ $0 }) + tree.values { (list.order, list.showsHidden) = (settings.order, settings.showsHidden || place == .trash) }
+        for list in [listing, coming].compactMap({ $0 }) + tree.values { (list.order, list.showsHidden) = (order, settings.showsHidden || place == .trash) }
         columns?.settingsChanged()
         if let icons = items as? IconsView { icons.iconSize = settings.iconSize }
         showSorting()
         holder.setNeedsLayout()
         updateBars()
+    }
+    /// Where files were found in an order of their own, it stays until the user wants another.
+    private(set) var gatheredOrder: FileOrder?
+    var order: FileOrder? { place.ownOrder == nil ? settings.order : gatheredOrder }
+    func changeOrder(_ new: FileOrder?) {
+        if place.ownOrder == nil { if let new { FilesSettings.change { $0.order = new } } } else { gatheredOrder = new; settingsChanged() }
+    }
+    /// Files from everywhere also say where they are.
+    private var listColumns: [RowsView.Column] {
+        let chosen = settings.columns
+        if !place.isGathered || chosen.contains(.folder) { return chosen }
+        // Unless the user chose the columns, the size makes room for that.
+        return [.name, .folder] + chosen.dropFirst().filter { $0 != .size || chosen != FilesSettings().columns }
     }
     func reloadSidebar() { sidebar.reload(); updateTitle() }
     /// One that was pulled out takes its files with it.
@@ -123,12 +141,65 @@ final class Browser: ItemsOwner {
     }
     private func show(_ visit: Visit) {
         // What is shown after one has gone up is where one came from.
+        if visit.place.search == nil || place.search == nil { gatheredOrder = nil }
         (place, wanted, wantedOffset) = (visit.place, visit.selection, visit.offset == Point(0, 0) ? nil : visit.offset)
         let hadKeyboard = activeView?.isFocused == true || window.focusedView == nil
         rebuild()
         if hadKeyboard { activeView?.focus() }
         QuickLook.update(self)
     }
+
+    // MARK: Searching
+
+    /// The next answer, while the last one still shows.
+    private var coming: FolderListing?
+    private var searchChanges: Bus.Subscription?, entersWhenFound = false
+
+    func beginSearch() { searchField.edit() }
+    private func look(for text: String) {
+        entersWhenFound = false
+        if var search = place.search {
+            search.text = text
+            if search.words.isEmpty, search.kind == nil { return endSearch() }
+            change(search)
+        } else if !text.trimmingCharacters(in: .whitespaces).isEmpty {
+            var search = Search.from(folder)
+            search.text = text
+            go(to: .search(search))
+        }
+    }
+    /// Keeps what was found until there is something new, so that nothing flickers.
+    private func change(_ search: Search) {
+        guard let old = place.search, search != old, let items else { return }
+        place = .search(search)
+        searchBar.show(search)
+        items.accessibilityLabel = place.title
+        updateTitle()
+        if search.words == old.words, search.isHere == old.isHere, search.kind == old.kind { return }
+        let new = place.listing(order: order, showsHidden: settings.showsHidden)
+        coming = new
+        new.onChange = { [unowned self, unowned new] in
+            if coming === new {
+                (listing, coming, tree) = (new, nil, [:])
+                scroller?.scroll(to: Point(0, 0), animated: false)
+            }
+            listingChanged()
+        }
+    }
+    /// Back to where it began.
+    private func endSearch() {
+        guard place.search != nil else { return }
+        let start = back.popLast() ?? Visit(place: .folder(Place.home))
+        show(start)
+    }
+    private func enterFound() {
+        guard place.search != nil, let items else { activeView?.focus(); return }
+        guard coming == nil, listing?.isLoaded == true else { entersWhenFound = true; return }
+        guard let first = items.items.first else { return Sound.alert() }
+        if items.selection.isEmpty { items.select([first.file.path]) }
+        items.focus()
+    }
+
     var canGoBack: Bool { !back.isEmpty }
     var canGoForward: Bool { !forward.isEmpty }
     func goBack(_ steps: Int = 1) { travel(steps, from: \.back, to: \.forward) }
@@ -178,10 +249,15 @@ final class Browser: ItemsOwner {
 
     /// Makes the views for this place and layout.
     private func rebuild() {
+        coming = nil
+        searchField.text = place.search?.text ?? ""
+        searchBar.isHidden = place.search == nil
+        if let search = place.search { searchBar.show(search) }
+        searchChanges = place.search == nil ? nil : SearchService.onChange { [weak self] in self?.listing?.reload() }
         // Only folders have more folders beside them.
         let layout: FilesSettings.Layout = settings.layout == .columns && place.folder == nil ? .list : settings.layout
         if layout == .columns, let path = place.folder {
-            (listing, tree, items, scroller, header) = (nil, [:], nil, nil, nil)
+            (listing, tree, items, scroller, header, shownColumns) = (nil, [:], nil, nil, nil, [])
             let view = columns ?? ColumnsView(self), files = wanted
             if columns == nil || !(path + "/").hasPrefix((columnRoot ?? "/") == "/" ? "/" : columnRoot! + "/") || isSidebarPlace(path) { columnRoot = nil; columnRoot = isSidebarPlace(path) ? path : rootPath(of: path) }
             columns = view
@@ -190,25 +266,25 @@ final class Browser: ItemsOwner {
             view.show(path, from: columnRoot!, selecting: files)
         } else {
             (columns, columnRoot) = (nil, nil)
-            let new = place.listing(order: settings.order, showsHidden: settings.showsHidden || place == .trash)
+            let new = place.listing(order: order, showsHidden: settings.showsHidden || place == .trash)
             (listing, tree) = (new, [:])
             let view: ItemsView
             if layout == .list {
-                let rows = RowsView(settings.columns, widths: settings.widths), header = ColumnHeader(rows.places, margin: 32)
+                let rows = RowsView(listColumns, widths: settings.widths), header = ColumnHeader(rows.places, margin: 32)
                 rows.onUnfold = { [unowned self] in unfold($0, $1, all: $2) }
-                header.onSort = { [unowned rows] in
+                header.onSort = { [unowned self, unowned rows] in
                     let key = rows.columns[$0].key
                     // Dates and sizes are most useful with the largest first.
-                    FilesSettings.change { $0.order = FileOrder(key, ascending: $0.order.key == key ? !$0.order.ascending : ![.modified, .created, .size].contains(key), foldersFirst: $0.order.foldersFirst) }
+                    changeOrder(FileOrder(key, ascending: order?.key == key ? order?.ascending == false : ![.modified, .created, .size].contains(key), foldersFirst: order?.foldersFirst ?? false))
                 }
                 header.onFit = { [unowned self, unowned rows] in rows.fit($0); columnsResized(rows) }
                 header.onResize = { [unowned self, unowned rows] in columnsResized(rows) }
                 header.menu = { Menu(MainMenu.columnItems()) }
-                (view, self.header, shownColumns) = (rows, header, settings.columns)
+                (view, self.header, shownColumns) = (rows, header, rows.columns)
             } else {
                 let icons = IconsView()
                 icons.iconSize = settings.iconSize
-                (view, header) = (icons, nil)
+                (view, header, shownColumns) = (icons, nil, [])
             }
             view.owner = self
             view.folder = place.folder ?? (place == .trash ? Trash.shared.home + "/files" : "")
@@ -239,7 +315,7 @@ final class Browser: ItemsOwner {
     }
     private func showSorting() {
         guard let rows = items as? RowsView else { return }
-        header?.sorting = rows.columns.firstIndex { $0.key == settings.order.key }.map { ($0, settings.order.ascending) }
+        header?.sorting = rows.columns.firstIndex { $0.key == order?.key }.map { ($0, order!.ascending) }
     }
 
     var activeView: ItemsView? { items ?? columns?.activeRows }
@@ -258,7 +334,13 @@ final class Browser: ItemsOwner {
         add(listing.files, 0)
         items.show(rows)
         items.message = listing.problem ?? (listing.isLoaded && rows.isEmpty ? emptyText : "")
+        if place.search != nil, listing.isLoaded, rows.isEmpty {
+            SearchService.isGathering { [weak self, weak items] in
+                if $0, self?.items === items, items?.items.isEmpty == true { items?.message = "Your files are still being gathered. More may appear here soon." }
+            }
+        }
         scroller?.setNeedsLayout()
+        if entersWhenFound, listing.isLoaded { entersWhenFound = false; if !rows.isEmpty { enterFound() } }
         if let wantedOffset, listing.isLoaded {
             self.wantedOffset = nil
             scroller?.layout()
@@ -277,6 +359,7 @@ final class Browser: ItemsOwner {
         case .recents: "Documents that you open appear here."
         case .tag(let name): "No files with the tag “\(name)”."
         case .folder: ""
+        case .search(let search): search.words.isEmpty ? "Nothing found." : "Nothing found for “\(search.words)”."
         }
     }
     private func selectWanted() {
@@ -359,6 +442,7 @@ final class Browser: ItemsOwner {
             Alert("“\(broken.name)” can’t be opened because the original can’t be found.", style: .warning).show(on: Operations.usable(window))
             return
         }
+        if place.search != nil { for file in others.prefix(20) { SearchService.used(file.path) } }
         FileApps.open(others.map(\.path), with: app) { [weak self] in Alert($0, message: $1, style: .warning).show(on: Operations.usable(self?.window)) }
     }
     func rename(_ file: FileEntry, to name: String) { Operations.shared.rename(file, to: name, on: window) }
@@ -462,6 +546,7 @@ final class Browser: ItemsOwner {
         unowned var owner: Browser!
         var path: PathBar! { didSet { addSubview(path) } }
         var status: StatusBar! { didSet { addSubview(status) } }
+        var search: SearchBar! { didSet { addSubview(search) } }
         private var content: View?, header: ColumnHeader?
 
         func show(_ view: View, header: ColumnHeader?) {
@@ -476,6 +561,7 @@ final class Browser: ItemsOwner {
             var top = window?.titleBarHeight ?? 0, bottom = bounds.height
             if !status.isHidden { bottom -= StatusBar.height; status.frame = Rect(0, bottom, bounds.width, StatusBar.height) }
             if !path.isHidden { bottom -= PathBar.height; path.frame = Rect(0, bottom, bounds.width, PathBar.height) }
+            if !search.isHidden { search.frame = Rect(0, top, bounds.width, SearchBar.height); top += SearchBar.height }
             if let header {
                 header.places.fit(to: bounds.width)
                 header.frame = Rect(0, top, bounds.width, ColumnHeader.height)

@@ -9,12 +9,20 @@ public final class FolderListing {
     public private(set) var isLoaded = false
     /// Why it cannot be read.
     public private(set) var problem: String?
-    public var order: FileOrder { didSet { if order != oldValue { arrange() } } }
+    /// Nil leaves them as they were found.
+    public var order: FileOrder? { didSet { if order != oldValue { arrange() } } }
     public var showsHidden: Bool { didSet { if showsHidden != oldValue { arrange() } } }
     /// Something in it changed, or it was read for the first time.
     public var onChange: () -> Void = {}
     private var all: [FileEntry] = []
     private var watches: [FolderWatch] = []
+    /// Finds files with the help of something else, and tells whether `read`
+    /// has to look too.
+    public typealias Finder = (_ done: @escaping (_ paths: [String], _ readsToo: Bool) -> Void) -> Void
+    private let find: Finder?
+    /// Lives as long as the listing, so that a long `read` can tell from a weak
+    /// reference to it that nobody waits any more.
+    public var interest: AnyObject?
     private let read: @Sendable () -> (files: [FileEntry], problem: String?)
     private var isReading = false, isStale = false, round = 0
 
@@ -23,9 +31,9 @@ public final class FolderListing {
     }
     /// Files from several places, found by `read` in the background whenever
     /// something in the watched folders changes.
-    public init(_ path: String = "", watching folders: [String], order: FileOrder = FileOrder(), showsHidden: Bool = false,
+    public init(_ path: String = "", watching folders: [String], order: FileOrder? = FileOrder(), showsHidden: Bool = false, find: Finder? = nil,
                 read: @escaping @Sendable () -> (files: [FileEntry], problem: String?)) {
-        (self.path, self.order, self.showsHidden, self.read) = (path, order, showsHidden, read)
+        (self.path, self.order, self.showsHidden, self.find, self.read) = (path, order, showsHidden, find, read)
         watches = folders.map { FolderWatch($0) { [weak self] in self?.reload() } }
         reload()
     }
@@ -34,10 +42,23 @@ public final class FolderListing {
         // One at a time; what changes meanwhile is read afterwards.
         if isReading { isStale = true; return }
         (isReading, isStale) = (true, false)
-        let read = read, order = order, old = all
+        guard let find else { return load(read) }
+        find { [weak self] paths, readsToo in
+            guard let self else { return }
+            let read = read
+            load {
+                let files = paths.compactMap { FileEntry($0) }
+                guard readsToo else { return (files, nil) }
+                let more = read()
+                return (files + more.files, more.problem)
+            }
+        }
+    }
+    private func load(_ read: @escaping @Sendable () -> (files: [FileEntry], problem: String?)) {
+        let order = order, old = all
         Application.shared.loop.inBackground({ () -> (all: [FileEntry], sorted: [FileEntry], problem: String?) in
             let (new, problem) = read()
-            return (new, new == old ? [] : order.sorted(new), problem)
+            return (new, new == old ? [] : order?.sorted(new) ?? new, problem)
         }) { [weak self] result in
             guard let self else { return }
             isReading = false
@@ -56,6 +77,7 @@ public final class FolderListing {
         round += 1
         let round = round, order = order, all = all
         // At once for most folders, so that nothing flickers.
+        guard let order else { return show(all) }
         if all.count < 2000 { return show(order.sorted(all)) }
         Application.shared.loop.inBackground({ order.sorted(all) }) { [weak self] sorted in
             if let self, self.round == round { show(sorted) }

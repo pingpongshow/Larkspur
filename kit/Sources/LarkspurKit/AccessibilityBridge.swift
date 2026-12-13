@@ -247,7 +247,9 @@ final class AccessibilityBridge {
         }
         allow(ACCESSKIT_ACTION_SCROLL_INTO_VIEW)
         if let s = element.scroll {
-            accesskit_node_set_clips_children(n)
+            // That it clips is not told: AccessKit would leave out what is out of sight, but
+            // only notices that something comes into sight if that moves itself, not if
+            // the area around it grows.
             accesskit_node_set_scroll_x(n, s.x); accesskit_node_set_scroll_x_min(n, 0); accesskit_node_set_scroll_x_max(n, s.maxX)
             accesskit_node_set_scroll_y(n, s.y); accesskit_node_set_scroll_y_min(n, 0); accesskit_node_set_scroll_y_max(n, s.maxY)
             if s.y > 0 { allow(ACCESSKIT_ACTION_SCROLL_UP) }

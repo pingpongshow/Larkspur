@@ -65,6 +65,22 @@ final class SystemMenu {
 
     func showForceQuit() { forceQuit.show() }
 
+    /// The same for the search, with other words for each.
+    var actions: [SystemAction] {
+        func power(_ power: Power, _ symbol: Symbol, _ words: [String], _ action: @escaping () -> Void) -> [SystemAction] {
+            can.contains(power) ? [SystemAction(title: power.title, symbol: symbol, keywords: words, run: action)] : []
+        }
+        return [
+            SystemAction(title: "Wallpaper", symbol: .picture, keywords: ["Background", "Desktop Picture", "Settings"]) { [unowned self] in wallpaper.show() },
+            SystemAction(title: "Sound", symbol: .speaker, keywords: ["Alert Sound", "Volume", "Audio", "Settings"]) { [unowned self] in sound.show() },
+            SystemAction(title: "Keyboard", symbol: .keyboard, keywords: ["Shortcuts", "Modifier Keys", "Settings"]) { [unowned self] in keyboard.show() },
+            SystemAction(title: "About This Computer", symbol: .computer, keywords: ["System Information", "Version", "Memory", "Processor"]) { [unowned self] in showAbout() },
+            SystemAction(title: "Force Quit", symbol: .cross, keywords: ["Kill", "Not Responding"]) { [unowned self] in showForceQuit() },
+        ] + power(.sleep, .moon, ["Suspend", "Standby"]) { [unowned self] in carryOut(.sleep) }
+            + power(.restart, .restart, ["Reboot"]) { [unowned self] in ask(.restart) }
+            + power(.shutDown, .power, ["Power Off", "Turn Off"]) { [unowned self] in ask(.shutDown) }
+    }
+
     // MARK: Power
 
     private func carryOut(_ power: Power) {

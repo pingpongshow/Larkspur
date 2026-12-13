@@ -28,6 +28,14 @@ public struct Symbol: Equatable, Sendable {
     public static let warning = Symbol(path: "M10 3.5 L17.5 16 H2.5 Z M10 8 V11.5 M10 13.7 V13.8")
 
     /// The same, pointing the other way in right-to-left languages.
+    public static let computer = Symbol(path: "M4.5 4 H15.5 A1.5 1.5 0 0 1 17 5.5 V11.5 A1.5 1.5 0 0 1 15.5 13 H4.5 A1.5 1.5 0 0 1 3 11.5 V5.5 A1.5 1.5 0 0 1 4.5 4 Z M10 13 V16 M7 16.2 H13")
+    public static let picture = Symbol(path: "M4.5 4.5 H15.5 A1.5 1.5 0 0 1 17 6 V14 A1.5 1.5 0 0 1 15.5 15.5 H4.5 A1.5 1.5 0 0 1 3 14 V6 A1.5 1.5 0 0 1 4.5 4.5 Z M3.4 13.6 L7.4 9.6 L11 13 L13 11.2 L16.6 14.2 M13.6 7.8 A0.9 0.9 0 1 1 11.8 7.8 A0.9 0.9 0 1 1 13.6 7.8")
+    public static let calculator = Symbol(path: "M5 3.5 H15 V16.5 H5 Z M7.5 6 H12.5 V8 H7.5 Z M7.5 11 H7.6 M10 11 H10.1 M12.5 11 H12.6 M7.5 13.8 H7.6 M10 13.8 H10.1 M12.5 13.8 H12.6")
+    public static let keyboard = Symbol(path: "M3 5.5 H17 V14.5 H3 Z M5.8 8.2 H5.9 M8.6 8.2 H8.7 M11.4 8.2 H11.5 M14.2 8.2 H14.3 M7 11.8 H13")
+    public static let speaker = Symbol(path: "M4 8 H6.5 L10 4.8 V15.2 L6.5 12 H4 Z M12.6 7.6 A3.4 3.4 0 0 1 12.6 12.4 M14.8 5.4 A6.5 6.5 0 0 1 14.8 14.6")
+    public static let moon = Symbol(path: "M15.5 12 A6.5 6.5 0 1 1 8 4.5 A5.2 5.2 0 0 0 15.5 12 Z")
+    public static let restart = Symbol(path: "M15 7 A6 6 0 1 0 16 11 M15.4 3.6 V7.2 H11.8")
+    public static let power = Symbol(path: "M10 3.5 V9.5 M6.3 5.8 A6 6 0 1 0 13.7 5.8")
     public static var back: Symbol { Theme.isRightToLeft ? chevronRight : chevronLeft }
     public static var forward: Symbol { Theme.isRightToLeft ? chevronLeft : chevronRight }
 

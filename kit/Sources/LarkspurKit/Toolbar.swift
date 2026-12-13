@@ -7,16 +7,18 @@ public final class Toolbar: View {
     public let leading: [View]
     /// At the end of the bar.
     public let trailing: [View]
+    /// The last of all. It gives way before the buttons do.
+    public let search: SearchField?
     private let more: ToolbarButton
     /// Where the title may go, found while placing the items.
     private(set) var titleArea = Rect(0, 0, 0, 0)
     private static let spacing = 4.0
 
-    public init(leading: [View] = [], trailing: [View] = []) {
-        self.leading = leading; self.trailing = trailing
+    public init(leading: [View] = [], trailing: [View] = [], search: SearchField? = nil) {
+        self.leading = leading; self.trailing = trailing; self.search = search
         more = ToolbarButton(.more, "More") {}
         super.init()
-        for view in leading + trailing + [more] { addSubview(view) }
+        for view in leading + trailing + [more] + [search].compactMap({ $0 }) { addSubview(view) }
         more.menuOnPress = {
             Menu(trailing.compactMap { $0 as? ToolbarButton }.filter(\.isHidden).map { button in
                 MenuItem(button.label, symbol: button.symbol, isEnabled: button.isEnabled, state: button.isOn ? .on : .off) { button.press() }
@@ -41,9 +43,16 @@ public final class Toolbar: View {
             put(view, x, size)
             x += size.width + Self.spacing
         }
-        let sizes = trailing.map { $0.naturalSize() }, minimumTitle = 80.0
-        let room = width - x - (rtl ? start : 10) - minimumTitle
+        let sizes = trailing.map { $0.naturalSize() }, minimumTitle = search?.isInUse == true ? 0 : 80.0
+        var room = width - x - (rtl ? start : 10) - minimumTitle
         var total = sizes.reduce(0) { $0 + $1.width + Self.spacing }, shown = trailing.count
+        var last = rtl ? start : 10
+        if let search {
+            let size = Size(search.width(for: room - total - 8), 28)
+            put(search, width - last - size.width, size)
+            last += size.width + 8
+            room -= size.width + 8
+        }
         let overflows = total > room
         if overflows {
             total += 32 + Self.spacing
@@ -51,7 +60,7 @@ public final class Toolbar: View {
         }
         for (i, view) in trailing.enumerated() { view.isHidden = i >= shown }
         more.isHidden = !overflows
-        var end = width - (rtl ? start : 10) - total
+        var end = width - last - total
         titleArea = Rect(rtl ? width - end : x + 6, 0, max(0, end - x - 12), height)
         for i in 0..<shown { put(trailing[i], end, sizes[i]); end += sizes[i].width + Self.spacing }
         if overflows { put(more, end, Size(32, 28)) }

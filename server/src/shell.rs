@@ -13,6 +13,7 @@ use smithay::{
         rustix,
         wayland_server::{
             backend::{ClientId, ObjectId},
+            protocol::wl_surface::WlSurface,
             Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, WEnum,
         },
     },
@@ -46,6 +47,8 @@ pub struct Shell {
     /// Space at the top of every screen that the menu bar takes.
     pub bar: i32,
     pub dock: DockState,
+    /// What the keyboard was lent to, such as the search.
+    pub panel: Option<WlSurface>,
     /// Those of its menus: by the surface they opened from, then by screen and
     /// their own surface.
     pub shadows: HashMap<ObjectId, HashMap<(u32, Option<ObjectId>), ShaderElement>>,
@@ -118,6 +121,7 @@ impl Shell {
             layers,
             bar: 0,
             dock: DockState::default(),
+            panel: None,
             shadows: HashMap::new(),
             expected,
             object: None,
@@ -147,6 +151,12 @@ impl Shell {
     pub fn focus_dock(&self) {
         if let Some(object) = &self.object {
             object.focus_dock();
+        }
+    }
+
+    pub fn search(&self) {
+        if let Some(object) = &self.object {
+            object.search();
         }
     }
 

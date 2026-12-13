@@ -330,7 +330,7 @@ public class SurfaceHost {
             if beginResize(at: p) { return }
             let target = root.hitTest(p)
             pressed = target
-            if let target, target.takesFocusOnClick { window?.focus(target) }
+            if let target, target.takesFocusOnClick { base?.focus(target) }
             if let target { target.mouseDown(event(target, p, modifiers, clickCount)) }
         } else if let view = pressed {
             pressed = nil

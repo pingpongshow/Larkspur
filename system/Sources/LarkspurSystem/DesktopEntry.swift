@@ -15,6 +15,8 @@ public struct DesktopEntry {
     public var path = ""
     /// Not for people to start.
     public var isHidden = false
+    /// Other words for it: what kind of app it is, and what it is for.
+    public var keywords: [String] = []
     /// What else it can be started for, such as a new window.
     public struct Action: Equatable { public var id: String, name: String, command: String }
     public var actions: [Action] = []
@@ -104,6 +106,7 @@ public struct DesktopEntry {
         out.needsTerminal = values["Terminal"] == "true"
         out.icon = localized("Icon", in: values)
         out.isHidden = values["NoDisplay"] == "true" || values["Hidden"] == "true" || values["Type"].map { $0 != "Application" } ?? false
+        out.keywords = ([localized("GenericName", in: values)] + localized("Keywords", in: values).split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }).filter { !$0.isEmpty }
         out.actions = (values["Actions"] ?? "").split(separator: ";").compactMap { action in
             let values = groups["Desktop Action \(action)"] ?? [:], name = localized("Name", in: values)
             return name.isEmpty || values["Exec"] == nil ? nil : Action(id: String(action), name: name, command: unescaped(values["Exec"]!))

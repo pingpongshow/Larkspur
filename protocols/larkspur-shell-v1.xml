@@ -114,6 +114,9 @@
     <event name="toggle_dock_hiding">
       <description summary="the shortcut to let the Dock hide by itself, or not"/>
     </event>
+    <event name="search">
+      <description summary="the shortcut to open the search, or to close it again"/>
+    </event>
     <event name="move_dock">
       <description summary="the user wants the Dock on another screen">
         The mouse was pushed against the edge there. The Dock is out of sight

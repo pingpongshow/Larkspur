@@ -62,6 +62,7 @@ impl WlrLayerShellHandler for Larkspur {
             }
         }
         self.shell.dock.surface_gone(surface.wl_surface());
+        self.panel_gone(surface.wl_surface());
         self.shell.shadows.remove(&surface.wl_surface().id());
         // The space stays reserved. The shell is about to start again, and
         // windows should not jump up and down meanwhile.
@@ -142,6 +143,19 @@ impl Larkspur {
             self.make_room();
         }
         self.dock_committed(surface, screen);
+    }
+
+    /// A panel has closed, or needs no keys any more.
+    pub fn panel_gone(&mut self, surface: &WlSurface) {
+        if self.shell.panel.as_ref() != Some(surface) {
+            return;
+        }
+        self.shell.panel = None;
+        let keyboard = self.seat.get_keyboard().unwrap();
+        if keyboard.current_focus().is_some_and(|focus| focus.0 == *surface) {
+            let focus = self.key_window.as_ref().map(|w| KeyFocus(w.surface().wl_surface().clone()));
+            keyboard.set_focus(self, focus, SERIAL_COUNTER.next_serial());
+        }
     }
 
     pub fn focus_layer(&mut self, surface: WlSurface) {

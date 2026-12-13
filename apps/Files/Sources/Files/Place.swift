@@ -5,10 +5,21 @@ import LarkspurSystem
 
 /// What a window can show.
 enum Place: Hashable, Codable {
-    case folder(String), recents, trash, tag(String)
+    case folder(String), recents, trash, tag(String), search(Search)
 
     static let home = NSHomeDirectory()
     var folder: String? { if case .folder(let path) = self { path } else { nil } }
+    var search: Search? { if case .search(let search) = self { search } else { nil } }
+    /// What the order is called in which the files are found, if that says something.
+    var ownOrder: String? {
+        switch self {
+        case .recents: "Last Opened"
+        case .search: "Relevance"
+        default: nil
+        }
+    }
+    /// Its files are in different folders.
+    var isGathered: Bool { switch self { case .recents, .tag, .search: true; default: false } }
     var title: String {
         switch self {
         case .folder("/"): "Computer"
@@ -16,6 +27,7 @@ enum Place: Hashable, Codable {
         case .recents: "Recents"
         case .trash: "Trash"
         case .tag(let name): name
+        case .search(let search): search.words.isEmpty ? "Search" : "Search for “\(search.words)”"
         }
     }
     var symbol: Symbol {
@@ -23,6 +35,7 @@ enum Place: Hashable, Codable {
         case .recents: .clock
         case .trash: .trash
         case .tag: .tag
+        case .search: .search
         case .folder("/"): .computer
         case .folder(let path):
             if path == Self.home { .home } else if Disks.shared.name(of: path) != nil { .drive } else { Self.special[path] ?? .folder }
@@ -35,9 +48,9 @@ enum Place: Hashable, Codable {
     }()
 
     /// Its files, found in the background.
-    func listing(order: FileOrder, showsHidden: Bool) -> FolderListing {
+    func listing(order: FileOrder?, showsHidden: Bool) -> FolderListing {
         switch self {
-        case .folder(let path): return FolderListing(path, order: order, showsHidden: showsHidden)
+        case .folder(let path): return FolderListing(path, order: order ?? FileOrder(), showsHidden: showsHidden)
         case .trash:
             let folders = Trash.shared.folders.map { $0 + "/files" }
             return FolderListing(watching: folders, order: order, showsHidden: true) { (folders.flatMap { FolderListing.read($0).files }, nil) }
@@ -46,7 +59,14 @@ enum Place: Hashable, Codable {
             return FolderListing(watching: [(list as NSString).deletingLastPathComponent], order: order) { (Recents.read(), nil) }
         case .tag(let name):
             let home = Self.home
-            return FolderListing(watching: [], order: order) { (TagSearch.find(name, in: home), nil) }
+            return FolderListing(watching: [], order: order, find: { done in
+                SearchService.find("", tag: name, limit: 5000) { found in
+                    // A service that just started may not know the files yet.
+                    guard let found, !found.isEmpty else { return done([], true) }
+                    done(found.map(\.path), false)
+                }
+            }) { (TagSearch.find(name, in: home), nil) }
+        case .search(let search): return search.listing(order: order)
         }
     }
 }
@@ -66,7 +86,7 @@ enum Recents {
         }
         let reader = Reader(), parser = XMLParser(data: data)
         parser.delegate = reader
-        parser.parse()
+        _ = parser.parse()
         var seen: Set<String> = []
         // The times sort as text.
         return reader.found.sorted { $0.time > $1.time }.filter { seen.insert($0.path).inserted }.prefix(200).compactMap { FileEntry($0.path) }.filter { !$0.isFolder }
@@ -99,9 +119,7 @@ enum TagSearch {
 extension Symbol {
     static let home = Symbol(path: "M3.5 9.5 L10 3.8 L16.5 9.5 M5.2 8.2 V16 H14.8 V8.2 M8.4 16 V11.6 H11.6 V16")
     static let desktop = Symbol(path: "M4.5 4 H15.5 A1.5 1.5 0 0 1 17 5.5 V12 A1.5 1.5 0 0 1 15.5 13.5 H4.5 A1.5 1.5 0 0 1 3 12 V5.5 A1.5 1.5 0 0 1 4.5 4 Z M6.5 10.8 H13.5")
-    static let computer = Symbol(path: "M4.5 4 H15.5 A1.5 1.5 0 0 1 17 5.5 V11.5 A1.5 1.5 0 0 1 15.5 13 H4.5 A1.5 1.5 0 0 1 3 11.5 V5.5 A1.5 1.5 0 0 1 4.5 4 Z M10 13 V16 M7 16.2 H13")
     static let download = Symbol(path: "M17 10 A7 7 0 1 1 3 10 A7 7 0 1 1 17 10 M10 6.3 V13.3 M7 10.6 L10 13.6 L13 10.6")
-    static let picture = Symbol(path: "M4.5 4.5 H15.5 A1.5 1.5 0 0 1 17 6 V14 A1.5 1.5 0 0 1 15.5 15.5 H4.5 A1.5 1.5 0 0 1 3 14 V6 A1.5 1.5 0 0 1 4.5 4.5 Z M3.4 13.6 L7.4 9.6 L11 13 L13 11.2 L16.6 14.2 M13.6 7.8 A0.9 0.9 0 1 1 11.8 7.8 A0.9 0.9 0 1 1 13.6 7.8")
     static let music = Symbol(path: "M8 14.2 V5 L15.5 3.5 V12.6 M8 14.2 A2 1.7 0 1 1 4 14.2 A2 1.7 0 1 1 8 14.2 M15.5 12.6 A2 1.7 0 1 1 11.5 12.6 A2 1.7 0 1 1 15.5 12.6")
     static let film = Symbol(path: "M4.5 4.5 H15.5 A1.5 1.5 0 0 1 17 6 V14 A1.5 1.5 0 0 1 15.5 15.5 H4.5 A1.5 1.5 0 0 1 3 14 V6 A1.5 1.5 0 0 1 4.5 4.5 Z M6.2 4.5 V15.5 M13.8 4.5 V15.5 M3 8.2 H6.2 M3 11.8 H6.2 M13.8 8.2 H17 M13.8 11.8 H17")
     static let people = Symbol(path: "M9.8 7 A2.4 2.4 0 1 1 5 7 A2.4 2.4 0 1 1 9.8 7 M2.8 15.5 C2.8 12.5 4.6 11 7.4 11 C10.2 11 12 12.5 12 15.5 M12 4.8 A2.3 2.3 0 0 1 12 9.2 M13.6 11.3 C15.9 11.7 17.2 13.1 17.2 15.5")
@@ -126,6 +144,8 @@ struct FilesSettings: Codable, Equatable {
     var widths: [String: Double] = [:]
     var columnWidth = 220.0
     var showsHidden = false, showsPathBar = true, showsStatusBar = true
+    /// Whether a search looks only in the folder where it starts.
+    var searchesFolder = false
     var sidebarWidth = 190.0, windowWidth = 920.0, windowHeight = 560.0
     /// Nil until the user changed them.
     var favorites: [Place]?
@@ -136,7 +156,7 @@ struct FilesSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         get(.layout, &layout); get(.order, &order); get(.iconSize, &iconSize); get(.columns, &columns); get(.widths, &widths); get(.columnWidth, &columnWidth)
-        get(.showsHidden, &showsHidden); get(.showsPathBar, &showsPathBar); get(.showsStatusBar, &showsStatusBar)
+        get(.showsHidden, &showsHidden); get(.showsPathBar, &showsPathBar); get(.showsStatusBar, &showsStatusBar); get(.searchesFolder, &searchesFolder)
         get(.sidebarWidth, &sidebarWidth); get(.windowWidth, &windowWidth); get(.windowHeight, &windowHeight)
         favorites = try? c.decode([Place].self, forKey: .favorites)
         if !columns.contains(.name) { columns.insert(.name, at: 0) }

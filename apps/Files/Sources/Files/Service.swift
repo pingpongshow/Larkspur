@@ -30,7 +30,14 @@ enum Service {
             switch call.member {
             case "Activate": open([], token)
             case "Open": open(call.arguments.first?.items.compactMap(\.string) ?? [], token)
-            case "ActivateAction": if call.arguments.first?.string == "new-window" { newWindow() }
+            case "ActivateAction":
+                switch call.arguments.first?.string {
+                case "new-window": newWindow()
+                case "search":
+                    guard let text = call.arguments.dropFirst().first?.items.first?.string, !text.isEmpty else { (Browser.front ?? Browser.open(.folder(Place.home))).beginSearch(); break }
+                    Browser.open(.search(Search(text: text)))
+                default: break
+                }
             default: return nil
             }
             return []

@@ -1,5 +1,6 @@
 import CFiles
 import Foundation
+@_spi(Shell) import LarkspurKit
 
 /// A file or folder, as lists show it.
 public struct FileEntry: Equatable, Sendable {
@@ -34,6 +35,14 @@ public struct FileEntry: Equatable, Sendable {
     public var ending: String { isFolder ? "" : (name as NSString).pathExtension.lowercased() }
     /// What it is, in words, such as “PNG image”.
     public var kind: String { isBroken ? "Broken link" : isFolder ? "Folder" : FileKinds.shared.description(ofFileNamed: name) }
+    /// The folder that it is in.
+    public var folder: String { (path as NSString).deletingLastPathComponent }
+    /// A folder in words, from the home folder on.
+    public static func place(_ folder: String, home: String = NSHomeDirectory()) -> String {
+        if folder == home { return "Home" }
+        let rest = folder.hasPrefix(home + "/") ? String(folder.dropFirst(home.count + 1)) : folder
+        return rest.split(separator: "/").joined(separator: Theme.isRightToLeft ? " ◂ " : " ▸ ")
+    }
     public var subject: Icons.Subject { .file(path: path, isFolder: isFolder, changed: modified) }
 }
 
@@ -65,7 +74,7 @@ public enum FileTags {
 
 /// In which order a folder's files are shown.
 public struct FileOrder: Codable, Equatable, Sendable {
-    public enum Key: String, Codable, CaseIterable, Sendable { case name, kind, modified, created, size, tags }
+    public enum Key: String, Codable, CaseIterable, Sendable { case name, kind, modified, created, size, tags, folder }
     public var key = Key.name, ascending = true, foldersFirst = false
     public init(_ key: Key = .name, ascending: Bool = true, foldersFirst: Bool = false) {
         (self.key, self.ascending, self.foldersFirst) = (key, ascending, foldersFirst)
@@ -83,6 +92,7 @@ public struct FileOrder: Codable, Equatable, Sendable {
             case .modified: compare(a.modified, b.modified)
             case .created: compare(a.created, b.created)
             case .size: compare(a.isFolder ? -1 : a.size, b.isFolder ? -1 : b.size)
+            case .folder: a.folder.localizedStandardCompare(b.folder)
             // Files without any come last in both directions.
             case .tags: a.tags.isEmpty != b.tags.isEmpty ? (b.tags.isEmpty == ascending ? .orderedAscending : .orderedDescending) : compare(a.tags.first ?? "", b.tags.first ?? "")
             }
