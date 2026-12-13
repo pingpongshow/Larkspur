@@ -21,7 +21,7 @@ use smithay::{
 };
 
 use crate::{
-    state::{ClientState, Larkspur, Role},
+    state::{ClientState, Larkspur},
     rules::{app, AppKey},
     window::Window,
 };
@@ -121,7 +121,7 @@ impl Larkspur {
     pub fn force_quit(&mut self, key: &AppKey) {
         let windows = || self.all_windows().find(|w| app(w).as_ref() == Some(key)).and_then(|w| w.surface().wl_surface().client());
         let Some(client) = self.app_object(key).and_then(|app| app.object.client()).or_else(windows) else { return };
-        if client.get_data::<ClientState>().is_none_or(|c| c.role != Role::App) {
+        if client.get_data::<ClientState>().is_none_or(|c| !c.role.is_app()) {
             // One program serves all X11 apps, so ending it would end them all.
             return self.quit_app(key);
         }

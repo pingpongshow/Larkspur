@@ -54,6 +54,8 @@ final class SystemMenu {
             .separator,
             MenuItem("Settings…") { SettingsApp.open() },
             .separator,
+            MenuItem("Recent Items", submenu: RecentItems.menu(server)),
+            .separator,
             MenuItem("Force Quit…", shortcut: Shortcut(.escape, [.command, .option])) { [unowned self] in showForceQuit() },
             .separator,
             item(.sleep, "Sleep") { [unowned self] in carryOut(.sleep) },

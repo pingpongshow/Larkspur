@@ -15,6 +15,8 @@ final class RunningApp {
     fileprivate(set) var isHidden = false, isBusy = false, windows = 0
     /// What a native app says its menu is, and the answer to which request.
     fileprivate(set) var menu = MenuDescription()
+    /// A native app that offers no way to quit, such as the one with the desktop.
+    var alwaysRuns: Bool { kind == .native && menu.menus.first?.items?.contains { $0.command == SystemCommand.quit.rawValue } == false }
     var onMenu: (_ serial: UInt32) -> Void = { _ in }
     var onMenuUsed: (_ item: UInt32) -> Void = { _ in }
     /// A short text for its icon.
@@ -98,6 +100,8 @@ final class Space {
 
 /// The connection to the window server for what only the shell may know and do.
 final class WindowServer {
+    /// The only one there is.
+    nonisolated(unsafe) private(set) static weak var current: WindowServer?
     struct Window: Equatable {
         var title = ""
         var exists = false, canClose = false, canMinimize = false, canZoom = false, isFullscreen = false
@@ -151,6 +155,8 @@ final class WindowServer {
     /// A film is being made of the screen.
     private(set) var isRecording = false
     var onRecording: () -> Void = {}
+    /// The screens whose wallpaper is dark enough for white text at the top.
+    private(set) var darkWallpapers: Set<String> = []
     func stopRecording() { larkspur_shell_v1_stop_recording(object) }
     /// Lets the user choose what to take a picture of.
     func showCapturePanel() { larkspur_shell_v1_take_picture(object, LARKSPUR_SHELL_V1_PICTURE_PANEL.rawValue) }
@@ -158,6 +164,7 @@ final class WindowServer {
     private var object: OpaquePointer?
 
     func connect() {
+        Self.current = self
         Application.shared.forEachGlobal { [unowned self] registry, name, interface in
             guard interface == "larkspur_shell_v1", object == nil else { return }
             object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_shell_v1(), 1))
@@ -229,6 +236,7 @@ final class WindowServer {
         front: { data, _, app in
             from(data).front = from(data).app(app)
             from(data).front?.wantsAttention = false
+            RecentApps.note(from(data).front)
         },
         window: { data, _, title, state in
             func has(_ flag: larkspur_shell_v1_window_state) -> Bool { state & flag.rawValue != 0 }
@@ -244,6 +252,10 @@ final class WindowServer {
         dbus_menu: { data, _, name, path in from(data).exported = .dbus(name: text(name), path: text(path)) },
         no_menu: { data, _, rank, count in from(data).exported = .none(rank: Int(rank), count: Int(count)) },
         screen: { data, _, name in from(data).screen = text(name) },
+        wallpaper_tone: { data, _, screen, isDark in
+            let name = String(cString: screen!)
+            if isDark != 0 { from(data).darkWallpapers.insert(name) } else { from(data).darkWallpapers.remove(name) }
+        },
         focus_menu_bar: { data, _ in from(data).onFocusMenuBar() },
         show_force_quit: { data, _ in from(data).onForceQuit() },
         window_added: { data, _, id in

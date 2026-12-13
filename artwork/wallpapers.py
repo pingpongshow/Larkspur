@@ -130,22 +130,27 @@ def spire(r, x, foot, top, size, tones, stem, lean):
             out += blossom(a + (side * .62 + r.uniform(-.15, .15)) * s, b + r.uniform(-.25, .25) * s, s * r.uniform(.78, .98), r.uniform(0, 72), tone, r.uniform(.72, 1))
     return out
 
-def larkspur(dark):
-    """Evening hills behind a meadow of the flower that gave the system its name."""
+def larkspur(dark, parts=None):
+    """Evening hills behind a meadow of the flower that gave the system its name.
+    What moves in scenes.py is kept apart in `parts`."""
     noise = Noise(11); x, y = space(); a = W / H; r = noise.r
     sx, sy = (.70 * a, .205) if dark else (.66 * a, .40)
     if dark: image = ramp(y, (0, "#0B1030"), (.25, "#1B2257"), (.48, "#4A3F80"), (.60, "#8A5C8F"), (1, "#8A5C8F"))
     else: image = ramp(y, (0, "#5C7FD0"), (.2, "#8FA5E2"), (.38, "#D9BEDC"), (.5, "#FFD2B4"), (.58, "#FFE3BE"), (1, "#FFE3BE"))
+    plain = image
     if dark: image = stars(image, y, .62)
+    if parts is not None: parts["stars"] = image[..., 0] - plain[..., 0]; image = plain
     cloud = noise.cloud(3, 14, 5, .55)
     veil = smooth(.1, 1.1, cloud + .25) * smooth(.04, .2, y) * (1 - smooth(.42, .58, y))
-    image = mix(image, lab("#7C659F" if dark else "#FFEADC"), veil * (.32 if dark else .62))
+    if parts is None: image = mix(image, lab("#7C659F" if dark else "#FFEADC"), veil * (.32 if dark else .62))
+    else: parts["cloud"] = cloud
     d = np.hypot(x - sx, y - sy)
     if dark:
         image = mix(image, lab("#B9B5E8"), np.exp(-d * 9) * .5)
         image = mix(image, lab("#F7F1E6"), smooth(.0375, .0365, d))
     else:
         image = mix(image, lab("#FFF4D6"), np.exp(-d * 4.2) * .85); image = mix(image, lab("#FFFBEF"), smooth(.043, .0415, d))
+    if parts is not None: parts["sky"], land = image, np.zeros((H, W), f32)
     far, near = ("#75578F", "#12143A") if dark else ("#C9A6D2", "#3D3F86")
     mist = "#9A6C9A" if dark else "#FFDCC6"
     n = 6
@@ -159,6 +164,8 @@ def larkspur(dark):
         slope = np.gradient(ridge) * H; lit = np.clip(-slope * np.tanh((np.arange(W) / H - sx) * 4), -.4, .4)[None, :] * np.exp(-np.clip(edge, 0, 1) * 26)
         shade = light(shade, lit * (.05 if dark else .075))
         image = mix(image, shade, smooth(-.7 / H, .7 / H, edge))
+        if parts is not None: land = np.maximum(land, smooth(-.7 / H, .7 / H, edge))
+    if parts is not None: parts["land"], parts["rows"] = (image, land), []
     tones = [("#6A5BE2", "#8577F2", "#F3F0FF"), ("#5446C4", "#7264E4", "#E9E4FF"), ("#8C6CE8", "#A88BF6", "#FFF6FF"), ("#4C62D8", "#6C82F0", "#F0F4FF"), ("#B07BE0", "#CC9AF0", "#FFF8FF")]
     if dark: tones = [("#3B3398", "#4B42B4", "#A79FE6"), ("#2F2A80", "#3E379C", "#8F88D6"), ("#513C9C", "#654DB6", "#BDA9EE"), ("#2C3A92", "#3B4CAE", "#97A6E8")]
     # Three rows; the first and the last are out of focus.
@@ -175,6 +182,7 @@ def larkspur(dark):
             p = np.dstack([c * cover[..., None], cover]); b = Image.fromarray((np.clip(p, 0, 1) * 255).astype(np.uint8), "RGBA").filter(ImageFilter.GaussianBlur(blur * H / 2400 * 1.4))
             p = np.asarray(b, f32) / 255; cover = p[..., 3]; c = np.clip(p[..., :3] / np.maximum(cover, 1e-3)[..., None], 0, 1)
         c = mix(to_lab(c), lab(near if dark else "#8C86CC"), np.full(y.shape, dim))
+        if parts is not None: parts["rows"].append((c, cover, top)); continue
         image = mix(image, c, cover)
     return light(image, -.10 * smooth(.8, 1.02, y))
 

@@ -44,6 +44,13 @@ struct ListSelection: Equatable {
         guard allowsMultiple, count > 0 else { return }
         (rows, anchor, lead) = (IndexSet(integersIn: 0..<count), 0, count - 1)
     }
+    /// The rows have other places now.
+    mutating func restore(_ new: IndexSet, lead newLead: Int?, count newCount: Int) {
+        count = newCount
+        rows = new.filteredIndexSet { $0 >= 0 && $0 < newCount }
+        lead = newLead.flatMap { rows.contains($0) ? $0 : nil } ?? rows.last
+        if anchor.map({ !rows.contains($0) }) ?? true { anchor = lead }
+    }
     /// The list got longer or shorter.
     mutating func resize(_ new: Int) {
         count = new

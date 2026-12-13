@@ -35,6 +35,9 @@ public struct MouseEvent: Sendable {
     public let modifiers: Modifiers
     /// 2 for the second press of a double-click, and so on.
     public let clickCount: Int
+
+    /// The same somewhere else.
+    @_spi(Shell) public func moved(to p: Point) -> MouseEvent { MouseEvent(location: p, modifiers: modifiers, clickCount: clickCount) }
 }
 
 /// Two fingers on a trackpad, or a wheel.

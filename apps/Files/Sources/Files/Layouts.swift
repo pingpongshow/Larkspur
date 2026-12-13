@@ -51,7 +51,7 @@ enum Names {
 extension ItemView {
     /// The name laid out for a width, made anew only if something changed.
     func nameLayout(width: Double, color: Color, lines: Int = 1, alignment: TextAlignment = .leading) -> TextLayout {
-        let text = item.file.name
+        let text = item.file.title
         if let name, name.text == text, name.width == width, name.color == color { return name.layout }
         let layout = Names.fitted(text, color: color, width: width, lines: lines, alignment: alignment)
         name = (text, width, layout, color)
@@ -72,14 +72,24 @@ extension ItemView {
 }
 
 /// Large pictures in rows, with the names below them.
-final class IconsView: ItemsView {
+class IconsView: ItemsView {
     /// In points.
     var iconSize = 64.0 { didSet { if iconSize != oldValue { resized() } } }
     private let gap = 4.0, label = 36.0
-    private var cell: Size { Size(max(iconSize + 28, 104), iconSize + 10 + label + gap) }
+    final var cell: Size { Size(max(iconSize + 28, 104), iconSize + 10 + label + gap) }
     private var columns = 1, stride = 104.0
     override var contentInset: Double { 10 }
     override var nameAlignment: TextAlignment { .center }
+
+    // What lies on a picture looks different.
+    func nameColor(_ file: FileEntry) -> Color { file.isHidden ? theme.secondaryText : theme.text }
+    /// Behind a selected icon, and behind its name while the keyboard is elsewhere.
+    var iconMark: Color { theme.text.opacity(0.10) }
+    var nameMark: Color { theme.text.opacity(0.13) }
+    /// Around the dots of tags.
+    var dotEdge: Color { theme.fieldBackground }
+    /// `isPlain` if nothing is behind the name.
+    func drawName(on canvas: Canvas, isPlain: Bool, _ body: () -> Void) { body() }
 
     private func arrange(_ width: Double) {
         let room = max(cell.width, width - 2 * contentInset)
@@ -126,15 +136,15 @@ final class IconsView: ItemsView {
     override func draw(_ index: Int, in view: ItemView, on canvas: Canvas) {
         let file = view.item.file, width = view.bounds.width, icon = iconRect(width)
         let isMarked = view.isSelected || view.isTarget, isStrong = view.isSelected && hasKeyboard || view.isTarget
-        if isMarked { canvas.fill(icon.insetBy(-5, -4), radius: 8, theme.text.opacity(0.10)) }
+        if isMarked { canvas.fill(icon.insetBy(-5, -4), radius: 8, iconMark) }
         view.drawIcon(canvas, in: icon)
         guard !view.isRenamed else { return }
-        let dots = TagColor.width(file.tags), color = isStrong ? theme.onAccent : file.isHidden ? theme.secondaryText : theme.text
+        let dots = TagColor.width(file.tags), color = isStrong ? theme.onAccent : nameColor(file)
         let layout = view.nameLayout(width: width - 12 - dots, color: color, lines: 2, alignment: .center), lines = lines(index, view)
-        if isMarked { for line in lines { canvas.fill(line.insetBy(-5, -0.5), radius: 4.5, isStrong ? theme.accent : theme.text.opacity(0.13)) } }
-        canvas.draw(layout, at: Point(6 + dots / 2, nameY))
+        if isMarked { for line in lines { canvas.fill(line.insetBy(-5, -0.5), radius: 4.5, isStrong ? theme.accent : nameMark) } }
+        drawName(on: canvas, isPlain: !isMarked) { canvas.draw(layout, at: Point(6 + dots / 2, nameY)) }
         if let first = lines.first, dots > 0 {
-            TagColor.draw(file.tags, x: first.x - dots - (isMarked ? 4 : 0), middle: first.y + first.height / 2, around: theme.fieldBackground, on: canvas)
+            TagColor.draw(file.tags, x: first.x - dots - (isMarked ? 4 : 0), middle: first.y + first.height / 2, around: dotEdge, on: canvas)
         }
     }
 
@@ -260,10 +270,10 @@ final class RowsView: ItemsView {
         if let known = view.facts[column] { return known }
         let file = view.item.file
         let text = switch column {
-        case .name: file.name
+        case .name: file.title
         case .modified: Names.date(file.modified)
         case .created: Names.date(file.created)
-        case .size: file.isFolder ? "--" : FileSize.text(file.size)
+        case .size: file.hasSize ? FileSize.text(file.size) : "--"
         case .kind: file.kind
         case .tags: file.tags.joined(separator: ", ")
         case .folder: FileEntry.place(file.folder)

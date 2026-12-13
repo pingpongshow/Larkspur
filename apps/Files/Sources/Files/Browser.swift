@@ -3,12 +3,13 @@ import Foundation
 import LarkspurSystem
 
 /// A window that shows files.
-final class Browser: ItemsOwner {
+final class Browser: FilesPane {
     private(set) static var all: [Browser] = []
     /// That of the window in front.
-    static var front: Browser? { all.first { $0.window.isMain } ?? (all.count == 1 ? all[0] : nil) }
+    static var front: Browser? { Desktop.inUse != nil ? nil : all.first { $0.window.isMain } ?? (all.count == 1 ? all[0] : nil) }
 
     let window: Window
+    var dialogWindow: Window? { window }
     /// Set while it is a dialog in which another app asks for files.
     let chooser: Chooser?
     private var sidebar: Sidebar!
@@ -96,7 +97,7 @@ final class Browser: ItemsOwner {
         if chooser?.takesFocus() != true { activeView?.focus() }
     }
     /// Choices changed, perhaps in another window.
-    static func settingsChanged() { for browser in all { browser.settingsChanged() } }
+    static func settingsChanged() { for browser in all { browser.settingsChanged() }; Desktop.shared?.filesSettingsChanged() }
     private func settingsChanged() {
         sidebar.reload()
         if shown != settings.layout || shownColumns != [] && shownColumns != listColumns {
@@ -153,6 +154,7 @@ final class Browser: ItemsOwner {
         show(Visit(place: new, selection: files))
     }
     private func show(_ visit: Visit) {
+        if chooser == nil { RecentFolders.note(visit.place) }
         // What is shown after one has gone up is where one came from.
         if visit.place.search == nil || place.search == nil { gatheredOrder = nil }
         (place, wanted, wantedOffset) = (visit.place, visit.selection, visit.offset == Point(0, 0) ? nil : visit.offset)
@@ -238,8 +240,8 @@ final class Browser: ItemsOwner {
     /// Shows files where they are. They may be in different folders.
     func show(_ files: [String]) {
         guard let first = files.first else { return }
-        let folder = (first as NSString).deletingLastPathComponent
-        go(to: .folder(folder), selecting: Set(files.filter { ($0 as NSString).deletingLastPathComponent == folder }))
+        let folder = AppsFolder.folder(of: first)
+        go(to: .folder(folder), selecting: Set(files.filter { AppsFolder.folder(of: $0) == folder }))
     }
     private func select(_ files: Set<String>) {
         guard let view = activeView else { return }
@@ -332,7 +334,7 @@ final class Browser: ItemsOwner {
     }
 
     var activeView: ItemsView? { items ?? columns?.activeRows }
-    var selection: [FileEntry] { activeView?.selectedFiles ?? [] }
+    func sortItems() -> [MenuItem] { MainMenu.sortItems(self) }
 
     private func listingChanged() {
         guard let items, let listing else { return }
@@ -392,7 +394,7 @@ final class Browser: ItemsOwner {
     }
     private func unfold(_ path: String, _ isExpanded: Bool, all: Bool) {
         if isExpanded {
-            let list = tree[path] ?? FolderListing(path, order: settings.order, showsHidden: settings.showsHidden)
+            let list = tree[path] ?? AppsFolder.listing(path, order: settings.order, showsHidden: settings.showsHidden)
             tree[path] = list
             var isFirst = all
             list.onChange = { [unowned self, unowned list] in
@@ -430,7 +432,6 @@ final class Browser: ItemsOwner {
         statusBar.show(count: activeView?.items.count ?? 0, selection: selection, folder: folder, showsSlider: items is IconsView)
         holder.setNeedsLayout()
     }
-    var canChangeFolder: Bool { folder.map { access($0, W_OK) == 0 } ?? false }
 
     // MARK: What the files ask for
 
@@ -444,7 +445,12 @@ final class Browser: ItemsOwner {
         columns.sideKey(forward: forward, in: view)
         return true
     }
-    func open(_ files: [FileEntry], from view: ItemsView) { open(files) }
+    /// Dialogs are used by those who know where the file is.
+    func pathTyped(_ start: String) -> Bool {
+        guard isChoosing else { return false }
+        GoToFolder.show(for: self, start: start)
+        return true
+    }
     var isChoosing: Bool { chooser != nil }
     var choosesSeveral: Bool { chooser?.request.isSeveral ?? true }
     func canChoose(_ file: FileEntry) -> Bool { chooser?.request.takes(file) ?? true }
@@ -455,32 +461,23 @@ final class Browser: ItemsOwner {
         columns?.redraw()
         updateBars()
     }
-    func open(_ files: [FileEntry], with app: DesktopEntry? = nil) {
+    func open(_ files: [FileEntry], with app: DesktopEntry?) {
         if let chooser {
             if files.count == 1, files[0].isFolder { return go(to: .folder(files[0].path)) }
             return chooser.accept()
         }
-        let folders = app == nil ? files.filter { $0.isFolder } : [], others = files.filter { file in !folders.contains { $0.path == file.path } }
+        let folders = app == nil ? files.filter { $0.isFolder } : [], rest = files.filter { file in !folders.contains { $0.path == file.path } }
         // One folder opens here, more in windows of their own.
-        if folders.count == 1, others.isEmpty {
+        if folders.count == 1, rest.isEmpty {
             if Application.shared.modifiers.contains(.command), Application.shared.modifiers.contains(.option) { Browser.open(.folder(folders[0].path)) } else { go(to: .folder(folders[0].path)) }
         } else { for folder in folders { Browser.open(.folder(folder.path)) } }
-        guard !others.isEmpty else { return }
-        if let broken = others.first(where: \.isBroken) {
-            Alert("“\(broken.name)” can’t be opened because the original can’t be found.", style: .warning).show(on: Operations.usable(window))
-            return
-        }
-        if place.search != nil { for file in others.prefix(20) { SearchService.used(file.path) } }
-        FileApps.open(others.map(\.path), with: app) { [weak self] in Alert($0, message: $1, style: .warning).show(on: Operations.usable(self?.window)) }
+        openFiles(rest, with: app)
     }
-    func rename(_ file: FileEntry, to name: String) { Operations.shared.rename(file, to: name, on: window) }
     func menu(for files: [FileEntry], in view: ItemsView) -> Menu { chooser == nil ? MainMenu.context(files, in: self) : MainMenu.choosing(files, in: self) }
-    func quickLook() { QuickLook.toggle(for: self) }
-    func escape(in view: ItemsView) -> Bool { QuickLook.close(for: self) }
     var showsSidebar: Bool { !split.isCollapsed }
     func toggleSidebar() { split.setCollapsed(!split.isCollapsed) }
 
-    func newFolder(with files: [String] = []) {
+    func newFolder(with files: [String]) {
         guard let folder, canChangeFolder else { return Sound.alert() }
         Operations.shared.newFolder(in: folder, with: files, on: window) { [weak self] path in
             guard let self else { return }
@@ -491,6 +488,7 @@ final class Browser: ItemsOwner {
     }
     /// Something was copied or moved here.
     static func arrived(_ files: [String]) {
+        if let desktop = Desktop.inUse { return desktop.arrived(files) }
         guard let front, front.chooser == nil, let folder = front.folder else { return }
         let here = files.filter { ($0 as NSString).deletingLastPathComponent == folder }
         guard !here.isEmpty else { return }
@@ -501,44 +499,6 @@ final class Browser: ItemsOwner {
         guard operation != .none else { return }
         Operations.shared.transfer(operation == .move ? .move : .copy, files, into: folder, on: window)
         springBack(after: 0.8)
-    }
-
-    func canPerform(_ command: EditCommand, in view: ItemsView) -> Bool {
-        switch command {
-        case .undo: Operations.shared.canUndo
-        case .redo: Operations.shared.canRedo
-        case .copy: !view.selection.isEmpty
-        case .cut, .delete: !view.selection.isEmpty && chooser == nil
-        case .paste: Clipboard.shared.hasFiles && canChangeFolder && chooser == nil
-        case .selectAll: true
-        }
-    }
-    func title(of command: EditCommand, in view: ItemsView) -> String? {
-        let files = view.selectedFiles, what = files.count == 1 ? "“\(files[0].name)”" : "\(files.count) Items"
-        switch command {
-        case .undo: return Operations.shared.undoSteps.last.map { "Undo \($0.title)" }
-        case .redo: return Operations.shared.redoSteps.last.map { "Redo \($0.title)" }
-        case .copy: return files.isEmpty ? nil : "Copy \(what)"
-        case .cut: return files.isEmpty ? nil : "Cut \(what)"
-        default: return nil
-        }
-    }
-    func perform(_ command: EditCommand, in view: ItemsView) {
-        let files = view.selectedFiles.map(\.path)
-        switch command {
-        case .undo: Operations.shared.undo(on: window)
-        case .redo: Operations.shared.redo(on: window)
-        case .copy: Operations.shared.copy(files)
-        case .cut: Operations.shared.copy(files, isCut: true)
-        case .paste: if let folder { Operations.shared.paste(into: folder, on: window) }
-        case .delete: moveToTrash()
-        case .selectAll: break
-        }
-    }
-    func moveToTrash() {
-        let files = selection.map(\.path)
-        guard !files.isEmpty, chooser == nil else { return }
-        if place == .trash { Operations.shared.askToErase(files, on: window) } else { Operations.shared.trash(files, on: window) }
     }
 
     // MARK: Spring-loaded folders
@@ -598,7 +558,6 @@ final class Browser: ItemsOwner {
             if let header {
                 header.places.fit(to: bounds.width)
                 header.frame = Rect(0, top, bounds.width, ColumnHeader.height)
-                header.setNeedsLayout()
                 top += ColumnHeader.height
                 if let scroller = content as? ScrollView { scroller.fitsWidth = header.places.width <= bounds.width + 0.5 }
             }

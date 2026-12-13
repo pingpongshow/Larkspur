@@ -312,7 +312,9 @@ GLYPHS = {
     "desktop": lambda c: rect(-14, -11, 28, 18, 3, stroke=c, stroke_width=3) + path("M-6 13 H6 M0 7 V13", "none", stroke=c, stroke_width=3, stroke_linecap="round"),
     "remote": lambda c: circle(0, 0, 12.5, stroke=c, stroke_width=3) + path("M-12.500 0 H12.500 M0 -12.500 C-7.500 -6 -7.500 6 0 12.500 C7.500 6 7.500 -6 0 -12.500", "none", stroke=c, stroke_width=2.6),
     "games": lambda c: path("M-8 -7 H8 A7 7 0 0 1 15 0 L13.500 7 A4 4 0 0 1 6.500 8.500 L4 5 H-4 L-6.500 8.500 A4 4 0 0 1 -13.500 7 L-15 0 A7 7 0 0 1 -8 -7 Z", c),
-    "apps": lambda c: "".join(rect(x, y, 10, 10, 3, c) for x in (-12, 2) for y in (-12, 2)),
+    # An A of a pencil, a brush and a ruler; a wrench.
+    "apps": ink("M1.500 -12.500 L-8.500 7.500 M-1.500 -12.500 L8.500 7.500 M-14 3.500 H14 M-10 10.500 L-11.200 13 M10 10.500 L11.200 13", 3.4),
+    "tools": lambda c: path("M13.200 -8.600 L8.600 -4 L4.600 -4.600 L4 -8.600 L8.600 -13.200 A8 8 0 0 0 -1.600 -3 L-12.400 7.800 A3.300 3.300 0 0 0 -7.800 12.400 L3 1.600 A8 8 0 0 0 13.200 -8.600 Z", c, stroke=c, stroke_width=1.2, stroke_linejoin="round"),
 }
 
 # --- Papers
@@ -467,7 +469,7 @@ GREEN = ("#4FB183", "#2E8F66", "#A9EBC6", "#5CC193", "#2B8660")
 def places():
     out = {"folder": folder(), "folder-open": folder(is_open=True)}
     names = {"documents": "folder-documents", "download": "folder-download folder-downloads", "music": "folder-music", "pictures": "folder-pictures", "videos": "folder-videos",
-             "publicshare": "folder-publicshare", "templates": "folder-templates", "home": "user-home folder-home", "desktop": "user-desktop", "games": "folder-games", "apps": "folder-applications"}
+             "publicshare": "folder-publicshare", "templates": "folder-templates", "home": "user-home folder-home", "desktop": "user-desktop", "games": "folder-games", "apps": "folder-applications", "tools": "folder-utilities"}
     for glyph, name in names.items():
         for n in name.split(): out[n] = folder(GLYPHS[glyph])
     for n in "folder-remote network-workgroup".split(): out[n] = folder(GLYPHS["remote"], GREEN)

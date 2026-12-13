@@ -83,6 +83,8 @@ run "notifications" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh notifications_te
 run "notifications, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh notifications_test notifications_dark
 run "Control Center" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh control_center_test
 run "Control Center, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh control_center_test control_center_dark
+run "weather" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh weather_test
+run "weather, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh weather_test weather_dark
 run "settings" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh settings_test
 run "settings, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh settings_test settings_dark
 system='XDG_SESSION_ID=7 LARKSPUR_PASSWORD_HELPER=$HOME/larkspur/tests/apps/fake_password_helper.py'
@@ -99,8 +101,11 @@ run "printers" SHELL_BAR=1 APP="sleep infinity" ./test.sh printers_test
 run "sounds" SHELL_BAR=1 APP="sleep infinity" ./test.sh sound_test
 run "Files" SHELL_BAR=1 FILES=1 ./test.sh files_test
 run "Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh files_test files_dark
+run "files on the desktop" SHELL_BAR=1 DESKTOP=1 APP="$menus" ./test.sh desktop_test
+run "files on the desktop, 4K at 2x, dark" SHELL_BAR=1 DESKTOP=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh desktop_test desktop_dark
 run "Files with other apps" SHELL_BAR=1 FILES=1 ./test.sh files_system_test
 run "Files: disks and servers" SHELL_BAR=1 FILES=1 ./test.sh files_places_test
+run "Files: Go to Folder" SHELL_BAR=1 FILES=1 ./test.sh go_to_folder_test
 run "Files: previews" SHELL_BAR=1 FILES=1 ./test.sh files_previews_test
 run "searching in Files" SHELL_BAR=1 FILES=1 ./test.sh files_search_test
 run "searching in Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh files_search_test files_search_dark
@@ -117,6 +122,11 @@ run "Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf ./test.sh prev
 run "Preview, 4K at 2x, dark" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh preview_test preview_dark
 run "printing from Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Protected.pdf ./test.sh preview_print_test
 run "screenshots" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png ./test.sh screenshot_test
+run "Applications and Utilities" SHELL_BAR=1 FILES=1 FILES_CONFIG=/tmp/shell/config SHELL_ENV="HOME=/tmp/files-home CFFIXED_USER_HOME=/tmp/files-home" ./test.sh apps_folder_test
+run "apps at rest" SHELL_BAR=1 APP="sleep infinity" ./test.sh idle_test
+monitor='XDG_CONFIG_HOME=/tmp/shell/config exec $HOME/larkspur/apps/ActivityMonitor/.build/release/ActivityMonitor'
+run "Activity Monitor" SHELL_BAR=1 APP="$monitor" ./test.sh activity_monitor_test
+run "Activity Monitor, 4K at 2x, dark" SHELL_BAR=1 APP="$monitor" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh activity_monitor_test monitor_dark
 run "screenshots, 4K at 1.5x, dark" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 ./test.sh screenshot_test screenshot_dark
 run "screenshots, several screens" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png ./test.sh screenshot_screens_test
 run "Terminal with Files and search" SHELL_BAR=1 FILES=1 ./test.sh terminal_system_test

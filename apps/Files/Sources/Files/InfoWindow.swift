@@ -42,7 +42,7 @@ final class InfoWindow {
         window.title = "\(Place.folder(path).title) Info"
     }
     private func measure() {
-        guard file.isFolder else { size = (file.size, 0); return }
+        guard !file.hasSize, !file.isInstalled else { size = (file.size, 0); return }
         let path = path
         Application.shared.loop.inBackground({ FolderSize.of([path]) }) { [weak self] in self?.size = $0; self?.build() }
     }
@@ -58,8 +58,11 @@ final class InfoWindow {
         var views: [View] = [head.stretching(head.subviews[1]), Rule(), TagRow(file) { [weak self] in self?.setTags($0) }, Rule(), heading("General")]
         func fact(_ name: String, _ value: String) { views.append(Fact(name, value)) }
         fact("Kind", file.kind)
-        fact("Size", size.map { size in "\(sizeText)" + (size.bytes >= 1000 ? " (\(size.bytes.formatted()) bytes)" : "") + (file.isFolder ? size.count == 1 ? ", 1 item" : ", \(size.count.formatted()) items" : "") } ?? "Calculating…")
-        fact("Where", (path as NSString).deletingLastPathComponent)
+        let app = file.isApp ? AppBundle(path) : nil
+        if let app, !app.version.isEmpty { fact("Version", app.version) }
+        if !file.isInstalled { fact("Size", size.map { size in "\(sizeText)" + (size.bytes >= 1000 ? " (\(size.bytes.formatted()) bytes)" : "") + (file.isFolder ? size.count == 1 ? ", 1 item" : ", \(size.count.formatted()) items" : "") } ?? "Calculating…") }
+        fact("Where", file.folder)
+        if let app, !app.copyright.isEmpty { fact("Copyright", app.copyright) }
         if file.isLink { fact("Original", (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) ?? "?") }
         if file.created > 0 { fact("Created", Names.date(file.created)) }
         fact("Modified", Names.date(file.modified))
@@ -68,7 +71,7 @@ final class InfoWindow {
             fact("Capacity", FileSize.text(Int64(clamping: UInt64(space.f_blocks) * UInt64(space.f_frsize))))
             fact("Available", FileSize.text(Int64(clamping: UInt64(space.f_bavail) * UInt64(space.f_frsize))))
         }
-        if path != "/" {
+        if path != "/", !file.isInstalled {
             views += [Rule(), heading("Name & Extension")]
             let name = TextField(file.name)
             name.accessibilityLabel = "Name"
@@ -79,8 +82,8 @@ final class InfoWindow {
             }
             views.append(name)
         }
-        if !file.isFolder, !file.isBroken { views += openWith() }
-        views += permissions()
+        if file.hasSize, !file.isBroken { views += openWith() }
+        if !file.isInstalled { views += permissions() }
 
         let stack = Stack(.vertical, spacing: 7, insets: Insets(top: 14, left: 16, bottom: 16, right: 16), alignment: .fill, views)
         let scroller = (content as? Filling)?.inner as? ScrollView, offset = scroller?.offset
@@ -122,7 +125,7 @@ final class InfoWindow {
             let label = Label(name, font: Font(size: 12))
             views.append(Stack(.horizontal, spacing: 8, [label, Sized(popup, Size(130, 26))]).stretching(label))
         }
-        if !file.isFolder, isMine {
+        if file.hasSize, isMine {
             let run = Checkbox("Can be run as a program", state: info.st_mode & 0o111 != 0 ? .on : .off) { [path] isOn in
                 var info = stat()
                 guard stat(path, &info) == 0 else { return }

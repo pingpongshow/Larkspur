@@ -58,6 +58,9 @@ public struct DockSettings: Codable, Equatable {
         stacks = stacks.filter { $0.path.hasPrefix("/") && seen.insert($0.path).inserted }
     }
 
+    /// How much of the screen windows leave free for a Dock with such icons.
+    public static func reserved(for size: Double) -> Double { (size < 32 ? 4 : 6) + size + 2 * max(4, (size * 0.15).rounded()) + 4 }
+
     /// For somebody who has not chosen anything yet.
     public static func initial() -> DockSettings {
         var out = DockSettings()

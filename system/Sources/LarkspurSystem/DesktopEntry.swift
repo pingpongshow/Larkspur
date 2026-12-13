@@ -17,6 +17,10 @@ public struct DesktopEntry {
     public var isHidden = false
     /// Other words for it: what kind of app it is, and what it is for.
     public var keywords: [String] = []
+    /// The folder of an app that is one, and where ours want to be in the folder Applications.
+    public var bundle = "", place = ""
+    /// What kinds of apps it counts itself among.
+    public var categories: [String] = []
     /// What else it can be started for, such as a new window.
     public struct Action: Equatable { public var id: String, name: String, command: String }
     public var actions: [Action] = []
@@ -34,11 +38,18 @@ public struct DesktopEntry {
         seen = (dates, now)
     }
 
+    /// Reads everything anew the next time.
+    static func forget() { (known, byClass, seen) = ([:], nil, ([], 0)) }
+
+    /// Where descriptions are, those that come first count more.
     public static let folders: [String] = {
         let env = ProcessInfo.processInfo.environment
         let home = env["XDG_DATA_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.local/share"
         let shared = env["XDG_DATA_DIRS"].flatMap { $0.isEmpty ? nil : $0 } ?? "/usr/local/share:/usr/share"
-        return ([home] + shared.split(separator: ":").map(String.init)).map { $0 + "/applications" }
+        // Apps from Flathub, and at last those that are bundles, which so cannot take the place of any other.
+        let more = [home + "/flatpak/exports/share", "/var/lib/flatpak/exports/share", LaunchService.folder]
+        let all = [home] + shared.split(separator: ":").map { $0.count > 1 && $0.hasSuffix("/") ? String($0.dropLast()) : String($0) }
+        return (all.filter { !more.contains($0) } + more).map { $0 + "/applications" }
     }()
 
     /// The entry for the identifier that an app gives its windows.
@@ -106,6 +117,10 @@ public struct DesktopEntry {
         out.needsTerminal = values["Terminal"] == "true"
         out.icon = localized("Icon", in: values)
         out.isHidden = values["NoDisplay"] == "true" || values["Hidden"] == "true" || values["Type"].map { $0 != "Application" } ?? false
+        // Some are only for one desktop, such as the settings of GNOME.
+        func names(_ key: String) -> [String] { (values[key] ?? "").split(separator: ";").map(String.init) }
+        if values["OnlyShowIn"] != nil, !names("OnlyShowIn").contains("Larkspur") || names("NotShowIn").contains("Larkspur") { out.isHidden = true }
+        (out.bundle, out.place, out.categories) = (unescaped(values["X-Larkspur-Bundle"] ?? ""), values["X-Larkspur-Folder"] ?? "", names("Categories"))
         out.keywords = ([localized("GenericName", in: values)] + localized("Keywords", in: values).split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }).filter { !$0.isEmpty }
         out.actions = (values["Actions"] ?? "").split(separator: ";").compactMap { action in
             let values = groups["Desktop Action \(action)"] ?? [:], name = localized("Name", in: values)
@@ -180,5 +195,14 @@ public struct DesktopEntry {
             out.append(filled)
         }
         return out.first?.isEmpty == false ? out : nil
+    }
+}
+
+extension DesktopEntry {
+    /// One that is read now, from any thread.
+    public init?(contentsOf file: String) {
+        guard let text = try? String(contentsOfFile: file, encoding: .utf8), let found = Self.parse(text, id: String((file as NSString).lastPathComponent.dropLast(8))) else { return nil }
+        self = found
+        path = file
     }
 }

@@ -13,6 +13,14 @@ public class BaseHost: SurfaceHost {
     /// Drawn as in use.
     public var isActive: Bool { isKey }
 
+    /// Something is held over it with the mouse.
+    public var isDropTarget: Bool { Clipboard.shared.drop?.host === self }
+    /// Call after showing other views while something is held over the window.
+    public func refreshDrop() {
+        // They have their places after the next layout.
+        Application.shared.loop.schedule(after: 0.03) { [weak self] in if self?.isDropTarget == true { Clipboard.shared.drop?.refresh() } }
+    }
+
     // MARK: Focus
 
     /// The view that keys go to.

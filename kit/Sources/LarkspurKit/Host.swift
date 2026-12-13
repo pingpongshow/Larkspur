@@ -46,6 +46,19 @@ public class SurfaceHost {
     /// The window or bar this is, or that a menu opened from.
     var base: BaseHost? { nil }
     var cornerRadius: Double { Theme.cornerRadius }
+    /// How much of it shows, with all that lies behind its views. Costs no drawing.
+    var opacity = 1.0 {
+        didSet {
+            guard opacity != oldValue, let manager = Application.shared.alphaModifier else { return }
+            let object = alpha ?? wp_alpha_modifier_v1_get_surface(manager, surface)
+            alpha = object
+            wp_alpha_modifier_surface_v1_set_multiplier(object, UInt32(max(0, min(1, opacity)) * Double(UInt32.max)))
+            needsCommit = true
+        }
+    }
+    private var alpha: OpaquePointer?
+    /// The window server draws its border, as that of glass.
+    var hasGlassEdge: Bool { false }
     /// Only its views can be seen, with nothing behind them.
     var isTransparent: Bool { false }
     func placeViews() {}
@@ -80,6 +93,7 @@ public class SurfaceHost {
         Application.shared.unregister(self)
         releaseGPU()
         if let frameCallback { wl_callback_destroy(frameCallback) }
+        if let alpha { wp_alpha_modifier_surface_v1_destroy(alpha) }
         if let fractionalScale { wp_fractional_scale_v1_destroy(fractionalScale) }
         if let viewport { wp_viewport_destroy(viewport) }
         materials.removeAll()
@@ -224,7 +238,7 @@ public class SurfaceHost {
             if !isTransparent { canvas.fill(bounds, Theme.current.windowBackground) }
             root.drawTree(canvas, dirty: dirty)
         }
-        if radius > 0 { canvas.stroke(bounds, radius: radius, width: 1 / scale, Theme.current.windowEdge) }
+        if radius > 0, !(hasGlassEdge && Application.shared.materialManager != nil) { canvas.stroke(bounds, radius: radius, width: 1 / scale, Theme.current.windowEdge) }
         mg_canvas_restore(c)
     }
 

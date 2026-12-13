@@ -22,7 +22,7 @@ use crate::{
             gtk_surface1::{self, GtkSurface1},
         },
     },
-    state::{ClientState, Larkspur, Role},
+    state::{ClientState, Larkspur},
     window::Window,
 };
 
@@ -60,7 +60,7 @@ pub fn menus(window: &Window) -> Menus {
 }
 
 fn is_app(client: &Client) -> bool {
-    client.get_data::<ClientState>().is_some_and(|c| c.role == Role::App)
+    client.get_data::<ClientState>().is_some_and(|c| c.role.is_app())
 }
 
 impl GlobalDispatch<GtkShell1, ()> for Larkspur {

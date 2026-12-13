@@ -13,7 +13,7 @@ final class PathBar: View {
         // In a list of files from everywhere, this tells where one is.
         if let path = selection.count == 1 ? selection[0].path : folder {
             var now = path
-            while now != "/", !now.isEmpty { paths.insert(now, at: 0); now = (now as NSString).deletingLastPathComponent }
+            while now != "/", !now.isEmpty { paths.insert(now, at: 0); now = AppsFolder.folder(of: now) }
             paths.insert("/", at: 0)
             // The way to a disk or the user's own folder is of no interest.
             let starts = [Place.home] + Disks.shared.all.compactMap(\.mount)
@@ -89,7 +89,7 @@ final class PathBar: View {
             if FileEntry(path)?.isFolder == true { bar.owner?.go(to: .folder(path)) } else { bar.owner?.show([path]) }
         }
         override func menu(for event: MouseEvent) -> Menu? {
-            Menu([MenuItem("Open") { [self] in open() }, MenuItem("Open in New Window") { [path] in if FileEntry(path)?.isFolder == true { Browser.open(.folder(path)) } else { Browser.open(.folder((path as NSString).deletingLastPathComponent), selecting: [path]) } },
+            Menu([MenuItem("Open") { [self] in open() }, MenuItem("Open in New Window") { [path] in if FileEntry(path)?.isFolder == true { Browser.open(.folder(path)) } else { Browser.open(.folder(AppsFolder.folder(of: path)), selecting: [path]) } },
                   .separator, MenuItem("Copy “\(title)” as Pathname") { [path] in Clipboard.shared.copy(path) }, MenuItem("Get Info") { [path] in InfoWindow.show([path]) }])
         }
         // Files can be put into any of the folders.
@@ -132,7 +132,7 @@ final class StatusBar: View {
         var text = count == 1 ? "1 item" : "\(count.formatted()) items"
         if !selection.isEmpty {
             text = "\(selection.count.formatted()) of \(count.formatted()) selected"
-            let files = selection.filter { !$0.isFolder }
+            let files = selection.filter(\.hasSize)
             if !files.isEmpty { text += ", " + FileSize.text(files.reduce(0) { $0 + $1.size }) }
         }
         var space = statvfs()

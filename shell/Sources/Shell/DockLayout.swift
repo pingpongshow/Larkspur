@@ -21,7 +21,7 @@ struct DockLayout {
         /// How far from the edge the icons stand.
         var base: Double { margin + padding }
         /// What windows leave free.
-        var reserved: Double { margin + thickness + 4 }
+        var reserved: Double { DockSettings.reserved(for: size) }
     }
 
     /// An icon and the space around it, in icons.

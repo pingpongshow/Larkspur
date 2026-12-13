@@ -21,6 +21,7 @@ use smithay::{
 
 use crate::{
     capture::is_capture_surface,
+    desktop::{is_desktop, is_desktop_app},
     dock::Part,
     keys::KeyFocus,
     lock::is_lock_surface,
@@ -43,7 +44,12 @@ impl WlrLayerShellHandler for Larkspur {
         &mut self.shell.layers
     }
 
-    fn new_layer_surface(&mut self, surface: wlr_layer::LayerSurface, output: Option<WlOutput>, _: Layer, namespace: String) {
+    fn new_layer_surface(&mut self, surface: wlr_layer::LayerSurface, output: Option<WlOutput>, level: Layer, namespace: String) {
+        // The desktop is below all windows, and nothing else is.
+        let is_theirs = surface.wl_surface().client().is_some_and(|client| is_desktop_app(&client));
+        if is_theirs != (level == Layer::Background) {
+            return surface.send_close();
+        }
         let wanted = output.and_then(|o| self.screens.iter().position(|s| s.output.owns(&o)));
         let Some(screen) = self.screens.get(wanted.unwrap_or(0)) else { return };
         let layer = LayerSurface::new(surface, namespace);
@@ -95,7 +101,7 @@ impl Larkspur {
             (shown > 0.001).then_some(())?;
             Some((layer.clone(), origin + slide + map.layer_geometry(layer)?.loc.to_f64()))
         };
-        let (loose, rest): (Vec<_>, Vec<_>) = map.layers().rev().partition(|layer| self.part_of(layer) == Part::Loose);
+        let (loose, rest): (Vec<_>, Vec<_>) = map.layers().rev().filter(|layer| !is_desktop(layer)).partition(|layer| self.part_of(layer) == Part::Loose);
         let (overview, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|layer| self.part_of(layer) == Part::Overview);
         // What takes pictures lies above all.
         let (tools, loose): (Vec<_>, Vec<_>) = loose.into_iter().partition(|layer| is_capture_surface(layer.wl_surface()));
@@ -107,14 +113,20 @@ impl Larkspur {
         if self.lock.is_locked() {
             return self.lock_under(at);
         }
-        self.layers_on(self.screen_at(at)).into_iter().find_map(|(layer, loc)| {
+        let screen = self.screen_at(at);
+        // Menus of the desktop lie above all windows.
+        let menu = self.desktop_on(screen).and_then(|(layer, loc)| {
+            let (surface, offset) = layer.surface_under(at - loc, WindowSurfaceType::POPUP)?;
+            Some((surface, loc + offset.to_f64()))
+        });
+        menu.or_else(|| self.layers_on(screen).into_iter().find_map(|(layer, loc)| {
             // On its way out it no longer reacts.
             if self.part_of(&layer) == Part::Overview && !self.overview.is_open {
                 return None;
             }
             let (surface, offset) = layer.surface_under(at - loc, WindowSurfaceType::ALL)?;
             Some((surface, loc + offset.to_f64()))
-        })
+        }))
     }
 
     /// The screen of a surface of the shell, or of a menu that belongs to one.
@@ -180,7 +192,7 @@ impl Larkspur {
         }
         let keyboard = self.seat.get_keyboard().unwrap();
         if keyboard.current_focus().is_some_and(|focus| focus.0 == *surface) {
-            let focus = self.key_window.as_ref().map(|w| KeyFocus(w.surface().wl_surface().clone()));
+            let focus = self.key_window.as_ref().map(|w| w.surface().wl_surface().clone()).or_else(|| self.desktop_in_use()).map(KeyFocus);
             keyboard.set_focus(self, focus, SERIAL_COUNTER.next_serial());
         }
     }

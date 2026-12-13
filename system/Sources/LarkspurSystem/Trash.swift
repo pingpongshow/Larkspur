@@ -87,11 +87,14 @@ public final class Trash {
     /// Whether a folder shows what was thrown away, on this disk or another.
     public func contains(_ folder: String) -> Bool { watched.contains { folder == $0 + "/files" } }
 
-    /// Moves files there. Returns those that could not be moved.
-    public func put(_ files: [String]) -> [String] {
-        let failed = files.filter { Self.move($0) == nil }
-        update()
-        return failed
+    /// Moves files there, and then tells which could not be moved.
+    public func put(_ files: [String], then: @escaping (_ failed: [String]) -> Void) {
+        let trusted = KnownApps.trusted(files)
+        Application.shared.loop.inBackground({ files.map { (from: $0, to: Self.move($0)) } }) { [self] results in
+            update()
+            KnownApps.keepTrust(trusted, results.compactMap { result in result.to.map { (result.from, $0) } })
+            then(results.filter { $0.to == nil }.map(\.from))
+        }
     }
 
     /// Moves a file there and returns its new place. For any thread.
@@ -100,12 +103,41 @@ public final class Trash {
         // Never the trash itself, nor something that holds it.
         guard exists(file), !file.hasPrefix(home + "/"), file != home, !home.hasPrefix(file + "/") else { return nil }
         if let place = move(file, into: home, saved: file) { return place }
-        guard errno == EXDEV, let disk = disk(of: file) else { return nil }
-        let relative = String(file.dropFirst(disk.count + 1))
-        return move(file, into: "\(disk)/.Trash-\(getuid())", saved: relative)
+        guard errno == EXDEV else { return nil }
+        if let disk = disk(of: file) { return move(file, into: "\(disk)/.Trash-\(getuid())", saved: String(file.dropFirst(disk.count + 1))) }
+        // Nobody but the administrator can make a trash on the system's own
+        // disk, which is where the apps are. So these go to the one at home.
+        return canRemove(file) ? move(file, into: home, saved: file, copies: true) : nil
     }
 
-    private static func move(_ file: String, into trash: String, saved: String) -> String? {
+    /// Whether a file can be removed with all that is in it. It is copied before
+    /// that, and should not be there twice or lose a part.
+    static func canRemove(_ file: String) -> Bool {
+        var folder = stat(), info = stat()
+        let parent = (file as NSString).deletingLastPathComponent
+        guard access(parent, W_OK | X_OK) == 0, stat(parent, &folder) == 0, lstat(file, &info) == 0 else { return false }
+        if folder.st_mode & S_ISVTX != 0, getuid() != 0, folder.st_uid != getuid(), info.st_uid != getuid() { return false }
+        return canEmpty(file)
+    }
+    private static func canEmpty(_ path: String) -> Bool {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return false }
+        guard info.st_mode & S_IFMT == S_IFDIR else { return true }
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: path) else { return false }
+        // The rights of one's own folders can be changed.
+        return names.isEmpty || (info.st_uid == getuid() || access(path, W_OK | X_OK) == 0) && names.allSatisfy { canEmpty(path + "/" + $0) }
+    }
+
+    /// Moves, also to another disk if asked to.
+    private static func bring(_ file: String, to place: String, copies: Bool) -> Bool {
+        if rename(file, place) == 0 { return true }
+        guard errno == EXDEV, copies else { return false }
+        let result = FileWork(.move, [.init(from: file, to: place)]).run { _, _ in (.stop, false) }
+        errno = EIO
+        return !result.items.isEmpty
+    }
+
+    private static func move(_ file: String, into trash: String, saved: String, copies: Bool = false) -> String? {
         for part in ["files", "info"] {
             do { try FileManager.default.createDirectory(atPath: "\(trash)/\(part)", withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
             catch { return nil }
@@ -125,7 +157,7 @@ public final class Trash {
             if fd < 0 { if errno == EEXIST { continue } else { return nil } }
             let written = info.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
             close(fd)
-            if written == info.count, !exists("\(trash)/files/\(free)"), rename(file, "\(trash)/files/\(free)") == 0 { return "\(trash)/files/\(free)" }
+            if written == info.count, !exists("\(trash)/files/\(free)"), bring(file, to: "\(trash)/files/\(free)", copies: copies) { return "\(trash)/files/\(free)" }
             let reason = errno
             unlink(note)
             if exists("\(trash)/files/\(free)") { continue }
@@ -156,7 +188,7 @@ public final class Trash {
         let folder = (path as NSString).deletingLastPathComponent
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         let place = exists(path) ? FileWork.free(path) : path
-        guard rename(file, place) == 0 else { return nil }
+        guard bring(file, to: place, copies: true) else { return nil }
         unlink(note)
         return place
     }

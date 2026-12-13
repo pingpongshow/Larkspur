@@ -67,5 +67,16 @@ click(*place("Green")); check("all files with it", wait(lambda: shown() == ["Alp
 r = call("ShowItems", f"['file://{HOME}/Downloads/Item%2077.txt']", ""); check("other apps can show a file", r.returncode == 0 and wait(lambda: "Downloads" in titles()), (r.stderr, titles())); check("selected", wait(lambda: "Item 77.txt" in selected()), selected()); settle(); shot("17-shown")
 click(*icon("Item 77.txt")); key(CMD, e.KEY_I); check("Get Info", wait(lambda: "Item 77.txt Info" in titles()), titles()); time.sleep(0.5); shot("18-info"); key(CMD, e.KEY_W); wait(lambda: "Item 77.txt Info" not in titles())
 key(CMD, e.KEY_BACKSPACE); wait(lambda: not on_disk(HOME + "/Downloads/Item 77.txt")); click(*place("Trash")); check("the trash shows it", wait(lambda: "Item 77.txt" in shown()), shown()); right_click(icon("Item 77.txt")); pick("Put Back"); check("put back", wait(lambda: on_disk(HOME + "/Downloads/Item 77.txt")))
+
+# --- Archives and colours
+click(*place("Documents")); wait(lambda: "Alpha.txt" in shown()); settle(); right_click(icon("Letters")); pick("Compress “Letters”"); check("a folder is compressed", wait(lambda: on_disk(DOCS + "/Letters.zip"), 8), names_in(DOCS))
+import zipfile; names = zipfile.ZipFile(DOCS + "/Letters.zip").namelist(); check("with all in it, and by its own name", "Letters/Old/1999.txt" in names and all(n.startswith("Letters/") for n in names), names)
+wait(lambda: selected() == ["Letters.zip"]); key(CMD, e.KEY_O); check("a double click unpacks it beside it", wait(lambda: on_disk(DOCS + "/Letters 2/Old/1999.txt") or on_disk(DOCS + "/Letters copy/Old/1999.txt"), 8), names_in(DOCS)); check("nothing is left behind", not any(n.startswith(".larkspur-") for n in os.listdir(DOCS)), os.listdir(DOCS))
+with zipfile.ZipFile(DOCS + "/Two.zip", "w") as z: z.writestr("one.txt", "1"); z.writestr("two.txt", "2"); z.writestr("../../escaped.txt", "no")
+wait(lambda: "Two.zip" in shown()); click(*icon("Two.zip")); key(CMD, e.KEY_O); time.sleep(1.5); check("one that wants out of its folder cannot", not on_disk(HOME + "/escaped.txt") and not on_disk("/tmp/escaped.txt"), names_in(DOCS))
+if has("OK", "button"): shot("19-refused"); key(e.KEY_ENTER); time.sleep(0.3)
+with zipfile.ZipFile(DOCS + "/Pair.zip", "w") as z: z.writestr("one.txt", "1"); z.writestr("two.txt", "2")
+wait(lambda: "Pair.zip" in shown()); click(*icon("Pair.zip")); key(CMD, e.KEY_O); check("several files come in a folder", wait(lambda: on_disk(DOCS + "/Pair/two.txt"), 8), names_in(DOCS)); settle()
+right_click(icon("Alpha.txt")); settle(); shot("20-dots"); dot = next(n for n in everything(files()) if n.get_name() == "Purple" and "menu" in n.get_role_name()); dot.do_action(0); check("a colour from the row", wait(lambda: b"Purple" in os.getxattr(DOCS + "/Alpha.txt", "user.xdg.tags")))
 check("it still runs", "crashed" not in open(LOG).read())
 finish()

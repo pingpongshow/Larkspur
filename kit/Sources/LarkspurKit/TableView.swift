@@ -11,6 +11,9 @@ public final class TableColumn {
     let text: (Int) -> String
     let symbol: ((Int) -> Symbol?)?
     let view: ((Int) -> View)?
+    /// A small picture before the text, such as the icon of an app. Gets the row
+    /// and how many pixels are wanted.
+    public var picture: ((_ row: Int, _ pixels: Int) -> Image?)?
 
     /// A column that shows text, with a symbol before it if wanted.
     public init(_ title: String, width: Double = 120, minimumWidth: Double = 40, alignment: TextAlignment = .leading, isFlexible: Bool = false,
@@ -24,6 +27,19 @@ public final class TableColumn {
                 text: @escaping (Int) -> String, view: @escaping (Int) -> View) {
         (self.title, self.width, self.minimumWidth, alignment) = (title, width, minimumWidth, .leading)
         (self.isFlexible, self.canSort, symbol, self.text, self.view) = (isFlexible, canSort, nil, text, view)
+    }
+}
+
+/// Rows that belong to others and can be folded away.
+public struct TableOutline {
+    /// How deep a row lies, 0 for the outermost.
+    var level: (Int) -> Int
+    /// Nil for a row that has none below it.
+    var isExpanded: (Int) -> Bool?
+    /// Put in the rows or take them out, and call `refresh`.
+    var toggle: (_ row: Int, _ expand: Bool) -> Void
+    public init(level: @escaping (Int) -> Int, isExpanded: @escaping (Int) -> Bool?, toggle: @escaping (Int, Bool) -> Void) {
+        (self.level, self.isExpanded, self.toggle) = (level, isExpanded, toggle)
     }
 }
 
@@ -42,7 +58,7 @@ public final class TableView: View {
     public let columns: [TableColumn]
     public let style: Style
     public var rowHeight: Double { didSet { reload() } }
-    public var rowCount: Int { didSet { selection.resize(rowCount); reload() } }
+    public var rowCount: Int { didSet { if !isRefreshing { selection.resize(rowCount); reload() } } }
     public var allowsMultipleSelection: Bool {
         get { selection.allowsMultiple }
         set { selection.allowsMultiple = newValue }
@@ -56,6 +72,7 @@ public final class TableView: View {
     public var onOpen: (Int) -> Void = { _ in }
     /// A column's title was clicked. Put the rows in order and call `reload`.
     public var onSort: (_ column: Int, _ ascending: Bool) -> Void = { _, _ in }
+    public var outline: TableOutline? { didSet { reload() } }
     public var rowMenu: (IndexSet) -> Menu? = { _ in nil }
     public private(set) var sorting: (column: Int, ascending: Bool)? { didSet { header?.sorting = sorting } }
     /// Shown while there are no rows.
@@ -97,6 +114,18 @@ public final class TableView: View {
         setNeedsLayout()
         setNeedsDisplay()
     }
+    /// Something in the rows may have changed, again and again. Only what looks
+    /// different is drawn anew. `selected` says where the selected rows are now,
+    /// and `lead` the one among them that was chosen last; nobody is told of it.
+    public func refresh(count: Int, selected: IndexSet, lead: Int? = nil) {
+        let isLonger = count != rowCount, old = selection
+        selection.restore(selected, lead: lead, count: count)
+        if isLonger { isRefreshing = true; rowCount = count; isRefreshing = false }
+        rows.refresh()
+        if selection != old || isLonger { base?.accessibilityNeedsUpdate() }
+        if isLonger { setNeedsLayout(); rows.setNeedsDisplay() }
+    }
+    private var isRefreshing = false
     public func scrollToRow(_ row: Int) { scroller.scrollToVisible(Rect(scroller.offset.x, rows.y(row) - padding, 1, rowHeight + 2 * padding)) }
     /// Gives the list the keyboard.
     public func focus() { base?.focus(rows) }
@@ -108,11 +137,18 @@ public final class TableView: View {
         header?.frame = Rect(0, 0, bounds.width, top)
         scroller.frame = Rect(0, top, bounds.width, max(0, bounds.height - top))
         places.fit(to: bounds.width)
-        header?.setNeedsLayout()
+        // The header and the rows are laid out right after this. Asking for it here
+        // would go on for ever.
         scroller.fitsWidth = places.width <= bounds.width + 0.5
         rows.setNeedsDisplay()
     }
     fileprivate var contentWidth: Double { max(bounds.width, places.width) }
+    /// Where a row begins that lies deeper, with room for the triangles.
+    fileprivate func indent(_ row: Int) -> Double { outline.map { Double($0.level(row)) * 16 + 16 } ?? 0 }
+    fileprivate func triangle(_ row: Int) -> Range<Double> {
+        let (x, width) = place(0), start = (style == .plain ? 10 : 16) + indent(row) - 18
+        return Theme.isRightToLeft ? x + width - start - 20..<x + width - start : x + start..<x + start + 20
+    }
     fileprivate func place(_ column: Int) -> (x: Double, width: Double) { places.place(column) }
 
     fileprivate func change(_ body: (inout ListSelection) -> Void) {
@@ -162,6 +198,9 @@ public final class TableView: View {
         override func naturalSize(forWidth width: Double?) -> Size {
             Size(width ?? table.contentWidth, 2 * table.padding + Double(table.rowCount) * table.rowHeight)
         }
+        func refresh() {
+            for (i, row) in shown { if i < table.rowCount { row.refresh() } else { row.removeFromSuperview(); shown[i] = nil } }
+        }
         func removeRows() { for row in shown.values { row.removeFromSuperview() }; shown = [:] }
         override func layout() { update() }
         override func visibleAreaChanged() { update() }
@@ -194,6 +233,7 @@ public final class TableView: View {
         override func mouseDown(_ event: MouseEvent) {
             let hit = row(at: event.location.y)
             guard let hit else { if !event.modifiers.contains(.command) { table.change { $0.select(nil) } }; return }
+            if let outline = table.outline, let isExpanded = outline.isExpanded(hit), table.triangle(hit).contains(event.location.x) { return outline.toggle(hit, !isExpanded) }
             if event.clickCount == 2, event.modifiers.isEmpty { return table.onOpen(hit) }
             table.change {
                 if event.modifiers.contains(.command) { $0.toggle(hit) } else if event.modifiers.contains(.shift) { $0.extend(to: hit) } else { $0.select(hit) }
@@ -249,6 +289,14 @@ public final class TableView: View {
                 guard !event.isRepeat, let lead = table.selection.lead else { return false }
                 table.onOpen(lead)
                 return true
+            case (.left, []), (.right, []):
+                guard let outline = table.outline, let lead = table.selection.lead else { return false }
+                let opens = (event.key == .right) != Theme.isRightToLeft
+                if let isExpanded = outline.isExpanded(lead), isExpanded != opens { outline.toggle(lead, opens) }
+                // Once more goes to the one that it belongs to, or to the first in it.
+                else if opens, outline.isExpanded(lead) == true { return move(1) }
+                else if !opens, let parent = (0..<lead).last(where: { outline.level($0) < outline.level(lead) }) { return move(parent - lead) }
+                return true
             case (.escape, _), (.tab, _): return false
             default:
                 guard others.isEmpty, !event.characters.isEmpty, event.key != .space || !typed.text.isEmpty else { return false }
@@ -295,6 +343,15 @@ public final class TableView: View {
                 if let view = column.view?(index) { views[i] = view; addSubview(view) }
             }
         }
+        /// What is drawn now, to see whether it changes.
+        private struct Look: Equatable { var texts: [String], isSelected: Bool, level: Int?, isExpanded: Bool?, pictures: [ObjectIdentifier?] }
+        private var look: Look?
+        private var pixels: Int { Int((18 * (base?.scale ?? 1)).rounded()) }
+        private func now() -> Look {
+            Look(texts: table.columns.map { $0.view == nil ? $0.text(index) : "" }, isSelected: table.selection.rows.contains(index), level: table.outline?.level(index), isExpanded: table.outline?.isExpanded(index),
+                 pictures: table.columns.map { $0.picture?(index, pixels).map(ObjectIdentifier.init) })
+        }
+        func refresh() { if now() != look { setNeedsDisplay() } }
         override func layout() {
             for (i, view) in views {
                 let (x, width) = table.place(i), natural = view.naturalSize(forWidth: width - 16)
@@ -305,6 +362,7 @@ public final class TableView: View {
         override func draw(_ canvas: Canvas) {
             let isSelected = table.selection.rows.contains(index), hasKeyboard = table.rows.isFocused && base?.isKey == true
             let isRounded = table.style != .plain
+            look = now()
             if isSelected {
                 let fill = hasKeyboard ? theme.accent : theme.inactiveSelection
                 if !isRounded { canvas.fill(snapped(bounds), fill) } else {
@@ -322,6 +380,18 @@ public final class TableView: View {
                 let (x, width) = table.place(i)
                 let before = i == 0 ? margin : 10, after = i == table.columns.count - 1 ? margin : 6
                 var r = Rect(x + (rtl ? after : before), 0, width - before - after, bounds.height)
+                if i == 0, table.outline != nil {
+                    let indent = table.indent(index)
+                    r = Rect(rtl ? r.x : r.x + indent, 0, max(0, r.width - indent), r.height)
+                    if let isExpanded = table.outline?.isExpanded(index) {
+                        let t = table.triangle(index)
+                        canvas.draw(isExpanded ? .chevronDown : rtl ? .chevronLeft : .chevronRight, in: Rect(t.lowerBound, 0, 20, r.height), size: 12, weight: 1.7, color.opacity(0.7))
+                    }
+                }
+                if let picture = column.picture {
+                    if let image = picture(index, pixels) { canvas.draw(image, in: Rect(rtl ? r.x + r.width - 18 : r.x, (r.height - 18) / 2, 18, 18)) }
+                    r = Rect(rtl ? r.x : r.x + 24, 0, max(0, r.width - 24), r.height)
+                }
                 if let symbol = column.symbol {
                     if let symbol = symbol(index) {
                         let tint = isSelected && hasKeyboard ? color : table.style == .sidebar && base?.isActive == true ? theme.accent : theme.secondaryText
@@ -342,6 +412,7 @@ public final class TableView: View {
             element.isSelected = table.selection.rows.contains(index)
             element.position = .init(index, table.rowCount)
             element.actions = [.press]
+            element.isExpanded = table.outline?.isExpanded(index)
             return element
         }
         override func accessibilityPress() { table.change { $0.select(index) }; table.scrollToRow(index) }

@@ -29,6 +29,9 @@ fill files/larkspur-terminal.service $terminal /usr/local/lib/systemd/user/larks
 fill files/org.larkspur.TextEditor.desktop apps/TextEditor/.build/release $share/applications/org.larkspur.TextEditor.desktop
 fill files/org.larkspur.Preview.desktop apps/Preview/.build/release $share/applications/org.larkspur.Preview.desktop
 fill files/org.larkspur.Screenshot.desktop apps/Screenshot/.build/release $share/applications/org.larkspur.Screenshot.desktop
+fill files/org.larkspur.ActivityMonitor.desktop apps/ActivityMonitor/.build/release $share/applications/org.larkspur.ActivityMonitor.desktop
+# For apps that are one folder. Who may administer the computer may put them there.
+for folder in /Applications /Applications/Utilities; do [ -d $folder ] || sudo install -d -m2775 -g sudo $folder; done
 # What other programs start when they need a terminal.
 [ ! -x ../../$terminal/Terminal ] || sudo update-alternatives --quiet --install /usr/bin/x-terminal-emulator x-terminal-emulator "$(cd ../..; pwd)/$terminal/Terminal" 90
 fill files/org.larkspur.Search.service services/search/target/release $share/dbus-1/services/org.larkspur.Search.service
@@ -50,7 +53,13 @@ fi
 pictures=/usr/local/share/backgrounds/larkspur
 if ! cmp -s ../../artwork/wallpapers.py $pictures/.source; then
   python3 ../../artwork/wallpapers.py "$theme/wallpapers"; cp ../../artwork/wallpapers.py "$theme/wallpapers/.source"
-  sudo rsync -rc --mkpath --delete "$theme/wallpapers/" $pictures/
+  sudo rsync -rc --mkpath "$theme/wallpapers/" $pictures/
+fi
+# Those that move take some minutes.
+moving=$pictures/.scenes
+if ! cat ../../artwork/{scenes,wallpapers}.py | cmp -s - $moving; then
+  python3 ../../artwork/scenes.py "$theme/scenes"; cat ../../artwork/{scenes,wallpapers}.py > "$theme/scenes/.scenes"
+  sudo rsync -rc --mkpath "$theme/scenes/" $pictures/
 fi
 schemas=/usr/share/glib-2.0/schemas
 [ -z "$changed" ] && [ $schemas/gschemas.compiled -nt $schemas/90_larkspur.gschema.override ] || { sudo glib-compile-schemas --strict $schemas; systemctl --user daemon-reload; }

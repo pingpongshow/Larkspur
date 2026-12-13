@@ -30,14 +30,21 @@ final class Operations {
         if undoSteps.count > 50 { undoSteps.removeFirst() }
         redoSteps = []
     }
+    private static func name(_ file: String) -> String { AppBundle.isBundle(file) ? Place.folder(file).title : (file as NSString).lastPathComponent }
     static func items(_ files: [String]) -> String {
-        files.count == 1 ? "“\((files[0] as NSString).lastPathComponent)”" : "\(files.count) Items"
+        files.count == 1 ? "“\(name(files[0]))”" : "\(files.count) Items"
     }
 
     // MARK: Copying and moving
 
     func transfer(_ kind: FileWork.Kind, _ files: [String], into folder: String, on window: Window?, done: @escaping () -> Void = {}) {
         if Trash.shared.contains(folder) { return trash(files, on: window) }
+        // Apps of the system cannot leave their place, but a link to them opens them from anywhere.
+        let installed = files.filter(AppsFolder.isEntry), files = files.filter { !installed.contains($0) }
+        if !installed.isEmpty { linkApps(installed, in: folder, on: window) }
+        guard !files.isEmpty else { return done() }
+        let wanted = folder, folder = AppsFolder.target(folder)
+        if folder != wanted { try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true) }
         run(FileWork(kind, files, into: folder), files, to: folder, title: (kind == .copy ? "Copy of " : "Move of ") + Self.items(files), on: window, done: done)
     }
     func duplicate(_ files: [String], on window: Window?) {
@@ -47,7 +54,9 @@ final class Operations {
     }
 
     private func run(_ work: FileWork, _ files: [String], to folder: String, title: String, on window: Window?, done: @escaping () -> Void = {}) {
-        let job = Job(work, files, to: folder)
+        let items = files.count == 1 ? Self.items(files) : "\(files.count) items"
+        let trusted = KnownApps.trusted(files)
+        let job = Job(work, (work.kind == .copy ? "Copying " : "Moving ") + items + (folder.isEmpty ? "" : " to “\(Place.folder(folder).title)”"), window: work.kind == .copy ? "Copy" : "Move")
         jobs.append(job)
         loop.inBackground({ [loop] in
             work.run { conflict, isLast in
@@ -65,6 +74,7 @@ final class Operations {
             let wasLong = job.end()
             jobs.removeAll { $0 === job }
             Trash.shared.update()
+            KnownApps.keepTrust(trusted, result.items.map { ($0.from, $0.to) })
             let changes = result.replaced.map { Change.trashed($0.from, place: $0.to) }
                 + result.items.map { work.kind == .move ? .moved(from: $0.from, to: $0.to) : .appeared($0.to) }
             record(title, changes)
@@ -105,11 +115,41 @@ final class Operations {
               message: failures.count == 1 ? first.reason : names.joined(separator: "\n"), style: .warning).show(on: usable(window))
     }
 
+    private func linkApps(_ files: [String], in folder: String, on window: Window?) {
+        var made: [String] = [], failed: [(String, String)] = []
+        for file in files {
+            let name = (FileEntry(file)?.title ?? "App").replacingOccurrences(of: "/", with: "-") + ".desktop", wanted = folder + "/" + name
+            let path = FileManager.default.fileExists(atPath: wanted) ? FileWork.free(wanted) : wanted
+            if symlink(file, path) == 0 { made.append(path) } else { failed.append((name, String(cString: strerror(errno)) + ".")) }
+        }
+        record("Make Link", made.map { .appeared($0) })
+        if !made.isEmpty { onArrival(made) }
+        Self.report(failed, "could not be linked", on: window)
+    }
+
     // MARK: Trash
 
     func trash(_ files: [String], on window: Window?) {
+        // What came with the system is not just one file that can go.
+        if let app = files.first(where: AppsFolder.isEntry) {
+            let name = FileEntry(app)?.title ?? ""
+            Alert("“\(name)” can’t be moved to the Trash.", message: "It is part of the system, or was installed as a package.", style: .warning).show(on: Self.usable(window))
+            return
+        }
+        if files.contains(where: AppBundle.isBundle) {
+            loop.inBackground({ files.filter { AppBundle.isBundle($0) && AppBundle.isRunning($0) } }) { [self] running in
+                guard let first = running.first else { return reallyTrash(files, on: window) }
+                Alert("“\(Place.folder(first).title)” can’t be moved to the Trash because it is open.", message: "Quit the app first, then try again.", style: .warning).show(on: Self.usable(window))
+            }
+            return
+        }
+        reallyTrash(files, on: window)
+    }
+    private func reallyTrash(_ files: [String], on window: Window?) {
+        let trusted = KnownApps.trusted(files)
         loop.inBackground({ files.map { ($0, Trash.move($0)) } }) { [self] results in
             Trash.shared.update()
+            KnownApps.keepTrust(trusted, results.compactMap { file, place in place.map { (file, $0) } })
             let gone = results.compactMap { file, place in place.map { Change.trashed(file, place: $0) } }
             if !gone.isEmpty { Sound.moveToTrash.play() }
             record("Move of \(Self.items(files)) to Trash", gone)
@@ -136,8 +176,10 @@ final class Operations {
         }
     }
     func putBack(_ files: [String], on window: Window?) {
+        let trusted = KnownApps.trusted(files)
         loop.inBackground({ files.map { ($0, Trash.putBack($0)) } }) { [self] results in
             Trash.shared.update()
+            KnownApps.keepTrust(trusted, results.compactMap { file, place in place.map { (file, $0) } })
             let back = results.compactMap(\.1)
             record("Put Back of \(Self.items(files))", back.map { .appeared($0) })
             Self.report(results.filter { $0.1 == nil }.map { (($0.0 as NSString).lastPathComponent, "Its folder may be gone, or not allow changes.") }, "could not be put back", on: window)
@@ -147,6 +189,8 @@ final class Operations {
     // MARK: Small changes
 
     func rename(_ file: FileEntry, to name: String, on window: Window?) {
+        // It would no longer be an app without its ending, which is not shown.
+        let name = file.isApp && !file.isLink && !name.hasSuffix(".app") ? name + ".app" : name
         func problem(_ text: String) { Alert("The name “\(name)” can’t be used.", message: text, style: .warning).show(on: Self.usable(window)) }
         let folder = (file.path as NSString).deletingLastPathComponent, target = (folder == "/" ? "" : folder) + "/" + name
         if name.contains("/") { return problem("Names can’t contain “/”.") }
@@ -162,7 +206,7 @@ final class Operations {
         }
         let old = (file.name as NSString).pathExtension, new = (name as NSString).pathExtension
         // Another ending means that other apps open it.
-        guard !file.isFolder, !old.isEmpty, old.lowercased() != new.lowercased(), FileKinds.shared.kind(ofFileNamed: "a." + old) != nil else {
+        guard file.hasSize, !old.isEmpty, old.lowercased() != new.lowercased(), FileKinds.shared.kind(ofFileNamed: "a." + old) != nil else {
             if name.hasPrefix("."), !file.name.hasPrefix(".") {
                 Alert("Are you sure you want to use a name that begins with a dot?", message: "Such items are hidden. Choose View > Show Hidden Files to see them.")
                     .button("Use “\(name)”") { go() }.button("Cancel", role: .cancel).show(on: Self.usable(window))
@@ -222,6 +266,34 @@ final class Operations {
         Self.report(failed, "could not be linked", on: window)
     }
 
+    // MARK: Archives
+
+    /// Into a file beside them.
+    func compress(_ files: [String], on window: Window?) {
+        guard let first = files.first else { return }
+        let folder = (first as NSString).deletingLastPathComponent, name = files.count == 1 ? (first as NSString).lastPathComponent : "Archive"
+        archive(ArchiveWork(.pack(files, to: folder + "/" + name + ".zip")), "Compressing \(Self.items(files))", "Compress", "could not be compressed", files, on: window)
+    }
+    func unpack(_ files: [String], on window: Window?) {
+        for file in files { archive(ArchiveWork(.unpack(file)), "Expanding \(Self.items([file]))", "Expand", "could not be expanded", [file], on: window) }
+    }
+    private func archive(_ work: ArchiveWork, _ title: String, _ short: String, _ problem: String, _ files: [String], on window: Window?) {
+        let job = Job(work, title, window: short)
+        jobs.append(job)
+        loop.inBackground({ work.run() }) { [self] outcome in
+            let wasLong = job.end()
+            jobs.removeAll { $0 === job }
+            switch outcome {
+            case .made(let path):
+                record("\(short) \(Self.items(files))", [.appeared(path)])
+                onArrival([path])
+                if wasLong { Sound.complete.play() }
+            case .failed(let reason): Self.report([(files.count == 1 ? (files[0] as NSString).lastPathComponent : Self.items(files), reason)], problem, on: window)
+            case .stopped: break
+            }
+        }
+    }
+
     // MARK: Undo
 
     var canUndo: Bool { !undoSteps.isEmpty && !isUndoing }
@@ -232,7 +304,11 @@ final class Operations {
     /// Takes back a step. What that did is a step too, which brings it back.
     private func reverse(_ step: Step, on window: Window?, _ reversed: @escaping (Step) -> Void) {
         isUndoing = true
-        loop.inBackground({ () -> ([Change], [(name: String, reason: String)]) in
+        let trusted = KnownApps.trusted(step.changes.map { change in
+            switch change { case .moved(_, let to): to; case .appeared(let path): path; case .trashed(_, let place): place; case .tagged(let path, _, _): path }
+        })
+        loop.inBackground({ () -> ([Change], [(name: String, reason: String)], [(String, String)]) in
+            var moves: [(String, String)] = []
             var done: [Change] = [], failed: [(name: String, reason: String)] = []
             func fail(_ path: String, _ reason: String = "It was changed or moved meanwhile.") { failed.append(((path as NSString).lastPathComponent, reason)) }
             for change in step.changes.reversed() {
@@ -241,15 +317,17 @@ final class Operations {
                     try? FileManager.default.createDirectory(atPath: (from as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
                     let result = FileWork(.move, [.init(from: to, to: from)]).run { _, _ in (.keepBoth, false) }
                     done += result.items.map { .moved(from: $0.from, to: $0.to) }
+                    moves += result.items.map { ($0.from, $0.to) }
                     failed += result.failures
-                case .appeared(let path): if let place = Trash.move(path) { done.append(.trashed(path, place: place)) } else { fail(path) }
-                case .trashed(let path, let place): if let now = Trash.putBack(place) { done.append(.appeared(now)) } else { fail(path, "It is no longer in the Trash.") }
+                case .appeared(let path): if let place = Trash.move(path) { done.append(.trashed(path, place: place)); moves.append((path, place)) } else { fail(path) }
+                case .trashed(let path, let place): if let now = Trash.putBack(place) { done.append(.appeared(now)); moves.append((place, now)) } else { fail(path, "It is no longer in the Trash.") }
                 case .tagged(let path, let old, let new): if FileTags.write(old, to: path) { done.append(.tagged(path, old: new, new: old)) } else { fail(path) }
                 }
             }
-            return (done, failed)
-        }) { [self] done, failed in
+            return (done, failed, moves)
+        }) { [self] done, failed, moves in
             isUndoing = false
+            KnownApps.keepTrust(trusted, moves)
             Trash.shared.update()
             if !done.isEmpty { reversed(Step(title: step.title, changes: done)) }
             let here = done.compactMap { change -> String? in
@@ -262,7 +340,7 @@ final class Operations {
 
     // MARK: Clipboard
 
-    private var cut: Set<String> = [] { didSet { if cut != oldValue { for browser in Browser.all { browser.redraw() } } } }
+    private var cut: Set<String> = [] { didSet { if cut != oldValue { for browser in Browser.all { browser.redraw() }; Desktop.shared?.redraw() } } }
     func isCut(_ path: String) -> Bool { cut.contains(path) }
     func copy(_ files: [String], isCut: Bool = false) {
         guard !files.isEmpty else { return }
@@ -281,15 +359,13 @@ final class Operations {
 
 /// Work that goes on, with a window that tells how far it is if it takes long.
 private final class Job {
-    private let work: FileWork, title: String
+    private let work: Worker, title: String, windowTitle: String
     private var window: Window?, timer: EventLoop.Timer?
     private let bar = ProgressBar(), detail = Label("Preparing…", font: Font(size: 11), isSecondary: true)
     private var started = EventLoop.now, samples: [(time: Double, done: Int64)] = [], isPaused = false
 
-    init(_ work: FileWork, _ files: [String], to folder: String) {
-        self.work = work
-        let items = files.count == 1 ? "“\((files[0] as NSString).lastPathComponent)”" : "\(files.count) items"
-        title = (work.kind == .copy ? "Copying " : "Moving ") + items + (folder.isEmpty ? "" : " to “\(Place.folder(folder).title)”")
+    init(_ work: Worker, _ title: String, window: String) {
+        (self.work, self.title, windowTitle) = (work, title, window)
         timer = Application.shared.loop.schedule(after: 0.8, every: 0.2) { [weak self] in self?.update() }
     }
     func pause() { isPaused = true }
@@ -326,7 +402,7 @@ private final class Job {
         let row = Stack(.horizontal, spacing: 12, [bar, stop]).stretching(bar)
         let stack = Stack(.vertical, spacing: 8, insets: Insets(top: 14, left: 20, bottom: 16, right: 20), alignment: .fill, [heading, row, detail])
         let size = Size(440, stack.naturalSize(forWidth: 440).height.rounded(.up))
-        let new = Window(title: work.kind == .copy ? "Copy" : "Move", size: size, minimumSize: size)
+        let new = Window(title: windowTitle, size: size, minimumSize: size)
         stack.frame = Rect(size: size)
         new.content.addSubview(stack)
         new.shouldClose = { [weak self] in self?.work.stop(); return false }

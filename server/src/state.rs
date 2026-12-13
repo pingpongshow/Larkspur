@@ -38,7 +38,7 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmC
 
 use crate::{
     devices::Devices,
-    capture,
+    capture, desktop,
     displays::Displays,
     protocols::displays::larkspur_displays_v1::LarkspurDisplaysV1,
     settings::Look,
@@ -200,6 +200,7 @@ impl Larkspur {
         // These only announce themselves; nothing needs to be kept.
         ViewporterState::new::<Self>(&dh);
         FractionalScaleManagerState::new::<Self>(&dh);
+        smithay::wayland::alpha_modifier::AlphaModifierState::new::<Self>(&dh);
         TabletManagerState::new::<Self>(&dh);
         CursorShapeManagerState::new::<Self>(&dh);
         smithay::wayland::xdg_system_bell::XdgSystemBellState::new::<Self>(&dh);
@@ -212,7 +213,7 @@ impl Larkspur {
         dh.create_global::<Self, LarkspurWindowManagerV1, _>(3, ());
         dh.create_global::<Self, LarkspurShellV1, _>(1, ());
         dh.create_global::<Self, GtkShell1, _>(4, ());
-        let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, |client| is_shell(client) || is_lock(client) || capture::is_capture(client));
+        let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, |client| is_shell(client) || is_lock(client) || capture::is_capture(client) || desktop::is_desktop_app(client));
         let has_shell = std::env::var("LARKSPUR_SHELL").is_ok_and(|command| !command.is_empty());
         if has_shell {
             dh.create_global::<Self, OrgKdeKwinAppmenuManager, _>(2, ());
@@ -354,6 +355,15 @@ pub enum Role {
     Lock,
     /// Takes pictures of the screen.
     Capture,
+    /// Files, which also shows those on the desktop.
+    Desktop,
+}
+
+impl Role {
+    /// An app in the Dock like any other.
+    pub fn is_app(self) -> bool {
+        matches!(self, Role::App | Role::Desktop)
+    }
 }
 
 impl std::fmt::Display for Role {
@@ -366,6 +376,7 @@ impl std::fmt::Display for Role {
             Role::Shell => "shell",
             Role::Lock => "lock screen",
             Role::Capture => "screenshot program",
+            Role::Desktop => "desktop",
         })
     }
 }

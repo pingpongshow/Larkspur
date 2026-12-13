@@ -28,6 +28,12 @@ x, y, w, h = place("Volume", CONTROL); drag((x + w * 0.5, y + h / 2), (x + w * 0
 sh("pactl", "set-sink-volume", "larkspur_test_desk", "90%"); check("changes elsewhere show", wait(lambda: find("Volume", CONTROL).get_value_iface().get_current_value() > 0.8 or find("Volume", CONTROL).get_value_iface().get_current_value() > 80))
 press_button("Wi-Fi", CONTROL); check("Wi-Fi can be turned off", wait(lambda: part_note("Wi-Fi") == "Off") and "set WirelessEnabled 0" in " ".join(said()) or "set WirelessEnabled False" in " ".join(said()), said()); calm(); shot("3-off"); press_button("Wi-Fi", CONTROL); check("and on", wait(lambda: part_note("Wi-Fi") == "Home"), part_note("Wi-Fi"))
 
+# --- Which controls there are
+def order(): return [b for b in buttons(CONTROL) if b in ("Wi-Fi", "Bluetooth", "Do Not Disturb", "Screenshot", "Battery")]
+before = order(); press_button("Edit Controls", CONTROL); check("the tiles can be arranged", wait(lambda: any(b.startswith("Remove") for b in buttons(CONTROL))), buttons(CONTROL)); calm(); shot("3a-edit")
+press_button("Remove Do Not Disturb", CONTROL); press_button("Done", CONTROL); check("one can go", wait(lambda: "Do Not Disturb" not in order() and "Wi-Fi Details" in buttons(CONTROL)), buttons(CONTROL)); calm(); shot("3b-less")
+press_button("Edit Controls", CONTROL); wait(lambda: "Add Do Not Disturb" in buttons(CONTROL)); press_button("Add Do Not Disturb", CONTROL); press_button("Done", CONTROL); check("and come back", wait(lambda: "Do Not Disturb" in order()), order()); calm()
+
 # --- Wi-Fi
 press_button("Wi-Fi Details", CONTROL); check("the networks", wait(lambda: {"Home", "Garden", "Café Gratis", "Office", "Attic"} <= set(buttons(CONTROL))), buttons(CONTROL)); calm(); shot("4-wifi")
 check("each once, and the one in use chosen", buttons(CONTROL).count("Home") == 1 and selected(CONTROL) == ["Home"], selected(CONTROL))
@@ -47,7 +53,7 @@ open_part("Battery"); check("the battery's page", "64%" in texts("Battery"), tex
 move(*part_place("Wi-Fi")); check("with one open, the mouse opens the next", wait(lambda: is_open("Wi-Fi") and not is_open("Battery")), window_names()); calm(); shot("12-next"); esc()
 
 # --- What to show
-x, y = part_place("Wi-Fi"); right_click(x, y); check("a right click asks what to show", wait(popups)); calm(); shot("13-choose"); key(e.KEY_DOWN); key(e.KEY_ENTER); check("the sound joins the bar", wait(lambda: part("Sound")), list(parts())); calm(); shot("14-sound")
+x, y = part_place("Wi-Fi"); right_click(x, y); check("a right click asks what to show", wait(popups)); calm(); shot("13-choose"); key(e.KEY_DOWN); key(e.KEY_DOWN); key(e.KEY_ENTER); check("the sound joins the bar", wait(lambda: part("Sound")), list(parts())); calm(); shot("14-sound")
 
 # --- The keyboard
 key(CTRL, e.KEY_F8); wait(lambda: key_window() != ""); time.sleep(0.2); key(e.KEY_RIGHT); key(e.KEY_ENTER); opened = wait(lambda: set(window_names()) & {"Battery", "Sound", "Wi-Fi"}); check("Control-F8 and arrows", opened, window_names()); calm(); shot("15-keys"); esc()

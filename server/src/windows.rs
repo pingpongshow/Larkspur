@@ -486,7 +486,9 @@ impl Larkspur {
             let stays = next.is_none();
             self.focus_window(next);
             if stays {
-                self.front_app = app(window);
+                if let Some(key) = app(window) {
+                    self.stay_with(key);
+                }
             }
         }
         self.pointer_stale = true;
@@ -517,10 +519,12 @@ impl Larkspur {
         let had_focus = self.active_window().is_none_or(|w| &w == window);
         self.leave_full_desk(window);
         let next = if had_focus { self.successor(window) } else { self.active_window() };
+        // A dialog that this app shows for another one counts as a part of that.
+        let goes_back = next.is_some() && next == self.parent_of(window);
         // Closing the last window of a native app does not leave the app. If it
         // ends now, `app_ended` finds another. The shell only shows something
         // now and then, and steps back.
-        let stays = had_focus.then(|| app(window)).flatten().filter(|key| {
+        let stays = (had_focus && !goes_back).then(|| app(window)).flatten().filter(|key| {
             let is_shell = |app: &App| app.object.client().is_some_and(|client| is_shell(&client));
             self.app_object(key).is_some_and(|app| !is_shell(app)) && next.as_ref().and_then(app).as_ref() != Some(key)
         });
@@ -534,8 +538,8 @@ impl Larkspur {
         }
         // Even without the keyboard it may have blocked another window.
         self.focus_window(next);
-        if stays.is_some() {
-            self.front_app = stays;
+        if let Some(key) = stays {
+            self.stay_with(key);
         }
         self.pointer_stale = true;
         self.needs_redraw = true;
@@ -894,7 +898,7 @@ impl Larkspur {
             return;
         }
         let keyboard = self.seat.get_keyboard().unwrap();
-        let window = || self.key_window.as_ref().map(|w| w.surface().wl_surface().clone());
+        let window = || self.key_window.as_ref().map(|w| w.surface().wl_surface().clone()).or_else(|| self.desktop_in_use());
         let wanted = self.shell.panel.clone().or_else(window).map(KeyFocus);
         let is_behind = || {
             let now = keyboard.current_focus();
@@ -941,7 +945,10 @@ impl Larkspur {
             self.cursor_status = crate::lock::plain_cursor();
         } else if self.overview.is_active() {
             // The shell lies over the windows, and they are elsewhere now.
-            self.cursor_status = CursorImageStatus::default_named();
+            under = self.desktop_under(location);
+            if under.is_none() {
+                self.cursor_status = CursorImageStatus::default_named();
+            }
         } else if pointer.is_grabbed() || self.minimized_under(location).is_none() {
             let hit = self
                 .window_under(location)
@@ -950,6 +957,8 @@ impl Larkspur {
             if let Some((window, surface)) = hit {
                 bar = surface.is_none().then_some(window);
                 under = surface;
+            } else if self.window_under(location).is_none() {
+                under = self.desktop_under(location);
             }
             if !pointer.is_grabbed() {
                 if let Some((_, edge)) = self.edge_under(location) {

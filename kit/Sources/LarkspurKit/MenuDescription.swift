@@ -39,6 +39,8 @@ extension Key {
         public var modifiers: UInt8?
         public var command: String?
         public var items: [Item]?
+        /// Such as `ff5b52`, for one in a row of colours.
+        public var color: String?
         public init() {}
     }
     public var menus: [Item]
@@ -55,8 +57,10 @@ extension Key {
             switch item.kind {
             case .separator: out.kind = "separator"; return out
             case .heading: (out.kind, out.title) = ("heading", item.title); return out
+            case .dots: (out.kind, out.title, out.items) = ("dots", item.title, item.dots.map { describe($0, depth + 1) }); if !item.isEnabled { out.enabled = false }; return out
             case .item: break
             }
+            out.color = item.color?.hex
             out.title = item.title
             if !item.isEnabled { out.enabled = false }
             if item.state != .off { out.state = item.state == .on ? "on" : "mixed" }
@@ -79,6 +83,11 @@ extension Key {
             if item.kind == "separator" { return .separator }
             let title = String((item.title ?? "").prefix(300))
             if item.kind == "heading" { return .heading(title) }
+            if item.kind == "dots" {
+                let out = MenuItem.dots(title, (item.items ?? []).prefix(12).compactMap { make($0, depth + 1) })
+                out.isEnabled = item.enabled ?? true
+                return out
+            }
             let symbol = item.symbol.map { Symbol(path: $0) }
             if let items = item.items {
                 guard depth <= Self.depth else { return nil }
@@ -88,10 +97,12 @@ extension Key {
             }
             let shortcut = item.key.flatMap(Key.init(name:)).map { Shortcut($0, Modifiers(rawValue: item.modifiers ?? 0)) }
             let state: MenuItem.State = item.state == "on" ? .on : item.state == "mixed" ? .mixed : .off
-            let out = MenuItem(title, symbol: symbol, shortcut: shortcut, isEnabled: item.enabled ?? true, state: state) {
+            let action = {
                 if let known = item.command.flatMap(SystemCommand.init(rawValue:)) { command(known) }
                 else if let id = item.id { choose(id) }
             }
+            if let color = item.color.flatMap({ UInt32($0, radix: 16) }) { return MenuItem(title, color: Color(hex: color & 0xFFFFFF), state: state, action: action) }
+            let out = MenuItem(title, symbol: symbol, shortcut: shortcut, isEnabled: item.enabled ?? true, state: state, action: action)
             out.command = item.command.flatMap(SystemCommand.init(rawValue:))
             return out
         }

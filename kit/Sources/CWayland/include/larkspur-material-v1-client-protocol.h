@@ -175,6 +175,14 @@ enum larkspur_material_v1_kind {
 	 * clear glass, for the Dock; it has an edge of its own, and is not for text
 	 */
 	LARKSPUR_MATERIAL_V1_KIND_GLASS = 6,
+	/**
+	 * clear glass with text on it, as in Control Center
+	 */
+	LARKSPUR_MATERIAL_V1_KIND_TILE = 7,
+	/**
+	 * only blurs, and fades out at its border; for what lies behind tiles
+	 */
+	LARKSPUR_MATERIAL_V1_KIND_VEIL = 8,
 };
 #endif /* LARKSPUR_MATERIAL_V1_KIND_ENUM */
 

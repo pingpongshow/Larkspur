@@ -14,6 +14,13 @@ public enum Launcher {
     public static func open(_ entry: DesktopEntry, action: DesktopEntry.Action? = nil, files: [String] = [],
                      started: @escaping (Result<pid_t, Failure>) -> Void = { _ in }, ended: @escaping () -> Void = {}) {
         if let special = special[entry.id] { special(); started(.success(0)); return ended() }
+        if let stranger = KnownApps.stranger(entry), !KnownApps.store.settings.trusted.contains(stranger) {
+            return ask(about: entry) { isWanted in
+                guard isWanted else { started(.success(0)); return ended() }
+                KnownApps.trust(stranger, entry)
+                open(entry, action: action, files: files, started: started, ended: ended)
+            }
+        }
         guard var words = entry.arguments(action?.command, files: files) else {
             return started(.failure(Failure(message: "Its description is damaged.")))
         }
@@ -28,6 +35,15 @@ public enum Launcher {
             if let token { (extra["XDG_ACTIVATION_TOKEN"], extra["DESKTOP_STARTUP_ID"]) = (token, token) }
             started(run(words, in: entry.folder, extra, ended: ended))
         }
+    }
+
+    /// Before an app runs for the first time that neither the system nor a store vouches for.
+    private static func ask(about entry: DesktopEntry, _ answered: @escaping (Bool) -> Void) {
+        let file = (entry.bundle.isEmpty ? entry.path : entry.bundle) as NSString
+        Alert("Are you sure you want to open “\(entry.name)”?",
+              message: "You open this app for the first time, and Larkspur can’t tell who made it. It is “\(file.lastPathComponent)” in “\(FileEntry.place(file.deletingLastPathComponent))”. Apps can read and change all your files, so open it only if you trust where you got it.", style: .warning)
+            .button("Cancel", role: .cancel) { answered(false) }
+            .button("Open") { answered(true) }.show()
     }
 
     /// Opens files with the app for their kind.
@@ -53,8 +69,11 @@ public enum Launcher {
         sigemptyset(&signals)
         sigaddset(&signals, SIGPIPE)
         posix_spawnattr_setsigdefault(&attributes, &signals)
+        // Nothing is held back either, whoever started us.
+        sigemptyset(&signals)
+        posix_spawnattr_setsigmask(&attributes, &signals)
         let newSession: Int16 = 0x80 // POSIX_SPAWN_SETSID
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSIGDEF) | newSession)
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK) | newSession)
         var isFolder: ObjCBool = false
         let exists = !folder.isEmpty && FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder) && isFolder.boolValue
         posix_spawn_file_actions_addchdir_np(&actions, exists ? folder : NSHomeDirectory())

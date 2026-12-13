@@ -11,6 +11,7 @@ final class WallpaperPage: Page {
     private lazy var placement = PopUpButton(WallpaperSettings.Placement.allCases.map(\.title)) { [unowned self] i in
         store.change { $0.placement = WallpaperSettings.Placement.allCases[i] }
     }
+    private lazy var pauses = Checkbox("Rest while on battery") { [unowned self] isOn in store.change { $0.pausesOnBattery = isOn } }
     private lazy var placementRow = Stack(.horizontal, [placement, Spacer()])
     private var isTarget = false { didSet { if isTarget != oldValue { setNeedsDisplay() } } }
 
@@ -19,7 +20,7 @@ final class WallpaperPage: Page {
         preview.isAccessibilityHidden = true
         name.isHeading = true
         placement.accessibilityLabel = "Placement"
-        let words = Stack(.vertical, spacing: 6, alignment: .fill, [name, note, placementRow]).spacing(14, after: note)
+        let words = Stack(.vertical, spacing: 6, alignment: .fill, [name, note, placementRow, pauses]).spacing(14, after: note)
         gallery.onChoose = { [unowned self] subject in
             store.change {
                 switch subject {
@@ -29,7 +30,7 @@ final class WallpaperPage: Page {
             }
         }
         gallery.onAdd = { [unowned self] in
-            FileDialog.open("Add Photos", kinds: "Pictures", endings: Thumbnail.endings.sorted()) { [weak self] files in self?.add(files) }
+            FileDialog.open("Add Photos or Videos", kinds: "Pictures and Videos", endings: WallpaperSettings.endings.sorted()) { [weak self] files in self?.add(files) }
         }
         gallery.onRemove = { [unowned self] file in
             store.change { settings in
@@ -56,7 +57,12 @@ final class WallpaperPage: Page {
         preview.backdrop = Color(css: settings.color)
         preview.subject = subject
         name.text = subject.title
-        note.text = isPhoto ? "Your photo" : settings.picture.isEmpty ? "A plain color" : "Follows the light and dark appearance"
+        let isFilm = isPhoto ? WallpaperSettings.isFilm(settings.picture) : ours.contains { $0.name == settings.picture && $0.isMoving }
+        note.text = isPhoto ? isFilm ? "Your video" : "Your photo" : settings.picture.isEmpty ? "A plain color"
+            : (isFilm ? "Moves, and follows" : "Follows") + " the light and dark appearance"
+        if isFilm, Theme.reducesMotion { note.text += ". It stands still while motion is reduced." }
+        pauses.isHidden = !isFilm || Theme.reducesMotion || !Battery.shared.exists
+        pauses.state = settings.pausesOnBattery ? .on : .off
         placementRow.isHidden = !isPhoto
         placement.selected = WallpaperSettings.Placement.allCases.firstIndex(of: settings.placement) ?? 0
     }
@@ -64,7 +70,7 @@ final class WallpaperPage: Page {
     /// The newest in the folder for pictures.
     private lazy var photos: [String] = {
         guard let folder = UserFolder.pictures.path else { return [] }
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { !$0.hasPrefix(".") && Thumbnail.endings.contains(($0 as NSString).pathExtension.lowercased()) }
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { !$0.hasPrefix(".") && WallpaperSettings.endings.contains(($0 as NSString).pathExtension.lowercased()) }
         return names.compactMap { name -> (String, Int)? in
             var info = stat()
             guard stat("\(folder)/\(name)", &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
@@ -87,12 +93,13 @@ extension Color {
 final class WallpaperGallery: View {
     var onChoose: (WallpaperTile.Subject) -> Void = { _ in }, onAdd: () -> Void = {}, onRemove: (String) -> Void = { _ in }
     private var sections: [(heading: Label, tiles: [WallpaperTile], isSmall: Bool)] = []
-    private lazy var addButton = Button("Add Photos…") { [unowned self] in onAdd() }
-    private let hint = Label("Drop photos here, or keep them in Pictures.", font: Font(size: 12), isSecondary: true, maxLines: 2)
+    private lazy var addButton = Button("Add…") { [unowned self] in onAdd() }
+    private let hint = Label("Drop photos and videos here, or keep them in Pictures.", font: Font(size: 12), isSecondary: true, maxLines: 2)
     private var shown: [String] = []
+    private static let own = "Photos and Videos"
     private static let side = 4.0, gap = 16.0, tile = Size(132, 83), swatch = Size(44, 44)
 
-    func show(ours: [(name: String, file: String)], added: [String], folder: [String]) {
+    func show(ours: [(name: String, file: String, isMoving: Bool)], added: [String], folder: [String]) {
         let now = ours.map(\.file) + [""] + added + [""] + folder
         guard now != shown else { return }
         shown = now
@@ -105,9 +112,16 @@ final class WallpaperGallery: View {
             tile.onRemove = { [unowned self] in onRemove(file) }
             return tile
         } + folder.map { tile(.picture($0, file: $0), Self.tile) }
-        sections = [("Larkspur", ours.map { tile(.picture($0.name, file: $0.file), Self.tile) }, false),
-                    ("Photos", photos, false),
-                    ("Colors", WallpaperSettings.colors.map { tile(.color($0.name, hex: $0.hex), Self.swatch) }, true)].map { title, tiles, isSmall in
+        func our(_ isMoving: Bool) -> [WallpaperTile] {
+            ours.filter { $0.isMoving == isMoving }.map { one in
+                let tile = tile(.picture(one.name, file: one.file), Self.tile)
+                tile.isMoving = isMoving
+                return tile
+            }
+        }
+        sections = [("Larkspur", our(false), false), ("Moving", our(true), false),
+                    (Self.own, photos, false),
+                    ("Colors", WallpaperSettings.colors.map { tile(.color($0.name, hex: $0.hex), Self.swatch) }, true)].filter { !$0.1.isEmpty || $0.0 == Self.own }.map { title, tiles, isSmall in
             let heading = Label(title, font: Font(size: 13, weight: 600))
             heading.isHeading = true
             return (heading, tiles, isSmall)
@@ -115,7 +129,7 @@ final class WallpaperGallery: View {
         for section in sections {
             addSubview(section.heading)
             section.tiles.forEach(addSubview)
-            if section.heading.text == "Photos" {
+            if section.heading.text == Self.own {
                 addSubview(addButton)
                 if section.tiles.isEmpty { addSubview(hint) }
             }
@@ -138,7 +152,7 @@ final class WallpaperGallery: View {
         var y = 4.0
         let inner = width - 2 * Self.side
         for (heading, tiles, isSmall) in sections {
-            let hasButton = heading.text == "Photos", button = addButton.naturalSize()
+            let hasButton = heading.text == Self.own, button = addButton.naturalSize()
             let high = heading.naturalSize().height
             place(heading, Rect(Self.side, y + (hasButton ? (button.height - high) / 2 : 0), inner, high))
             if hasButton { place(addButton, Rect(width - Self.side - button.width, y, button.width, button.height)) }
@@ -210,6 +224,8 @@ final class WallpaperTile: PressControl {
     var backdrop = Color(0, 0, 0) { didSet { setNeedsDisplay() } }
     var isChosen = false { didSet { if isChosen != oldValue { setNeedsDisplay() } } }
     var isStop = false
+    /// A sign says so.
+    lazy var isMoving = { if case .picture(let name, _) = subject { name.hasPrefix("/") && WallpaperSettings.isFilm(name) } else { false } }()
     /// Only for photos that the user added.
     var onRemove: (() -> Void)?
     private let size: Size, action: () -> Void
@@ -236,6 +252,7 @@ final class WallpaperTile: PressControl {
     override var accessibility: Accessibility? {
         var out = Accessibility(.radioButton, label: subject.title)
         out.toggle = isChosen ? .on : .off
+        if isMoving { out.description = "Moves" }
         out.actions = [.press]
         return out
     }
@@ -272,6 +289,11 @@ final class WallpaperTile: PressControl {
             } else if isBroken {
                 canvas.draw(.warning, in: r, size: 26, theme.secondaryText)
             }
+        }
+        if isMoving {
+            let badge = Rect(Theme.isRightToLeft ? r.x + 6 : r.x + r.width - 26, r.y + r.height - 26, 20, 20)
+            canvas.fill(badge, radius: 10, Color(0, 0, 0, 0.45))
+            canvas.draw(.play, in: badge.offsetBy(0.5, 0), size: 12, weight: 1.8, Color(1, 1, 1))
         }
         canvas.stroke(r, radius: radius, width: 1, theme.fieldBorder)
         if isChosen { canvas.stroke(r.insetBy(-3.5), radius: radius + 3.5, width: 2.5, theme.accent) }

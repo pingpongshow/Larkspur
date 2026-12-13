@@ -9,8 +9,13 @@ uniform vec4 colour;
 uniform vec4 edge;
 uniform float saturation;
 // For glass: the width of its rim, how far that bends the picture, and a point,
-// all in pixels. Zero for anything else.
-uniform vec3 rim;
+// all in pixels, and how much light the rim catches. Zero for anything else.
+uniform vec4 rim;
+// Keeps text readable on clear glass: how much bright parts are darkened, or if
+// negative dark ones lightened, and from which shade on.
+uniform vec2 tame;
+// How far in from the border it fades away, in pixels.
+uniform float feather;
 
 // Enlarges without showing the texels, using a cubic B-spline.
 vec3 smooth_pick(vec2 at) {
@@ -52,8 +57,8 @@ void main() {
     float grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
     color = clamp(mix(vec3(grey), color, saturation), 0.0, 1.0);
     color = mix(color, colour.rgb, colour.a);
-    // Nothing could be told apart from white glass on white.
-    if (rim.x > 0.0) color *= 1.0 - 0.13 * smoothstep(0.55, 1.0, grey);
+    if (tame.x > 0.0) color *= 1.0 - tame.x * smoothstep(tame.y, 1.0, grey);
+    else color = mix(color, vec3(1.0), -tame.x * (1.0 - smoothstep(0.0, tame.y, grey)));
 
     if (rim.x > 0.0) {
         // Light from above, to the left, catches the rim there and shines
@@ -61,7 +66,7 @@ void main() {
         float facing = dot(out_, vec2(-0.45, -0.893));
         float light = 0.34 + 0.50 * max(facing, 0.0) + 0.26 * max(-facing, 0.0);
         float line = clamp(1.0 + (d + 0.5) / max(rim.z, 1.0), 0.0, 1.0);
-        color += (1.0 - color) * line * light;
+        color += (1.0 - color) * line * light * rim.w;
         color += (1.0 - color) * bend * bend * bend * 0.13 * (0.5 + 0.5 * facing);
     }
     color = mix(color, edge.rgb, edge.a * clamp(d + 1.5, 0.0, 1.0));
@@ -69,5 +74,6 @@ void main() {
     // A trace of noise hides the steps between the screen's 256 shades.
     color += (noise(gl_FragCoord.xy) - 0.5) / 255.0;
     float inside = radius > 0.0 ? clamp(0.5 - d, 0.0, 1.0) : 1.0;
+    if (feather > 0.0) inside = smoothstep(0.0, feather, -d);
     gl_FragColor = vec4(color, 1.0) * inside * alpha;
 }

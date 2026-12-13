@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Activity Monitor
+GenericName=System Monitor
+Comment=See what runs on the computer and what it needs
+Keywords=process;task;manager;cpu;memory;disk;network;energy;quit;kill;
+Exec=@bin@/ActivityMonitor
+Icon=org.larkspur.ActivityMonitor
+Categories=System;Monitor;
+X-Larkspur-Folder=Utilities
+StartupWMClass=ActivityMonitor
+StartupNotify=true

@@ -457,7 +457,9 @@ impl Larkspur {
                 }
             } else {
                 let hit = self.window_under(location).map(|(window, under)| (window, under.map(|(surface, _)| surface)));
-                self.focus_window(hit.as_ref().map(|(window, _)| window.clone()));
+                if hit.is_some() || !self.press_desktop(location) {
+                    self.focus_window(hit.as_ref().map(|(window, _)| window.clone()));
+                }
                 match hit {
                     Some((window, None)) if left => {
                         if self.blocker(&window).is_some() || !self.press_frame_button(&window, location) {

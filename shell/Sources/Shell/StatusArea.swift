@@ -21,7 +21,7 @@ final class StatusArea {
         banners = Banners(server)
         banners.isCovered = { [unowned self] in list != nil }
         let soon = { [unowned self] in refreshSoon() }
-        observations = [Network.shared.observe(soon), Bluetooth.shared.observe(soon), Audio.shared.observe(soon), Battery.shared.observe { [unowned self] in warn(); refreshSoon() }]
+        observations = [Network.shared.observe(soon), Bluetooth.shared.observe(soon), Audio.shared.observe(soon), Weather.shared.observe(soon), Battery.shared.observe { [unowned self] in warn(); refreshSoon() }]
         Notifications.shared.observe { [unowned self] in list?.refresh(); refreshSoon() }
         store.onChange = soon
         tray.onChange = soon
@@ -65,10 +65,12 @@ final class StatusArea {
         if server.layouts.count > 1 { parts.append(.layout) }
         for page in StatusPage.allCases where settings.shows(page) && exists(page) { parts.append(.page(page)) }
         parts.append(.clock)
+        Weather.shared.keepFresh(settings.shows(.weather))
         for (view, _) in views { view.layoutName = server.layouts.indices.contains(server.layout) ? server.layouts[server.layout] : nil; view.show(parts, showsPercent: settings.showsPercent) }
     }
     private func exists(_ page: StatusPage) -> Bool {
         switch page {
+        case .weather: true
         case .sound: Audio.shared.output != nil
         case .bluetooth: Bluetooth.shared.exists
         case .battery: Battery.shared.exists
@@ -120,6 +122,7 @@ final class StatusArea {
         guard let new = BarPanel(title, on: bar.screen, screenSize: Size(whole, height), center: view.center(of: part), width: width, fills: part == .clock, content: content) else { return }
         if let center = content as? ControlCenter {
             center.focus = { [weak new] in new?.focus($0) }
+            center.leave = { [unowned self] action in close(); Application.shared.loop.schedule(after: 0.22, action) }
             center.openSettings = { [unowned self] in close(); SettingsApp.open($0) }
         }
         (panel, opened, view.lit) = (new, part, part)
@@ -197,6 +200,8 @@ final class StatusView: View {
     fileprivate var layoutName: KeyboardLayout?
     var time = "" { didSet { if time != oldValue { setNeedsLayout(); items.last?.setNeedsDisplay() } } }
     var isDimmed = false { didSet { if isDimmed != oldValue { items.forEach { $0.setNeedsDisplay() } } } }
+    /// What it writes with, as it lies on the wallpaper; nil for the usual.
+    var ink: Color? { didSet { items.forEach { $0.setNeedsDisplay() } } }
     /// What is open.
     var lit: Part? { didSet { if lit != oldValue { items.forEach { $0.setNeedsDisplay() } } } }
     var onPress: (Part) -> Void = { _ in }, onMenu: (Part) -> Void = { _ in }, onPoint: (Part) -> Void = { _ in }
@@ -243,15 +248,18 @@ final class StatusView: View {
         private var cache = CachedText()
         private static let font = Font(size: 13, weight: 500), small = Font(size: 12, weight: 500)
         init(_ part: Part, _ bar: StatusView) { (self.part, self.bar) = (part, bar); super.init() }
-        override var ringRadius: Double { 5 }
+        override var ringRadius: Double { 11 }
         override var ringRect: Rect { bounds.insetBy(1, 1) }
 
+        private var now: Forecast? { Weather.shared.places.first.flatMap(Weather.shared.forecast) }
+        private var degrees: String { now.map { Weather.shared.text($0.degrees) } ?? "" }
         private var percent: String { bar.showsPercent ? Battery.shared.percent : "" }
         var width: Double {
             func text(_ s: String, _ font: Font) -> Double { TextLayout(s, font: font, color: Color(0, 0, 0)).width.rounded(.up) + 1 }
             switch part {
             case .clock: return text(bar.time, Self.font) + 16
             case .page(.battery): return 40 + (percent.isEmpty ? 0 : text(percent, Self.small) + 4)
+            case .page(.weather): return degrees.isEmpty ? 32 : 34 + text(degrees, Self.font)
             case .layout: return text(bar.layoutName?.short ?? "", Self.small) + 20
             case .page(.control): return Audio.shared.isRecording ? 42 : 32
             default: return 32
@@ -259,8 +267,9 @@ final class StatusView: View {
         }
 
         override func draw(_ canvas: Canvas) {
-            if bar.lit == part { canvas.fill(bounds.insetBy(0, 1), radius: 5, theme.text.opacity(0.13)) }
-            let color = theme.text.opacity(bar.isDimmed ? 0.45 : 1)
+            let ink = bar.ink ?? theme.text
+            if bar.lit == part { canvas.fill(bounds, radius: bounds.height / 2, ink.opacity(0.17)) }
+            let color = ink.opacity(bar.isDimmed ? 0.45 : 1)
             switch part {
             case .tray(let item):
                 guard let image = item.image else { break }
@@ -282,6 +291,10 @@ final class StatusView: View {
         }
         private func draw(_ page: StatusPage, _ canvas: Canvas, _ color: Color) {
             switch page {
+            case .weather:
+                let rtl = Theme.isRightToLeft, glyph = Rect(rtl ? bounds.width - 28 : 6, 0, 22, bounds.height)
+                SkyGlyph.draw(now?.sky ?? .partlyCloudy, isDay: now?.isDay ?? true, in: degrees.isEmpty ? bounds : glyph, size: 18, ink: color, on: canvas)
+                if !degrees.isEmpty { cache.draw(degrees, in: Rect(rtl ? 6 : 29, 0, bounds.width - 34, bounds.height), font: Self.font, color: color, on: canvas) }
             case .sound:
                 let level = Audio.shared.output?.loudness ?? 0
                 canvas.draw(level <= 0 ? .speakerMuted : level < 0.4 ? .speakerSoft : .speaker, in: bounds, size: 18, weight: 1.5, color)
@@ -354,6 +367,7 @@ final class StatusView: View {
             case .page(.wiFi): StatusText.wiFi(.shared)
             case .page(.bluetooth): StatusText.bluetooth(.shared)
             case .page(.battery): "\(Battery.shared.percent), \(Battery.shared.summary)"
+            case .page(.weather): now.map { "\(Weather.shared.places[0].name), \(degrees), \($0.sky.title(isDay: $0.isDay))" } ?? ""
             case .page(.sound): "\(Int(((Audio.shared.output?.loudness ?? 0) * 100).rounded()))%"
             case .page(.control): Audio.shared.isRecording ? "An app uses the microphone" : ""
             case .focus: Notifications.shared.focusSummary

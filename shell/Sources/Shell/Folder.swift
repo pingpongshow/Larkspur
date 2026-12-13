@@ -7,7 +7,7 @@ struct FolderItem: Equatable {
     var path: String, name: String, isFolder: Bool
     var modified: Double, added: Double
     var subject: Icons.Subject { .file(path: path, isFolder: isFolder, changed: modified) }
-    var kind: String { isFolder ? "" : URL(fileURLWithPath: name).pathExtension.lowercased() }
+    var kind: String { isFolder ? "" : URL(fileURLWithPath: path).pathExtension.lowercased() }
 }
 
 /// What is in a folder, kept up to date.
@@ -34,9 +34,10 @@ final class FolderContents {
             var info = stat()
             let file = path + "/" + name
             guard !name.hasPrefix("."), !unfinished.contains(where: name.hasSuffix), stat(file, &info) == 0 else { return nil }
+            let isApp = AppBundle.isBundle(file)
             // When it came here is not kept by Linux; its last change of place
             // or rights comes closest.
-            return FolderItem(path: file, name: name, isFolder: info.st_mode & S_IFMT == S_IFDIR,
+            return FolderItem(path: file, name: isApp ? String(name.dropLast(4)) : name, isFolder: info.st_mode & S_IFMT == S_IFDIR && !isApp,
                               modified: Double(info.st_mtim.tv_sec), added: Double(info.st_ctim.tv_sec) + Double(info.st_ctim.tv_nsec) / 1e9)
         }
     }

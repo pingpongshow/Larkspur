@@ -5,26 +5,26 @@ import LarkspurSystem
 /// Shows what is in a file without opening an app. It follows the selection.
 final class QuickLook {
     private static var current: QuickLook?
-    private weak var browser: Browser?
+    private weak var pane: FilesPane?
     private let window: Window
     private var file: FileEntry?, content: View?
 
-    static func toggle(for browser: Browser) {
-        if close(for: browser) { return }
-        guard let file = browser.selection.first else { return }
+    static func toggle(for pane: FilesPane) {
+        if close(for: pane) { return }
+        guard let file = pane.selection.first else { return }
         attempt += 1
-        let this = attempt, isSingle = browser.selection.count == 1
+        let this = attempt, isSingle = pane.selection.count == 1
         var isOpen = false
         func open(_ size: Size) {
-            guard !isOpen, this == attempt, !browser.selection.isEmpty else { return }
+            guard !isOpen, this == attempt, !pane.selection.isEmpty else { return }
             isOpen = true
             current?.window.close()
-            current = QuickLook(browser, size)
+            current = QuickLook(pane, size)
         }
         // The window gets the shape of the picture, if that can be told at once.
         guard isSingle, !file.isFolder, Thumbnail.canDraw(file.ending) else { return open(usual) }
         Application.shared.loop.schedule(after: 0.35) { open(usual) }
-        let scale = browser.window.scale, room = room(around: browser.window)
+        let scale = pane.activeView?.base?.scale ?? 1, room = room(at: scale)
         Application.shared.loop.inBackground({ () -> Size? in
             if file.ending == "pdf" { let first = Thumbnail.pages(file.path); return Size(first.width, first.height) }
             return Thumbnail.make(file.path, pixels: Int(max(room.width, room.height) * scale)).map { Size(Double($0.width) / scale, Double($0.height) / scale) }
@@ -37,20 +37,20 @@ final class QuickLook {
     }
     private static var attempt = 0
     private static let usual = Size(720, 540)
-    private static func room(around window: Window) -> Size {
+    private static func room(at scale: Double) -> Size {
         let screen = Application.shared.screens.map(\.pixels).filter { $0.width > 0 }.min { $0.height < $1.height } ?? Size(1280, 800)
-        return Size(screen.width / window.scale * 0.7, screen.height / window.scale * 0.7)
+        return Size(screen.width / scale * 0.7, screen.height / scale * 0.7)
     }
     @discardableResult
-    static func close(for browser: Browser) -> Bool {
-        guard let current, current.browser === browser else { return false }
+    static func close(for pane: FilesPane) -> Bool {
+        guard let current, current.pane === pane else { return false }
         current.window.close()
         return true
     }
-    static func update(_ browser: Browser) { if let current, current.browser === browser { current.show() } }
+    static func update(_ pane: FilesPane) { if let current, current.pane === pane { current.show() } }
 
-    private init(_ browser: Browser, _ size: Size) {
-        self.browser = browser
+    private init(_ pane: FilesPane, _ size: Size) {
+        self.pane = pane
         // It leaves the keyboard to the files, so that the arrows go on working.
         window = Window(title: "", size: size, minimumSize: Size(300, 220), kind: .panel)
         window.onClose = { if QuickLook.current === self { QuickLook.current = nil } }
@@ -58,10 +58,10 @@ final class QuickLook {
     }
 
     private func show() {
-        guard let files = browser?.selection, let first = files.first else { return }
+        guard let files = pane?.selection, let first = files.first else { return }
         guard first != file || files.count > 1 else { return }
         file = first
-        window.title = files.count > 1 ? "\(files.count) Items" : first.name
+        window.title = files.count > 1 ? "\(files.count) Items" : first.title
         content?.removeFromSuperview()
         let view = files.count > 1 ? Facts(files) : Self.view(for: first), all = Filling(view)
         content = all
@@ -73,7 +73,7 @@ final class QuickLook {
         if ending == "pdf", Thumbnail.canDraw(ending) { return Pages(file) }
         if !file.isFolder, Thumbnail.canDraw(ending) { return Picture(file) }
         let kind = FileApps.kind(of: file.path)
-        if !file.isFolder, kind.hasPrefix("text/") || ["json", "xml", "javascript", "x-shellscript", "toml", "yaml", "x-desktop"].contains(where: { kind.hasSuffix($0) }) { return text(file, isProse: kind == "text/plain" || kind == "text/markdown") }
+        if file.hasSize, kind.hasPrefix("text/") || ["json", "xml", "javascript", "x-shellscript", "toml", "yaml", "x-desktop"].contains(where: { kind.hasSuffix($0) }) { return text(file, isProse: kind == "text/plain" || kind == "text/markdown") }
         return Facts([file])
     }
 
@@ -190,8 +190,8 @@ final class QuickLook {
             text = Label("", font: Font(size: 13), isSecondary: true, maxLines: 0)
             super.init()
             for view in [icon, name, text] as [View] { addSubview(view) }
-            tell(files.contains(where: \.isFolder) ? nil : files.reduce(0) { $0 + $1.size })
-            guard files.contains(where: \.isFolder) else { return }
+            tell(files.contains { !$0.hasSize } ? nil : files.reduce(0) { $0 + $1.size })
+            guard files.contains(where: { !$0.hasSize }) else { return }
             let paths = files.map(\.path)
             Application.shared.loop.inBackground({ FolderSize.of(paths) }) { [weak self] in self?.tell($0.bytes, $0.count) }
         }

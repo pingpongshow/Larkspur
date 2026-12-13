@@ -8,7 +8,7 @@ use rusqlite::{params, params_from_iter, types::Value, Connection, OptionalExten
 use crate::{kinds::{Kind, Reader}, words};
 
 /// A new one is made when this changes.
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 
 pub struct Index {
     db: Connection,
@@ -123,7 +123,7 @@ impl Index {
             Ok(Known {
                 id: row.get(0)?,
                 seen: Seen {
-                    name: row.get(1)?, is_folder: row.get::<_, i64>(2)? == Kind::Folder as i64, inode: row.get(3)?, size: row.get(4)?,
+                    name: row.get(1)?, is_folder: [Kind::Folder as i64, Kind::App as i64].contains(&row.get(2)?), inode: row.get(3)?, size: row.get(4)?,
                     modified: row.get(5)?, changed: row.get(6)?,
                 },
             })

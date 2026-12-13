@@ -90,6 +90,8 @@ MG_API void mg_canvas_fill_path_gradient(mg_canvas *, const mg_path *, mg_color 
 
 /* What is drawn until the matching mg_canvas_restore fades as one picture. */
 MG_API void mg_canvas_save_group(mg_canvas *, float opacity);
+/* The same, where all of it casts one shadow, this far down. */
+MG_API void mg_canvas_save_shadow(mg_canvas *, float y, float blur, mg_color);
 
 /* ---- Pictures ---- */
 

@@ -41,10 +41,6 @@ use crate::{
 
 /// How far the blur spreads, in points (the standard deviation of a Gaussian).
 const SPREAD: f64 = 30.0;
-/// Clear glass only softens what is behind it.
-const GLASS_SPREAD: f64 = 5.0;
-/// How wide the rounded rim of glass is, and how far it moves the picture.
-const GLASS_RIM: [f64; 2] = [15.0, 13.0];
 
 // MARK: Protocol
 
@@ -154,7 +150,14 @@ pub struct Look {
     /// Makes up for the colour that the tint washes out.
     pub saturation: f32,
     pub spread: f64,
-    pub is_glass: bool,
+    /// For glass: how wide its rounded rim is, how far that moves the picture,
+    /// and how much light it catches.
+    pub rim: [f64; 3],
+    /// Darkens what is brighter than a shade, or if negative lightens what is
+    /// darker, for the sake of text on clear glass.
+    pub tame: [f32; 2],
+    /// How far in from its border it fades away.
+    pub feather: f64,
 }
 
 /// Windows are solid, as on a Mac. Only what floats above them is translucent.
@@ -168,18 +171,26 @@ pub fn look(purpose: Purpose, appearance: Appearance) -> Look {
     let (light, dark_tint) = match purpose {
         Purpose::Sidebar => ([0.929, 0.929, 0.945, 1.0], [0.161, 0.169, 0.192, 1.0]),
         Purpose::TitleBar => ([0.918, 0.918, 0.933, 1.0], [0.184, 0.192, 0.216, 1.0]),
-        Purpose::Menu => ([0.965, 0.965, 0.975, 0.76], [0.150, 0.155, 0.175, 0.74]),
+        // Deep in colour: it takes on that of what is behind.
+        Purpose::Menu => ([0.975, 0.975, 0.985, 0.66], [0.030, 0.040, 0.058, 0.62]),
         Purpose::Panel => ([0.960, 0.960, 0.975, 0.46], [0.110, 0.115, 0.135, 0.46]),
         Purpose::Glass => ([1.0, 1.0, 1.0, 0.11], [0.040, 0.045, 0.060, 0.26]),
+        Purpose::Tile => ([0.990, 0.990, 1.0, 0.30], [0.040, 0.050, 0.070, 0.20]),
+        Purpose::Veil => ([1.0, 1.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.06]),
         Purpose::MenuBar => ([0.975, 0.975, 0.985, 0.56], [0.090, 0.095, 0.110, 0.56]),
         _ => ([0.965, 0.965, 0.973, 1.0], [0.141, 0.149, 0.169, 1.0]),
     };
-    let is_glass = purpose == Purpose::Glass;
-    Look {
-        colour: if dark { dark_tint } else { light },
-        saturation: if is_glass { 1.25 } else { 1.7 },
-        spread: if is_glass { GLASS_SPREAD } else { SPREAD },
-        is_glass,
+    let solid = Look { colour: if dark { dark_tint } else { light }, saturation: 1.7, spread: SPREAD, rim: [0.0; 3], tame: [0.0, 1.0], feather: 0.0 };
+    match purpose {
+        Purpose::Menu => Look { saturation: 1.6, spread: 20.0, rim: [7.0, 5.0, 0.8], ..solid },
+        // Clear glass only softens what is behind it. Nothing could be told
+        // apart from white glass on white.
+        Purpose::Glass => Look { saturation: 1.25, spread: 5.0, rim: [15.0, 13.0, 1.0], tame: [0.13, 0.55], ..solid },
+        Purpose::Tile => {
+            Look { saturation: 1.5, spread: 6.0, rim: [10.0, 9.0, 0.95], tame: if dark { [0.52, 0.38] } else { [-0.55, 0.75] }, ..solid }
+        }
+        Purpose::Veil => Look { saturation: 1.1, spread: 7.0, feather: 30.0, ..solid },
+        _ => solid,
     }
 }
 
@@ -297,7 +308,7 @@ impl Materials {
             &[
                 ("to_sheet", UniformType::_4f), ("sheet", UniformType::_2f), ("corners", UniformType::_4f),
                 ("colour", UniformType::_4f), ("edge", UniformType::_4f), ("saturation", UniformType::_1f),
-                ("rim", UniformType::_3f),
+                ("rim", UniformType::_4f), ("tame", UniformType::_2f), ("feather", UniformType::_1f),
             ],
         )?;
         // Ten bits for each colour keep wide gradients free of bands.
@@ -442,6 +453,7 @@ impl Materials {
             shape: sheet.shape.size,
             corners: sheet.corners,
             opacity: sheet.opacity,
+            is_solid: sheet.look.feather == 0.0,
             texture,
             src,
             program: self.finish.clone(),
@@ -459,10 +471,12 @@ impl Materials {
                 Uniform::new("colour", sheet.look.colour),
                 Uniform::new("edge", sheet.edge),
                 Uniform::new("saturation", sheet.look.saturation),
-                Uniform::new(
-                    "rim",
-                    if sheet.look.is_glass { [GLASS_RIM[0], GLASS_RIM[1], 1.0].map(|v| (v * sheet.unit) as f32) } else { [0.0; 3] },
-                ),
+                Uniform::new("rim", {
+                    let [width, bend, light] = sheet.look.rim;
+                    [(width * sheet.unit) as f32, (bend * sheet.unit) as f32, sheet.unit as f32, light as f32]
+                }),
+                Uniform::new("tame", sheet.look.tame),
+                Uniform::new("feather", (sheet.look.feather * sheet.unit) as f32),
             ],
         })
     }
@@ -694,6 +708,7 @@ pub struct MaterialElement {
     shape: Size<i32, Physical>,
     corners: [f64; 4],
     opacity: f32,
+    is_solid: bool,
     texture: GlesTexture,
     src: Rectangle<f64, Buffer>,
     program: GlesTexProgram,
@@ -715,7 +730,7 @@ impl Element for MaterialElement {
     }
     /// It replaces what is behind it, except around its corners.
     fn opaque_regions(&self, _: Scale<f64>) -> OpaqueRegions<i32, Physical> {
-        if self.opacity < 1.0 {
+        if self.opacity < 1.0 || !self.is_solid {
             return OpaqueRegions::default();
         }
         solid_parts(self.shape, self.corners)

@@ -339,6 +339,11 @@ public final class Slider: Control {
     public var onChange: (Double) -> Void
     private var shown: Spring
     private var grip: Double?
+    /// A thin line in the colour of the text, for glass. The knob only shows
+    /// while it is of use.
+    public var isSlim = false { didSet { setNeedsDisplay() } }
+    private var isPointedAt = false
+    public override func mouseInside(_ isInside: Bool) { isPointedAt = isInside; if isSlim { setNeedsDisplay() } }
     private static let knob = 20.0
     public override var ringRadius: Double { Self.knob / 2 }
 
@@ -422,9 +427,14 @@ public final class Slider: Control {
     }
     public override func draw(_ canvas: Canvas) {
         let track = Rect(2, middle - 2, bounds.width - 4, 4), knob = knobRect, fade = isEnabled ? 1 : 0.5
-        canvas.fill(track, radius: 2, theme.track.opacity(fade))
+        canvas.fill(track, radius: 2, (isSlim ? theme.text.opacity(0.28) : theme.track).opacity(fade))
         let filled = Theme.isRightToLeft ? Rect(knob.x + 10, track.y, track.x + track.width - knob.x - 10, 4) : Rect(track.x, track.y, knob.x + 10 - track.x, 4)
-        canvas.fill(filled, radius: 2, (base?.isActive == true ? theme.accent : theme.inactiveButton).opacity(fade))
+        if isSlim {
+            // Up to the value itself, as nothing covers its end.
+            let end = x(shown.value), line = Theme.isRightToLeft ? Rect(end, track.y, track.x + track.width - end, 4) : Rect(track.x, track.y, end - track.x, 4)
+            canvas.fill(line, radius: 2, theme.text.opacity(fade))
+            guard isEnabled, grip != nil || isPointedAt || isFocused else { return }
+        } else { canvas.fill(filled, radius: 2, (base?.isActive == true ? theme.accent : theme.inactiveButton).opacity(fade)) }
         if showsTicks, step > 0 {
             let count = Int(((range.upperBound - range.lowerBound) / step).rounded())
             for i in 0...max(1, min(count, 100)) {

@@ -117,6 +117,16 @@ final class FileWorkTests {
         #expect((try fm.contentsOfDirectory(atPath: other)) == ["tree"])
     }
 
+    @Test func onlyWhatCanGoAsAWholeGoesToAnotherTrash() throws {
+        try fm.createDirectory(atPath: "\(root)/a/tree/locked", withIntermediateDirectories: true)
+        make("a/tree/locked/file")
+        chmod("\(root)/a/tree/locked", 0o500)
+        #expect(Trash.canRemove("\(root)/a/tree") && !Trash.canRemove("/usr/bin/env") && !Trash.canRemove("/usr/share/doc") && !Trash.canRemove("\(root)/a/missing"))
+        chmod("\(root)/a", 0o500)
+        #expect(!Trash.canRemove("\(root)/a/tree"))
+        chmod("\(root)/a", 0o700)
+    }
+
     @Test func tellsWhatWentWrong() {
         make("a/one")
         chmod("\(root)/b", 0o500)

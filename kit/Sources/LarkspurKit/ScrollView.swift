@@ -14,7 +14,7 @@ open class ScrollView: View {
     /// What is scrolled.
     public let document: View
     /// Whether the document is as wide as the view, so that only its height varies.
-    public var fitsWidth = true { didSet { setNeedsLayout() } }
+    public var fitsWidth = true { didSet { if fitsWidth != oldValue { setNeedsLayout() } } }
     /// Room around the document, for example below a toolbar that covers it.
     public var contentInsets = Insets() { didSet { setNeedsLayout() } }
     public var onScroll: () -> Void = {}

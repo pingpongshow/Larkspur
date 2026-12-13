@@ -52,6 +52,24 @@ import LarkspurKit
         #expect(two.shows(.sound) && !two.shows(.wiFi) && !two.shows(.bluetooth) && two.shows(.battery) && two.shows(.control) && two.showsPercent)
     }
 
+    @Test func tilesFillTheGrid() {
+        func at(_ tiles: (Int, Int)...) -> [String] { ControlGrid.places(tiles.map { .init($0.0, $0.1) }).map { "\($0.column),\($0.row)" } }
+        #expect(at((2, 1), (2, 1), (4, 1), (1, 1)) == ["0,0", "2,0", "0,1", "0,2"])
+        // A small one goes into the hole that a large one left, and nothing overlaps.
+        #expect(at((1, 1), (4, 1), (2, 2), (1, 1)) == ["0,0", "0,1", "0,2", "1,0"])
+        let frames = ControlGrid.frames([.init(2, 2), .init(2, 1), .init(1, 1), .init(1, 1)])
+        #expect(frames[0] == Rect(0, 0, 140, 140) && frames[3] == Rect(228, 76, 64, 64) && ControlGrid.width == 292)
+        #expect(ControlGrid.places([]).isEmpty)
+    }
+
+    @Test func recentAppsComeOnce() {
+        var recent = RecentApps()
+        for id in ["a", "b", "a", "c"] { recent.note(id) }
+        #expect(recent.apps == ["c", "a", "b"])
+        for i in 0..<40 { recent.note("\(i)") }
+        #expect(recent.apps.count == 20 && recent.apps.first == "39")
+    }
+
     @Test func wiFiHasFourSteps() {
         #expect([1, 0.6, 0.3, 0.1].map(WiFiGlyph.bars) == [3, 2, 1, 0])
         #expect(!WiFiPage.isPossible("seven77") && WiFiPage.isPossible("eight888"))

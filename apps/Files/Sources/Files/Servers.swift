@@ -6,20 +6,25 @@ import LarkspurSystem
 /// work; this answers its questions.
 final class Servers {
     private static var active: [Servers] = []
-    private let address: String, done: (String?) -> Void
+    private var address: String
+    private let done: (String?) -> Void
     private weak var window: Window?
-    private let process = Process(), input = Pipe(), output = Pipe()
+    private var process = Process(), input = Pipe(), output = Pipe()
     private var text = "", asked = 0, wasStopped = false
 
     /// `done` gets the folder, or nil if it did not work; the user knows why then.
-    static func connect(_ address: String, on window: Window?, _ done: @escaping (String?) -> Void) {
+    /// Gives back a way to stop it.
+    @discardableResult
+    static func connect(_ address: String, on window: Window?, _ done: @escaping (String?) -> Void) -> () -> Void {
         let new = Servers(address, window, done)
         active.append(new)
         new.start()
+        return { [weak new] in new?.stop() }
     }
     private init(_ address: String, _ window: Window?, _ done: @escaping (String?) -> Void) { (self.address, self.window, self.done) = (address, window, done) }
 
     private func start() {
+        (process, input, output, text, asked) = (Process(), Pipe(), Pipe(), "", 0)
         process.executableURL = URL(fileURLWithPath: "/usr/bin/gio")
         process.arguments = ["mount", address]
         process.environment = ProcessInfo.processInfo.environment.merging(["LC_ALL": "C.UTF-8"]) { $1 }
@@ -32,11 +37,11 @@ final class Servers {
             text += String(decoding: buffer[..<n], as: UTF8.self)
             answer()
         }
-        do { try process.run() } catch { loop.stopReading(reader); end(); return fail("The system’s service for servers is missing.") }
+        do { try process.run() } catch { loop.stopReading(reader); return fail("The system’s service for servers is missing.") }
         // Only the other side keeps it open now.
         try? output.fileHandleForWriting.close()
     }
-    private var questions: [(name: String, isSecret: Bool)] = [], user = "", domain = "", password = ""
+    private var questions: [(name: String, isSecret: Bool)] = [], user = "", domain = "", password = "", isKnown = false, isReady = false
 
     /// It asks line by line for what it needs to know.
     private func answer() {
@@ -47,10 +52,14 @@ final class Servers {
         if line.hasPrefix("User") {
             // The same question again means that the answers were wrong.
             asked += 1
-            ask(isWrong: asked > 1) { [self] in send(user) }
+            // For one of its folders the server asks once more.
+            if asked == 1, isKnown { (isReady, _) = (true, send(user)) } else { ask(isWrong: asked > 1) { [self] in (isReady, _) = (true, send(user)) } }
         } else if line.hasPrefix("Domain") { send(domain) }
         else if line.hasPrefix("Password") {
-            if asked == 0 { asked = 1; ask(isWrong: false) { [self] in send(password) } } else { send(password) }
+            // Each answer goes out once: a wrong one again and again may lock the account.
+            if isReady { isReady = false; return send(password) }
+            asked += 1
+            if asked == 1, isKnown { send(password) } else { ask(isWrong: asked > 1) { [self] in send(password) } }
         } else { choose(line, send) }
     }
     private func ask(isWrong: Bool, _ go: @escaping () -> Void) {
@@ -61,7 +70,7 @@ final class Servers {
         alert.button("Connect") { [self] in
             let parts = name.text.split(separator: "\\", maxSplits: 1).map(String.init)
             (domain, user) = parts.count == 2 ? (parts[0], parts[1]) : ("WORKGROUP", name.text)
-            password = secret.text
+            (password, isKnown) = (secret.text, true)
             go()
         }
         alert.button("Cancel", role: .cancel) { [self] in stop() }
@@ -74,21 +83,87 @@ final class Servers {
             .button("Cancel", role: .cancel) { [self] in stop() }
             .button("Connect") { send("1") }.show(on: Operations.usable(window))
     }
-    private func stop() { wasStopped = true; process.terminate() }
+    private func stop() {
+        guard !wasStopped, Self.active.contains(where: { $0 === self }) else { return }
+        wasStopped = true
+        if process.isRunning { process.terminate() } else { end(); done(nil) }
+    }
 
-    private func end() { Self.active.removeAll { $0 === self } }
+    private func end() {
+        Self.active.removeAll { $0 === self }
+        password = ""
+    }
     private func finish() {
         process.waitUntilExit()
-        end()
-        (password) = ""
-        if wasStopped { return done(nil) }
+        if wasStopped { end(); return done(nil) }
         // Also a server that was there before is fine.
         guard process.terminationStatus == 0 || text.contains("already mounted") else {
             return fail(text.split(separator: "\n").last.map { $0.replacingOccurrences(of: "gio: \(address): ", with: "").replacingOccurrences(of: address + ": ", with: "") } ?? "")
         }
+        if Self.isWhole(address) { return listFolders() }
         find(tries: 10)
     }
+    /// Whether only the server is named, which may share several folders.
+    static func isWhole(_ address: String) -> Bool {
+        guard address.hasPrefix("smb://"), let url = URL(string: address) else { return false }
+        return url.host != nil && url.path.split(separator: "/").isEmpty
+    }
+    private func listFolders() {
+        let task = address
+        Application.shared.loop.inBackground({ Self.list(task, ["standard::name", "standard::display-name", "standard::target-uri"]) }) { [self] found in
+            guard !wasStopped else { return }
+            // The system's own ones are not for people.
+            let names = (found ?? []).compactMap { one in (one["standard::target-uri"].flatMap { URL(string: $0)?.path.split(separator: "/").first.map(String.init) } ?? one["standard::display-name"]) }
+                .filter { !$0.hasSuffix("$") }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            let host = URL(string: address)?.host ?? address
+            guard !names.isEmpty else { return fail(found == nil ? "" : "“\(host)” shares no folders with you.") }
+            if names.count == 1 { return go(on: names[0]) }
+            var chosen = names[0]
+            let list = TableView(list: names.count, symbol: { _ in .folder }) { names[$0] }
+            list.accessibilityLabel = "Folders"
+            list.selectedRows = [0]
+            let alert = Alert("Which folder of “\(host)” do you want to open?")
+            alert.extra = Boxed(list, height: Double(min(6, max(3, names.count))) * 24 + 12)
+            alert.button("Open") { [self] in go(on: chosen) }
+            alert.button("Cancel", role: .cancel) { [self] in stop() }
+            let shown = alert.show(on: Operations.usable(window))
+            list.onSelect = { rows in if let row = rows.first { chosen = names[row] } }
+            list.onOpen = { [self, unowned shown] row in shown.close(); go(on: names[row]) }
+            list.focus()
+        }
+    }
+    private func go(on folder: String) {
+        let base = address.hasSuffix("/") ? address : address + "/"
+        address = base + (folder.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? folder)
+        start()
+    }
+
+    /// What the system's service finds at an address, with what is asked about each.
+    static func list(_ address: String, _ attributes: [String]) -> [[String: String]]? {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/gio")
+        process.arguments = ["list", "-a", attributes.joined(separator: ","), address]
+        process.environment = ProcessInfo.processInfo.environment.merging(["LC_ALL": "C.UTF-8"]) { $1 }
+        (process.standardOutput, process.standardError) = (pipe, FileHandle.nullDevice)
+        guard (try? process.run()) != nil else { return nil }
+        let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? parse(list: text, attributes) : nil
+    }
+    /// One line each: name, size, kind, and then the attributes, whose values may
+    /// have spaces.
+    static func parse(list text: String, _ attributes: [String]) -> [[String: String]] {
+        text.split(separator: "\n").map { line in
+            let rest = line.split(separator: "\t", maxSplits: 3).dropFirst(3).first.map(String.init) ?? ""
+            let starts = attributes.compactMap { name in (rest.hasPrefix(name + "=") ? rest.startIndex..<rest.index(rest.startIndex, offsetBy: name.count + 1) : rest.range(of: " " + name + "=")).map { (name, $0) } }
+                .sorted { $0.1.lowerBound < $1.1.lowerBound }
+            var out: [String: String] = [:]
+            for (i, (name, range)) in starts.enumerated() { out[name] = String(rest[range.upperBound..<(i + 1 < starts.count ? starts[i + 1].1.lowerBound : rest.endIndex)]) }
+            return out
+        }
+    }
     private func fail(_ reason: String) {
+        end()
         Alert("There was a problem connecting to “\(URL(string: address)?.host ?? address)”.", message: reason.isEmpty ? "The server may not exist, or it may be off. Check the name and your network, and try again." : reason, style: .warning)
             .show(on: Operations.usable(window))
         done(nil)
@@ -108,7 +183,9 @@ final class Servers {
             let path = text.split(separator: "\n").first { $0.hasPrefix("local path: ") }.map { String($0.dropFirst(12)) }
             return path.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
         }) { [self] path in
+            guard !wasStopped else { return }
             if let path {
+                end()
                 Disks.shared.updateRemote()
                 return done(path)
             }
@@ -131,47 +208,8 @@ final class Servers {
         }
     }
 
-    // MARK: Asking for an address
+    // MARK: Addresses
 
-    private static weak var dialog: Window?
-    static func showDialog(_ connected: @escaping (String) -> Void) {
-        if let dialog { return dialog.activate() }
-        let recent = FilesServers.store.settings.recent
-        let field = TextField(recent.first ?? "smb://", placeholder: "smb://server/folder")
-        field.accessibilityLabel = "Server Address"
-        let list = TableView(list: recent.count, symbol: { _ in .server }) { recent[$0] }
-        list.accessibilityLabel = "Recent Servers"
-        list.emptyMessage = "No Recent Servers"
-        list.onSelect = { rows in if let row = rows.first { field.text = recent[row] } }
-        let spinner = Spinner()
-        spinner.isHidden = true
-        var window: Window!
-        let cancel = Button("Cancel") { window.close() }
-        cancel.isCancel = true
-        let connect = Button("Connect", style: .prominent) {}
-        connect.isDefault = true
-        connect.action = {
-            let address = normal(field.text)
-            guard !address.isEmpty else { return Sound.alert() }
-            (connect.isEnabled, spinner.isHidden) = (false, false)
-            Servers.connect(address, on: window) { path in
-                (connect.isEnabled, spinner.isHidden) = (true, true)
-                guard let path else { return }
-                FilesServers.store.change { $0.recent = Array(([address] + $0.recent.filter { $0 != address }).prefix(10)) }
-                window.close()
-                connected(path)
-            }
-        }
-        list.onOpen = { _ in connect.action() }
-        let stack = Stack(.vertical, spacing: 10, insets: Insets(20), alignment: .fill,
-                          [Label("Server Address", font: Font(size: 12, weight: 600)), field, Label("Recent Servers", font: Font(size: 12, weight: 600)), list,
-                           Stack(.horizontal, spacing: 8, [spinner, Spacer(), cancel, connect])]).stretching(list)
-        window = Window(title: "Connect to Server", size: Size(420, 320), minimumSize: Size(360, 260))
-        window.content.addSubview(Filling(stack))
-        window.focus(field)
-        field.select(0..<field.text.utf16.count)
-        dialog = window
-    }
     /// What people type, as the system wants it.
     static func normal(_ text: String) -> String {
         var s = text.trimmingCharacters(in: .whitespaces)
@@ -181,9 +219,4 @@ final class Servers {
         for (from, to) in [("cifs://", "smb://"), ("ssh://", "sftp://"), ("http://", "dav://"), ("https://", "davs://")] where s.lowercased().hasPrefix(from) { return to + s.dropFirst(from.count) }
         return s.contains("://") ? s : "smb://" + s
     }
-}
-
-struct FilesServers: Codable, Equatable {
-    var recent: [String] = []
-    static let store = SettingsStore("servers", initial: FilesServers())
 }

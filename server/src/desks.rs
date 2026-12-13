@@ -373,8 +373,8 @@ impl Larkspur {
         let front = self.space.elements().rev().find(|w| !is_panel(w) && self.screen_of(w) == screen).cloned();
         let stays = front.is_none().then(|| self.front_app.clone()).flatten();
         self.focus_window(front);
-        if stays.is_some() {
-            self.front_app = stays;
+        if let Some(key) = stays {
+            self.stay_with(key);
         }
     }
 
@@ -711,6 +711,13 @@ impl Larkspur {
         // What fades away lies in front of what takes its place.
         seen.sort_by_key(|seen| seen.opacity >= 1.0);
         seen
+    }
+
+    /// How far each desktop that can be seen is moved to the right.
+    pub fn plain_offsets(&self, screen: usize) -> Vec<f64> {
+        let desks = &self.screens[screen].desks;
+        let width = self.area(screen).size.w as f64 + GAP;
+        desks.row.iter().filter(|desk| desk.is_plain()).filter_map(|desk| Some(desks.look(desk.id)?.0 * width)).collect()
     }
 
     /// The wallpapers to draw, and how far each is moved to the right.

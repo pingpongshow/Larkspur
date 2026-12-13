@@ -79,6 +79,7 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 	{ "dbus_menu", "ss", larkspur_shell_v1_types + 0 },
 	{ "no_menu", "uu", larkspur_shell_v1_types + 0 },
 	{ "screen", "s", larkspur_shell_v1_types + 0 },
+	{ "wallpaper_tone", "su", larkspur_shell_v1_types + 0 },
 	{ "focus_menu_bar", "", larkspur_shell_v1_types + 0 },
 	{ "show_force_quit", "", larkspur_shell_v1_types + 0 },
 	{ "window_added", "n", larkspur_shell_v1_types + 19 },
@@ -99,7 +100,7 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
 	"larkspur_shell_v1", 1,
 	11, larkspur_shell_v1_requests,
-	25, larkspur_shell_v1_events,
+	26, larkspur_shell_v1_events,
 };
 
 static const struct wl_message larkspur_shell_app_v1_requests[] = {

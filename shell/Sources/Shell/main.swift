@@ -38,6 +38,8 @@ search.actions = { menuBar.systemActions }
 switcher.measure = { menuBar.measure($0) }
 switcher.badge = { dock.badge(of: $0) }
 switcher.announce = { menuBar.announce($0) }
+LaunchService.shared.onChange = { dock.refresh() }
+LaunchService.shared.start()
 server.onChange = {
     menuBar.refresh()
     dock.refresh()

@@ -548,6 +548,8 @@ impl Larkspur {
         // With nothing but the desktop in view, it can be used.
         if window.is_some() || self.overview.kind != Some(Kind::Desktop) {
             self.close_overview();
+        } else {
+            self.press_desktop(at);
         }
         true
     }

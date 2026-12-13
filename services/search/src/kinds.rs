@@ -17,6 +17,8 @@ pub enum Kind {
     Text,
     Code,
     Archive,
+    /// A folder that is opened as an app.
+    App,
 }
 
 const ALL: &[(Kind, &str, &[&str])] = &[
@@ -35,8 +37,13 @@ const ALL: &[(Kind, &str, &[&str])] = &[
         "zsh", "fish", "sql", "html", "htm", "css", "scss", "xml", "json", "toml", "yaml", "yml", "ini", "conf", "cfg", "cmake", "r", "jl", "hs", "ml", "cs", "vb",
         "gradle", "patch", "diff", "desktop", "service", "ipynb",
     ]),
+    (Kind::App, "app", &[]),
     (Kind::Archive, "archive", &["zip", "tar", "gz", "tgz", "xz", "bz2", "zst", "7z", "rar", "iso", "img", "dmg", "deb", "rpm"]),
 ];
+
+pub fn is_app(name: &str) -> bool {
+    name.len() > 4 && name.ends_with(".app")
+}
 
 pub fn ending(name: &str) -> String {
     Path::new(name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
@@ -45,7 +52,7 @@ pub fn ending(name: &str) -> String {
 impl Kind {
     pub fn of(name: &str, is_folder: bool) -> Self {
         if is_folder {
-            return Kind::Folder;
+            return if is_app(name) { Kind::App } else { Kind::Folder };
         }
         let ending = ending(name);
         ALL.iter().find(|(_, _, endings)| endings.contains(&ending.as_str())).map_or(Kind::Other, |(kind, _, _)| *kind)
@@ -97,6 +104,8 @@ mod tests {
     fn kinds() {
         assert_eq!(Kind::of("a.PDF", false), Kind::Pdf);
         assert_eq!(Kind::of("a.pdf", true), Kind::Folder);
+        assert_eq!(Kind::of("Clock.app", true), Kind::App);
+        assert_eq!(Kind::of("Clock.app", false), Kind::Other);
         assert_eq!(Kind::of("README", false), Kind::Other);
         assert_eq!(Kind::from_number(Kind::Music as i64).name(), "music");
         assert_eq!(Kind::named("code"), Some(Kind::Code));

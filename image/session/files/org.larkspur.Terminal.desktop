@@ -7,6 +7,7 @@ Keywords=shell;prompt;command;commandline;console;bash;
 Exec=@bin@/Terminal
 Icon=org.larkspur.Terminal
 Categories=System;TerminalEmulator;
+X-Larkspur-Folder=Utilities
 StartupWMClass=Terminal
 StartupNotify=true
 Actions=new-window;

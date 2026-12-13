@@ -10,8 +10,8 @@
 | 4. Notifications, Control Center, menu bar extras | **Built**, see below |
 | 5. Settings | **Built**, see below |
 | 6. Login and lock screen | **Built**, see below |
-| 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | Terminal, text editor, Preview and Screenshot done, Activity Monitor in progress |
-| 8. App bundles and launch service | |
+| 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | **Built**, see below |
+| 8. App bundles and launch service, the folders Applications and Utilities | **Built**, see below |
 | 9. Installer | |
 
 ## Files
@@ -38,15 +38,34 @@ once, and everything that shows a folder leads to it: the Dock, the trash, other
 - **Get Info:** size, dates, name, tags, the app that opens it, permissions.
 - **Tags** are kept with the file (`user.xdg.tags`), where KDE's apps find them too.
 - **Disks** appear as they are plugged in and can be ejected (UDisks).
-- **Servers** (SMB, SFTP, WebDAV, FTP) through GNOME's `gvfs`, with our own window for address,
-  name and password. Passwords are not kept yet; that comes with Settings.
+- **Go to Folder** (⇧⌘G) finds folders and files while you type a path. Tab completes it, and the last ones visited are listed. It also works in the Open and Save dialogs.
+- **Connect to Server** (⌘K) keeps favorites and recent servers, and looks for servers on the network. It speaks SMB, SFTP, WebDAV and FTP
+  through GNOME's `gvfs`. A server without a folder in its address shows what it shares. Passwords are not kept yet.
 - **Previews** are made by a process of its own, which may use little memory and time, so a damaged picture
   cannot take Files down. They are kept where all Linux desktops keep them (`~/.cache/thumbnails`).
 - Screen readers read all of it.
 
+- **Archives:** Compress makes a ZIP file, and a double click unpacks ZIP, TAR and many others beside the archive. One that wants to write outside
+  its folder is refused. Those with a password are not handled yet.
+- **Recents** in the sidebar, and recent folders in the Go menu.
+
+### On the desktop
+
+![Files on the desktop](phase3-desktop.png)
+
+Files also shows the folder Desktop right on the wallpaper, with the disks and servers that are connected.
+
+- Icons lie where you put them, on every screen, also after a restart. They line up unless you choose otherwise, or sort themselves by name, kind, date, size or tags.
+- All that works in a window works there: dragging, renaming, Quick Look, tags, undo, the menus. A new folder appears where you clicked.
+- A click on the desktop turns to Files, as on a Mac. **View Options** (⌘J) sets the size and what is shown.
+- If Files ever falls over, it comes back by itself with everything in place.
+
+Not done: stacks, which gather files of one kind.
+
 ### Not done
 
 - Several folders as tabs in one window.
+- Windows PCs that announce themselves only by WS-Discovery are not listed when browsing the network; Debian 13 has no package for it. Their address works.
 - Burning discs, sharing from the menu, and comments in Get Info.
 - A video only shows a still picture in Quick Look, until there is a player.
 
@@ -114,16 +133,27 @@ tried with a pretend trackpad; how they feel can only be judged on a laptop.
 - **The clock** opens the list of all of them, by app, below a calendar. They outlive a crash of the shell, but not the session.
 - **A right click** on one chooses banners, quiet delivery or nothing for its app.
 - **Do Not Disturb** is on until you turn it off, or for an hour, until the evening or the next morning. Urgent ones still come through.
-- **Control Center** has Wi-Fi, Bluetooth, Do Not Disturb, battery, light, sound and what plays now, with a page for each that needs more:
+- **Control Center** is made of loose tiles of clear glass, as in macOS 26. Edit Controls lets you drag them around, add and remove them. It has Wi-Fi, Bluetooth, Do Not Disturb, battery, light, sound and what plays now, with a page for each that needs more:
   join networks, connect devices, choose speakers and microphone, and choose how much energy to use. A wrong password is told, and not kept.
+- **Battery** in the menu bar shows the charge, where the power comes from and which apps use much of it.
+- **Weather** in the menu bar shows now, the next hours and the week, for places you choose. Nothing is sent before you choose one; then the place
+  goes to Open-Meteo.com. That service is free **for non-commercial use only**: a paid plan or another source is needed if Larkspur is ever sold.
 - **An orange dot** beside its icon shows that an app uses the microphone.
 - **Icons of apps** that Linux apps put beside the clock appear there too, with their menus.
 - **The keys** for sound, light, microphone and music work everywhere, in sixteen steps, or quarters of them with Shift and Option.
+- **Menus** are tinted glass with a small picture beside the usual commands, also those of other apps.
 - **The mouse** moves from one open panel to the next, as with menus; Control-F8 and the arrows do it with the keyboard. A right click
   chooses what the bar shows.
 
 Not done: networks that need a name and a certificate, and showing a lasting indicator for the camera or a shared screen. Wi-Fi, Bluetooth, battery and
 screen light have only been tried with a pretended computer; real devices wait for the laptop.
+
+## Wallpapers that move
+
+Three come with the system: **Meadow, Flow and Drift**, each in a light and a dark version. Any film or moving GIF of your own works too (Settings, Wallpaper).
+
+- They play 30 pictures a second, and stand still while a window covers the screen, while it is locked or off, with reduced motion, and on battery if you like.
+- A process that can do nothing but read that one file decodes the film, so a damaged one cannot harm the desktop.
 
 ## Settings
 
@@ -275,6 +305,36 @@ In the test VM a picture is saved 0.4 seconds after the keys at normal size, and
 
 Not done: films encoded by the graphics chip, the sound of apps in films, cutting a film, and apps that want to share the screen (phase 4).
 The microphone has not been tried, as the test VM has none.
+
+## Activity Monitor
+
+![Activity Monitor](phase3-activity-monitor.png)
+
+`apps/ActivityMonitor` shows what runs and what it uses: processor, memory, energy, disk and network.
+
+- **Sort, search and choose columns.** The View menu shows all processes, your own, the apps, or all as a tree of who started what.
+- **Below the list** are the sums and a graph for the page you are on.
+- **Quit or Force Quit** any process. Those of other users need an administrator's password.
+- **Info** (⌘I) shows a process' numbers, its program and what it has open.
+- **CPU Usage and CPU History** are small windows that stay in front.
+- It uses about 1 % of one processor itself in the test VM.
+
+Not done: graphics chips and graphs in the Dock icon. Network numbers count TCP only.
+
+## Applications
+
+![The folder Applications](phase3-applications.png)
+
+**Applications** (⇧⌘A) shows every app, and **Utilities** (⇧⌘U) in it the tools, such as Terminal and Activity Monitor. Both are in the Go menu.
+
+- An app can be **one folder**, `Name.app`. Drag it into Applications to install it, into the Trash to remove it. Files shows it as one thing.
+- The Trash also takes apps when the system's disk and the home folder are two volumes: they are copied home first, and removed only when that is safe.
+- Programs from Debian packages and Flathub are shown there too. They cannot be thrown away from here, as their packages own them.
+- The **launch service** makes a new app known at once: to the Dock, the search, Open With and programs of other makers.
+- Before an app runs **for the first time** that did not come with the system, Larkspur asks. The same goes for launchers that were downloaded.
+- `kit/make-app.sh` makes such an app from a finished program. [app-bundles.md](app-bundles.md) tells what is in one.
+
+Not done: signatures that tell who made an app, removing packages, and apps in the Login Items.
 
 ## The parts behind it
 

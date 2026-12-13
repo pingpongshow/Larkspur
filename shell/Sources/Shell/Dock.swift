@@ -299,10 +299,15 @@ final class Dock: DockActions {
     func dropped(_ files: [String], on item: DockItem) {
         switch item.key {
         case .trash:
-            let failed = Trash.shared.put(files)
-            if failed.count < files.count { Sound.moveToTrash.play() }
-            guard let first = failed.first else { return }
-            Alert("Some items could not be moved to the Trash.", message: "“\(URL(fileURLWithPath: first).lastPathComponent)” may belong to another user, or be on a disk without a Trash.", style: .warning).show()
+            if let open = files.first(where: { AppBundle.isBundle($0) && AppBundle.isRunning($0) }) {
+                Alert("“\(AppBundle(open)?.name ?? (open as NSString).lastPathComponent)” can’t be moved to the Trash because it is open.", message: "Quit the app first, then try again.", style: .warning).show()
+                return
+            }
+            Trash.shared.put(files) { failed in
+                if failed.count < files.count { Sound.moveToTrash.play() }
+                guard let first = failed.first else { return }
+                Alert("Some items could not be moved to the Trash.", message: "“\(URL(fileURLWithPath: first).lastPathComponent)” may belong to another user, be part of the system, or be on a disk without a Trash.", style: .warning).show()
+            }
         case .app: if let entry = item.entry { launch(entry, files: files) }
         case .stack(let path):
             Application.shared.loop.inBackground({ FolderContents.move(files, to: path) }) { failed in
@@ -315,12 +320,14 @@ final class Dock: DockActions {
 
     func dropped(_ files: [String], before index: Int, among kind: DockItem.Key) {
         let apps = files.compactMap { file -> String? in
+            if let bundle = AppBundle(file) { return LaunchService.shared.keep(bundle) }
             guard file.hasSuffix(".desktop") else { return nil }
-            let id = String(URL(fileURLWithPath: file).lastPathComponent.dropLast(".desktop".count))
+            // A link to one has another name.
+            let id = String(URL(fileURLWithPath: file).resolvingSymlinksInPath().lastPathComponent.dropLast(".desktop".count))
             return DesktopEntry.find(id)?.id
         }
         var isFolder: ObjCBool = false
-        let folders = files.filter { FileManager.default.fileExists(atPath: $0, isDirectory: &isFolder) && isFolder.boolValue }
+        let folders = files.filter { !AppBundle.isBundle($0) && FileManager.default.fileExists(atPath: $0, isDirectory: &isFolder) && isFolder.boolValue }
         store.change { settings in
             var at = min(index, settings.apps.count)
             if case .stack = kind { at = settings.apps.count }
@@ -376,7 +383,8 @@ final class Dock: DockActions {
         if case .app(let id) = item.key {
             let keeps = item.isKept ? MenuItem("Remove from Dock") { [unowned self] in remove(item.key) }
                 : MenuItem("Keep in Dock", isEnabled: DesktopEntry.find(id) != nil) { [unowned self] in keep(item) }
-            section([MenuItem("Options", submenu: Menu([keeps]))])
+            let file = item.entry.map { $0.bundle.isEmpty ? $0.path : $0.bundle } ?? ""
+            section([MenuItem("Options", submenu: Menu([keeps, MenuItem("Show in Files", isEnabled: !file.isEmpty) { FilesApp.show([file]) }]))])
         }
         guard let app else {
             section([MenuItem("Open", isEnabled: item.entry != nil) { [unowned self] in press(item, []) }])
@@ -386,7 +394,7 @@ final class Dock: DockActions {
         let all = item.running, isHidden = all.allSatisfy(\.isHidden)
         var last = [MenuItem(isHidden ? "Show" : "Hide") { isHidden ? app.perform(.activate) : all.forEach { $0.perform(.hide) } }]
         if all.contains(where: \.isBusy) { last.append(MenuItem("Force Quit") { all.forEach { $0.perform(.forceQuit) } }) }
-        else { last.append(MenuItem("Quit") { all.forEach { $0.perform(.quit) } }) }
+        else if !app.alwaysRuns { last.append(MenuItem("Quit") { all.forEach { $0.perform(.quit) } }) }
         section(last)
         return Menu(out)
     }

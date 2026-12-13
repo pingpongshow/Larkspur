@@ -35,7 +35,7 @@ public final class Battery {
     public var percent: String { "\(Int((level * 100).rounded()))%" }
     public var summary: String {
         switch state {
-        case .full: "Fully charged"
+        case .full: "Fully Charged"
         case .waiting: "Plugged in, not charging"
         case .charging: remaining.map { "\(Self.describe($0)) until full" } ?? "Charging"
         case .discharging: remaining.map { "\(Self.describe($0)) left" } ?? "On battery"

@@ -18,6 +18,9 @@ import Foundation
     /// Dimmed on a screen that is not in use.
     public var isDimmed = false { didSet { if isDimmed != oldValue { subviews.forEach { $0.setNeedsDisplay() } } } }
 
+    /// What it writes with, as it lies on the wallpaper; nil for the usual.
+    public var ink: Color? { didSet { subviews.forEach { $0.setNeedsDisplay() } } }
+
     /// The title whose menu is open or about to be.
     private(set) var openIndex: Int? {
         didSet {
@@ -173,7 +176,7 @@ import Foundation
         private unowned let bar: MenuBarView
         private let index: Int, entry: Entry
         private var text = CachedText()
-        private static let gap = 10.0
+        private static let gap = 11.0
         let width: Double
 
         init(_ bar: MenuBarView, _ index: Int, _ entry: Entry) {
@@ -192,11 +195,10 @@ import Foundation
         }
 
         override func draw(_ canvas: Canvas) {
-            if bar.openIndex == index || bar.flashing == index {
-                canvas.fill(bounds.insetBy(0, 1), radius: 5, theme.text.opacity(0.13))
-            }
-            let color = theme.text.opacity(bar.isDimmed ? 0.45 : 1)
-            if let symbol = entry.symbol { canvas.draw(symbol, in: bounds, size: 16, weight: 1.5, color) }
+            let ink = bar.ink ?? theme.text
+            if bar.openIndex == index || bar.flashing == index { canvas.fill(bounds, radius: bounds.height / 2, ink.opacity(0.17)) }
+            let color = ink.opacity(bar.isDimmed ? 0.45 : 1)
+            if let symbol = entry.symbol { canvas.draw(symbol, in: bounds, size: 17, weight: 1.6, color) }
             else { text.draw(entry.title, in: bounds.insetBy(Self.gap - 1, 0), font: Self.font(entry), color: color, alignment: .center, on: canvas) }
         }
 

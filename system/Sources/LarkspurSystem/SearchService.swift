@@ -49,9 +49,10 @@ public enum SearchService {
 
 /// What one can look for, by the names that the service has for it.
 public enum SearchKind: String, Codable, CaseIterable, Sendable {
-    case folder, image, movie, music, pdf, document, presentation, spreadsheet, text, code, archive
+    case app, folder, image, movie, music, pdf, document, presentation, spreadsheet, text, code, archive
     public var title: String {
         switch self {
+        case .app: "Apps"
         case .folder: "Folders"
         case .image: "Images"
         case .movie: "Movies"
@@ -67,7 +68,7 @@ public enum SearchKind: String, Codable, CaseIterable, Sendable {
     }
     /// For places that the service does not know.
     public init?(_ name: String, isFolder: Bool) {
-        if isFolder { self = .folder; return }
+        if isFolder { self = name.hasSuffix(".app") ? .app : .folder; return }
         guard let kind = FileKinds.shared.kind(ofFileNamed: name) else { return nil }
         let icon = FileKinds.shared.icons(forFileNamed: name).dropFirst().first ?? ""
         if kind == "application/pdf" { self = .pdf }

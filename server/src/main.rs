@@ -9,6 +9,7 @@ mod backend;
 mod capture;
 mod cursor;
 mod debug;
+mod desktop;
 mod desks;
 mod devices;
 mod displays;
@@ -46,6 +47,7 @@ mod spring;
 mod state;
 mod switcher;
 mod text_input;
+mod film;
 mod wallpaper;
 mod window;
 mod windows;
@@ -66,6 +68,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .init();
 
+    film::decode_if_asked();
     if wallpaper::read_if_asked() {
         return Ok(());
     }
@@ -110,6 +113,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (Role::InputMethod, "LARKSPUR_INPUT_METHOD"),
         (Role::RemoteDesktop, "LARKSPUR_REMOTE_DESKTOP"),
         (Role::Shell, "LARKSPUR_SHELL"),
+        (Role::Desktop, "LARKSPUR_DESKTOP"),
     ] {
         if let Some(command) = std::env::var(setting).ok().filter(|c| !c.is_empty()) {
             state.start_helper(role, command);

@@ -25,7 +25,7 @@ mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
 install -m755 $server $shell $search $lib/bin/
 install -m755 $root/opt/larkspur/bin/{xwayland-satellite,larkspur-pages,larkspur-picture} $lib/bin/
-for app in Files Terminal TextEditor Preview Screenshot Settings Login Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Settings Login Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
 install -m644 $root/opt/larkspur/lib/{liblarkspur-graphics,libaccesskit}.so.0 $lib/lib/
 # Only the Swift libraries that our programs lead to.
 # By its full name: $root/opt/swift links to /opt, which is this VM's own arm64 copy.
@@ -33,7 +33,7 @@ swift=$root/opt/swift-6.4.3/usr/lib/swift/linux
 needs() { readelf -d "$1" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'; }
 add() { local n; for n in $(needs "$1"); do
   if [ -e $swift/$n ] && [ ! -e $lib/lib/$n ]; then install -m644 $swift/$n $lib/lib/; add $swift/$n; fi; done; }
-for app in Files Terminal TextEditor Preview Screenshot Settings Login Hello Materials Gallery larkspur-shell; do add $lib/bin/$app; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Settings Login Hello Materials Gallery larkspur-shell; do add $lib/bin/$app; done
 for f in $lib/bin/*; do $strip $f; patchelf --set-rpath '$ORIGIN/../lib' $f; done
 for f in $lib/lib/*; do patchelf --set-rpath '$ORIGIN' $f; done
 
@@ -52,6 +52,7 @@ fill org.larkspur.Files.desktop $pkg/usr/share/applications/org.larkspur.Files.d
 fill org.larkspur.TextEditor.desktop $pkg/usr/share/applications/org.larkspur.TextEditor.desktop
 fill org.larkspur.Preview.desktop $pkg/usr/share/applications/org.larkspur.Preview.desktop
 fill org.larkspur.Screenshot.desktop $pkg/usr/share/applications/org.larkspur.Screenshot.desktop
+fill org.larkspur.ActivityMonitor.desktop $pkg/usr/share/applications/org.larkspur.ActivityMonitor.desktop
 fill org.larkspur.Terminal.desktop $pkg/usr/share/applications/org.larkspur.Terminal.desktop
 fill org.larkspur.Terminal.service $pkg/usr/share/dbus-1/services/org.larkspur.Terminal.service
 fill larkspur-terminal.service $pkg/usr/lib/systemd/user/larkspur-terminal.service
@@ -73,13 +74,17 @@ python3 $src/artwork/icons.py $pkg/usr/share/icons/Larkspur
 # The same for every processor, so the copy for this VM can draw them.
 $(ls $src/server/target/{release,debug}/larkspur-server 2>/dev/null | head -1) --write-pointers $pkg/usr/share/icons/Larkspur
 python3 $src/artwork/wallpapers.py $pkg/usr/share/backgrounds/larkspur
+# Those that move take some minutes, so they are kept until their programs change.
+scenes=/var/tmp/larkspur-scenes-$(cat $src/artwork/{scenes,wallpapers}.py | sha256sum | cut -c1-16)
+[ -d $scenes ] || { rm -rf $scenes.new; python3 $src/artwork/scenes.py $scenes.new; mv $scenes.new $scenes; }
+cp $scenes/* $pkg/usr/share/backgrounds/larkspur/
 python3 $src/artwork/sounds.py $pkg/usr/share/sounds/Larkspur
 install -Dm644 $src/image/session/firefox.js $pkg/etc/firefox-esr/larkspur.js
 install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-license
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,Settings,Login,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Settings,Login,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done
@@ -102,7 +107,7 @@ Architecture: $debian
 Section: x11
 Priority: optional
 Maintainer: Larkspur <larkspur@localhost>
-Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, fonts-jetbrains-mono, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, qpdf, ffmpeg, heif-gdk-pixbuf, libavif-gdk-pixbuf, libjxl-gdk-pixbuf, cups-client, libpam-systemd, greetd, accountsservice, polkitd, pkexec, wayvnc, openssh-client
+Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, fonts-jetbrains-mono, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, sudo, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, qpdf, ffmpeg, libarchive-tools, curl, ca-certificates, heif-gdk-pixbuf, libavif-gdk-pixbuf, libjxl-gdk-pixbuf, cups-client, libpam-systemd, greetd, accountsservice, polkitd, pkexec, wayvnc, openssh-client
 Recommends: qt6-xdgdesktopportal-platformtheme, qt5-xdgdesktopportal-platformtheme
 Description: Larkspur desktop
  Window server, toolkit and first apps.
@@ -111,7 +116,11 @@ C
 cat >$pkg/DEBIAN/postinst <<'C'
 #!/bin/sh
 set -e
-[ "$1" != configure ] || update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/lib/larkspur/bin/Terminal 90
+[ "$1" = configure ] || exit 0
+update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/lib/larkspur/bin/Terminal 90
+# For apps that are one folder. Who may administer the computer may put them there.
+# They are the user's, so they stay when this package goes.
+for folder in /Applications /Applications/Utilities; do [ -d $folder ] || install -d -m2775 -g sudo $folder; done
 C
 cat >$pkg/DEBIAN/prerm <<'C'
 #!/bin/sh

@@ -36,6 +36,8 @@ pub struct Rules {
     pub level: Level,
     pub role: Role,
     pub sheet_parent: Option<Weak<WlSurface>>,
+    /// What it was attached to, once it starts to close.
+    last_parent: Option<Weak<WlSurface>>,
     /// The window of another program that this is a dialog for. Kept until the
     /// end: programs take their dialogs apart piece by piece.
     pub asked_by: Option<Weak<WlSurface>>,
@@ -68,6 +70,7 @@ impl Default for Rules {
             level: Level::Normal,
             role: Role::Document,
             sheet_parent: None,
+            last_parent: None,
             asked_by: None,
             title_bar: 0,
             exclusions: RegionAttributes::default(),
@@ -155,7 +158,7 @@ impl Larkspur {
     pub fn parent_of(&self, window: &Window) -> Option<Window> {
         let surface = match rules(window).sheet_parent.and_then(|p| p.upgrade().ok()) {
             Some(surface) => surface,
-            None => window.surface().parent().or_else(|| asked_by(window))?,
+            None => window.surface().parent().or_else(|| asked_by(window)).or_else(|| rules(window).last_parent.and_then(|p| p.upgrade().ok()))?,
         };
         self.window_for(&surface).filter(|parent| parent != window)
     }
@@ -261,14 +264,26 @@ impl Larkspur {
                 window = blocker;
                 self.raise(&window);
             }
-            key = Some(self.key_for(window));
+            let wanted = self.key_for(window);
+            // A panel leaves it to the desktop as well.
+            if self.leaves_keyboard(&wanted) && self.desktop_in_use().is_some() && app(&wanted) == self.front_app {
+                self.tell_windows();
+                self.pointer_stale = true;
+                self.needs_redraw = true;
+                return;
+            }
+            key = Some(wanted);
         }
         self.give_keyboard(key);
     }
 
+    fn leaves_keyboard(&self, window: &Window) -> bool {
+        is_panel(window) && rules(window).level != Level::Modal && !is_sheet(window)
+    }
+
     /// A panel leaves the keyboard to the window being worked in.
     fn key_for(&self, window: Window) -> Window {
-        if !is_panel(&window) || rules(&window).level == Level::Modal || is_sheet(&window) {
+        if !self.leaves_keyboard(&window) {
             return window;
         }
         let app_of = app(&window);
@@ -346,7 +361,7 @@ impl Larkspur {
 
     /// Whether it would be out of sight even on the desktop in use.
     pub fn is_kept_away(&self, window: &Window, active: Option<&AppKey>) -> bool {
-        let others = || self.all_windows().any(|w| app(w) == app(window) && rules(w).level != Level::Floating);
+        let others = || self.all_windows().any(|w| app(w) == app(window) && rules(w).level != Level::Floating) || app(window).is_some_and(|key| self.has_desktop(&key));
         let idle = rules(window).level == Level::Floating && app(window).as_ref() != active && others();
         // Its window is in the Dock, or another sheet came first.
         let order = state(window).order;
@@ -553,7 +568,8 @@ impl Dispatch<LarkspurWindowV1, Owner> for Larkspur {
                 }
             }
             Request::Destroy => {
-                change(&mut |r| *r = Rules::default());
+                // Its parent takes over once it has closed.
+                change(&mut |r| *r = Rules { last_parent: r.sheet_parent.take(), ..Rules::default() });
                 if let Some(window) = data.window_for(&surface) {
                     state(&window).extension = None;
                 }

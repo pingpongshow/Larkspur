@@ -33,7 +33,7 @@ public final class Icons {
     public static let shared = Icons()
     public enum Subject: Hashable {
         case app(id: String, icon: String, name: String)
-        case folder, trash(isFull: Bool)
+        case folder, trash(isFull: Bool), disk, server
         case file(path: String, isFolder: Bool, changed: Double)
     }
     private struct Key: Hashable { var subject: Subject, pixels: Int }
@@ -74,10 +74,16 @@ public final class Icons {
             }
             return drawn { framed($0, image) }
         case .folder: return own(["folder"])
+        case .disk: return own(["drive-removable-media", "drive-harddisk"])
+        case .server: return own(["folder-remote", "network-server", "drive-harddisk"])
         case .trash(let isFull): return own([isFull ? "user-trash-full" : "user-trash"])
         case .file(let path, let isFolder, _):
             if isFolder { return own(FileKinds.icons(forFolder: path)) }
             let name = URL(fileURLWithPath: path).lastPathComponent, ending = URL(fileURLWithPath: path).pathExtension.lowercased()
+            if ending == "app", AppBundle.isBundle(path) {
+                let app = AppBundle(path)
+                return make(.app(id: "", icon: app?.icon ?? "", name: app?.name ?? name), pixels, theme)
+            }
             if ending == "desktop", let entry = (try? String(contentsOfFile: path, encoding: .utf8)).flatMap({ DesktopEntry.parse($0, id: "") }) {
                 return make(.app(id: "", icon: entry.icon, name: entry.name), pixels, theme)
             }

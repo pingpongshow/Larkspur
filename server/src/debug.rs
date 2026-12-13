@@ -124,6 +124,11 @@ impl Larkspur {
             }
             ("devices", _) => self.devices.describe(),
             ("bar", _) => format!("{}\n", self.space.elements().last().map_or(0, |w| w.bar())),
+            ("films", _) => self.wallpapers.describe_films(),
+            ("power", _) => {
+                self.wallpapers.check_power();
+                "ok\n".into()
+            }
             ("tempo", factor) => {
                 self.tempo = factor.parse().unwrap_or(1.0);
                 "ok\n".into()
@@ -208,11 +213,11 @@ impl Larkspur {
             }
             ("popups", _) => {
                 let windows = self.space.elements().map(|w| w.surface().wl_surface().clone());
-                let layers = (0..self.screens.len()).flat_map(|i| self.layers_on(i)).map(|(l, _)| l.wl_surface().clone());
+                let layers = (0..self.screens.len()).flat_map(|i| self.layers_on(i).into_iter().chain(self.desktop_on(i))).map(|(l, _)| l.wl_surface().clone());
                 format!("{}\n", windows.chain(layers).map(|s| PopupManager::popups_for_surface(&s).count()).sum::<usize>())
             }
             ("layers", _) => (0..self.screens.len())
-                .flat_map(|i| self.layers_on(i))
+                .flat_map(|i| self.layers_on(i).into_iter().chain(self.desktop_on(i)))
                 .map(|(l, at)| {
                     let (at, size) = (at.to_i32_round::<i32>(), l.bbox().size);
                     format!("{} {} {} {} {}\n", at.x, at.y, size.w, size.h, l.namespace())
@@ -221,7 +226,7 @@ impl Larkspur {
             ("popup-frames", _) => {
                 let mut out = String::new();
                 let windows = self.space.elements().filter_map(|w| Some((w.surface().wl_surface().clone(), self.space.element_geometry(w)?.loc + Point::from((0, w.bar())))));
-                let layers = (0..self.screens.len()).flat_map(|i| self.layers_on(i)).map(|(l, at)| (l.wl_surface().clone(), at.to_i32_round()));
+                let layers = (0..self.screens.len()).flat_map(|i| self.layers_on(i).into_iter().chain(self.desktop_on(i))).map(|(l, at)| (l.wl_surface().clone(), at.to_i32_round()));
                 for (root, at) in windows.chain(layers) {
                     for (popup, offset) in PopupManager::popups_for_surface(&root) {
                         let size = popup.geometry().size;

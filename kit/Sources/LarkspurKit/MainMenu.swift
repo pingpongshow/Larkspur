@@ -80,7 +80,7 @@ final class AppMenuBar {
 
     /// The view with the keyboard, or the nearest one around it, that can do this.
     private func target(of command: EditCommand) -> View? {
-        guard let window = app.activeWindow, !window.isBlocked else { return nil }
+        guard let window = app.commandBase, (window as? Window)?.isBlocked != true else { return nil }
         return sequence(first: window.focusedView, next: { $0?.superview }).lazy.compactMap { $0 }.first { $0.canPerform(command) }
     }
 

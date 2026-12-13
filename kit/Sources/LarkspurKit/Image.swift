@@ -85,6 +85,12 @@ extension Canvas {
         body()
         mg_canvas_restore(handle)
     }
+    /// Everything drawn in `body` casts one shadow, such as letters on a picture.
+    public func shadowed(y: Double = 0, blur: Double, _ color: Color, _ body: () -> Void) {
+        mg_canvas_save_shadow(handle, Float(y), Float(blur), color.c)
+        body()
+        mg_canvas_restore(handle)
+    }
     /// Maps units of 1 by 1 to a rectangle, for shapes drawn at any size.
     public func mapped(to rect: Rect, units: Double = 1, _ body: () -> Void) {
         mg_canvas_save(handle)

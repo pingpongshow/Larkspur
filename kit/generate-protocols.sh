@@ -5,7 +5,7 @@ cd "$(dirname "$0")/Sources/CWayland"
 base=/usr/share/wayland-protocols
 rm -f ./*-protocol.c include/*-client-protocol.h
 for xml in stable/xdg-shell/xdg-shell stable/viewporter/viewporter stable/tablet/tablet-v2 \
-  staging/fractional-scale/fractional-scale-v1 staging/cursor-shape/cursor-shape-v1 staging/xdg-activation/xdg-activation-v1 \
+  staging/alpha-modifier/alpha-modifier-v1 staging/fractional-scale/fractional-scale-v1 staging/cursor-shape/cursor-shape-v1 staging/xdg-activation/xdg-activation-v1 \
   unstable/text-input/text-input-unstable-v3 unstable/pointer-gestures/pointer-gestures-unstable-v1 \
   unstable/xdg-foreign/xdg-foreign-unstable-v2; do
   name=$(basename $xml)

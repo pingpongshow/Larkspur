@@ -3,12 +3,27 @@ import Foundation
 /// What kinds of files there are, from the database that Linux desktops share,
 /// and the names of the icons for them.
 public final class FileKinds: @unchecked Sendable { // Read once, then never changed.
-    public static let shared = FileKinds()
+    /// Anew when an app brought kinds of its own.
+    public static var shared: FileKinds {
+        lock.withLock {
+            let time = DispatchTime.now().uptimeNanoseconds
+            if time > checked {
+                checked = time + 2_000_000_000
+                var info = stat()
+                let date = stat(LaunchService.folder + "/mime/globs2", &info) == 0 ? info.st_mtim.tv_sec * 1000 + info.st_mtim.tv_nsec / 1_000_000 : 0
+                if date != ownDate || latest == nil { (ownDate, latest) = (date, FileKinds()) }
+            }
+            return latest!
+        }
+    }
+    nonisolated(unsafe) private static var latest: FileKinds?, ownDate = 0, checked: UInt64 = 0
+    /// What the system and the user have.
+    public static let usual = ["/usr/share/mime", "/usr/local/share/mime", NSHomeDirectory() + "/.local/share/mime"]
     private var endings: [String: String] = [:], names: [String: String] = [:], generic: [String: String] = [:]
 
     private let roots: [String]
 
-    public init(roots: [String] = ["/usr/share/mime", "/usr/local/share/mime", NSHomeDirectory() + "/.local/share/mime"]) {
+    public init(roots: [String] = [LaunchService.folder + "/mime"] + usual) {
         self.roots = roots
         var weights: [String: Int] = [:]
         func lines(_ path: String) -> [Substring] {
@@ -65,7 +80,7 @@ public final class FileKinds: @unchecked Sendable { // Read once, then never cha
             text = DesktopEntry.languages.lazy.compactMap { comment($0) }.first ?? comment(nil)
             if text != nil { break }
         }
-        var out = text.map { $0.replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&lt;", with: "<") } ?? kind
+        var out = text.map { $0.replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&amp;", with: "&") } ?? kind
         out = out.prefix(1).uppercased() + out.dropFirst()
         Self.lock.withLock { Self.descriptions[kind] = out }
         return out
@@ -84,6 +99,8 @@ public final class FileKinds: @unchecked Sendable { // Read once, then never cha
     public static func icons(forFolder path: String) -> [String] {
         let path = URL(fileURLWithPath: path).standardizedFileURL.path
         if path == NSHomeDirectory() { return ["user-home", "folder"] }
+        if path == AppsFolder.path || path == AppsFolder.own { return ["folder-applications", "folder"] }
+        if path == AppsFolder.utilities { return ["folder-utilities", "folder"] }
         if let own = UserFolder.allCases.first(where: { $0.path == path }) { return [own.icon, "folder"] }
         return ["folder"]
     }

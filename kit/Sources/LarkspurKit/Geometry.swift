@@ -51,6 +51,8 @@ public struct Color: Equatable, Sendable {
     public init(hex: UInt32, _ a: Double = 1) {
         self.init(Double(hex >> 16 & 255) / 255, Double(hex >> 8 & 255) / 255, Double(hex & 255) / 255, a)
     }
+    /// Such as `ff5b52`.
+    var hex: String { String(format: "%02x%02x%02x", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded())) }
     public func mixed(with other: Color, _ t: Double) -> Color {
         Color(r + (other.r - r) * t, g + (other.g - g) * t, b + (other.b - b) * t, a + (other.a - a) * t)
     }

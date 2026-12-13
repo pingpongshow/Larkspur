@@ -7,11 +7,12 @@ public struct Shortcut: Equatable, Sendable {
     public init(_ character: Character, _ modifiers: Modifiers = .command) { self.init(.character(character), modifiers) }
 
     /// As printed in menus, such as ⇧⌘S.
-    public var description: String {
+    public var description: String { modifierSigns.joined() + keyName }
+    var modifierSigns: [String] {
+        [(Modifiers.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")].filter { modifiers.contains($0.0) }.map(\.1)
+    }
+    var keyName: String {
         var out = ""
-        for (modifier, symbol) in [(Modifiers.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")] where modifiers.contains(modifier) {
-            out += symbol
-        }
         switch key {
         case .left: out += "←"
         case .right: out += "→"
@@ -55,7 +56,13 @@ public final class MenuItem {
     /// Which of the standard menus this is the title of.
     var role: Role?
     enum Role { case app, file, edit, view, window, help }
-    enum Kind { case item, separator, heading }
+    enum Kind { case item, separator, heading, dots }
+    /// Colours in one row, each a command of its own.
+    private(set) var dots: [MenuItem] = []
+    /// What fills the circle of one of them.
+    fileprivate(set) var color: Color?
+    /// The one of them under the mouse.
+    var picked: Int?
     private(set) var kind: Kind
 
     public init(_ title: String, symbol: Symbol? = nil, shortcut: Shortcut? = nil, isEnabled: Bool = true, state: State = .off,
@@ -72,11 +79,21 @@ public final class MenuItem {
         (symbol, shortcut, isEnabled, state, action) = (nil, nil, false, .off, {})
     }
     public static var separator: MenuItem { MenuItem(.separator, "") }
+    /// Colours to choose from in one row. Each has a title and may be on.
+    public static func dots(_ title: String, _ dots: [MenuItem]) -> MenuItem {
+        let out = MenuItem(.dots, title)
+        (out.dots, out.isEnabled) = (dots, true)
+        return out
+    }
+    public convenience init(_ title: String, color: Color, state: State = .off, action: @escaping () -> Void) {
+        self.init(title, state: state, action: action)
+        self.color = color
+    }
     /// A title for the items below it.
     public static func heading(_ title: String) -> MenuItem { MenuItem(.heading, title) }
 
     @_spi(Shell) public var isSeparator: Bool { kind == .separator }
-    var canBeChosen: Bool { kind == .item && isEnabled }
+    var canBeChosen: Bool { (kind == .item || kind == .dots) && isEnabled }
 }
 
 /// A list of commands. It opens at the mouse, from a button, or beside another menu.
@@ -89,7 +106,7 @@ public final class Menu {
     /// Brings everything in it up to date.
     @_spi(Shell) public func refresh() {
         willOpen(self)
-        for item in items { item.update?(item) }
+        for item in items { item.update?(item); for dot in item.dots { dot.update?(dot) } }
     }
 
     /// Runs the item with this shortcut, here or in a submenu.
@@ -103,13 +120,13 @@ public final class Menu {
         refresh()
         for item in items {
             if let found = item.submenu?.item(for: event) { return found }
-            if item.isEnabled, item.submenu == nil, item.shortcut?.matches(event) == true { return item }
+            if item.isEnabled, item.submenu == nil, item.kind == .item, item.shortcut?.matches(event) == true { return item }
         }
         return nil
     }
 
     /// What kinds of rows it has.
-    var shape: [String] { items.map { "\($0.kind)\($0.submenu == nil ? "" : "+")" } }
+    var shape: [String] { items.map { "\($0.kind)\($0.submenu == nil ? "" : "+")\($0.dots.count)" } }
 
     /// Takes over a newer version of the same menu, while it is open if need
     /// be. Returns false if it has other items than before.
@@ -118,6 +135,7 @@ public final class Menu {
         for (old, new) in zip(items, new.items) {
             (old.title, old.symbol, old.shortcut, old.isEnabled) = (new.title, new.symbol, new.shortcut, new.isEnabled)
             (old.state, old.action, old.command, old.update) = (new.state, new.action, new.command, new.update)
+            for (old, new) in zip(old.dots, new.dots) { (old.title, old.color, old.state, old.action, old.update) = (new.title, new.color, new.state, new.action, new.update) }
             if let submenu = old.submenu, let other = new.submenu {
                 if !submenu.update(from: other) { submenu.items = other.items }
                 submenu.willOpen = other.willOpen
@@ -159,11 +177,19 @@ public final class Menu {
     /// Opens over a view, so that an item's title lies on the view's own.
     func open(over view: View, item: Int, textAt x: Double, onClose: @escaping () -> Void) {
         let origin = view.convertToWindow(Point(0, 0)), r = view.bounds.offsetBy(origin.x, origin.y)
+        hasStandardSymbols = false
         refresh()
         let up = MenuPopup.top(of: item, in: self) + MenuPopup.rowHeight / 2 - r.height / 2
-        let side = MenuPopup.textInset(self) - x
+        let side = MenuPopup.Columns(self)[item].text - x
         open(from: view, .over(r, Point(Theme.isRightToLeft ? side : -side, -up)), minimumWidth: r.width + side, highlight: item, onClose: onClose)
     }
+
+    /// Whether well-known items get the drawing that goes with their title. Not
+    /// where the items are values to choose from.
+    private(set) var hasStandardSymbols = true
+
+    /// The drawing beside an item.
+    func symbol(of item: MenuItem) -> Symbol? { item.symbol ?? (hasStandardSymbols && item.kind == .item ? MenuSymbols.find(item.title) : nil) }
 
     private func open(from view: View, _ place: Popup.Place, minimumWidth: Double = 0, highlight: Int? = nil, onClose: @escaping () -> Void = {}) {
         MenuSession.current?.close()
@@ -299,12 +325,16 @@ final class MenuSession {
         let still = openedWhere.map { abs($0.x - p.x) < 4 && abs($0.y - p.y) < 4 } ?? true
         if still, bar == nil, EventLoop.now - openedAt < 0.35 { return }
         guard let index else { return }
-        if level.menu.items[index].canBeChosen { level.highlighted = index; choose(level) }
+        if level.menu.items[index].canBeChosen { level.highlighted = index; level.pick(at: p); choose(level) }
     }
 
     private func choose(_ level: MenuPopup) {
         guard let i = level.highlighted, !isChoosing else { return }
-        let item = level.menu.items[i]
+        var item = level.menu.items[i]
+        if item.kind == .dots {
+            guard let picked = item.picked else { return }
+            item = item.dots[picked]
+        }
         if item.submenu != nil { return openSubmenu(of: level, highlightFirst: false) }
         // A short blink shows which one was chosen.
         isChoosing = true
@@ -320,9 +350,10 @@ final class MenuSession {
         }
     }
     /// Assistive software chose an item.
-    func press(_ level: MenuPopup, _ index: Int) {
+    func press(_ level: MenuPopup, _ index: Int, dot: Int? = nil) {
         guard level.menu.items[index].canBeChosen else { return }
         level.highlighted = index
+        level.menu.items[index].picked = dot
         choose(level)
     }
 
@@ -330,6 +361,7 @@ final class MenuSession {
         guard !isChoosing, let level = levels.last(where: { $0.highlighted != nil }) ?? levels.first else { return }
         let forward: Key = Theme.isRightToLeft ? .left : .right, back: Key = Theme.isRightToLeft ? .right : .left
         switch event.key {
+        case forward where level.movePick(1), back where level.movePick(-1): break
         case .down: step(level, 1)
         case .up: step(level, -1)
         case .home, .pageUp: level.highlighted = nil; step(level, 1)
@@ -375,7 +407,7 @@ final class MenuSession {
 }
 
 final class MenuPopup: Popup {
-    static let rowHeight = 22.0, padding = 5.0
+    static let rowHeight = 24.0, padding = 5.0, radius = 14.0
     private static let font = Font(size: 13)
 
     let menu: Menu
@@ -391,20 +423,22 @@ final class MenuPopup: Popup {
     var highlighted: Int? {
         didSet {
             guard highlighted != oldValue else { return }
+            if let oldValue, menu.items[oldValue].picked != nil { menu.items[oldValue].picked = nil; list.rows[oldValue].dotsChanged() }
             for i in [oldValue, highlighted] { if let i { list.rows[i].setNeedsDisplay() } }
             base?.accessibilityNeedsUpdate()
         }
     }
     func itemsChanged() {
         if let i = highlighted, !menu.items[i].canBeChosen { highlighted = nil }
-        for row in list.rows { row.setNeedsDisplay() }
+        list.itemsChanged()
         base?.accessibilityNeedsUpdate()
     }
     /// The item whose submenu is open.
     var openItem: Int?
     var listID: UInt64 { list.accessibilityID }
-    var highlightedID: UInt64? { highlighted.map { list.rows[$0].accessibilityID } }
-    override var cornerRadius: Double { 10 }
+    var highlightedID: UInt64? { highlighted.map { list.rows[$0].focusedID } }
+    override var cornerRadius: Double { Self.radius }
+    override var hasGlassEdge: Bool { true }
 
     init(_ menu: Menu, parent: SurfaceHost, place: Popup.Place, minimumWidth: Double, session: MenuSession) {
         self.menu = menu
@@ -426,12 +460,47 @@ final class MenuPopup: Popup {
         if let highlighted { reveal(highlighted) }
     }
 
-    static func height(_ item: MenuItem) -> Double { item.kind == .separator ? 11 : rowHeight }
+    static func height(_ item: MenuItem) -> Double { item.kind == .separator ? 11 : item.kind == .dots ? 46 : rowHeight }
+
+    /// The colour at a point.
+    func pick(at p: Point) {
+        guard let i = item(at: p), menu.items[i].kind == .dots else { return }
+        let r = rowFrame(i), dot = list.rows[i].dot(at: Point(p.x - r.x, p.y - r.y))
+        if dot != menu.items[i].picked { menu.items[i].picked = dot; list.rows[i].dotsChanged() }
+    }
+    /// Returns false if the highlighted item has no colours.
+    func movePick(_ direction: Int) -> Bool {
+        guard let i = highlighted, menu.items[i].kind == .dots else { return false }
+        let item = menu.items[i], last = item.dots.count - 1
+        item.picked = max(0, min(last, (item.picked ?? (direction > 0 ? -1 : last + 1)) + direction))
+        list.rows[i].dotsChanged()
+        base?.accessibilityNeedsUpdate()
+        return true
+    }
     /// Where an item starts, from the menu's top.
     static func top(of index: Int, in menu: Menu) -> Double { padding + menu.items.prefix(index).reduce(0) { $0 + height($1) } }
-    static func textInset(_ menu: Menu) -> Double {
-        let hasState = menu.items.contains { $0.state != .off }, hasSymbol = menu.items.contains { $0.symbol != nil || $0.image != nil }
-        return padding + 10 + (hasState ? 16 : 0) + (hasSymbol ? 22 : 0)
+    /// Where the parts of each row go, from the side where reading starts. A
+    /// group of items without drawings starts where the others have theirs.
+    struct Columns {
+        struct Row { var symbol = 0.0, text = 0.0 }
+        private var rows: [Row] = []
+        let hasState: Bool
+        /// The widest key of all shortcuts. Their modifiers line up before it.
+        let keyWidth: Double
+        static let side = 15.0, modifierWidth = 14.0
+        subscript(_ i: Int) -> Row { rows[i] }
+
+        init(_ menu: Menu) {
+            hasState = menu.items.contains { $0.state != .off }
+            let start = hasState ? 23.0 : Self.side
+            for group in menu.items.split(omittingEmptySubsequences: false, whereSeparator: { $0.kind == .separator }) {
+                let hasSymbol = group.contains { $0.image != nil || menu.symbol(of: $0) != nil }
+                rows += group.map { _ in Row(symbol: start, text: start + (hasSymbol ? 22.5 : 0)) }
+                // The separator after it.
+                rows.append(Row(symbol: start, text: start))
+            }
+            keyWidth = menu.items.compactMap { $0.shortcut?.keyName }.map { TextLayout($0, font: MenuPopup.font, color: Color(0, 0, 0)).width }.max()?.rounded(.up) ?? 0
+        }
     }
 
     func rowFrame(_ i: Int) -> Rect {
@@ -451,7 +520,11 @@ final class MenuPopup: Popup {
         var i = highlighted ?? (direction > 0 ? -1 : n)
         for _ in 0..<n {
             i = (i + direction + n) % n
-            if menu.items[i].canBeChosen { highlighted = i; return reveal(i) }
+            if menu.items[i].canBeChosen {
+                highlighted = i
+                if menu.items[i].kind == .dots { _ = movePick(1) }
+                return reveal(i)
+            }
         }
     }
 
@@ -466,6 +539,7 @@ final class MenuPopup: Popup {
         // keys, keeps what was highlighted.
         let moved = lastPointer.map { $0 != p } ?? false
         if moved || lastPointer == nil && highlighted == nil { session.point(self, at: item(at: p), p) }
+        if moved { pick(at: p) }
         lastPointer = p
         scrollNearEdges(p)
     }
@@ -498,20 +572,29 @@ final class MenuPopup: Popup {
     fileprivate final class MenuList: View {
         let rows: [Row]
         weak var popup: MenuPopup?
-        private let size: Size
+        private let size: Size, menu: Menu
+        fileprivate private(set) var columns: Columns
         init(_ menu: Menu) {
+            self.menu = menu
+            let columns = Columns(menu)
+            self.columns = columns
             rows = menu.items.indices.map { Row(menu, $0) }
-            let widest = menu.items.map { item -> Double in
+            let widest = menu.items.enumerated().map { i, item -> Double in
                 guard item.kind != .separator else { return 0 }
-                var width = TextLayout(item.title, font: Row.font(item), color: Color(0, 0, 0)).width + 14
-                if let shortcut = item.shortcut { width += 28 + TextLayout(shortcut.description, font: MenuPopup.font, color: Color(0, 0, 0)).width }
-                if item.submenu != nil { width += 26 }
+                if item.kind == .dots { return 2 * Columns.side + Double(item.dots.count) * Row.dotStep }
+                var width = columns[i].text + TextLayout(item.title, font: Row.font(item), color: Color(0, 0, 0)).width + Columns.side
+                if let shortcut = item.shortcut { width += 30 + Double(shortcut.modifierSigns.count) * Columns.modifierWidth + 2 + columns.keyWidth }
+                if item.submenu != nil { width += 30 }
                 return width
             }.max() ?? 0
-            size = Size(max(80, MenuPopup.textInset(menu) + widest + MenuPopup.padding).rounded(.up),
+            size = Size(max(80, widest).rounded(.up),
                         MenuPopup.top(of: menu.items.count, in: menu) + MenuPopup.padding)
             super.init()
             for row in rows { addSubview(row) }
+        }
+        func itemsChanged() {
+            columns = Columns(menu)
+            for row in rows { row.setNeedsDisplay() }
         }
         override func naturalSize(forWidth width: Double? = nil) -> Size { size }
         override func layout() {
@@ -528,48 +611,76 @@ final class MenuPopup: Popup {
     fileprivate final class Row: View {
         let item: MenuItem
         private let menu: Menu, index: Int
-        private var title = CachedText(), keys = CachedText()
-        init(_ menu: Menu, _ index: Int) { self.menu = menu; self.index = index; item = menu.items[index] }
+        private var title = CachedText(), key = CachedText(), modifiers = [CachedText(), CachedText(), CachedText(), CachedText()]
+        private var dots: [Dot] = []
+        static let dotStep = 24.0
+        init(_ menu: Menu, _ index: Int) {
+            self.menu = menu; self.index = index; item = menu.items[index]
+            super.init()
+            for i in item.dots.indices {
+                let dot = Dot(item, i)
+                dot.onPress = { [unowned self] in if let popup { popup.session.press(popup, index, dot: i) } }
+                dots.append(dot)
+                addSubview(dot)
+            }
+        }
+        override func layout() {
+            for (i, dot) in dots.enumerated() {
+                let x = Columns.side - 3 + Double(i) * Self.dotStep
+                dot.frame = Rect(Theme.isRightToLeft ? bounds.width - x - Self.dotStep : x, 1, Self.dotStep, 24)
+            }
+        }
+        func dot(at p: Point) -> Int? { dots.firstIndex { $0.frame.insetBy(0, -4).contains(p) } }
+        func dotsChanged() { setNeedsDisplay(); dots.forEach { $0.setNeedsDisplay() } }
+        var focusedID: UInt64 { item.picked.map { dots[$0].accessibilityID } ?? accessibilityID }
         private var popup: MenuPopup? { host as? MenuPopup }
 
         static func font(_ item: MenuItem) -> Font { item.kind == .heading ? Font(size: 11, weight: 600) : MenuPopup.font }
 
         override func draw(_ canvas: Canvas) {
-            let edge = MenuPopup.padding, rtl = Theme.isRightToLeft
+            guard let columns = popup?.list.columns else { return }
+            let edge = MenuPopup.padding, side = Columns.side, rtl = Theme.isRightToLeft
             if item.kind == .separator {
-                return canvas.fill(Rect(edge + 10, (bounds.height / 2).rounded(.down), bounds.width - 2 * edge - 20, 1), theme.text.opacity(0.12))
+                return canvas.fill(Rect(side, (bounds.height / 2).rounded(.down), bounds.width - 2 * side, 1), theme.text.opacity(0.14))
+            }
+            if item.kind == .dots {
+                // Below them what a click would do.
+                let name = item.picked.map { (item.dots[$0].state == .on ? "Remove “" : "Add “") + item.dots[$0].title + "”" } ?? item.title
+                title.draw(name, in: Rect(side, 25, bounds.width - 2 * side, 18), font: Font(size: 11.5), color: theme.text.opacity(0.62), on: canvas)
+                return
             }
             let isOn = popup?.highlighted == index && item.canBeChosen
-            if isOn { canvas.fill(bounds.insetBy(edge, 0), radius: 5, theme.accent) }
-            let color = isOn ? theme.onAccent : item.kind == .heading ? theme.secondaryText : item.isEnabled ? theme.text : theme.disabledText
+            if isOn { canvas.fill(bounds.insetBy(edge, 0), radius: MenuPopup.radius - edge, theme.accent) }
+            let color = isOn ? theme.onAccent : item.kind == .heading ? theme.text.opacity(0.62) : item.isEnabled ? theme.text : theme.disabledText
             // Laid out from the side where reading starts.
             func place(_ x: Double, _ width: Double) -> Rect { Rect(rtl ? bounds.width - x - width : x, 0, width, bounds.height) }
-            var x = edge + 8
-            if menu.items.contains(where: { $0.state != .off }) {
-                if item.state != .off { canvas.draw(item.state == .on ? .check : .dash, in: place(x - 2, 14), size: 15, weight: 1.6, color) }
-                x += 16
-            }
-            if menu.items.contains(where: { $0.symbol != nil || $0.image != nil }) {
-                if let image = item.image {
-                    let side = 16.0, r = place(x + 1, side), fit = side / Double(max(image.width, image.height, 1))
-                    let (w, h) = (Double(image.width) * fit, Double(image.height) * fit)
-                    canvas.draw(image, in: Rect(r.x + (side - w) / 2, (bounds.height - h) / 2, w, h))
-                } else if let symbol = item.symbol { canvas.draw(symbol, in: place(x, 18), size: 17, weight: 1.2, color) }
-                x += 22
-            }
-            let left = item.kind == .heading ? edge + 10 : MenuPopup.textInset(menu)
-            title.draw(item.title, in: place(left, bounds.width - left - edge - 8), font: Self.font(item), color: color, on: canvas)
+            let column = columns[index]
+            if item.state != .off { canvas.draw(item.state == .on ? .check : .dash, in: place(6, 15), size: 15, weight: 1.6, color) }
+            if let image = item.image {
+                let size = 16.0, r = place(column.symbol, size), fit = size / Double(max(image.width, image.height, 1))
+                let (w, h) = (Double(image.width) * fit, Double(image.height) * fit)
+                canvas.draw(image, in: Rect(r.x + (size - w) / 2, (bounds.height - h) / 2, w, h))
+            } else if let symbol = menu.symbol(of: item) { canvas.draw(symbol, in: place(column.symbol - 0.5, 17), size: 17, weight: 1.25, color) }
+            let left = item.kind == .heading ? column.symbol : column.text
+            title.draw(item.title, in: place(left, bounds.width - left - edge - 4), font: Self.font(item), color: color, on: canvas)
             if item.submenu != nil {
-                canvas.draw(.forward, in: place(bounds.width - edge - 18, 12), size: 13, weight: 1.6, color)
+                canvas.draw(.forward, in: place(bounds.width - side - 9, 12), size: 14, weight: 1.8, color)
             } else if let shortcut = item.shortcut {
-                keys.draw(shortcut.description, in: place(bounds.width - edge - 110, 100), font: MenuPopup.font,
-                          color: isOn ? color : color.opacity(0.5), alignment: .trailing, on: canvas)
+                let faint = isOn ? color : color.opacity(item.isEnabled ? 0.45 : 0.6)
+                var x = bounds.width - side - columns.keyWidth
+                key.draw(shortcut.keyName, in: place(x, columns.keyWidth + 2), font: MenuPopup.font, color: faint, on: canvas)
+                x -= 2
+                for (i, sign) in shortcut.modifierSigns.enumerated().reversed() {
+                    x -= Columns.modifierWidth
+                    modifiers[i].draw(sign, in: place(x, Columns.modifierWidth), font: MenuPopup.font, color: faint, alignment: .center, on: canvas)
+                }
             }
         }
 
         override var accessibility: Accessibility? {
             if item.kind == .separator { return nil }
             if item.kind == .heading { return Accessibility(.label, value: item.title) }
+            if item.kind == .dots { return Accessibility(.group, label: item.title) }
             var element = Accessibility(.menuItem, label: item.title)
             element.isEnabled = item.isEnabled
             element.actions = [.press]
@@ -581,6 +692,30 @@ final class MenuPopup: Popup {
             return element
         }
         override func accessibilityPress() { if let popup { popup.session.press(popup, index) } }
+        override var accessibilityFocus: UInt64 { accessibilityID }
+    }
+
+    /// One of several colours in a row.
+    fileprivate final class Dot: View {
+        private let row: MenuItem, index: Int
+        var onPress: () -> Void = {}
+        init(_ row: MenuItem, _ index: Int) { (self.row, self.index) = (row, index); super.init() }
+        private var item: MenuItem { row.dots[index] }
+        override func draw(_ canvas: Canvas) {
+            let isPicked = row.picked == index, size = isPicked ? 19.0 : 14.0
+            let r = Rect((bounds.width - size) / 2, (bounds.height - size) / 2, size, size)
+            canvas.fill(r, radius: size / 2, (item.color ?? theme.secondaryText).opacity(row.isEnabled ? 1 : 0.35))
+            canvas.stroke(r.insetBy(0.5), radius: size / 2, width: 1, Color(0, 0, 0, 0.18))
+            let symbol: Symbol? = isPicked ? (item.state == .on ? .cross : .plus) : item.state == .on ? .check : item.state == .mixed ? .dash : nil
+            if let symbol { canvas.draw(symbol, in: r, size: isPicked ? 13 : 11, weight: 2.2, Color(1, 1, 1)) }
+        }
+        override var accessibility: Accessibility? {
+            var out = Accessibility(.menuItem, label: item.title)
+            out.actions = [.press]
+            out.toggle = item.state == .on ? .on : item.state == .off ? .off : .mixed
+            return out
+        }
+        override func accessibilityPress() { onPress() }
         override var accessibilityFocus: UInt64 { accessibilityID }
     }
 }

@@ -27,6 +27,8 @@ use crate::{
 /// A running native app.
 pub struct App {
     pub object: LarkspurAppV1,
+    /// Whose it is. The object cannot tell any more once the connection has ended.
+    pub client: ClientId,
     pub id: String,
     pub name: String,
     pub menu: Option<MenuFile>,
@@ -151,7 +153,7 @@ impl GlobalDispatch<LarkspurAppManagerV1, ()> for Larkspur {
 
     /// The input method works for other apps and is never one itself.
     fn can_view(client: Client, _: &()) -> bool {
-        client.get_data::<ClientState>().is_some_and(|c| matches!(c.role, Role::App | Role::Shell | Role::Lock | Role::Capture))
+        client.get_data::<ClientState>().is_some_and(|c| c.role.is_app() || matches!(c.role, Role::Shell | Role::Lock | Role::Capture))
     }
 }
 
@@ -173,7 +175,7 @@ impl Dispatch<LarkspurAppManagerV1, ()> for Larkspur {
                 if crate::lock::is_lock(client) || crate::capture::is_capture(client) {
                     return;
                 }
-                state.apps.push(App { object, id: app_id, name, menu: None, badge: String::new() });
+                state.apps.push(App { object, client: client.id(), id: app_id, name, menu: None, badge: String::new() });
             }
         }
     }
@@ -218,8 +220,9 @@ impl Dispatch<LarkspurAppV1, ()> for Larkspur {
         }
     }
 
-    fn destroyed(state: &mut Self, client: ClientId, object: &LarkspurAppV1, _: &()) {
-        state.apps.retain(|app| app.object != *object);
+    fn destroyed(state: &mut Self, _: ClientId, object: &LarkspurAppV1, _: &()) {
+        let Some(index) = state.apps.iter().position(|app| app.object == *object) else { return };
+        let client = state.apps.remove(index).client;
         state.capturing_keys.take_if(|capturing| *capturing == client);
         state.app_ended(&(client, None));
     }

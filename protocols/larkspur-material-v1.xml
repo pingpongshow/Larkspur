@@ -47,6 +47,8 @@
       <entry name="panel" value="4" summary="floating panels and search"/>
       <entry name="menu_bar" value="5" summary="the bar along the top of the screen"/>
       <entry name="glass" value="6" summary="clear glass, for the Dock; it has an edge of its own, and is not for text"/>
+      <entry name="tile" value="7" summary="clear glass with text on it, as in Control Center"/>
+      <entry name="veil" value="8" summary="only blurs, and fades out at its border; for what lies behind tiles"/>
     </enum>
     <enum name="appearance">
       <entry name="automatic" value="0" summary="follow the system"/>

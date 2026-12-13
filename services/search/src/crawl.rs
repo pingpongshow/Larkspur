@@ -18,6 +18,7 @@ use serde::Deserialize;
 
 use crate::{
     index::{Index, Known, Seen},
+    kinds,
     power::{self, Power},
     reader,
     watch::{Event, Watch},
@@ -109,7 +110,7 @@ impl Crawler {
 
     fn is_wanted(&self, folder: &Path, device: u64) -> bool {
         let name = folder.file_name().unwrap_or_default();
-        device == self.device && name.as_bytes().first() != Some(&b'.') && !SKIPPED.iter().any(|skipped| name == *skipped) && !self.choices.excluded.iter().any(|e| e == folder)
+        device == self.device && name.as_bytes().first() != Some(&b'.') && !kinds::is_app(&name.to_string_lossy()) && !SKIPPED.iter().any(|skipped| name == *skipped) && !self.choices.excluded.iter().any(|e| e == folder)
             // What programs can make again, they mark with this.
             && !folder.join("CACHEDIR.TAG").exists()
     }

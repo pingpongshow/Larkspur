@@ -475,7 +475,7 @@ impl XdgActivationHandler for Larkspur {
             return false;
         };
         let is_shell = client.downcast_ref::<ClientState>().is_some_and(|c| matches!(c.role, Role::Shell | Role::Capture));
-        let owner = self.active_window().and_then(|w| w.surface().wl_surface().client());
+        let owner = self.active_window().map(|w| w.surface().wl_surface().clone()).or_else(|| self.desktop_in_use()).and_then(|s| s.client());
         if is_shell || owner.map(|c| c.id()) == data.client_id {
             data.user_data.insert_if_missing_threadsafe(|| Trusted);
         }
@@ -518,6 +518,7 @@ impl smithay::wayland::xdg_foreign::XdgForeignHandler for Larkspur {
 smithay::delegate_xdg_foreign!(Larkspur);
 delegate_viewporter!(Larkspur);
 delegate_fractional_scale!(Larkspur);
+smithay::delegate_alpha_modifier!(Larkspur);
 impl XdgSystemBellHandler for Larkspur {
     fn ring(&mut self, _: Option<WlSurface>) {
         // Some terminals ring for every key.

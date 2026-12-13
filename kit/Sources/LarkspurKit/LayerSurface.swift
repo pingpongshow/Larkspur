@@ -14,6 +14,8 @@ import CWayland
 
     override var cornerRadius: Double { 0 }
     override var accessibilityTitle: String { title }
+    /// How much of it shows, the glass included.
+    public var shownPart: Double { get { opacity } set { opacity = newValue } }
     /// The size it has now.
     public var currentSize: Size { size }
     /// Keys that are typed while it has the keyboard.
@@ -24,11 +26,11 @@ import CWayland
 
     /// A width or height of 0 fills the screen between the anchored edges.
     /// `isLoose` is for what floats above everything and takes no clicks.
-    init?(_ title: String, on screen: Screen, size: Size, anchors: zwlr_layer_surface_v1_anchor, exclusive: Double, content: View, isLoose: Bool = false) {
+    init?(_ title: String, on screen: Screen, size: Size, anchors: zwlr_layer_surface_v1_anchor, exclusive: Double, content: View, isLoose: Bool = false, isBehind: Bool = false) {
         guard let shell = Application.shared.layerShell else { return nil }
         (self.title, self.screen, self.content) = (title, screen, content)
         super.init(size: Size(max(1, size.width), max(1, size.height)), isXdg: false)
-        let level = isLoose ? ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY : ZWLR_LAYER_SHELL_V1_LAYER_TOP
+        let level = isBehind ? ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND : isLoose ? ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY : ZWLR_LAYER_SHELL_V1_LAYER_TOP
         layer = zwlr_layer_shell_v1_get_layer_surface(shell, surface, screen.output, level.rawValue, title)
         zwlr_layer_surface_v1_add_listener(layer, Self.listener, Unmanaged.passUnretained(self).toOpaque())
         zwlr_layer_surface_v1_set_size(layer, UInt32(size.width), UInt32(size.height))
@@ -100,6 +102,7 @@ import CWayland
 
 /// A bar along the top of a screen that windows leave free.
 @_spi(Shell) public final class ScreenBar: LayerSurface {
+    override var isTransparent: Bool { true }
     public init?(_ title: String, on screen: Screen, height: Double, content: View) {
         super.init(title, on: screen, size: Size(0, height), anchors: Self.anchors(
             ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP, ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT, ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT),
@@ -143,6 +146,27 @@ import CWayland
     }
     /// Shows it. Say first what else belongs to the first picture.
     public func show() { begin() }
+}
+
+/// Covers a screen below all windows, right above the wallpaper. Only the app
+/// with the files on the desktop may have it. A click gives it the keyboard.
+@_spi(Shell) public final class ScreenFloor: LayerSurface {
+    override var isTransparent: Bool { true }
+    public init?(_ title: String, on screen: Screen, content: View) {
+        super.init(title, on: screen, size: Size(0, 0), anchors: Self.anchors(
+            ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP, ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM, ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT, ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT),
+            exclusive: -1, content: content, isBehind: true)
+        begin()
+    }
+    /// As in a window, the menus of the app come first.
+    override func keyDown(_ event: KeyEvent) {
+        let menuBar = Application.shared.menuBar
+        if event.modifiers.contains(.command), menuBar.perform(event) { return }
+        if focusedViewTakes(event) { return }
+        if !event.modifiers.contains(.command), menuBar.perform(event) { return }
+        if event.key == .character("q"), event.modifiers == .command { return Application.shared.quit() }
+        onKeyDown(event)
+    }
 }
 
 /// A panel in the middle of a screen, or at a distance from its top, above

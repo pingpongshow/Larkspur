@@ -16,7 +16,8 @@ open class View {
     /// For views in a menu, the window the menu belongs to.
     public var window: Window? { host?.window }
     /// The window, or the part of the shell, that it is in.
-    var base: BaseHost? { host?.base }
+    /// The window, or the part of the shell, that it is in.
+    @_spi(Shell) public var base: BaseHost? { host?.base }
     public var bounds: Rect { Rect(0, 0, frame.width, frame.height) }
     public var theme: Theme { Theme.current }
 
@@ -47,7 +48,7 @@ open class View {
     }
 
     /// Redraws this view. Call after changing anything it draws.
-    public func setNeedsDisplay() { setNeedsDisplay(bounds.insetBy(-drawingOutset)) }
+    open func setNeedsDisplay() { setNeedsDisplay(bounds.insetBy(-drawingOutset)) }
     /// Redraws a part of this view.
     public func setNeedsDisplay(_ part: Rect) {
         guard let host else { return }

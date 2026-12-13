@@ -306,6 +306,17 @@ struct larkspur_shell_v1_listener {
 		       struct larkspur_shell_v1 *larkspur_shell_v1,
 		       const char *name);
 	/**
+	 * what can be read on the wallpaper at the top of a screen
+	 *
+	 * 
+	 * @param screen the name of its wl_output
+	 * @param is_dark 1 if white text can be read there, 0 if black can
+	 */
+	void (*wallpaper_tone)(void *data,
+			       struct larkspur_shell_v1 *larkspur_shell_v1,
+			       const char *screen,
+			       uint32_t is_dark);
+	/**
 	 * the user wants to use the menu bar with the keyboard
 	 *
 	 * 
@@ -495,6 +506,10 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_SCREEN_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_WALLPAPER_TONE_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
  */

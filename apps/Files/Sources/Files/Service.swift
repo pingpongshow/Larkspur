@@ -8,7 +8,13 @@ enum Service {
     private static let standard = "org.freedesktop.FileManager1", standardPath = "/org/freedesktop/FileManager1"
 
     /// If it runs already, that one takes over and this one ends.
-    static func start(_ places: [String], inBackground: Bool, inNewWindow: Bool) {
+    static func start(_ places: [String], inBackground: Bool, inNewWindow: Bool, withDesktop: Bool) {
+        if withDesktop {
+            // One that was started meanwhile leaves as soon as nobody needs it.
+            Bus.session.call(name, path, FilesApp.standard, "ActivateAction", [.string("make-way"), .array("v", []), .array("{sv}", [])], starts: false) { _ in }
+            serve()
+            return
+        }
         let here = FileManager.default.currentDirectoryPath
         let addresses = places.map { $0.contains("://") ? $0 : URL(fileURLWithPath: $0, relativeTo: URL(fileURLWithPath: here)).absoluteString }
         let token = ProcessInfo.processInfo.environment["XDG_ACTIVATION_TOKEN"], platform = FilesApp.platform(token)
@@ -20,6 +26,13 @@ enum Service {
             if case .success = result { return Application.shared.quit() }
             serve()
             if inNewWindow { newWindow() } else if !inBackground || !addresses.isEmpty { open(addresses, token) }
+        }
+    }
+    private static var leaving: EventLoop.Timer?
+    private static func makeWay() {
+        guard Desktop.shared == nil, leaving == nil else { return }
+        leaving = Application.shared.loop.schedule(after: 0.1, every: 1) {
+            if Application.shared.windows.isEmpty, !Operations.shared.isWorking { Application.shared.quit() }
         }
     }
     private static func newWindow() { Browser.open(.folder(Place.home)) }
@@ -34,6 +47,7 @@ enum Service {
             case "ActivateAction":
                 switch call.arguments.first?.string {
                 case "new-window": newWindow()
+                case "make-way": makeWay()
                 case "search":
                     guard let text = call.arguments.dropFirst().first?.items.first?.string, !text.isEmpty else { (Browser.front ?? Browser.open(.folder(Place.home))).beginSearch(); break }
                     Browser.open(.search(Search(text: text)))
@@ -49,7 +63,7 @@ enum Service {
             switch call.member {
             case "ShowFolders": for file in files { show(.folder(file), token) }
             case "ShowItems":
-                for (folder, files) in Dictionary(grouping: files, by: { ($0 as NSString).deletingLastPathComponent }) { show(.folder(folder), selecting: Set(files), token) }
+                for (folder, files) in Dictionary(grouping: files, by: AppsFolder.folder) { show(.folder(folder), selecting: Set(files), token) }
             case "ShowItemProperties": InfoWindow.show(files)
             default: return nil
             }
@@ -79,7 +93,7 @@ enum Service {
         }
     }
     /// In the window that has it open already, or in a new one.
-    private static func show(_ place: Place, selecting files: Set<String> = [], _ token: String?) {
+    static func show(_ place: Place, selecting files: Set<String> = [], _ token: String? = nil) {
         if let open = Browser.all.first(where: { $0.place == place }) {
             open.window.activate(token: token)
             if !files.isEmpty { open.go(to: place, selecting: files) }

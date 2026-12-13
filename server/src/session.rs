@@ -4,14 +4,31 @@
 //! by systemd rather than by us. They only find the screen if we tell systemd
 //! where it is; until then, any app that needs them hangs.
 
-use std::{ffi::OsStr, os::unix::process::CommandExt, process::Command, sync::LazyLock};
+use std::{env, ffi::{OsStr, OsString}, os::unix::process::CommandExt, process::Command, sync::LazyLock};
 
 use smithay::reexports::rustix::process::{getrlimit, setrlimit, Resource, Rlimit};
 
 const TARGET: &str = "larkspur-session.target";
 
-fn variables(display: &OsStr) -> [(&'static str, &OsStr); 7] {
+/// Where programs look for apps, icons and kinds of files. Apps that are one
+/// folder, such as those in Applications, are described in the last place,
+/// see `LaunchService` in `system`; those from Flathub in the two before.
+static DATA: LazyLock<OsString> = LazyLock::new(|| {
+    let set = |name: &str| env::var(name).ok().filter(|value| !value.is_empty());
+    let home = set("HOME").unwrap_or_default();
+    let own = set("XDG_DATA_HOME").unwrap_or_else(|| format!("{home}/.local/share"));
+    let mut all: Vec<String> = set("XDG_DATA_DIRS").unwrap_or_else(|| "/usr/local/share:/usr/share".into()).split(':').map(String::from).collect();
+    for folder in [format!("{own}/flatpak/exports/share"), "/var/lib/flatpak/exports/share".into(), format!("{own}/larkspur/apps")] {
+        if !all.contains(&folder) {
+            all.push(folder);
+        }
+    }
+    all.join(":").into()
+});
+
+fn variables(display: &OsStr) -> [(&'static str, &OsStr); 8] {
     [
+        ("XDG_DATA_DIRS", DATA.as_os_str()),
         ("WAYLAND_DISPLAY", display),
         ("XDG_CURRENT_DESKTOP", OsStr::new("Larkspur")),
         ("XDG_SESSION_TYPE", OsStr::new("wayland")),
@@ -42,9 +59,16 @@ pub fn command(command: &str, display: &OsStr, x11: Option<&str>) -> Command {
     let mut process = Command::new("/bin/sh");
     process.args(["-c", command]).envs(variables(display)).envs(x11.map(|name| ("DISPLAY", name)));
     let files = FILES.clone();
-    // SAFETY: only an async-signal-safe system call runs in the child.
+    // SAFETY: only async-signal-safe functions run in the child.
     unsafe {
-        process.pre_exec(move || Ok(setrlimit(Resource::Nofile, files.clone())?));
+        process.pre_exec(move || {
+            // We wait for the signals to end in our own way, and the child would
+            // inherit that: nothing but force could end it, or what it starts.
+            let mut none: libc::sigset_t = std::mem::zeroed();
+            libc::sigemptyset(&mut none);
+            libc::sigprocmask(libc::SIG_SETMASK, &none, std::ptr::null_mut());
+            Ok(setrlimit(Resource::Nofile, files.clone())?)
+        });
     }
     process
 }

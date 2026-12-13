@@ -5,6 +5,7 @@
 #include "include/core/SkBlurTypes.h"
 #include "include/core/SkMaskFilter.h"
 #include "include/core/SkPath.h"
+#include "include/effects/SkImageFilters.h"
 #include "include/effects/SkGradient.h"
 #include "include/utils/SkParsePath.h"
 
@@ -104,4 +105,10 @@ void mg_canvas_fill_path_gradient(mg_canvas *c, const mg_path *p, mg_color top, 
 }
 void mg_canvas_save_group(mg_canvas *c, float opacity) {
     c->sk()->saveLayerAlphaf(nullptr, std::clamp(opacity, 0.f, 1.f));
+}
+void mg_canvas_save_shadow(mg_canvas *c, float y, float blur, mg_color color) {
+    SkPaint paint;
+    blur = std::clamp(blur, 0.f, 64.f);
+    paint.setImageFilter(SkImageFilters::DropShadow(0, y, blur, blur, to_sk(color), SkColorSpace::MakeSRGB(), nullptr));
+    c->sk()->saveLayer(nullptr, &paint);
 }

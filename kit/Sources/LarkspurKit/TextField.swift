@@ -63,14 +63,29 @@ public final class TextField: EditableText {
         return textLayout!
     }
 
-    private var visibleWidth: Double { max(0, bounds.width - 2 * inset) }
+    /// A small button inside the field, at its end.
+    public var accessory: View? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            if let accessory { addSubview(accessory) }
+            setNeedsLayout()
+            setNeedsDisplay()
+        }
+    }
+    private static let accessoryWidth = 24.0
+    private var accessoryRoom: Double { accessory == nil ? 0 : Self.accessoryWidth }
+    /// Where the text is.
+    private var textArea: Rect {
+        Rect(inset + (Theme.isRightToLeft ? accessoryRoom : 0), 0, visibleWidth, bounds.height)
+    }
+    private var visibleWidth: Double { max(0, bounds.width - 2 * inset - accessoryRoom) }
     /// Where the text starts, before scrolling. Short right-to-left text sits
     /// against the right edge, and so does the caret of an empty field if the
     /// interface runs that way.
     private func originX(_ layout: TextLayout) -> Double {
         let isRightToLeft = layout.width > 0 ? layout.isRightToLeft(at: 0) : Theme.isRightToLeft
-        guard isRightToLeft, layout.width < visibleWidth else { return inset }
-        return inset + visibleWidth - layout.width.rounded(.up) - 1
+        guard isRightToLeft, layout.width < visibleWidth else { return textArea.x }
+        return textArea.x + visibleWidth - layout.width.rounded(.up) - 1
     }
     private func textY(_ layout: TextLayout) -> Double { (bounds.height - layout.height) / 2 }
 
@@ -83,14 +98,17 @@ public final class TextField: EditableText {
         // Never leave a gap after the text when it could fill the field.
         scroll = max(0, min(scroll, layout.width + 1 - visibleWidth))
     }
-    public override func layout() { revealCaret() }
+    public override func layout() {
+        accessory?.frame = Rect(Theme.isRightToLeft ? 4 : bounds.width - Self.accessoryWidth - 4, 4, Self.accessoryWidth, bounds.height - 8)
+        revealCaret()
+    }
 
     override func offset(at p: Point) -> Int {
         let layout = currentLayout()
         return textOffset(layout.offset(at: Point(p.x - originX(layout) + scroll, layout.height / 2)))
     }
     override func isRightToLeft(at offset: Int) -> Bool { currentLayout().isRightToLeft(at: displayOffset(offset)) }
-    override func isOutside(_ p: Point) -> Bool { p.x < inset || p.x > bounds.width - inset }
+    override func isOutside(_ p: Point) -> Bool { p.x < textArea.x || p.x > textArea.x + textArea.width }
 
     public override var caretRect: Rect {
         let layout = currentLayout()
@@ -114,10 +132,10 @@ public final class TextField: EditableText {
             canvas.fill(bounds, radius: 7, theme.fieldBackground)
             canvas.stroke(bounds, radius: 7, width: 1, theme.fieldBorder)
         }
-        canvas.clipped(to: bounds.insetBy(inset - 2, 1)) {
+        canvas.clipped(to: textArea.insetBy(-2, 1)) {
             let x = originX(layout) - scroll, y = textY(layout)
             if editor.text.isEmpty {
-                placeholderCache.draw(placeholder, in: bounds.insetBy(inset, 0), font: font, color: theme.placeholder, on: canvas)
+                placeholderCache.draw(placeholder, in: textArea, font: font, color: theme.placeholder, on: canvas)
             }
             let range = editor.selection
             if !range.isEmpty, isFocused {

@@ -114,7 +114,8 @@ import Foundation
     private let onClose: () -> Void
     public var onKeyDown: (KeyEvent) -> Void = { _ in }
     override var isTransparent: Bool { background == nil }
-    override var cornerRadius: Double { background == nil ? 0 : 14 }
+    override var cornerRadius: Double { background == nil ? 0 : MenuPopup.radius }
+    override var hasGlassEdge: Bool { background != nil }
 
     /// Opens next to a part of a view, and closes after a click elsewhere.
     public init(_ content: View, size: Size, off rect: Rect, of view: View, edge: ScreenEdge, isTransparent: Bool = false, onClose: @escaping () -> Void) {

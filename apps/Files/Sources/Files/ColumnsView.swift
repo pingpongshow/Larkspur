@@ -220,8 +220,8 @@ final class Preview: View {
     init(_ file: FileEntry) {
         self.file = file
         picture = Picture(file)
-        let name = Label(file.name, font: Font(size: 14, weight: 700), alignment: .center, maxLines: 3)
-        let kind = Label("\(file.kind) – \(FileSize.text(file.size))", font: Font(size: 12), isSecondary: true, alignment: .center, maxLines: 2)
+        let name = Label(file.title, font: Font(size: 14, weight: 700), alignment: .center, maxLines: 3)
+        let kind = Label(file.hasSize ? "\(file.kind) – \(FileSize.text(file.size))" : file.kind, font: Font(size: 12), isSecondary: true, alignment: .center, maxLines: 2)
         var facts: [View] = [("Created", file.created), ("Modified", file.modified)].filter { $0.1 > 0 }.map { Fact($0, Names.date($1)) }
         if !file.tags.isEmpty { facts.append(Fact("Tags", file.tags.joined(separator: ", "))) }
         stack = Stack(.vertical, spacing: 4, insets: Insets(top: 24, left: 16, bottom: 16, right: 16), alignment: .fill, [picture, name, kind] + facts)

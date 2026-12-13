@@ -132,6 +132,10 @@ final class MenuBar {
         }
         for (bar, view) in bars {
             view.menus.show(entries)
+            // A window that fills the screen has nothing to write on.
+            let isCovered = server.spaces(on: bar.screen.name).contains { $0.isCurrent && $0.isFull }
+            view.isOnWallpaper = !isCovered
+            view.hasDarkWallpaper = server.darkWallpapers.contains(bar.screen.name)
             view.isDimmed = bars.count > 1 && bar.screen.name != server.screen
         }
     }
@@ -154,7 +158,16 @@ final class MenuBar {
 
 /// The menus at one side; the time and how the computer stands at the other.
 final class BarView: View {
+    /// Only where the bar lies on a window; on the wallpaper it has none.
     private let background = MaterialView(.menuBar)
+    var isOnWallpaper = false { didSet { if isOnWallpaper != oldValue { update() } } }
+    var hasDarkWallpaper = false { didSet { if hasDarkWallpaper != oldValue { update() } } }
+    private func update() {
+        background.isHidden = isOnWallpaper
+        let ink = isOnWallpaper ? hasDarkWallpaper ? Color(1, 1, 1) : Color(hex: 0x15181D) : nil
+        (menus.ink, status.ink) = (ink, ink)
+        setNeedsDisplay()
+    }
     let menus = MenuBarView(), announcer = Announcer()
     let status = StatusView()
     var isDimmed = false { didSet { (menus.isDimmed, status.isDimmed) = (isDimmed, isDimmed) } }
@@ -163,8 +176,8 @@ final class BarView: View {
         super.init()
         addSubview(background)
         addSubview(announcer)
-        background.addSubview(menus)
-        background.addSubview(status)
+        addSubview(menus)
+        addSubview(status)
     }
     override func layout() {
         background.frame = bounds

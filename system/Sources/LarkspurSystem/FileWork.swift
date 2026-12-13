@@ -20,6 +20,7 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
         /// The size is not known yet.
         public var isPreparing = true
         public var current = ""
+        public init() {}
     }
     public struct Result: Sendable {
         /// Files that are now at their new place.

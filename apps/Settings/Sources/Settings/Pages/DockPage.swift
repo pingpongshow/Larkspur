@@ -53,7 +53,7 @@ final class MenuBarPage: Page {
         let pages = StatusPage.allCases.filter {
             switch $0 {
             case .control: false
-            case .sound: true
+            case .sound, .weather: true
             case .wiFi: Network.shared.hasWiFi
             case .bluetooth: Bluetooth.shared.exists
             case .battery: Battery.shared.exists
@@ -62,7 +62,7 @@ final class MenuBarPage: Page {
         switches = pages.map { page in (page, Switch { [unowned self] on in store.change { $0.shown[page.rawValue] = on == StatusSettings.isUsual(page) ? nil : on } }) }
         var rows: [View] = switches.map { Row($0.0.title, $0.1) }
         if Battery.shared.exists { rows.append(Row("Show the battery percentage", percent)) }
-        add("Show in the Menu Bar", rows, note: "All of them are always in Control Center. The clock and Control Center stay at the end of the menu bar.")
+        add("Show in the Menu Bar", rows, note: "All but the weather are always in Control Center. The clock and Control Center stay at the end of the menu bar.")
     }
     override func refresh() {
         for (page, control) in switches { control.isOn = store.settings.shows(page) }

@@ -3,12 +3,14 @@ import Foundation
 import LarkspurSystem
 
 /// Switches and sliders for what is used most, and a page for each with more.
-final class ControlCenter: View {
-    static let width = 320.0
+final class ControlCenter: View, PanelContent {
+    static let width = 308.0
     private let first: StatusPage
     private var page: StatusPage, content: ControlPage!
     var openSettings: (SettingsApp.Page) -> Void = { _ in }
-    var focus: (View) -> Void = { _ in }
+    var focus: (View) -> Void = { _ in } { didSet { if let first = content.firstField { focus(first) } } }
+    /// Closes the panel, and then does something.
+    var leave: (@escaping () -> Void) -> Void = { $0() }
 
     init(_ page: StatusPage) {
         (first, self.page) = (page, page)
@@ -24,6 +26,7 @@ final class ControlCenter: View {
         case .bluetooth: BluetoothPage()
         case .sound: SoundPage()
         case .battery: BatteryPage()
+        case .weather: WeatherPage()
         }
         content.center = self
         addSubview(content)
@@ -32,14 +35,17 @@ final class ControlCenter: View {
         content.refresh()
         setNeedsLayout()
         setNeedsDisplay()
+        if let first = content.firstField { focus(first) }
     }
     func go(to page: StatusPage) { show(page) }
     override func naturalSize(forWidth width: Double? = nil) -> Size { content.naturalSize(forWidth: width) }
     override func layout() { content.frame = bounds }
+    var isLoose: Bool { content.isLoose }
 }
 
 /// One page: rows below one another.
-class ControlPage: View {
+class ControlPage: View, PanelContent {
+    var isLoose: Bool { false }
     unowned var center: ControlCenter!
     var onBack: (() -> Void)?
     private(set) var stack = Stack(.vertical, spacing: 10, insets: Insets(14))
@@ -53,6 +59,8 @@ class ControlPage: View {
         all.action = { [unowned self] in center.openSettings(page) }
         stack.addSubview(Stack(.horizontal, [all, Spacer()]))
     }
+    /// Where typing starts when the page opens.
+    var firstField: View? { nil }
     /// Puts in what is always there.
     func build() {}
     /// Something has changed.
@@ -77,55 +85,6 @@ class ControlPage: View {
     func small(_ text: String) -> Label { Label(text, font: Font(size: 11.5, weight: 600), isSecondary: true) }
     /// Above a group of rows in a list.
     func heading(_ text: String) -> View { Stack(.vertical, insets: Insets(top: 8, left: 6, bottom: 3, right: 6), [small(text)]) }
-}
-
-/// A rounded area for what belongs together.
-final class Tile: View {
-    let stack: Stack
-    init(spacing: Double = 6, insets: Insets = Insets(top: 10, left: 12, bottom: 10, right: 12), _ views: [View]) {
-        stack = Stack(.vertical, spacing: spacing, insets: insets, views)
-        super.init()
-        addSubview(stack)
-    }
-    override func naturalSize(forWidth width: Double? = nil) -> Size { stack.naturalSize(forWidth: width) }
-    override func layout() { stack.frame = bounds }
-    override func draw(_ canvas: Canvas) { canvas.fill(bounds, radius: 14, theme.text.opacity(0.06)) }
-}
-
-/// A round switch with what it is for and how it stands. A press on the words
-/// leads to more.
-final class SwitchRow: PressControl {
-    let button: RoundButton
-    private let title: String
-    var status = "" { didSet { if status != oldValue { setNeedsDisplay() } } }
-    private let more: (() -> Void)?
-    private var cache = (CachedText(), CachedText()), isLit = false
-    init(_ symbol: Symbol, _ title: String, toggle: @escaping () -> Void, more: (() -> Void)? = nil) {
-        button = RoundButton(symbol, title)
-        (self.title, self.more) = (title, more)
-        super.init()
-        button.action = toggle
-        addSubview(button)
-    }
-    override func press() { if let more { more() } else { button.action() } }
-    override func mouseInside(_ isInside: Bool) { isLit = isInside; setNeedsDisplay() }
-    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 140, 40) }
-    override func layout() { button.frame = Rect(Theme.isRightToLeft ? bounds.width - 32 : 0, 4, 32, 32) }
-    override func draw(_ canvas: Canvas) {
-        let w = bounds.width - 42 - (more != nil ? 14 : 0), rtl = Theme.isRightToLeft, x = rtl ? bounds.width - 42 - w : 42
-        cache.0.draw(title, in: Rect(x, status.isEmpty ? 0 : 3, w, status.isEmpty ? bounds.height : 18), font: Font(size: 13, weight: 600), color: theme.text, on: canvas)
-        if !status.isEmpty { cache.1.draw(status, in: Rect(x, 20, w, 16), font: Font(size: 11.5), color: theme.secondaryText, on: canvas) }
-        if more != nil { canvas.draw(.forward, in: Rect(rtl ? 0 : bounds.width - 12, 0, 12, bounds.height), size: 12, weight: 1.5, theme.text.opacity(isLit ? 0.8 : 0.35)) }
-        drawFocusRing(canvas)
-    }
-    override var accessibility: Accessibility? {
-        guard more != nil else { return nil }
-        var out = Accessibility(.button, label: "\(title) Details")
-        out.description = status
-        out.actions = [.press]
-        return out
-    }
-    override var acceptsFocus: Bool { more != nil && super.acceptsFocus }
 }
 
 /// A line of a list that can be chosen.
@@ -160,10 +119,12 @@ final class ChoiceRow: PressControl {
         canvas.fill(round, radius: 13, isChosen ? theme.accent : theme.text.opacity(0.10))
         let strength = isBusy ? 0.35 + 0.65 * abs(sin(turn * 3)) : 1
         drawing(canvas, round, (isChosen ? theme.onAccent : theme.text).opacity(strength))
-        let end = trailing == nil ? 10.0 : 30, second = detail.isEmpty ? 0 : min(110, TextLayout(detail, font: Font(size: 11.5), color: theme.text).width.rounded(.up) + 2)
+        let end = trailing == nil ? 10.0 : 30, title = TextLayout(title, font: Font(size: 13, weight: isChosen ? 600 : 400), color: theme.text)
+        // What the name leaves, and a fair share in any case.
+        let free = max(110, w - 42 - end - 10 - title.width.rounded(.up)), second = detail.isEmpty ? 0 : min(free, TextLayout(detail, font: Font(size: 11.5), color: theme.text).width.rounded(.up) + 2)
         let room = w - 42 - end - (second > 0 ? second + 8 : 0)
         func place(_ x: Double, _ width: Double) -> Rect { Rect(rtl ? w - x - width : x, 0, width, bounds.height) }
-        cache.0.draw(title, in: place(42, room), font: Font(size: 13, weight: isChosen ? 600 : 400), color: theme.text, on: canvas)
+        cache.0.draw(self.title, in: place(42, room), font: Font(size: 13, weight: isChosen ? 600 : 400), color: theme.text, on: canvas)
         if second > 0 { cache.1.draw(detail, in: place(w - end - second, second), font: Font(size: 11.5), color: theme.secondaryText, alignment: .trailing, on: canvas) }
         if let trailing { canvas.draw(trailing, in: place(w - 28, 20), size: 14, weight: 1.3, theme.secondaryText) }
         drawFocusRing(canvas)
@@ -197,68 +158,6 @@ final class LevelRow: View {
     }
 }
 
-// MARK: The overview
-
-final class ControlOverview: ControlPage {
-    private let network = Network.shared, bluetooth = Bluetooth.shared, audio = Audio.shared, light = Backlight.shared
-    private let battery = Battery.shared, players = MediaPlayers.shared, notices = Notifications.shared
-    private var wiFi: SwitchRow!, wired: SwitchRow!, blue: SwitchRow!, focus: SwitchRow!, power: SwitchRow!, dark: SwitchRow!
-    private var connections: Tile!, quiet: Tile!, display: Tile!, sound: Tile!, music: PlayerTile!
-    private var brightness: LevelRow!, volume: LevelRow!
-
-    override func build() {
-        wiFi = SwitchRow(.wiFi, "Wi-Fi", toggle: { [unowned self] in network.setWiFi(on: !network.isWiFiOn) }, more: { [unowned self] in center.go(to: .wiFi) })
-        blue = SwitchRow(.bluetooth, "Bluetooth", toggle: { [unowned self] in bluetooth.set(on: !bluetooth.isOn) }, more: { [unowned self] in center.go(to: .bluetooth) })
-        wired = SwitchRow(.wired, "Network", toggle: {})
-        wired.button.isEnabled = false
-        focus = SwitchRow(.moon, "Do Not Disturb", toggle: { [unowned self] in notices.setFocused(!notices.isFocused) }, more: { [unowned self] in notices.focusMenu.open(below: focus) })
-        power = SwitchRow(.bolt, "Battery", toggle: { [unowned self] in center.go(to: .battery) }, more: { [unowned self] in center.go(to: .battery) })
-        connections = Tile([wiFi, wired, blue])
-        dark = SwitchRow(.contrast, "Dark Mode", toggle: {
-            let isDark = Theme.appearance == .dark
-            AppearanceSettings.store.change { $0.mode = isDark ? .light : .dark }
-        }, more: { [unowned self] in center.openSettings(.appearance) })
-        quiet = Tile([focus, dark, power])
-        brightness = LevelRow("Brightness", .sun, .sun, light.level) { [unowned self] in light.set($0) }
-        display = Tile([small("Display"), brightness])
-        volume = LevelRow("Volume", .speakerEmpty, .speaker, audio.output?.loudness ?? 0) { [unowned self] in if let output = audio.output { audio.setVolume($0, of: output) } }
-        let more = RoundButton(.headphones, "Sound Details", isPlain: true)
-        more.action = { [unowned self] in center.go(to: .sound) }
-        sound = Tile(spacing: 0, insets: Insets(top: 6, left: 12, bottom: 10, right: 12), [Stack(.horizontal, spacing: 6, [small("Sound"), Spacer(), more]), volume])
-        music = PlayerTile()
-        for view in [connections, quiet, display, sound, music] as [View] { stack.addSubview(view) }
-        light.look()
-        for one in [network.observe { [unowned self] in refresh() }, bluetooth.observe { [unowned self] in refresh() }, audio.observe { [unowned self] in refresh() },
-                    light.observe { [unowned self] in refresh() }, battery.observe { [unowned self] in refresh() }, players.observe { [unowned self] in refresh() }] { watch(one) }
-    }
-
-    override func refresh() {
-        wiFi.isHidden = !network.hasWiFi
-        wiFi.button.isOn = network.isWiFiOn
-        wiFi.status = StatusText.wiFi(network)
-        wired.isHidden = network.wiredState == .none && network.hasWiFi || !network.exists
-        wired.button.isOn = network.wiredState == .connected
-        wired.status = network.wiredState == .connected ? "Connected by cable" : network.wiredState == .connecting ? "Connecting…" : "Not connected"
-        blue.isHidden = !bluetooth.exists
-        blue.button.isOn = bluetooth.isOn
-        blue.status = StatusText.bluetooth(bluetooth)
-        connections.isHidden = wiFi.isHidden && wired.isHidden && blue.isHidden
-        focus.button.isOn = notices.isFocused
-        focus.status = notices.focusSummary
-        dark.button.isOn = Theme.appearance == .dark
-        dark.status = AppearanceSettings.store.settings.mode == .automatic ? "Automatic" : dark.button.isOn ? "On" : "Off"
-        power.isHidden = !battery.exists
-        power.status = battery.exists ? "\(battery.percent), \(battery.summary)" : ""
-        power.button.isOn = battery.isPluggedIn
-        display.isHidden = !light.exists
-        brightness.slider.set(light.level)
-        volume.slider.set(audio.output?.loudness ?? 0)
-        volume.slider.isEnabled = audio.output != nil
-        music.show(players.current)
-        stack.setNeedsLayout()
-    }
-}
-
 enum StatusText {
     static func wiFi(_ network: Network) -> String {
         if network.isWiFiBlocked { return "Turned off by a switch" }
@@ -271,65 +170,6 @@ enum StatusText {
         guard bluetooth.isOn else { return "Off" }
         let connected = bluetooth.devices.filter(\.isConnected)
         return connected.isEmpty ? "On" : connected.count == 1 ? connected[0].name : "\(connected.count) devices"
-    }
-}
-
-/// What plays now.
-final class PlayerTile: View {
-    private let title = Label("", font: Font(size: 13, weight: 600)), artist = Label("", font: Font(size: 12), isSecondary: true)
-    private let back = RoundButton(.skipBack, "Previous", isPlain: true), play = RoundButton(.play, "Play", isPlain: true), next = RoundButton(.skipForward, "Next", isPlain: true)
-    private var player: MediaPlayers.Player?, art: Image?, artAddress = ""
-    init() {
-        super.init()
-        for view in [title, artist, back, play, next] as [View] { addSubview(view) }
-        back.action = { [unowned self] in player?.back() }
-        play.action = { [unowned self] in player?.playPause() }
-        next.action = { [unowned self] in player?.next() }
-    }
-    func show(_ new: MediaPlayers.Player?) {
-        player = new
-        isHidden = new == nil
-        guard let new else { return }
-        (title.text, artist.text) = (new.title, new.artist)
-        play.symbol = new.isPlaying ? .pause : .play
-        play.accessibilityLabel = new.isPlaying ? "Pause" : "Play"
-        (back.isEnabled, next.isEnabled) = (new.canGoBack, new.canGoNext)
-        if new.art != artAddress {
-            (artAddress, art) = (new.art, nil)
-            // Only from this computer: looking one up would tell others what is played.
-            if let url = URL(string: new.art), url.isFileURL {
-                let (address, path) = (new.art, url.path)
-                Application.shared.loop.inBackground({ () -> Image? in
-                    let about = try? FileManager.default.attributesOfItem(atPath: (path as NSString).resolvingSymlinksInPath)
-                    guard about?[.type] as? FileAttributeType == .typeRegular, (about?[.size] as? Int ?? .max) < 20 << 20 else { return nil }
-                    return Image(path: path, fitting: 160, 160)
-                }) { [weak self] image in
-                    guard let self, artAddress == address else { return }
-                    art = image
-                    setNeedsDisplay()
-                }
-            }
-        }
-        setNeedsDisplay()
-    }
-    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 280, 64) }
-    override func layout() {
-        let w = bounds.width, rtl = Theme.isRightToLeft
-        func place(_ x: Double, _ y: Double, _ width: Double, _ h: Double) -> Rect { Rect(rtl ? w - x - width : x, y, width, h) }
-        title.frame = place(64, artist.text.isEmpty ? 23 : 14, w - 64 - 106, 18)
-        artist.frame = place(64, 33, w - 64 - 106, 16)
-        for (i, button) in [back, play, next].enumerated() { button.frame = place(w - 102 + Double(i) * 32, 17, 30, 30) }
-    }
-    override func draw(_ canvas: Canvas) {
-        canvas.fill(bounds, radius: 14, theme.text.opacity(0.06))
-        let r = Rect(Theme.isRightToLeft ? bounds.width - 54 : 10, 10, 44, 44)
-        if let art {
-            let fit = max(44 / Double(art.width), 44 / Double(art.height)), w = Double(art.width) * fit, h = Double(art.height) * fit
-            canvas.clipped(to: r, radius: 8) { canvas.draw(art, in: Rect(r.x + (44 - w) / 2, r.y + (44 - h) / 2, w, h)) }
-        } else {
-            canvas.fill(r, radius: 8, theme.text.opacity(0.10))
-            canvas.draw(.speaker, in: r, size: 22, weight: 1.4, theme.secondaryText)
-        }
     }
 }
 
@@ -379,24 +219,110 @@ final class SoundPage: ControlPage {
 
 final class BatteryPage: ControlPage {
     private let battery = Battery.shared, modes = PowerModes.shared
-    private let status = Label("", font: Font(size: 13), isSecondary: true), percent = Label("", font: Font(size: 15, weight: 600)), list = Stack(.vertical, spacing: 2)
+    private let source = Label("", font: Font(size: 13), isSecondary: true), status = Label("", font: Font(size: 13), isSecondary: true)
+    private let percent = Label("", font: Font(size: 13), isSecondary: true), list = Stack(.vertical, spacing: 2), hungry = Stack(.vertical, spacing: 2)
+    private var shownModes: [PowerModes.Mode] = [], shownMode: PowerModes.Mode?, watcher: HungryApps?
     override func build() {
         addTitle("Battery", percent)
-        stack.addSubview(status)
-        stack.addSubview(list)
+        stack.addSubview(Stack(.vertical, spacing: 3, [source, status]))
+        for part in [list, hungry] { part.isHidden = true; stack.addSubview(part) }
+        stack.addSubview(Line())
         addSettings("Battery Settings…", .battery)
         watch(battery.observe { [unowned self] in refresh() })
         watch(modes.observe { [unowned self] in refresh() })
+        watcher = HungryApps { [unowned self] in show($0) }
     }
     override func refresh() {
         percent.text = battery.percent
+        source.text = "Power Source: " + (battery.isPluggedIn ? "Power Adapter" : "Battery")
         status.text = battery.summary
+        guard modes.all != shownModes || modes.current != shownMode else { return }
+        (shownModes, shownMode) = (modes.all, modes.current)
         list.subviews.forEach { $0.removeFromSuperview() }
-        list.isHidden = modes.all.isEmpty
-        guard !modes.all.isEmpty else { return }
-        list.addSubview(heading("Energy"))
-        for mode in modes.all {
-            list.addSubview(ChoiceRow(mode.title, symbol: mode == .saver ? .moon : mode == .fast ? .bolt : .power, isChosen: mode == modes.current) { [unowned self] in modes.use(mode) })
+        list.isHidden = shownModes.isEmpty
+        list.addSubview(Line())
+        list.addSubview(heading("Energy Mode"))
+        // The usual one first.
+        for mode in shownModes.sorted(by: { a, _ in a == .usual }) {
+            list.addSubview(ChoiceRow(mode.title, isChosen: mode == shownMode, drawing: { Self.draw(mode, $0, $1, $2) }) { [unowned self] in modes.use(mode) })
+        }
+        stack.setNeedsLayout()
+    }
+    private static func draw(_ mode: PowerModes.Mode, _ canvas: Canvas, _ r: Rect, _ color: Color) {
+        let body = Rect(r.x + 5, r.y + 8.5, 14, 9)
+        canvas.stroke(body, radius: 2.6, width: 1.2, color)
+        canvas.fill(Rect(body.x + body.width + 0.8, body.y + 3, 1.6, 3), radius: 0.8, color)
+        let part = mode == .saver ? 0.3 : 1.0
+        canvas.fill(Rect(body.x + 2, body.y + 2, (body.width - 4) * part, body.height - 4), radius: 1.2, color)
+        if mode == .fast { canvas.draw(.bolt, in: r.offsetBy(-1, 0), size: 12, weight: 1.6, Color(hex: 0xF4C93A)) }
+    }
+
+    private func show(_ apps: [RunningApp]) {
+        hungry.subviews.forEach { $0.removeFromSuperview() }
+        hungry.isHidden = false
+        hungry.addSubview(Line())
+        hungry.addSubview(heading(apps.isEmpty ? "No Apps Using Significant Energy" : "Using Significant Energy"))
+        for app in apps {
+            let entry = DesktopEntry.find(app.id), icon = AppIcon(.app(id: entry?.id ?? app.id, icon: entry?.icon ?? app.id, name: app.name))
+            let row = ChoiceRow(app.name, drawing: { canvas, r, _ in icon.draw(canvas, r) }) { [unowned self] in center.leave { app.perform(.activate) } }
+            icon.onChange = { [weak row] in row?.setNeedsDisplay() }
+            hungry.addSubview(row)
+        }
+        stack.setNeedsLayout()
+    }
+
+    /// The picture of an app in place of a symbol.
+    private final class AppIcon {
+        private var image: Image?
+        var onChange: () -> Void = {}
+        init(_ subject: Icons.Subject) { image = Icons.shared.image(subject, pixels: 64) { [weak self] in self?.image = $0; self?.onChange() } }
+        func draw(_ canvas: Canvas, _ r: Rect) { if let image { canvas.draw(image, in: r) } }
+    }
+}
+
+/// A thin line between parts of a page.
+final class Line: View {
+    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 100, 5) }
+    override func draw(_ canvas: Canvas) { canvas.fill(Rect(0, 2, bounds.width, 1), theme.text.opacity(0.12)) }
+}
+
+/// The apps that need much of the battery, with all the programs that belong to them.
+final class HungryApps {
+    /// About a fifth of one processor all the time.
+    private static let much = 20.0
+    private let watcher = ProcessWatcher(), onFound: ([RunningApp]) -> Void
+    private var timer: EventLoop.Timer?, isLooking = false, smooth: [UInt32: Double] = [:], shown: [UInt32]?
+
+    init(_ onFound: @escaping ([RunningApp]) -> Void) {
+        self.onFound = onFound
+        look()
+        timer = Application.shared.loop.schedule(after: 1.5, every: 3) { [weak self] in self?.look() }
+    }
+    deinit { timer?.cancel() }
+
+    private func look() {
+        guard !isLooking, let server = WindowServer.current else { return }
+        isLooking = true
+        let watcher = watcher, pids = Set(server.apps.filter { !$0.isShell }.map { Int32(bitPattern: $0.pid) })
+        Application.shared.loop.inBackground({ () -> [UInt32: Double]? in
+            let picture = watcher.look(.wakeUps)
+            guard picture.span != nil else { return nil }
+let groups = ProcessGroups.gather(picture.processes) { pids.contains($0.pid) }
+            var out: [UInt32: Double] = [:]
+            for (pid, all) in groups { out[UInt32(bitPattern: pid)] = all.map(\.energy).reduce(0, +) }
+            return out
+        }) { [weak self] now in
+            guard let self else { return }
+            isLooking = false
+            guard let now else { return }
+            // One short effort is not worth a word.
+            let old = smooth
+            smooth = [:]
+            for (pid, value) in now { smooth[pid] = old[pid].map { ($0 + value) / 2 } ?? value }
+            let found = smooth.filter { $0.value >= Self.much }.sorted { $0.value > $1.value }.prefix(5).map(\.key)
+            guard Set(found) != shown.map(Set.init) else { return }
+            shown = found
+            onFound(found.compactMap { pid in WindowServer.current?.apps.first { $0.pid == pid } })
         }
     }
 }

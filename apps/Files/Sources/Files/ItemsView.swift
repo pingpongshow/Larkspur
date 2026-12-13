@@ -31,6 +31,8 @@ protocol ItemsOwner: AnyObject {
     func spring(into file: FileEntry, from view: ItemsView)
     /// The arrow to the side, where the view itself has no use for it.
     func sideKey(forward: Bool, in view: ItemsView) -> Bool
+    /// The start of a path was typed. Returns whether it goes on elsewhere.
+    func pathTyped(_ start: String) -> Bool
     /// The files are shown to choose from, not to work with.
     var isChoosing: Bool { get }
     var choosesSeveral: Bool { get }
@@ -71,6 +73,8 @@ class ItemsView: View {
     func unfold(_ index: Int, _ isExpanded: Bool, all: Bool) {}
     var canUnfold: Bool { false }
     var nameAlignment: TextAlignment { .leading }
+    /// A frame around all of it while files are held over it.
+    var framesDrops: Bool { true }
     /// Whether a file that is not selected yet can be taken from here.
     func canDrag(_ index: Int, at p: Point) -> Bool { true }
 
@@ -103,7 +107,7 @@ class ItemsView: View {
         }
         setNeedsLayout()
         setNeedsDisplay()
-        window?.accessibilityNeedsUpdate()
+        base?.accessibilityNeedsUpdate()
     }
     /// Where the arrow keys start after the selected files went away.
     private var next: Int?
@@ -134,7 +138,7 @@ class ItemsView: View {
     private var scrollsTo: String?
 
     override func draw(_ canvas: Canvas) {
-        if let dropTarget, dropTarget.index == nil, !items.isEmpty || !dropTarget.path.isEmpty {
+        if framesDrops, let dropTarget, dropTarget.index == nil, !items.isEmpty || !dropTarget.path.isEmpty {
             let r = Rect(visible.x, visible.y, visible.width, visible.height).insetBy(2)
             canvas.stroke(r, radius: 6, width: 2.5, theme.accent)
         }
@@ -168,7 +172,7 @@ class ItemsView: View {
             // Rows join with the ones beside them.
             for near in [i - 1, i, i + 1] { redraw(near) }
         }
-        window?.accessibilityNeedsUpdate()
+        base?.accessibilityNeedsUpdate()
         if notify { owner?.selectionChanged(in: self) }
     }
     private func select(only i: Int) { select([items[i].file.path], lead: items[i].file.path) }
@@ -191,7 +195,7 @@ class ItemsView: View {
         scrollsTo = items[first].file.path
         setNeedsLayout()
     }
-    func focus() { window?.focus(self) }
+    func focus() { base?.focus(self) }
 
     // MARK: Mouse
 
@@ -313,6 +317,9 @@ class ItemsView: View {
 
     // MARK: Dragging out
 
+    /// The files that are on their way, so that they can keep their places among
+    /// each other.
+    private(set) static var dragged: (view: ItemsView, from: Point, rects: [String: Rect])?
     private func startDrag(from i: Int, at start: Point) {
         renameSoon?.cancel()
         let files = selectedFiles.map(\.path)
@@ -322,7 +329,9 @@ class ItemsView: View {
         let seen = selectedIndexes.filter { shown[$0] != nil && rect(of: $0).intersects(near) }.prefix(30)
         let all = seen.reduce(Rect(start.x - 1, start.y - 1, 2, 2)) { $0.union(rect(of: $1)) }.intersection(near.insetBy(-60))
         let count = files.count
+        Self.dragged = (self, start, Dictionary(selectedIndexes.map { (items[$0].file.path, rect(of: $0)) }) { a, _ in a })
         beginDrag(files: files, size: Size(all.width + 24, all.height + 12), grab: Point(start.x - all.x + 4, start.y - all.y + 8)) { [weak self] _ in
+            Self.dragged = nil
             self?.endPress()
         } draw: { canvas in
             canvas.translated(4 - all.x, 8 - all.y) {
@@ -380,7 +389,8 @@ class ItemsView: View {
     /// What happens unless the user holds a key: files stay on their disk by
     /// moving, and are copied to another one.
     static func operation(for drop: Drop, into folder: String) -> Drop.Operation {
-        guard access(folder, W_OK) == 0 else { return .none }
+        let folder = AppsFolder.target(folder)
+        guard access(folder, W_OK) == 0 || folder == AppsFolder.own else { return .none }
         guard let files = drop.files else { return .copy } // Not known yet.
         guard let first = files.first else { return .none }
         // A folder does not go into itself.
@@ -389,6 +399,8 @@ class ItemsView: View {
         if files.allSatisfy({ ($0 as NSString).deletingLastPathComponent == folder }) {
             return Application.shared.modifiers.contains(.option) ? .copy : .none
         }
+        // Apps of the system stay where they are; there is a link to them then.
+        if files.contains(where: AppsFolder.isEntry) { return .copy }
         return FileWork.sameDisk(first, folder + "/x") ? .move : .copy
     }
     private func scrollWhileDropping(_ p: Point) {
@@ -423,9 +435,9 @@ class ItemsView: View {
     private(set) var renaming: (path: String, field: TextField)?
     func beginRenaming() {
         renameSoon?.cancel()
-        guard selection.count == 1, let path = selection.first, let i = places[path], renaming == nil, owner != nil, path != "/" else { return }
+        guard selection.count == 1, let path = selection.first, let i = places[path], renaming == nil, owner != nil, path != "/", !items[i].file.isDisk, !items[i].file.isInstalled else { return }
         scroll(to: i)
-        let file = items[i].file, field = TextField(file.name)
+        let file = items[i].file, field = TextField(file.title)
         field.accessibilityLabel = "Name"
         field.onSubmit = { [unowned self] _ in endRenaming(keep: true); return true }
         field.onCancel = { [unowned self] in endRenaming(keep: false); return true }
@@ -435,9 +447,9 @@ class ItemsView: View {
         renaming = (path, field)
         addSubview(field)
         place(renaming!)
-        window?.focus(field)
-        let ending = file.isFolder ? "" : (file.name as NSString).pathExtension
-        field.select(0..<(file.name.utf16.count - (ending.isEmpty ? 0 : ending.utf16.count + 1)))
+        base?.focus(field)
+        let ending = file.hasSize ? (file.name as NSString).pathExtension : ""
+        field.select(0..<(file.title.utf16.count - (ending.isEmpty ? 0 : ending.utf16.count + 1)))
         redraw(i)
     }
     private func place(_ renaming: (path: String, field: TextField)) {
@@ -458,7 +470,7 @@ class ItemsView: View {
         field.removeFromSuperview()
         if let i = places[path] {
             redraw(i)
-            if keep, !name.isEmpty, name != items[i].file.name { owner?.rename(items[i].file, to: name) }
+            if keep, !name.isEmpty, name != items[i].file.title { owner?.rename(items[i].file, to: name) }
         }
     }
 
@@ -467,7 +479,7 @@ class ItemsView: View {
     override var acceptsFocus: Bool { true }
     override func focusChanged() { redrawAll() }
     override func windowActivityChanged() { redrawAll() }
-    var hasKeyboard: Bool { isFocused && window?.isKey == true || renaming != nil }
+    var hasKeyboard: Bool { isFocused && base?.isKey == true || renaming != nil }
     private var typed = (text: "", time: 0.0)
 
     override func keyDown(_ event: KeyEvent) -> Bool {
@@ -516,6 +528,7 @@ class ItemsView: View {
         default:
             guard others.isEmpty, !event.characters.isEmpty else { return false }
             let now = EventLoop.now
+            if ["/", "~"].contains(event.characters), typed.text.isEmpty || now - typed.time > 1, owner?.pathTyped(event.characters) == true { return true }
             typed = (now - typed.time < 1 ? typed.text + event.characters : event.characters, now)
             if let match = match(typed.text) { select(only: match); scroll(to: match) }
             return true
@@ -524,9 +537,9 @@ class ItemsView: View {
     /// The first name that begins like this, or else the one that follows in the
     /// alphabet.
     private func match(_ text: String) -> Int? {
-        if let i = items.firstIndex(where: { $0.file.name.range(of: text, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil }) { return i }
-        return items.indices.filter { items[$0].file.name.localizedStandardCompare(text) == .orderedDescending }
-            .min { items[$0].file.name.localizedStandardCompare(items[$1].file.name) == .orderedAscending }
+        if let i = items.firstIndex(where: { $0.file.title.range(of: text, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil }) { return i }
+        return items.indices.filter { items[$0].file.title.localizedStandardCompare(text) == .orderedDescending }
+            .min { items[$0].file.title.localizedStandardCompare(items[$1].file.title) == .orderedAscending }
     }
 
     override func canPerform(_ command: EditCommand) -> Bool {
@@ -569,7 +582,7 @@ final class ItemView: View {
 
     /// Its picture, which may take a moment.
     func icon(points: Double) -> Image? {
-        let pixels = max(16, Int((points * (window?.scale ?? 1)).rounded()))
+        let pixels = max(16, Int((points * (base?.scale ?? 1)).rounded()))
         if let image, max(image.width, image.height) >= pixels { return image }
         image = Icons.shared.image(item.file.subject, pixels: pixels) { [weak self] new in self?.image = new; self?.setNeedsDisplay() } ?? image
         return image
@@ -586,7 +599,7 @@ final class ItemView: View {
 
     override var accessibility: Accessibility? {
         let file = item.file
-        var element = Accessibility(.listItem, label: ([file.name, file.kind] + file.tags).joined(separator: ", "))
+        var element = Accessibility(.listItem, label: ([file.title, file.kind] + file.tags).joined(separator: ", "))
         element.isSelected = isSelected
         element.position = .init(index, list.items.count)
         if list.canUnfold, file.isFolder { element.isExpanded = item.isExpanded }

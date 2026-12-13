@@ -157,6 +157,11 @@
       <description summary="the screen in use, by the name of its wl_output"/>
       <arg name="name" type="string"/>
     </event>
+    <event name="wallpaper_tone">
+      <description summary="what can be read on the wallpaper at the top of a screen"/>
+      <arg name="screen" type="string" summary="the name of its wl_output"/>
+      <arg name="is_dark" type="uint" summary="1 if white text can be read there, 0 if black can"/>
+    </event>
     <event name="focus_menu_bar">
       <description summary="the user wants to use the menu bar with the keyboard"/>
     </event>

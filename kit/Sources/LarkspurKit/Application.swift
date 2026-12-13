@@ -16,6 +16,7 @@ public final class Application {
     private(set) var seat: OpaquePointer!
     private(set) var viewporter: OpaquePointer?
     private(set) var fractionalScale: OpaquePointer?
+    private(set) var alphaModifier: OpaquePointer?
     private var cursorShapes: OpaquePointer?
     private(set) var dataDevices: OpaquePointer?
     private var textInputs: OpaquePointer?
@@ -75,7 +76,7 @@ public final class Application {
     /// What has the keyboard: a window, or a menu on it.
     private var keyHost: SurfaceHost? {
         didSet {
-            if let window = keyWindow { lastKeyWindow = window }
+            if let window = keyWindow { (lastKeyWindow, lastFloor) = (window, nil) } else if let floor = keyBase as? ScreenFloor { lastFloor = floor }
             guard keyHost?.base !== oldValue?.base else { return }
             oldValue?.base?.keyStatusChanged()
             keyHost?.base?.keyStatusChanged()
@@ -83,10 +84,12 @@ public final class Application {
     }
     /// The window or bar with the keyboard.
     var keyBase: BaseHost? { keyHost?.base }
-    private weak var lastKeyWindow: Window?
+    private weak var lastKeyWindow: Window?, lastFloor: ScreenFloor?
     /// The window that commands are for. A menu of the menu bar may have the
     /// keyboard at the moment.
-    @_spi(Shell) public var activeWindow: Window? { keyWindow ?? lastKeyWindow.flatMap { $0.isActive && !$0.isClosed ? $0 : nil } }
+    @_spi(Shell) public var activeWindow: Window? { lastFloor != nil ? nil : keyWindow ?? lastKeyWindow.flatMap { $0.isActive && !$0.isClosed ? $0 : nil } }
+    /// What commands are for: the window, or else the desktop.
+    @_spi(Shell) public var commandBase: BaseHost? { lastFloor.flatMap { $0.isClosed ? nil : $0 } ?? activeWindow }
     /// The window with the keyboard.
     var keyWindow: Window? { keyHost?.window }
     /// The app's menus in the menu bar, whose shortcuts work in every window.
@@ -293,6 +296,7 @@ public final class Application {
         case "zxdg_importer_v2": importer = bind(cwl_zxdg_importer_v2(), 1)
         case "xdg_activation_v1": activation = bind(cwl_xdg_activation_v1(), 1)
         case "wp_viewporter": viewporter = bind(cwl_wp_viewporter(), 1)
+        case "wp_alpha_modifier_v1": alphaModifier = bind(cwl_wp_alpha_modifier_v1(), 1)
         case "wp_fractional_scale_manager_v1": fractionalScale = bind(cwl_wp_fractional_scale_manager_v1(), 1)
         case "wp_cursor_shape_manager_v1": cursorShapes = bind(cwl_wp_cursor_shape_manager_v1(), 1)
         case "zwp_pointer_gestures_v1": gestures = bind(cwl_zwp_pointer_gestures_v1(), 3)

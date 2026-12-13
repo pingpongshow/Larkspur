@@ -143,9 +143,48 @@ Feel is where imitation desktops usually fail, so it gets numbers and automated 
 
 ## 6. Apps needed for a real 1.0
 
-**Build:** Files, Settings, Terminal, Text editor, Preview (images and PDF), Screenshot, Activity Monitor, Software Update, Installer.
+A new computer comes with a full set of apps, as a Mac does. They are our own, on LarkspurKit, unless the table says otherwise. Names are plain words; those that Apple uses as a brand (Safari, Time Machine, Font Book, TextEdit, QuickTime) are not used, and all names go through the legal review.
 
-**Ship an existing app:** browser (Firefox is the working assumption, not yet decided), mail, office, media player. Replace these only after 1.0.
+Apps live in **`/Applications`**, and tools for looking after the computer in **`/Applications/Utilities`**. Files shows both, with "Applications" in the sidebar, and the Go menu has Applications (⇧⌘A) and Utilities (⇧⌘U). An app that only one user wants can go into `~/Applications`.
+
+**In Applications**
+
+| App | Like | What it does | State |
+|---|---|---|---|
+| Files | Finder | Files, folders, disks, servers | Built |
+| Settings | System Settings | The whole computer | Built |
+| Preview | Preview | Pictures and PDF | Built |
+| Text Editor | TextEdit | Plain text now, formatted text later | Built |
+| Screenshot | Screenshot | Pictures and films of the screen | Built |
+| Calculator | Calculator | Basic, scientific, programmer, conversions, paper tape | Step 10 |
+| Clock | Clock | World clock, alarms, stopwatch, timers | Step 10 |
+| Weather | Weather | The forecast of the menu bar, at full size and for several places | Step 10 |
+| Dictionary | Dictionary | Definitions and synonyms without a network, from free dictionaries | Step 10 |
+| Fonts | Font Book | See, install and turn off typefaces | Step 10 |
+| Calendar | Calendar | Events, with CalDAV accounts | Step 11 |
+| Reminders | Reminders | Lists with dates, with CalDAV accounts | Step 11 |
+| Contacts | Contacts | People, with CardDAV accounts | Step 11 |
+| Player | QuickTime Player | Films and sound, trimming | Step 12 |
+| Music | Music | The music on the computer, albums and playlists | Step 12 |
+| Photos | Photos | All pictures by date and album, simple corrections | Step 12 |
+| Books | Books | EPUB and PDF books, with bookmarks and notes | Step 12 |
+| Mail | Mail | IMAP accounts, threads, search | Step 13 |
+| Browser | Safari | Firefox, set up to fit in. Our own browser would cost more than all the rest together | Ships |
+| Snapshots | Time Machine | Go back to how files were, also from a backup disk | Phase 4 |
+| Software Update | Software Update | A page in Settings | Phase 4 |
+
+**In Utilities**
+
+| App | Like | What it does | State |
+|---|---|---|---|
+| Activity Monitor | Activity Monitor | What runs, and what it needs | Being built |
+| Terminal | Terminal | The command line | Built |
+| Disk Utility | Disk Utility | Erase, divide, check and encrypt disks, disk images | Step 10 |
+| Print Center | Print Center | What is being printed, for all printers | Step 10 |
+| System Information | System Information | Everything about the hardware and the system | Step 10 |
+| Logs | Console | What the system and the apps have reported | Step 10 |
+
+An office suite is LibreOffice, from the store of Flatpak apps, and not installed at first.
 
 ## 7. Legal boundaries
 
@@ -192,11 +231,11 @@ Estimates assume one full-time experienced developer with AI assistance. They ar
 | **0. Prove it** | 4-6 weeks | Dev VM, bare window server, one Swift window with a button and text | The three tests below pass |
 | **1. Foundation** | 3-4 months | Window management, input, blur and shadows; core toolkit controls; bootable image | Boots to our desktop on real hardware; a native app and Firefox both work |
 | **2. Looks like a Mac** | 3-4 months | Menu bar, Dock, app switching, shortcut translation, animation | A Mac user can work for an hour without instruction |
-| **3. Works like a Mac** | 6-8 months | Files, search, Spaces, Settings, notifications, login, installer | You use it as your main computer for two weeks |
+| **3. Works like a Mac** | 8-11 months | Files, search, Spaces, Settings, notifications, login, installer, the standard apps | You use it as your main computer for two weeks |
 | **4. Release 1.0** | 4-6 months | Updates, recovery, snapshots, permissions, accessibility, security review | 20 outside testers; failed updates always roll back |
 | **5. Mac apps** | Open-ended | Source ports, then Darling backend | Decision gate in section 8 |
 
-Total to 1.0: roughly **17-24 months**. The first demo worth showing comes at the end of phase 2, after about 7-10 months. A rough visual prototype is possible sooner, at the end of phase 0.
+Total to 1.0: roughly **19-27 months**. The first demo worth showing comes at the end of phase 2, after about 7-10 months. A rough visual prototype is possible sooner, at the end of phase 0.
 
 ### Phase 0: three tests that can change the plan
 
@@ -250,8 +289,12 @@ Work through these in order; each one is needed by the next.
 5. **Settings:** display, sound, network, Bluetooth, keyboard, trackpad, users, printers, date, language.
 6. **Login and lock screen,** where a crash must never reveal the desktop.
 7. **Terminal, text editor, Preview, Screenshot, Activity Monitor.**
-8. **App bundles and launch service:** drag to install, open-with, file types.
+8. **App bundles and launch service:** drag to install, open-with, file types. The folders Applications and Utilities, with our own apps in them, in Files and in the Go menu.
 9. **Installer** with disk encryption.
+10. **Standard apps, small ones:** Calculator, Clock, Weather, Dictionary, Fonts; Disk Utility, Print Center, System Information, Logs. Section 6 has the whole list.
+11. **Standard apps, the user's data:** Calendar, Reminders, Contacts, with one service that keeps and syncs it, and accounts in Settings.
+12. **Standard apps, media:** Player, Music, Photos, Books.
+13. **Mail.**
 
 *Done when* it has been your main computer for two weeks.
 
@@ -333,6 +376,8 @@ OS/
 | 2026-12-12 | The Dock works like the one in macOS, and its zoom effect is optional | Your request, with screenshots of both looks |
 | 2026-12-12 | The Dock is clear glass with a bright rim, and zooms more | Your request, with a screenshot of the Dock in macOS 26 |
 | 2026-12-12 | Firefox, a GTK app and an Electron app are the Phase 0 test apps | Together they cover most Linux software. This does not settle which browser we ship |
+| 2026-12-13 | Moving wallpapers, menus with symbols and tinted glass, a see-through Control Center, as in macOS 26 | Your request, with screenshots |
+| 2026-12-13 | A full set of standard apps comes with the system, in Applications and Utilities | Your request; see section 6 |
 
 **Why not use pearOS or a theme?** They put a Mac look on an existing desktop and are ready today. Larkspur is worth the effort only for what a theme cannot change: how windows, menus, shortcuts and motion behave, one set of controls in every app of ours, and updates that can always be undone.
 

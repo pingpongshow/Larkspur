@@ -63,6 +63,8 @@ pub struct Shell {
     /// What it was last told of the overview.
     pub overview: Option<(larkspur_shell_v1::Overview, bool)>,
     front: Option<Front>,
+    /// By screen: whether its wallpaper is dark at the top.
+    tones: HashMap<String, bool>,
     /// The row of the switcher, and the one chosen.
     switcher: Option<(Vec<AppKey>, AppKey)>,
 }
@@ -135,6 +137,7 @@ impl Shell {
             spaces: Vec::new(),
             overview: None,
             front: None,
+            tones: HashMap::new(),
             switcher: None,
         }
     }
@@ -316,6 +319,12 @@ impl Larkspur {
             changed = true;
         }
         self.shell.front = Some(front);
+        let tones: HashMap<_, _> = self.screens.iter().map(|screen| (screen.output.name(), screen.wallpaper.is_dark)).collect();
+        for (name, is_dark) in tones.iter().filter(|(name, is_dark)| self.shell.tones.get(*name) != Some(is_dark)) {
+            shell.wallpaper_tone(name.clone(), *is_dark as u32);
+            changed = true;
+        }
+        self.shell.tones = tones;
         changed |= self.tell_switcher(&shell);
         if changed {
             shell.done();
@@ -519,7 +528,7 @@ impl Larkspur {
             native.object.reopen();
         }
         self.focus_window(None);
-        self.front_app = Some(key.clone());
+        self.stay_with(key.clone());
     }
 
     /// The app that has the keyboard is recording a shortcut, so every key is its own.
@@ -693,6 +702,7 @@ impl GlobalDispatch<LarkspurShellV1, ()> for Larkspur {
         state.shell.overview = None;
         state.shell.front = None;
         state.shell.switcher = None;
+        state.shell.tones.clear();
         state.devices.forget_told();
         state.close_overview();
         state.shell.recording(state.capture.is_recording());
@@ -747,6 +757,7 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
             state.shell.spaces.clear();
             state.shell.front = None;
             state.shell.switcher = None;
+            state.shell.tones.clear();
             state.shell.overview = None;
             // Nobody would be there to leave it with the mouse.
             state.close_overview();

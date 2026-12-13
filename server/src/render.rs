@@ -37,6 +37,7 @@ use smithay::{
         wayland_server::{backend::ObjectId, protocol::wl_surface::WlSurface, Resource},
     },
     utils::{IsAlive, Logical, Physical, Point, Rectangle, Scale, Size, Transform},
+    wayland::alpha_modifier::AlphaModifierSurfaceCachedState,
     wayland::compositor::{with_states, with_surface_tree_downward, SurfaceData, TraversalAction},
 };
 
@@ -62,7 +63,7 @@ use crate::{
 const SHADOW_MARGIN: f64 = 60.0;
 const WINDOW_CORNER: f32 = 12.0;
 /// Menus lie closer to what is below them, so their shadow is smaller.
-const MENU_CORNER: f32 = 10.0;
+const MENU_CORNER: f32 = 14.0;
 const MENU_REACH: f32 = 0.45;
 
 smithay::backend::renderer::element::render_elements! {
@@ -398,8 +399,14 @@ impl Larkspur {
             .filter(|w| is_sheet(w) && state(w).genie.is_none() && state(&self.base_of(w)).genie.is_some())
             .cloned()
             .collect();
-        let renderer = &mut self.backend.renderer;
 
+        let desktop = self.desktop_on(i);
+        if let Some((layer, at)) = &desktop {
+            let (renderer, origin, surface) = (&mut self.backend.renderer, view.point(*at).to_i32_round(), layer.wl_surface());
+            let shadows = self.shell.shadows.entry(surface.id()).or_default();
+            popup_elements(renderer, &self.scene, surface, Point::default(), origin, view, (view.scale, 1.0), None, shadows, &mut stack);
+        }
+        let renderer = &mut self.backend.renderer;
         for (layer, at) in layers {
             let origin = view.point(at).to_i32_round();
             let surface = layer.wl_surface();
@@ -477,6 +484,12 @@ impl Larkspur {
             }
             for ghost in self.ghosts.iter_mut().rev().filter(|g| matches!(&g.level, Level::Window(Some(above)) if above == window)) {
                 ghost_elements(ghost, &self.scene, view, &mut stack);
+            }
+        }
+        if let Some((layer, at)) = &desktop {
+            for offset in self.plain_offsets(i) {
+                let origin = view.moved(offset).point(*at).to_i32_round();
+                surface_elements(&mut self.backend.renderer, &self.scene, layer.wl_surface(), origin, view.scale, view.scale, 1.0, None, None, &mut stack);
             }
         }
         for (names, offset) in self.backdrops(i) {
@@ -1308,6 +1321,8 @@ fn surface_elements(
         },
         |surface, states, at| {
             let Some(view) = view(states) else { return };
+            // Its own app may fade it too.
+            let opacity = opacity * states.cached_state.get::<AlphaModifierSurfaceCachedState>().current().multiplier_f32().unwrap_or(1.0);
             let at = *at + view.offset.to_f64().to_physical(scale);
             match WaylandSurfaceRenderElement::from_surface(renderer, surface, states, at, opacity, Kind::Unspecified) {
                 Ok(Some(surface)) => stack.elements.push(match (placement, clip.clone()) {

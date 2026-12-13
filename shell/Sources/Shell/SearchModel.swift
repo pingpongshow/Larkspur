@@ -99,7 +99,8 @@ final class SearchModel {
         SearchService.find(wanted, isTyping: true) { [weak self] found in
             guard let self, turn == self.turn else { return }
             patience?.cancel()
-            files = (found ?? []).map(Self.hit)
+            // Apps in their folders are found by their names already.
+            files = (found ?? []).filter { $0.kind != "app" || !AppsFolder.holds($0.path) }.map(Self.hit)
             compose()
         }
     }
@@ -174,9 +175,10 @@ final class SearchModel {
         case "image": .images
         case "movie": .movies
         case "music": .music
+        case "app": .apps
         default: .others
         }
-        return SearchHit(id: path, title: file.name, detail: FileEntry.place((path as NSString).deletingLastPathComponent),
+        return SearchHit(id: path, title: file.kind == "app" ? String(file.name.dropLast(4)) : file.name, detail: FileEntry.place((path as NSString).deletingLastPathComponent),
                          picture: .subject(.file(path: path, isFolder: file.kind == "folder", changed: file.modified)), section: section, score: file.score, open: { Launcher.openFiles([path]) }, reveal: { FilesApp.show([path]) })
     }
 

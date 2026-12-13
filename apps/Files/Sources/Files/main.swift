@@ -19,9 +19,12 @@ app.shouldQuit = {
 }
 FilesSettings.store.onChange = Browser.settingsChanged
 Operations.shared.onArrival = Browser.arrived
-Disks.shared.onChange = { gone in for browser in Browser.all { browser.disksChanged(gone) } }
+Disks.shared.onChange = { gone in for browser in Browser.all { browser.disksChanged(gone) }; Desktop.shared?.update() }
 Trash.shared.onChange = { for browser in Browser.all { browser.reloadSidebar() } }
 Disks.shared.start()
+// With it, the files on the desktop are shown, and the app is always there.
+let showsDesktop = CommandLine.arguments.contains("--desktop")
+if showsDesktop { app.staysOpen = true; Desktop.start() }
 Service.start(CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }, inBackground: CommandLine.arguments.contains("--background"),
-              inNewWindow: CommandLine.arguments.contains("--new-window"))
+              inNewWindow: CommandLine.arguments.contains("--new-window"), withDesktop: showsDesktop)
 app.run()

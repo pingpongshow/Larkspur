@@ -9,7 +9,7 @@ if [ -z "$SKIP_BUILD" ]; then
 fi
 # SHELL_BAR=1 shows the menu bar and the Dock, with settings and a trash of their own.
 if [ -n "$SHELL_BAR" ]; then
-  export LARKSPUR_CONFIG=/tmp/shell/config/larkspur
+  export LARKSPUR_CONFIG=/tmp/shell/config/larkspur LARKSPUR_POWER=/tmp/shell/power
   export LARKSPUR_SHELL='env XDG_CONFIG_HOME=/tmp/shell/config XDG_DATA_HOME=/tmp/shell/data $HOME/larkspur/shell/.build/release/larkspur-shell'
   "$here/ssh.sh" 'rm -rf /tmp/shell; mkdir -p /tmp/shell/config/larkspur /tmp/shell/data; python3 larkspur/tests/apps/shell_setup.py'
   # SHELL_ENV adds variables for the shell, such as WAYLAND_DEBUG=1.
@@ -17,13 +17,20 @@ if [ -n "$SHELL_BAR" ]; then
   # STATUS=1 gives the shell a pretended computer with Wi-Fi, Bluetooth, a battery and so on.
   if [ -n "$STATUS" ]; then
     "$here/ssh.sh" 'bash larkspur/tests/apps/status_setup.sh' || exit 1
-    LARKSPUR_SHELL="env DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/shell/system-bus LARKSPUR_BACKLIGHT=/tmp/shell/backlight ${LARKSPUR_SHELL#env }"
+    LARKSPUR_SHELL="env DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/shell/system-bus LARKSPUR_BACKLIGHT=/tmp/shell/backlight LARKSPUR_WEATHER=http://127.0.0.1:8765 ${LARKSPUR_SHELL#env }"
   fi
 fi
-# FILES=1 starts Files with a home folder for testing.
+# FILES=1 starts Files with a home folder for testing. FILES_CONFIG=/tmp/shell/config
+# has it share its settings with the shell, as it does in a real session.
 if [ -n "$FILES" ]; then
   "$here/ssh.sh" 'python3 larkspur/tests/apps/files_setup.py'
-  APP="exec env HOME=/tmp/files-home CFFIXED_USER_HOME=/tmp/files-home XDG_CONFIG_HOME=/tmp/files-home/.config XDG_DATA_HOME=/tmp/shell/data \$HOME/larkspur/apps/Files/.build/release/Files /tmp/files-home/Documents"
+  APP="exec env HOME=/tmp/files-home CFFIXED_USER_HOME=/tmp/files-home XDG_CONFIG_HOME=${FILES_CONFIG:-/tmp/files-home/.config} XDG_DATA_HOME=/tmp/shell/data \$HOME/larkspur/apps/Files/.build/release/Files /tmp/files-home/Documents"
+fi
+# DESKTOP=1 shows the files of that home folder on the desktop.
+if [ -n "$DESKTOP" ]; then
+  [ -n "$FILES" ] || "$here/ssh.sh" 'python3 larkspur/tests/apps/files_setup.py'
+  "$here/ssh.sh" 'rm -f /tmp/Desktop.log; python3 larkspur/tests/apps/desktop_setup.py'
+  export LARKSPUR_DESKTOP='env SWIFT_BACKTRACE=enable=yes,color=no,interactive=no HOME=/tmp/files-home CFFIXED_USER_HOME=/tmp/files-home XDG_CONFIG_HOME=/tmp/files-home/.config XDG_DATA_HOME=/tmp/shell/data $HOME/larkspur/apps/Files/.build/release/Files --desktop >>/tmp/Desktop.log 2>&1'
 fi
 # TERMINAL=1 starts our Terminal with a home folder for testing. ARGS are for it.
 if [ -n "$TERMINAL" ]; then

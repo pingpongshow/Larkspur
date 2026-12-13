@@ -3,9 +3,10 @@ import Foundation
 
 /// What can be opened from the end of the menu bar, besides the notifications.
 public enum StatusPage: String, CaseIterable, Codable {
-    case sound, bluetooth, battery, wiFi, control
+    case weather, sound, bluetooth, battery, wiFi, control
     public var title: String {
         switch self {
+        case .weather: "Weather"
         case .sound: "Sound"
         case .bluetooth: "Bluetooth"
         case .battery: "Battery"
@@ -20,12 +21,15 @@ public struct StatusSettings: Codable, Equatable {
     /// Only those that differ from the usual.
     public var shown: [String: Bool] = [:]
     public var showsPercent = true
+    /// The tiles of Control Center in their order; nil for the usual ones.
+    public var controls: [String]?
     public static let store = SettingsStore<StatusSettings>("menu-bar", initial: .init())
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         shown = (try? c.decode([String: Bool].self, forKey: .shown)) ?? [:]
         showsPercent = (try? c.decode(Bool.self, forKey: .showsPercent)) ?? true
+        controls = try? c.decode([String].self, forKey: .controls)
     }
     public static func isUsual(_ page: StatusPage) -> Bool { page == .wiFi || page == .battery || page == .control }
     public func shows(_ page: StatusPage) -> Bool { page == .control || shown[page.rawValue] ?? Self.isUsual(page) }

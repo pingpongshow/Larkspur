@@ -170,6 +170,7 @@ pub fn follow(handle: &LoopHandle<'static, Larkspur>, state: &mut Larkspur) {
     // The sun moves by itself, and so may the time zone.
     let clock = handle.insert_source(Timer::from_duration(Duration::from_secs(30)), |_, _, state| {
         state.update_look();
+        state.wallpapers.check_power();
         TimeoutAction::ToDuration(Duration::from_secs(30))
     });
     if added.is_err() || clock.is_err() {
@@ -182,6 +183,7 @@ impl Larkspur {
         self.shortcuts.reload();
         self.shell.dock.reload();
         self.wallpapers.reload();
+        self.wallpapers.check_power();
         self.reload_devices();
         self.reload_displays();
         self.reload_lock();

@@ -5,6 +5,13 @@ public enum Material: UInt32, Sendable {
     case window, sidebar, titleBar, menu, panel, menuBar
     /// Clear, with a bright rim that the window server draws.
     case glass
+    /// The same for text.
+    case tile
+    /// Only blurs, and fades out at its border. For what lies behind tiles.
+    case veil
+
+    /// The window server draws its edge.
+    var isGlass: Bool { [.menu, .glass, .tile, .veil].contains(self) }
 }
 
 /// Shows a blurred picture of what is behind the window, instead of the
@@ -27,9 +34,10 @@ open class MaterialView: View {
         if Application.shared.materialManager != nil {
             canvas.erase(bounds, radius: cornerRadius)
         } else {
+            if material == .veil { return }
             canvas.fill(bounds, radius: cornerRadius, material == .titleBar ? theme.titleBar : theme.sidebar)
         }
-        if cornerRadius > 0, material != .glass || Application.shared.materialManager == nil { canvas.stroke(bounds, radius: cornerRadius, width: 1 / (host?.pixelScale ?? 1), edge ?? theme.separator) }
+        if cornerRadius > 0, !material.isGlass || Application.shared.materialManager == nil { canvas.stroke(bounds, radius: cornerRadius, width: 1 / (host?.pixelScale ?? 1), edge ?? theme.separator) }
     }
 }
 

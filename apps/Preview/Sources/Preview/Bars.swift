@@ -3,14 +3,11 @@ import Foundation
 import LarkspurSystem
 
 extension Symbol {
-    static let zoomIn = Symbol(path: "M13 8.5 A4.5 4.5 0 1 1 4 8.5 A4.5 4.5 0 1 1 13 8.5 M12 12 L16 16 M8.5 6.5 V10.5 M6.5 8.5 H10.5")
-    static let zoomOut = Symbol(path: "M13 8.5 A4.5 4.5 0 1 1 4 8.5 A4.5 4.5 0 1 1 13 8.5 M12 12 L16 16 M6.5 8.5 H10.5")
-    static let rotateLeft = Symbol(path: "M5 8.5 H15 V16.5 H5 Z M14 5.8 A4 4 0 0 0 7 4.6 M7.2 2.2 L6.6 5 L9.4 5.4")
+    static let straight = Symbol(path: "M4.5 15.5 L15.5 4.5")
     static let marker = Symbol(path: "M12.6 3.4 L16.6 7.4 L10.2 13.8 H6.2 V9.8 Z M6.2 13.8 L4.2 16 M10.2 16.6 H16.6")
     static let pen = Symbol(path: "M13.4 3.6 L16.4 6.6 L7 16 L3.6 16.4 L4 13 Z M11.4 5.6 L14.4 8.6")
     static let select = Symbol(path: "M4 6.5 V4 H6.5 M9 4 H11 M13.5 4 H16 V6.5 M16 9 V11 M16 13.5 V16 H13.5 M11 16 H9 M6.5 16 H4 V13.5 M4 11 V9")
     static let scribble = Symbol(path: "M3.5 12 C5 5 8 5 8 9 C8 14 11 15 12 10 C12.8 6.5 15 7 16.5 9")
-    static let line = Symbol(path: "M4.5 15.5 L15.5 4.5")
     static let arrow = Symbol(path: "M4.5 15.5 L15.5 4.5 M9 4.5 H15.5 V11")
     static let box = Symbol(path: "M4 5 H16 V15 H4 Z")
     static let oval = Symbol(path: "M16.5 10 A6.5 5 0 1 1 3.5 10 A6.5 5 0 1 1 16.5 10")
@@ -57,7 +54,7 @@ final class MarkupBar: View {
     private let desk: Desk, tools: [(ToolbarButton, Desk.Tool)], ink: ToolbarButton, width: ToolbarButton, crop: ToolbarButton, row: Stack
     init(_ desk: Desk) {
         self.desk = desk
-        let all: [(Symbol, String, Desk.Tool)] = [(.select, "Select", .select), (.scribble, "Draw", .draw(.pen)), (.line, "Line", .draw(.line)), (.arrow, "Arrow", .draw(.arrow)), (.box, "Rectangle", .draw(.box)), (.oval, "Oval", .draw(.oval)), (.letter, "Text", .draw(.text))]
+        let all: [(Symbol, String, Desk.Tool)] = [(.select, "Select", .select), (.scribble, "Draw", .draw(.pen)), (.straight, "Line", .draw(.line)), (.arrow, "Arrow", .draw(.arrow)), (.box, "Rectangle", .draw(.box)), (.oval, "Oval", .draw(.oval)), (.letter, "Text", .draw(.text))]
         tools = all.map { symbol, name, tool in (ToolbarButton(symbol, name) {}, tool) }
         ink = ToolbarButton(.letter, "Color") {}
         ink.picture = { canvas, r, edge in

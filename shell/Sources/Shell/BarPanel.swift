@@ -21,6 +21,7 @@ final class BarPanel {
         guard let panel = ScreenPanel(title, atEndOf: screen, size: Size(whole, fills ? 0 : room), fromTop: MenuBar.height, fromSide: side, content: view) else { return nil }
         (self.panel, self.screen) = (panel, screen)
         view.onBody = { [weak panel] in panel?.touchable = [$0] }
+        view.onFade = { [weak panel] in panel?.shownPart = $0 }
         panel.touchable = []
         var hadKeyboard = false
         panel.onKeyChange = { [weak self, weak panel] has in
@@ -67,9 +68,15 @@ final class BarPanel {
     }
 }
 
+/// Content that may lie on the wallpaper as it is, without a sheet behind it.
+protocol PanelContent: View { var isLoose: Bool { get } }
+
 final class BarPanelView: View {
     static let margin = 30.0, gap = 6.0
-    private let background = MaterialView(.menu), content: View, fills: Bool
+    private let background = MaterialView(.menu), holder = View(), content: View, fills: Bool
+    private var isLoose: Bool { (content as? PanelContent)?.isLoose == true }
+    /// How much of it shows while it comes or goes.
+    var onFade: (Double) -> Void = { _ in }
     private var height = Spring(0, response: 0.28, damping: 1), shown = Spring(0, response: 0.26, damping: 1)
     private var isFirst = true
     var onBody: (Rect) -> Void = { _ in }, onGone: () -> Void = {}
@@ -78,9 +85,10 @@ final class BarPanelView: View {
         (self.content, self.fills) = (content, fills)
         super.init()
         background.cornerRadius = 18
-        background.clipsToBounds = true
         addSubview(background)
-        background.addSubview(content)
+        holder.clipsToBounds = true
+        addSubview(holder)
+        holder.addSubview(content)
         shown.target = 1
         if Theme.reducesMotion { shown = Spring(1) }
     }
@@ -94,7 +102,7 @@ final class BarPanelView: View {
     private var body: Rect {
         // One that reaches down the whole side comes in from there, the others drop down a little.
         let away = fills ? (1 - shown.value) * (bounds.width + 10) * (Theme.isRightToLeft ? -1 : 1) : 0
-        let h = fills ? bounds.height - Self.gap - 8 : min(most, height.value) * (0.9 + 0.1 * shown.value)
+        let h = fills ? bounds.height - Self.gap - 8 : min(most, height.value) * (isLoose ? 1 : 0.9 + 0.1 * shown.value)
         return Rect(Self.margin + away, Self.gap, bounds.width - 2 * Self.margin, h)
     }
     override func layout() {
@@ -102,11 +110,15 @@ final class BarPanelView: View {
         if !fills {
             let wanted = min(most, content.naturalSize(forWidth: width).height.rounded(.up))
             if isFirst || Theme.reducesMotion { height = Spring(wanted, response: 0.28, damping: 1) }
+            else if isLoose { height = Spring(wanted, response: 0.28, damping: 1) }
             else if height.target != wanted { height.target = wanted; setNeedsDisplay() }
             isFirst = false
         }
-        background.frame = body
+        (background.frame, background.isHidden) = (body, isLoose)
+        // What is loose reaches a little past its place.
+        (holder.frame, holder.clipsToBounds) = (body, !isLoose)
         content.frame = Rect(0, 0, width, fills ? body.height : height.target)
+        onFade(fills ? 1 : shown.value)
         if shown.target == 1 { onBody(body) }
     }
     override func animate(by dt: Double) -> Bool {
@@ -117,5 +129,5 @@ final class BarPanelView: View {
         if shown.target == 0, shown.value < 0.02 { onGone(); return false }
         return !height.isSettled || !shown.isSettled
     }
-    override func draw(_ canvas: Canvas) { canvas.shadow(background.frame.offsetBy(0, 6), radius: 18, blur: 24, Color(0, 0, 0, 0.28)) }
+    override func draw(_ canvas: Canvas) { if !isLoose { canvas.shadow(background.frame.offsetBy(0, 6), radius: 18, blur: 24, Color(0, 0, 0, 0.28)) } }
 }

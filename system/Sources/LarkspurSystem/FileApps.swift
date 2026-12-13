@@ -28,7 +28,7 @@ public enum FileApps {
     /// What a file is for these lists, such as `inode/directory`.
     public static func kind(of path: String) -> String {
         guard let file = FileEntry(path) else { return "application/octet-stream" }
-        if file.isFolder { return "inode/directory" }
+        if file.isFolder || file.isApp && !file.name.hasSuffix(".desktop") { return "inode/directory" }
         if let kind = FileKinds.shared.kind(ofFileNamed: file.name) { return kind }
         // Without a telling name, at least text is recognized.
         guard let handle = FileHandle(forReadingAtPath: path) else { return "application/octet-stream" }
@@ -109,8 +109,12 @@ public enum FileApps {
                 failed("“\((file as NSString).lastPathComponent)” can’t be opened.", "It can’t be found any more.")
                 continue
             }
+            if app == nil, let bundle = AppBundle(file) {
+                if let trouble = bundle.trouble { failed("“\(bundle.name)” can’t be opened.", trouble) } else if let entry = bundle.entry { groups.append((entry, [])) }
+                continue
+            }
             // What launches an app is not a document.
-            if app == nil, file.hasSuffix(".desktop"), let entry = (try? String(contentsOfFile: file, encoding: .utf8)).flatMap({ DesktopEntry.parse($0, id: String((file as NSString).lastPathComponent.dropLast(8))) }) {
+            if app == nil, file.hasSuffix(".desktop"), let entry = DesktopEntry(contentsOf: file) {
                 groups.append((entry, []))
                 continue
             }
