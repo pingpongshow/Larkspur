@@ -40,6 +40,8 @@ static const struct wl_interface *larkspur_shell_v1_types[] = {
 static const struct wl_message larkspur_shell_v1_requests[] = {
 	{ "destroy", "", larkspur_shell_v1_types + 0 },
 	{ "set_dock", "ouuu", larkspur_shell_v1_types + 5 },
+	{ "settings_changed", "", larkspur_shell_v1_types + 0 },
+	{ "capture_keys", "u", larkspur_shell_v1_types + 0 },
 };
 
 static const struct wl_message larkspur_shell_v1_events[] = {
@@ -63,7 +65,7 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
 	"larkspur_shell_v1", 1,
-	2, larkspur_shell_v1_requests,
+	4, larkspur_shell_v1_requests,
 	16, larkspur_shell_v1_events,
 };
 

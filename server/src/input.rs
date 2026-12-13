@@ -25,14 +25,15 @@ use crate::{
     rules::rules,
     keys::{kernel_code, letter, translate, Chord, Translation},
     state::Larkspur,
-    switcher::{code::TAB, is_window_key, switch_key, Step, SwitchKey},
+    shortcuts::{Press, System},
+    switcher::{is_window_key, switch_key, Step, SwitchKey},
     window::Window,
     windows::{state, Mode},
 };
 
-/// The kernel's numbers of these keys.
-const F2: u32 = 60;
-const F3: u32 = 61;
+/// As the kernel numbers them.
+const BTN_LEFT: u32 = 0x110;
+const BTN_RIGHT: u32 = 0x111;
 
 enum Shortcut {
     Quit,
@@ -49,6 +50,7 @@ enum Shortcut {
     ShowForceQuit,
     /// Keys an app expects in place of the ones pressed.
     Chords(Vec<Chord>),
+    Keys(Vec<Press>),
     Nothing,
     StartSwitcher(Step),
     Switcher(SwitchKey),
@@ -59,7 +61,13 @@ enum Shortcut {
 impl Larkspur {
     pub fn process_input_event<I: InputBackend>(&mut self, event: InputEvent<I>) {
         match event {
-            InputEvent::Keyboard { event } => self.press_key(event.key_code(), event.state(), event.time_msec()),
+            InputEvent::Keyboard { event } => {
+                // The user may have given the modifier keys other places.
+                let pressed = event.state() == KeyState::Pressed;
+                if let Some(code) = self.shortcuts.stands_for(kernel_code(event.key_code()), pressed) {
+                    self.press_key((code + 8).into(), event.state(), event.time_msec());
+                }
+            }
             InputEvent::PointerMotion { event } => {
                 let pos = self.seat.get_pointer().unwrap().current_location() + event.delta();
                 self.pointer_moved(pos, event.time_msec());
@@ -93,6 +101,8 @@ impl Larkspur {
         let switching = self.switcher.is_open();
         let keyboard = self.seat.get_keyboard().unwrap();
         let keys = keyboard.current_focus().map_or(Keys::Native, |focus| self.keys_of(&focus.0));
+        let app_rules = keyboard.current_focus().and_then(|focus| self.rules_for_keys(&focus.0)).filter(|_| !keys.is_raw());
+        let capturing = self.capturing_keys && self.shell_records_keys();
         if let Some(focus) = keyboard.current_focus().filter(|_| pressed) {
             self.ask_if_alive(&focus.0);
         }
@@ -102,7 +112,7 @@ impl Larkspur {
             key_state,
             SERIAL_COUNTER.next_serial(),
             time,
-            |_, mods, key| {
+            |data, mods, key| {
                 if !pressed {
                     return FilterResult::Forward;
                 }
@@ -124,34 +134,38 @@ impl Larkspur {
                     }
                     return FilterResult::Intercept(Shortcut::Switcher(switch_key(number, letter, mods.shift)));
                 }
-                if mods.logo && !mods.ctrl && !mods.alt {
-                    if number == TAB {
-                        return FilterResult::Intercept(Shortcut::StartSwitcher(if mods.shift { Step::Back } else { Step::Next }));
-                    }
-                    if is_window_key(number, letter) {
-                        return FilterResult::Intercept(Shortcut::SwitchWindow { back: mods.shift });
-                    }
+                if capturing {
+                    return FilterResult::Forward;
+                }
+                let press = Press::new(mods, number, letter);
+                let mut system = data.shortcuts.system(&press);
+                if system.is_none() && is_window_key(number, None) {
+                    // The key left of 1, whatever the layout has there.
+                    system = data.shortcuts.system(&Press::new(mods, number, Some('`')));
+                }
+                if let Some((what, back)) = system {
+                    return FilterResult::Intercept(match what {
+                        System::SwitchApps => Shortcut::StartSwitcher(if back { Step::Back } else { Step::Next }),
+                        System::SwitchWindows => Shortcut::SwitchWindow { back },
+                        System::MenuBar => Shortcut::FocusMenuBar,
+                        System::Dock => Shortcut::FocusDock,
+                        System::DockHiding => Shortcut::ToggleDockHiding,
+                    });
+                }
+                if let Some(wanted) = app_rules.as_ref().and_then(|rules| rules.chosen(&press)) {
+                    return FilterResult::Intercept(Shortcut::Keys(wanted.to_vec()));
                 }
                 // As on the Mac, for an app that does not react.
                 if mods.logo && mods.alt && !mods.ctrl && key.raw_syms().iter().any(|s| s.raw() == keysyms::KEY_Escape) {
                     let now = mods.shift;
                     return FilterResult::Intercept(if now { Shortcut::ForceQuit } else { Shortcut::ShowForceQuit });
                 }
-                if mods.ctrl && !mods.logo && !mods.alt && !mods.shift && kernel_code(key.raw_code()) == F2 {
-                    return FilterResult::Intercept(Shortcut::FocusMenuBar);
-                }
-                if mods.ctrl && !mods.logo && !mods.alt && !mods.shift && kernel_code(key.raw_code()) == F3 {
-                    return FilterResult::Intercept(Shortcut::FocusDock);
-                }
-                if mods.logo && mods.alt && !mods.ctrl && !mods.shift && letter == Some('d') {
-                    return FilterResult::Intercept(Shortcut::ToggleDockHiding);
-                }
-                if mods.logo && !mods.ctrl && !mods.shift && letter == Some('h') {
+                if mods.logo && !mods.ctrl && !mods.shift && letter == Some('h') && keys != Keys::Raw {
                     return FilterResult::Intercept(if mods.alt { Shortcut::HideOthers } else { Shortcut::HideApp });
                 }
                 if mods.logo && !mods.alt && !mods.shift {
                     match letter {
-                        Some('m') if !mods.ctrl => return FilterResult::Intercept(Shortcut::MinimizeWindow),
+                        Some('m') if !mods.ctrl && keys != Keys::Raw => return FilterResult::Intercept(Shortcut::MinimizeWindow),
                         Some('f') if mods.ctrl => return FilterResult::Intercept(Shortcut::ToggleFullscreen),
                         Some('w') if !mods.ctrl && keys == Keys::Native => {
                             return FilterResult::Intercept(Shortcut::CloseWindow)
@@ -162,7 +176,12 @@ impl Larkspur {
                         _ => {}
                     }
                 }
-                match translate(keys, mods, kernel_code(key.raw_code()), letter) {
+                if let Some(rules) = &app_rules {
+                    if let Some(wanted) = data.shortcuts.known(rules, keys, &press) {
+                        return FilterResult::Intercept(Shortcut::Keys(wanted.to_vec()));
+                    }
+                }
+                match translate(keys, mods, number, letter) {
                     Translation::Same => FilterResult::Forward,
                     Translation::Chords(chords) => FilterResult::Intercept(Shortcut::Chords(chords)),
                     Translation::Nothing => FilterResult::Intercept(Shortcut::Nothing),
@@ -174,7 +193,7 @@ impl Larkspur {
         if pressed && shortcut.is_none() && keyboard.current_focus().is_none() {
             self.send_shortcut(code, keyboard.modifier_state());
         }
-        if switching && !keyboard.modifier_state().logo {
+        if switching && !self.switcher.is_held(&keyboard.modifier_state()) {
             return self.finish_switching(keyboard.modifier_state().alt);
         }
         match shortcut {
@@ -220,6 +239,7 @@ impl Larkspur {
                 }
             }
             Some(Shortcut::Chords(chords)) => self.press_chords(code, &chords, time),
+            Some(Shortcut::Keys(wanted)) => self.press_named(code, &wanted, time),
             Some(_) | None => {}
         }
     }
@@ -228,10 +248,26 @@ impl Larkspur {
         self.point_at(self.keep_on_screen(pos), time);
     }
 
+    /// Control-click in an app that does not know what that means on a Mac.
+    fn counts_as_right_click(&mut self, button: u32, button_state: ButtonState, location: Point<f64, Logical>) -> bool {
+        if button != BTN_LEFT {
+            return false;
+        }
+        if button_state == ButtonState::Released {
+            return std::mem::take(&mut self.right_click);
+        }
+        let mods = self.seat.get_keyboard().unwrap().modifier_state();
+        let surface = self.window_under(location).and_then(|(_, under)| under).map(|(surface, _)| surface);
+        let rules = surface.filter(|_| mods.ctrl && !mods.logo && !mods.alt && !mods.shift).and_then(|s| self.rules_for_keys(&s));
+        self.right_click = rules.is_some_and(|rules| rules.control_is_mac());
+        self.right_click
+    }
+
     pub fn press_button(&mut self, button: u32, button_state: ButtonState, time: u32) {
         let pointer = self.seat.get_pointer().unwrap();
         let location = pointer.current_location();
-        let left = button == 0x110; // BTN_LEFT
+        let button = if self.counts_as_right_click(button, button_state, location) { BTN_RIGHT } else { button };
+        let left = button == BTN_LEFT;
         let serial = SERIAL_COUNTER.next_serial();
         if button_state == ButtonState::Pressed && !pointer.is_grabbed() {
             if self.layer_under(location).is_some() {

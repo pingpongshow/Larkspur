@@ -273,6 +273,8 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 
 #define LARKSPUR_SHELL_V1_DESTROY 0
 #define LARKSPUR_SHELL_V1_SET_DOCK 1
+#define LARKSPUR_SHELL_V1_SETTINGS_CHANGED 2
+#define LARKSPUR_SHELL_V1_CAPTURE_KEYS 3
 
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -347,6 +349,14 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_SET_DOCK_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_SETTINGS_CHANGED_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_CAPTURE_KEYS_SINCE_VERSION 1
 
 /** @ingroup iface_larkspur_shell_v1 */
 static inline void
@@ -395,6 +405,32 @@ larkspur_shell_v1_set_dock(struct larkspur_shell_v1 *larkspur_shell_v1, struct w
 			 LARKSPUR_SHELL_V1_SET_DOCK, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, surface, edge, thickness, hides);
 }
 
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * The files with the user's choices, above all `keyboard.json`, may have
+ * changed.
+ */
+static inline void
+larkspur_shell_v1_settings_changed(struct larkspur_shell_v1 *larkspur_shell_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_SETTINGS_CHANGED, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * As long as this is on and a window of the shell has the keyboard, all
+ * keys go there, also those that the window server normally handles.
+ */
+static inline void
+larkspur_shell_v1_capture_keys(struct larkspur_shell_v1 *larkspur_shell_v1, uint32_t active)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_CAPTURE_KEYS, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, active);
+}
+
 #ifndef LARKSPUR_SHELL_APP_V1_KIND_ENUM
 #define LARKSPUR_SHELL_APP_V1_KIND_ENUM
 enum larkspur_shell_app_v1_kind {
@@ -409,6 +445,10 @@ enum larkspur_shell_app_v1_kind {
 	 * the shell itself, which is also a native app
 	 */
 	LARKSPUR_SHELL_APP_V1_KIND_SHELL = 4,
+	/**
+	 * gets the keyboard as it is, so it knows no Mac shortcuts
+	 */
+	LARKSPUR_SHELL_APP_V1_KIND_RAW = 5,
 };
 #endif /* LARKSPUR_SHELL_APP_V1_KIND_ENUM */
 

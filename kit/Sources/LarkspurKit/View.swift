@@ -132,6 +132,8 @@ open class View {
     open func focusChanged() {}
     /// Tab brought the keyboard here; follows `focusChanged`.
     open func focusedByKeyboard() {}
+    /// It gets all keys now, before menus and anything else.
+    var recordsKeys: Bool { false }
     /// Return false to pass the key to the parent view.
     open func keyDown(_ event: KeyEvent) -> Bool { false }
 

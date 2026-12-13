@@ -21,16 +21,20 @@ use smithay::{
 };
 use std::borrow::Cow;
 
-use crate::{apps::Keys, state::Larkspur};
+use crate::{
+    apps::Keys,
+    shortcuts::{code_with_name, Name, Press},
+    state::Larkspur,
+};
 
 // Bits of the modifiers as xkb numbers them, the same in every layout.
-const SHIFT: u32 = 1 << 0;
-const CTRL: u32 = 1 << 2;
-const ALT: u32 = 1 << 3;
-const SUPER: u32 = 1 << 6;
+pub const SHIFT: u32 = 1 << 0;
+pub const CTRL: u32 = 1 << 2;
+pub const ALT: u32 = 1 << 3;
+pub const SUPER: u32 = 1 << 6;
 
 /// The kernel's numbers of keys.
-mod code {
+pub mod code {
     pub const ESCAPE: u32 = 1;
     pub const BACKSPACE: u32 = 14;
     pub const TAB: u32 = 15;
@@ -66,7 +70,7 @@ pub enum Translation {
 pub fn translate(keys: Keys, mods: &ModifiersState, code: u32, letter: Option<char>) -> Translation {
     use code::*;
     use Translation::*;
-    if keys == Keys::Native {
+    if keys.is_raw() {
         return Same;
     }
     let shift = if mods.shift { SHIFT } else { 0 };
@@ -89,8 +93,7 @@ pub fn translate(keys: Keys, mods: &ModifiersState, code: u32, letter: Option<ch
         return Nothing; // Kept for the system.
     }
     if letter == Some('q') {
-        // Firefox remembers all of its windows only if it quits by itself.
-        return if keys == Keys::Browser { one(CTRL, code) } else { QuitApp };
+        return QuitApp;
     }
     if keys == Keys::Terminal {
         return match (code, letter) {
@@ -134,14 +137,8 @@ pub fn chord(mods: &ModifiersState, code: u32) -> Chord {
 /// The key for a shortcut in the user's layout: a character, or a name from
 /// `larkspur_app_v1.set_menu`.
 pub fn code_named(data: &mut Larkspur, name: &str) -> Option<(u32, Option<char>)> {
-    use code::*;
-    let named = [
-        ("left", LEFT), ("right", RIGHT), ("up", UP), ("down", DOWN), ("home", HOME), ("end", END), ("pageUp", PAGE_UP),
-        ("pageDown", PAGE_DOWN), ("return", ENTER), ("tab", TAB), ("escape", ESCAPE), ("space", SPACE),
-        ("deleteBackward", BACKSPACE), ("deleteForward", DELETE),
-    ];
-    if let Some((_, code)) = named.iter().find(|(known, _)| *known == name) {
-        return Some((*code, None));
+    if let Some(code) = code_with_name(name) {
+        return Some((code, None));
     }
     let wanted = name.chars().next().filter(|c| c.is_ascii_graphic() && name.len() == 1)?.to_ascii_lowercase();
     // The number block has digits and signs as well, and comes later.
@@ -181,6 +178,19 @@ pub struct HeldChord {
 }
 
 impl Larkspur {
+    /// The same for keys by name, wherever they are in the user's layout.
+    pub fn press_named(&mut self, pressed: Keycode, keys: &[Press], time: u32) {
+        let find = |data: &mut Self, press: &Press| match press.key {
+            Name::Code(code) => Some((press.mods, code)),
+            Name::Types(letter) => code_named(data, &letter.to_string()).map(|(code, _)| (press.mods, code)),
+        };
+        let chords: Option<Vec<_>> = keys.iter().map(|press| find(self, press)).collect();
+        match chords {
+            Some(chords) => self.press_chords(pressed, &chords, time),
+            None => tracing::debug!("no key types one of {keys:?}"),
+        }
+    }
+
     pub fn press_chords(&mut self, pressed: Keycode, chords: &[Chord], time: u32) {
         self.release_chord(time);
         let Some(surface) = self.seat.get_keyboard().and_then(|k| k.current_focus()) else { return };
@@ -226,7 +236,7 @@ impl Larkspur {
 
 /// Command arrives as Control, so that Command-clicking a link works as well.
 fn as_seen_by(keys: Keys, mut mods: ModifiersState) -> ModifiersState {
-    if keys != Keys::Native && mods.serialized.depressed & SUPER != 0 {
+    if !keys.is_raw() && mods.serialized.depressed & SUPER != 0 {
         mods.serialized.depressed &= !SUPER;
         if keys != Keys::Terminal {
             mods.serialized.depressed |= CTRL;
@@ -280,7 +290,7 @@ impl KeyboardTarget<Larkspur> for KeyFocus {
     ) {
         // Pressed alone, the Windows key opens menus in some apps.
         let is_super = matches!(kernel_code(key.raw_code()), 125 | 126);
-        if !is_super || data.keys_of(&self.0) == Keys::Native {
+        if !is_super || data.keys_of(&self.0).is_raw() {
             KeyboardTarget::key(&self.0, seat, data, key, state, serial, time);
         }
     }

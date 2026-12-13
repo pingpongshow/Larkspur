@@ -1,0 +1,134 @@
+import Foundation
+@_spi(Shell) import LarkspurKit
+
+/// What the user chose for the keyboard. The window server reads the same file.
+struct KeyboardSettings: Codable, Equatable {
+    /// What the system does itself, with the usual shortcuts.
+    enum Action: String, CaseIterable {
+        case switchApps, switchWindows, menuBar, dock, dockHiding
+        var title: String {
+            switch self {
+            case .switchApps: "Switch between apps"
+            case .switchWindows: "Switch between windows of an app"
+            case .menuBar: "Use the menu bar with the keyboard"
+            case .dock: "Use the Dock with the keyboard"
+            case .dockHiding: "Turn Dock hiding on or off"
+            }
+        }
+        var usual: Shortcut {
+            switch self {
+            case .switchApps: Shortcut(.tab)
+            case .switchWindows: Shortcut("`")
+            case .menuBar: Shortcut(.function(2), .control)
+            case .dock: Shortcut(.function(3), .control)
+            case .dockHiding: Shortcut("d", [.command, .option])
+            }
+        }
+    }
+    enum Role: String, CaseIterable {
+        case control, option, command, capsLock, escape, none
+        /// The keys that can be changed.
+        static let keys: [Role] = [.capsLock, .control, .option, .command]
+        var title: String {
+            switch self {
+            case .control: "⌃ Control"
+            case .option: "⌥ Option"
+            case .command: "⌘ Command"
+            case .capsLock: "⇪ Caps Lock"
+            case .escape: "⎋ Escape"
+            case .none: "No Action"
+            }
+        }
+    }
+    struct App: Codable, Equatable {
+        static let all = "*"
+        var id: String
+        /// Empty, or `raw` to leave its keys as they are, or `mac` never to.
+        var style = ""
+        /// What is pressed, and what the app gets.
+        var keys: [String: String] = [:]
+
+        init(id: String) { self.id = id }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            style = (try? c.decode(String.self, forKey: .style)) ?? ""
+            keys = (try? c.decode([String: String].self, forKey: .keys)) ?? [:]
+        }
+    }
+
+    static let store = KeyboardStore("keyboard", initial: .init())
+
+    /// Only those that differ from the usual.
+    var modifiers: [String: String] = [:]
+    var controlEdits = true
+    var system: [String: String] = [:]
+    var apps: [App] = []
+
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
+        read(.modifiers, &modifiers); read(.controlEdits, &controlEdits); read(.system, &system); read(.apps, &apps)
+    }
+
+    func shortcut(for action: Action) -> Shortcut? {
+        guard let text = system[action.rawValue] else { return action.usual }
+        return Shortcut(text: text)
+    }
+    /// A shortcut can only do one thing, so another that had it loses it.
+    mutating func set(_ shortcut: Shortcut?, for action: Action) {
+        for other in Action.allCases where other != action && shortcut != nil && self.shortcut(for: other) == shortcut { system[other.rawValue] = "" }
+        system[action.rawValue] = shortcut == action.usual ? nil : shortcut?.text ?? ""
+    }
+
+    func role(of key: Role) -> Role { modifiers[key.rawValue].flatMap(Role.init) ?? key }
+    mutating func set(_ role: Role, for key: Role) { modifiers[key.rawValue] = role == key ? nil : role.rawValue }
+    /// As on a keyboard for Windows, where the key beside Space is Alt.
+    var hasSwappedCommand: Bool { role(of: .command) == .option && role(of: .option) == .command }
+
+    /// For the labels in the menus of an app.
+    func rules(for id: String) -> [(press: Shortcut, gets: Shortcut)] {
+        // As the window server compares them.
+        func short(_ id: String) -> String { (id.hasSuffix(".desktop") ? id.dropLast(8) : id[...]).split(separator: ".").last?.lowercased() ?? "" }
+        let name = short(id), general = app(App.all).keys
+        let own = apps.first { $0.id != App.all && !name.isEmpty && short($0.id) == name }?.keys ?? [:]
+        return general.merging(own) { $1 }.sorted { $0.key < $1.key }.compactMap { press, gets in
+            guard let press = Shortcut(text: press), let gets = Shortcut(text: gets) else { return nil }
+            return (press, gets)
+        }
+    }
+
+    func app(_ id: String) -> App { apps.first { $0.id == id } ?? App(id: id) }
+    mutating func change(_ id: String, _ edit: (inout App) -> Void) {
+        var new = app(id)
+        edit(&new)
+        let index = apps.firstIndex { $0.id == id }
+        let isEmpty = new.style.isEmpty && new.keys.isEmpty
+        if let index { if isEmpty { apps.remove(at: index) } else { apps[index] = new } } else if !isEmpty { apps.append(new) }
+    }
+}
+
+extension Shortcut {
+    private static let names: [(String, Modifiers)] = [("ctrl", .control), ("option", .option), ("shift", .shift), ("cmd", .command)]
+    /// As in the settings file, such as `cmd+shift+]`.
+    var text: String? {
+        key.name.map { name in (Self.names.filter { modifiers.contains($0.1) }.map(\.0) + [name]).joined(separator: "+") }
+    }
+    init?(text: String) {
+        var parts = text.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
+        if text.hasSuffix("+") { parts = parts.dropLast(text == "+" ? 2 : 2) + ["+"] }
+        guard let last = parts.last, let key = Key(name: last) else { return nil }
+        var modifiers: Modifiers = []
+        for part in parts.dropLast() {
+            guard let known = Self.names.first(where: { $0.0 == part.lowercased() }) else { return nil }
+            modifiers.insert(known.1)
+        }
+        self.init(key, modifiers)
+    }
+    /// Several, one after the other.
+    static func describe(_ text: String) -> String {
+        let all = text.split(separator: " ").map { Shortcut(text: String($0))?.description ?? "?" }
+        return all.isEmpty ? "Nothing" : all.joined(separator: "  ")
+    }
+}

@@ -65,8 +65,9 @@ Cmd reaches a Linux app as Control, so Cmd-C, V, X, Z, A, F, T and the like work
 the arrow and delete keys move and delete as on a Mac. Cmd-Q closes every window of the app. In a
 terminal, Cmd-C and Cmd-V copy and paste while Control still belongs to the program inside.
 
-Limits: the apps' own menus still say "Ctrl". The Control key keeps its Linux meaning, so Ctrl-A
-selects all instead of going to the start of the line. VS Code, Cmd-click and Chinese input inside Linux apps are
+Phase 2 added rules for each app, the Control keys of a Mac and settings; see [phase2.md](phase2.md).
+
+Limits: the apps' own menus still say "Ctrl". VS Code, Cmd-click and Chinese input inside Linux apps are
 not tested.
 
 ## Measurements (arm64 VM, 1280x800, virtual 120 Hz)

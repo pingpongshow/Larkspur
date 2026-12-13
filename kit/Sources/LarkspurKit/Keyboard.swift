@@ -138,6 +138,7 @@ final class Keyboard {
         case XKB_KEY_space: return .space
         case XKB_KEY_BackSpace: return .deleteBackward
         case XKB_KEY_Delete, XKB_KEY_KP_Delete: return .deleteForward
+        case XKB_KEY_F1...XKB_KEY_F12: return .function(Int(symbol) - Int(XKB_KEY_F1) + 1)
         default: break
         }
         guard let keymap, let state else { return .other }

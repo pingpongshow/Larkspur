@@ -16,8 +16,10 @@ import LarkspurKit
         #expect(MenuText.shortcut(["Control", "S"]) == Shortcut("s"))
         #expect(MenuText.shortcut(["Control", "Shift", "Page_Up"]) == Shortcut(.pageUp, [.command, .shift]))
         #expect(MenuText.shortcut(gtk: "<Primary><Shift>n") == Shortcut("n", [.command, .shift]))
-        #expect(MenuText.shortcut(gtk: "<Alt>Left") == Shortcut(.left, .option))
-        #expect(MenuText.shortcut(["F5"]) == nil)
+        #expect(MenuText.shortcut(gtk: "<Alt>Up") == Shortcut(.up, .option))
+        #expect(MenuText.shortcut(["F5"]) == Shortcut(.function(5), []))
+        // These have another meaning here.
+        for other in ["<Alt>Left", "<Control>h", "<Control>m"] { #expect(MenuText.shortcut(gtk: other) == nil) }
         #expect(MenuText.shortcut([]) == nil)
     }
 

@@ -246,6 +246,7 @@ public final class Window: BaseHost {
     func textInputChanged() { Application.shared.inputMethod?.update() }
 
     override func keyDown(_ event: KeyEvent) {
+        if let view = focusedView, view.recordsKeys, view.keyDown(event) { return }
         // Shortcuts belong to the menus first, as these show what is possible.
         if event.modifiers.contains(.command), !isBlocked, Application.shared.menuBar.perform(event) { return }
         // The focused view first, then its parents, then the window.

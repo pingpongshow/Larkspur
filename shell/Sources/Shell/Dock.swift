@@ -3,7 +3,7 @@ import Foundation
 
 /// The Dock: which apps, windows and folders are on it, and what they do.
 final class Dock: DockActions {
-    private let server: WindowServer, store = DockStore(), badges = LauncherBadges()
+    private let server: WindowServer, store = DockStore("dock", initial: .initial()), badges = LauncherBadges()
     private var strip: ScreenStrip?
     private let view = DockView()
     private var screen = ""

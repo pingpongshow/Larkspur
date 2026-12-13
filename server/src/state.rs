@@ -103,6 +103,11 @@ pub struct Larkspur {
     pub hidden_apps: Vec<AppKey>,
     pub shell: Shell,
     pub switcher: crate::switcher::Switcher,
+    pub shortcuts: crate::shortcuts::Shortcuts,
+    /// The shell records a shortcut, so every key goes to it.
+    pub capturing_keys: bool,
+    /// The left button is down, but counts as the right one.
+    pub right_click: bool,
     /// The last press in a title bar, to notice double-clicks.
     pub title_click: Option<(Window, u32, Point<f64, Logical>)>,
     /// The button of a drawn title bar that the mouse went down on.
@@ -204,6 +209,9 @@ impl Larkspur {
             hidden_apps: Vec::new(),
             shell: Shell::new(layers, has_shell),
             switcher: Default::default(),
+            shortcuts: crate::shortcuts::Shortcuts::load(),
+            capturing_keys: false,
+            right_click: false,
             title_click: None,
             held_button: None,
             x11: x11::Display::open().inspect_err(|err| tracing::warn!("X11 apps cannot run: {err}")).ok(),

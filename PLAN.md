@@ -235,7 +235,7 @@ Work through these in order; each one is needed by the next.
    - Settings for left, bottom or right edge, and for hiding by itself.
    - Keyboard use, accessibility, and "reduce motion", which turns the zoom off.
 3. **App switching:** Cmd-Tab by app, Cmd-\` by window, hide, hide others, quit. *Built; see [docs/phase2.md](docs/phase2.md).*
-4. **Shortcut translation** polished app by app, starting from what Phase 0 built, with settings to change it.
+4. **Shortcut translation** polished app by app, starting from what Phase 0 built, with settings to change it. *Built; see [docs/phase2.md](docs/phase2.md).*
 5. **Motion:** the genie effect, window open and close, full-screen and sheet transitions, tuned side by side with recordings of a Mac.
 6. **Own artwork:** icons, pointers, wallpapers and sounds, all original.
 

@@ -44,7 +44,10 @@ materials='exec $HOME/larkspur/apps/Materials/.build/release/Materials'
 run "blur, 1x" APP="$materials" ./test.sh material_test
 run "blur, 4K at 2x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$materials" ./test.sh material_test material_4k
 run "blur, 4K at 1.5x, dark" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 APP="$materials" ./test.sh material_test material_dark
-for app in firefox gtk electron; do run "Linux app: $app" APP="sleep infinity" APP_KIND=$app ./test.sh foreign_test $app; done
+for app in firefox chromium gtk electron; do run "Linux app: $app" APP="sleep infinity" APP_KIND=$app ./test.sh foreign_test $app; done
+run "shortcuts of Files and Writer" APP="sleep infinity" ./test.sh rules_test
+run "keyboard settings" SHELL_BAR=1 APP="exec foot cat -v" ./test.sh keyboard_test
+run "keyboard settings, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="exec foot cat -v" ./test.sh keyboard_test keyboard_dark
 menus='GALLERY=menus exec $HOME/larkspur/apps/Gallery/.build/release/Gallery'
 run "menu bar" SHELL_BAR=1 APP="$menus" ./test.sh menu_bar_test
 run "menu bar, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh menu_bar_test menu_bar_dark

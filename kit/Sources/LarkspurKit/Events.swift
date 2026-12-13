@@ -13,6 +13,8 @@ public struct Modifiers: OptionSet, Sendable {
 public enum Key: Equatable, Sendable {
     case left, right, up, down, home, end, pageUp, pageDown
     case returnKey, tab, escape, space, deleteBackward, deleteForward
+    /// F1 to F12.
+    case function(Int)
     /// Any other key, as the lowercase Latin letter or symbol printed on it.
     /// Shortcuts compare this, so Cmd-C works in every keyboard layout.
     case character(Character)

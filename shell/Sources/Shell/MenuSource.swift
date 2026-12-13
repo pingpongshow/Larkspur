@@ -8,6 +8,8 @@ class MenuSource {
     /// More for the menu with the app's name.
     var appItems: [MenuItem] { [] }
     var onChange: () -> Void = {}
+    /// What the user changed for the app, with its own shortcuts as they are.
+    var rules: [(press: Shortcut, gets: Shortcut)] = []
 
     /// A menu is about to open. `ready` is called when it is up to date.
     func prepare(_ index: Int, _ ready: @escaping () -> Void) { ready() }
@@ -79,6 +81,7 @@ enum BasicMenus {
         let larger = key("Make Text Bigger", Shortcut("+")), smaller = key("Make Text Smaller", Shortcut("-"))
         let actual = key("Actual Size", Shortcut("0"))
         switch app.kind {
+        case .raw: return []
         case .browser:
             return [
                 ("File", Menu([key("New Tab", Shortcut("t")), key("New Window", Shortcut("n")), key("Open File…", Shortcut("o")), .separator,
@@ -167,25 +170,29 @@ enum MenuText {
     ]
 
     /// A shortcut of a Linux app as the user types it here: Control becomes
-    /// Command. Nil for what cannot be typed that way, such as F5.
-    static func shortcut(_ parts: [String]) -> Shortcut? {
+    /// Command. Nil for what cannot be typed that way.
+    static func shortcut(_ parts: [String], _ rules: [(press: Shortcut, gets: Shortcut)] = []) -> Shortcut? {
         guard let last = parts.last else { return nil }
-        var modifiers: Modifiers = []
+        var modifiers: Modifiers = [], own: Modifiers = []
         for part in parts.dropLast() {
             switch part.lowercased() {
-            case "control", "ctrl", "primary": modifiers.insert(.command)
-            case "shift": modifiers.insert(.shift)
-            case "alt", "mod1": modifiers.insert(.option)
+            case "control", "ctrl", "primary": modifiers.insert(.command); own.insert(.control)
+            case "shift": modifiers.insert(.shift); own.insert(.shift)
+            case "alt", "mod1": modifiers.insert(.option); own.insert(.option)
             case "super", "meta": modifiers.insert(.command)
             default: return nil
             }
         }
-        if let key = keys[last.lowercased()] { return Shortcut(key, modifiers) }
-        guard last.count == 1, let c = last.lowercased().first else { return nil }
-        return Shortcut(c, modifiers)
+        guard let key = keys[last.lowercased()] ?? Key(name: last.lowercased()) else { return nil }
+        let found = Shortcut(key, modifiers)
+        if let rule = rules.first(where: { $0.gets == Shortcut(key, own) }) { return rule.press }
+        // These do something else here: hide, minimize, and move by words.
+        if [Shortcut("h"), Shortcut("m")].contains(found) || rules.contains(where: { $0.press == found }) { return nil }
+        if modifiers.contains(.option), !modifiers.contains(.command), [.left, .right, .deleteBackward, .deleteForward].contains(key) { return nil }
+        return found
     }
     /// Written like <Primary><Shift>s.
-    static func shortcut(gtk text: String) -> Shortcut? {
-        shortcut(text.split(whereSeparator: { "<>".contains($0) }).map(String.init))
+    static func shortcut(gtk text: String, _ rules: [(press: Shortcut, gets: Shortcut)] = []) -> Shortcut? {
+        shortcut(text.split(whereSeparator: { "<>".contains($0) }).map(String.init), rules)
     }
 }

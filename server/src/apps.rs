@@ -1,5 +1,7 @@
 //! Which app is behind a connection, and what it is.
 
+use std::rc::Rc;
+
 use smithay::{
     desktop::find_popup_root_surface,
     reexports::wayland_server::{
@@ -17,6 +19,7 @@ use crate::{
     keys::kernel_code,
     rules::{app, AppKey},
     shell::MenuFile,
+    shortcuts::AppRules,
     state::{ClientState, Larkspur, Role},
     window::Window,
 };
@@ -40,6 +43,14 @@ pub enum Keys {
     Browser,
     /// Control belongs to the program inside, so it must never be faked.
     Terminal,
+    /// Shows another computer, for example, and gets the keyboard unchanged.
+    Raw,
+}
+
+impl Keys {
+    pub fn is_raw(self) -> bool {
+        matches!(self, Keys::Native | Keys::Raw)
+    }
 }
 
 /// Compared without the domain and in lower case, so that the many ways to
@@ -86,7 +97,18 @@ impl Larkspur {
         if surface.client().is_some_and(|c| self.native_app(&c.id()).is_some()) {
             return Keys::Native;
         }
-        self.window_or_parent(surface).map_or(Keys::Linux, |w| keys_for(&w.app_id()))
+        let Some(window) = self.window_or_parent(surface) else { return Keys::Linux };
+        let id = window.app_id();
+        if self.shortcuts.app(&id).is_raw { Keys::Raw } else { keys_for(&id) }
+    }
+
+    /// The rules for an app that is not native.
+    pub fn rules_for_keys(&self, surface: &WlSurface) -> Option<Rc<AppRules>> {
+        if surface.client().is_some_and(|c| self.native_app(&c.id()).is_some()) {
+            return None;
+        }
+        let id = self.window_or_parent(surface).map_or(String::new(), |w| w.app_id());
+        Some(self.shortcuts.app(&id))
     }
 
     /// Asks an app to quit. Linux apps have no such request, so all of their

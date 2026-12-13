@@ -68,7 +68,7 @@ final class GtkMenus: MenuSource {
                 item = MenuItem(label, submenu: Menu(items(model, submenu, depth: depth + 1)))
             } else {
                 let target = entry.attributes["target"]
-                item = MenuItem(label, shortcut: entry.attributes["accel"]?.string.flatMap(MenuText.shortcut(gtk:)), isEnabled: action?.isEnabled == true) { [weak self] in
+                item = MenuItem(label, shortcut: entry.attributes["accel"]?.string.flatMap { MenuText.shortcut(gtk: $0, rules) }, isEnabled: action?.isEnabled == true) { [weak self] in
                     if let name { self?.activate(name, target) }
                 }
                 if let current = action?.state {

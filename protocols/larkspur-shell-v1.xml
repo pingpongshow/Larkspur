@@ -41,6 +41,19 @@
       <arg name="thickness" type="uint"/>
       <arg name="hides" type="uint"/>
     </request>
+    <request name="settings_changed">
+      <description summary="read the settings again">
+        The files with the user's choices, above all `keyboard.json`, may have
+        changed.
+      </description>
+    </request>
+    <request name="capture_keys">
+      <description summary="the user is about to press a shortcut to record it">
+        As long as this is on and a window of the shell has the keyboard, all
+        keys go there, also those that the window server normally handles.
+      </description>
+      <arg name="active" type="uint"/>
+    </request>
     <event name="app">
       <description summary="an app started"/>
       <arg name="id" type="new_id" interface="larkspur_shell_app_v1"/>
@@ -137,6 +150,7 @@
       <entry name="browser" value="2"/>
       <entry name="terminal" value="3"/>
       <entry name="shell" value="4" summary="the shell itself, which is also a native app"/>
+      <entry name="raw" value="5" summary="gets the keyboard as it is, so it knows no Mac shortcuts"/>
     </enum>
     <enum name="command">
       <entry name="activate" value="0" summary="bring its windows to the front, or ask for a new one"/>

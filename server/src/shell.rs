@@ -35,6 +35,7 @@ use crate::{
         window::larkspur_window_v1::Buttons,
     },
     rules::{app, is_panel, rules, AppKey},
+    shortcuts::Press,
     state::{ClientState, Larkspur, Role},
     window::Window,
     windows::{is_fixed_size, state, Mode},
@@ -370,6 +371,7 @@ impl Larkspur {
             let is_x11 = client.get_data::<ClientState>().is_some_and(|c| c.role == Role::X11);
             let id = window.app_id();
             let kind = match keys_for(&id) {
+                _ if self.shortcuts.app(&id).is_raw => Kind::Raw,
                 Keys::Browser => Kind::Browser,
                 Keys::Terminal => Kind::Terminal,
                 _ => Kind::Linux,
@@ -454,6 +456,12 @@ impl Larkspur {
         self.front_app = Some(key.clone());
     }
 
+    /// A window of the shell has the keyboard, so it may record shortcuts.
+    pub fn shell_records_keys(&self) -> bool {
+        let focus = self.seat.get_keyboard().and_then(|keyboard| keyboard.current_focus());
+        focus.and_then(|focus| focus.0.client()).is_some_and(|client| is_shell(&client))
+    }
+
     pub fn unhide_app(&mut self, key: &AppKey) {
         let family = self.kin(key);
         self.hidden_apps.retain(|hidden| !family.contains(hidden));
@@ -534,6 +542,13 @@ impl Larkspur {
             (Command::Hide, _) => self.hide_app(key),
             (Command::HideOthers, _) => self.hide_others(key),
             (Command::ShowAll, _) => self.show_all(),
+            // As with the key, which an app may know itself.
+            (Command::Quit, _)
+                if self.app_object(key).is_none()
+                    && self.active_window().is_some_and(|w| app(&w).as_ref() == Some(key)) =>
+            {
+                self.press_shortcut(key, "q", 8)
+            }
             (Command::Quit, _) => self.quit_app(key),
             (Command::ForceQuit, _) => self.force_quit(key),
             (Command::BringAllToFront, _) => {
@@ -574,7 +589,16 @@ impl Larkspur {
         let Some((code, letter)) = code_named(self, name) else {
             return tracing::debug!("no key types {name:?}");
         };
-        let keys = self.keys_of(window.surface().wl_surface());
+        let surface = window.surface().wl_surface().clone();
+        let (keys, time) = (self.keys_of(&surface), self.start_time.elapsed().as_millis() as u32);
+        if let Some(rules) = self.rules_for_keys(&surface).filter(|_| !keys.is_raw()) {
+            let press = Press::new(&held, code, letter);
+            let wanted = rules.chosen(&press).or_else(|| self.shortcuts.known(&rules, keys, &press)).map(<[_]>::to_vec);
+            if let Some(wanted) = wanted {
+                self.press_named((code + 8).into(), &wanted, time);
+                return self.release_chord(time);
+            }
+        }
         let chords = match translate(keys, &held, code, letter) {
             Translation::Chords(chords) => chords,
             Translation::Same => vec![chord(&held, code)],
@@ -582,7 +606,6 @@ impl Larkspur {
             Translation::CloseWindow => return self.command(key, Command::CloseWindow),
             Translation::QuitApp => return self.quit_app(key),
         };
-        let time = self.start_time.elapsed().as_millis() as u32;
         self.press_chords((code + 8).into(), &chords, time);
         self.release_chord(time);
     }
@@ -613,6 +636,12 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
         state: &mut Self, _: &Client, _: &LarkspurShellV1, request: larkspur_shell_v1::Request, _: &(), _: &DisplayHandle,
         _: &mut DataInit<'_, Self>,
     ) {
+        if let larkspur_shell_v1::Request::SettingsChanged = request {
+            state.shortcuts.reload();
+        }
+        if let larkspur_shell_v1::Request::CaptureKeys { active } = request {
+            state.capturing_keys = active != 0;
+        }
         if let larkspur_shell_v1::Request::SetDock { surface, edge, thickness, hides } = request {
             let edge = edge.into_result().unwrap_or(larkspur_shell_v1::Edge::Bottom);
             state.shell.dock.set(surface, edge, thickness.min(1000), hides != 0);
@@ -623,6 +652,7 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
     fn destroyed(state: &mut Self, _: ClientId, object: &LarkspurShellV1, _: &()) {
         if state.shell.object.as_ref() == Some(object) {
             state.shell.object = None;
+            state.capturing_keys = false;
             state.shell.apps.clear();
             state.shell.windows.clear();
             state.shell.front = None;

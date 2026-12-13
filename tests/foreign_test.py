@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Mac shortcuts, menus and the clipboard in Linux apps. APP_KIND is firefox, electron or gtk."""
+"""Mac shortcuts, menus and the clipboard in Linux apps. APP_KIND is firefox,
+chromium, electron or gtk."""
 import json, os, subprocess, tempfile, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from rig import *
@@ -30,6 +31,11 @@ def start():
             "browser.startup.homepage_override.mstone": '"ignore"'}.items()))
         return subprocess.Popen(["firefox-esr", "--no-remote", "--profile", profile,
             f"http://127.0.0.1:{server.server_port}/"], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if KIND == "chromium":
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Page)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return subprocess.Popen(["chromium", "--ozone-platform=wayland", "--no-first-run", "--no-default-browser-check", "--password-store=basic",
+            f"--user-data-dir={tempfile.mkdtemp()}", f"http://127.0.0.1:{server.server_port}/"], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if KIND == "electron":
         p = subprocess.Popen([os.path.expanduser("~/electron/node_modules/electron/dist/electron"),
             "--ozone-platform=wayland", f"{HERE}/apps/electron"], env=ENV, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
@@ -94,6 +100,14 @@ type_text("c"); shows("typing is normal again", "c")
 p = subprocess.Popen(["wl-copy", "-f"], env=ENV, stdin=subprocess.PIPE); p.stdin.write("naïve 日本".encode()); p.stdin.close()
 time.sleep(0.5); key(CMD, e.KEY_A); key(CMD, e.KEY_V); shows("pastes another app's text", "naïve 日本"); p.terminate()
 
+# --- Control, as in every text field of a Mac
+key(CMD, e.KEY_A); type_text("one two"); key(CTRL, e.KEY_A); type_text("a"); shows("Control-A goes to the start", "aone two")
+key(CTRL, e.KEY_E); type_text("z"); shows("Control-E to the end", "aone twoz")
+key(CTRL, e.KEY_B); key(CTRL, e.KEY_B); key(CTRL, e.KEY_F); type_text("x"); shows("Control-B and F go along", "aone twoxz")
+key(CTRL, e.KEY_H); shows("Control-H deletes back", "aone twoz")
+key(CTRL, e.KEY_A); key(CTRL, e.KEY_D); shows("Control-D deletes forward", "one twoz")
+key(CTRL, e.KEY_F); key(CTRL, e.KEY_K); shows("Control-K deletes the rest", "o")
+
 if KIND != "gtk":
     check("the page sees Control, never the Windows key", not any("meta" in r.lower() for r in reports if r.startswith("key")),
           [r for r in reports if "meta" in r.lower()][:4])
@@ -112,18 +126,36 @@ elif KIND == "firefox":
     for down in (1, 0): mouse.write(e.EV_KEY, e.BTN_RIGHT, down); mouse.syn(); time.sleep(0.05)
     check("a context menu opens", popups() == 1, popups()); shot("04-context")
     click(x + 300, y + 600); check("and closes on a click elsewhere", popups() == 0, popups())
-else:
-    for i in range(3):
-        shot("03-window")
+elif KIND == "gtk":
+    shot("03-window")
     key(CMD, e.KEY_F); time.sleep(0.6); shot("04-find"); key(e.KEY_ESC)
 
+if KIND in ("firefox", "chromium"):
+    move(x + 600, y + 400); keyboard.write(e.EV_KEY, CTRL, 1); keyboard.syn(); press(True); press(False); keyboard.write(e.EV_KEY, CTRL, 0); keyboard.syn()
+    check("Control-click opens the context menu", popups() == 1, popups()); key(e.KEY_ESC); check("and it closes", popups() == 0, popups())
+
 # --- Browser keys
-if KIND == "firefox":
+if KIND in ("firefox", "chromium"):
     n = len([r for r in reports if r.startswith("ready")])
     key(CMD, e.KEY_T); time.sleep(0.8); shot("05-tab"); key(CMD, e.KEY_W); time.sleep(0.6)
     check("Cmd-W closes a tab, not the window", len(windows()) == 1, windows())
     key(CMD, e.KEY_R)
     check("Cmd-R reloads", wait(lambda: len([r for r in reports if r.startswith("ready")]) > n, 8), reports[-4:])
+    def reaches(text):
+        """Whether the test page is the tab in use: it gets what is typed."""
+        before = len(reports); key(e.KEY_F8); time.sleep(0.3); return any(r == "key: F8" for r in reports[before:]) == text
+    key(CMD, e.KEY_T); time.sleep(0.8); check("another tab is in front", reaches(False), reports[-3:])
+    key(CMD, e.KEY_1); time.sleep(0.5); check("Cmd-1 goes to the first tab", reaches(True), reports[-3:])
+    key(CMD, e.KEY_9); time.sleep(0.5); check("Cmd-9 to the last", reaches(False), reports[-3:])
+    key(CMD, ALT, e.KEY_LEFT); time.sleep(0.5); check("Cmd-Option-Left to the one before", reaches(True), reports[-3:])
+    key(CMD, SHIFT, e.KEY_RIGHTBRACE); time.sleep(0.5); check("Cmd-Shift-] to the next", reaches(False), reports[-3:])
+    key(CMD, e.KEY_W); time.sleep(0.6)
+    key(CMD, e.KEY_Y); time.sleep(1.5); shot("08-history"); key(CMD, e.KEY_Y if KIND == "firefox" else e.KEY_W); time.sleep(0.6)
+    key(CMD, ALT, e.KEY_I); time.sleep(3); shot("09-inspector"); key(CMD, ALT, e.KEY_I); time.sleep(1)
+    key(CMD, e.KEY_J) if KIND == "firefox" else key(CMD, SHIFT, e.KEY_J); time.sleep(1.5); shot("10-downloads")
+    if KIND == "chromium": key(CMD, e.KEY_W); time.sleep(0.6)
+    elif len(windows()) > 1: key(CMD, e.KEY_W); time.sleep(0.6)
+    check("one window is left", len(windows()) == 1, windows())
 
 # --- Window management
 mode = windows()[-1][4]

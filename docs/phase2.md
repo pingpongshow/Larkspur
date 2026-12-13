@@ -7,7 +7,7 @@
 | 1. Menu bar | **Built**, see below |
 | 2. Dock | **Built**, see below |
 | 3. App switching | **Built**, see below |
-| 4. Shortcut translation | Open |
+| 4. Shortcut translation | **Built**, see below |
 | 5. Motion | Open |
 | 6. Own artwork | Open. The flower in the menu bar is a first drawing |
 
@@ -77,6 +77,32 @@ of 60 ms. The Dock has not run on a real PC yet.
 - The window server does the switching. The shell only draws, so it works even if the shell is stuck.
 - A screen reader says the name of the chosen app.
 
+## Shortcuts in Linux apps
+
+![The keyboard settings](phase2-keyboard.png)
+
+Cmd works as Control in every Linux app, and the keys for moving through text are those of a Mac
+(phase 0). New is what differs from app to app:
+
+| App | Examples |
+|---|---|
+| Firefox | Cmd-1 to 9 for tabs, Cmd-Option-arrows, Cmd-Y history, Cmd-J downloads, Cmd-Option-I inspector |
+| Chromium, Chrome, Brave, Edge, Vivaldi | The same with their own keys, Cmd-Shift-J downloads |
+| File managers | Cmd-Up, Cmd-Down, Cmd-[ and ], Cmd-Delete, Cmd-I, Cmd-Shift-G, Cmd-Shift-full stop |
+| LibreOffice, GIMP | Cmd-Shift-Z redoes, Cmd-Option-F replaces (LibreOffice) |
+| VS Code and its relatives | Cmd-G, Cmd-Option-F, moving between tabs and cursors |
+| Remote desktops, virtual machines, Steam games | Get every key unchanged, apart from those of the system |
+
+- **Control edits text as on a Mac:** Control-A, E, F, B, N, P, D, H and K, also with Shift.
+  Control-click opens the context menu. Not in terminals or Emacs, and it can be turned off.
+- **Settings** are in the flower menu under Keyboard: shortcuts of the system, what each modifier key
+  does, and shortcuts of your own for all Linux apps or a single one. Menus show those instead.
+- **Swap Command and Option** puts Command next to the space bar on a PC keyboard.
+- They are kept in `~/.config/larkspur/keyboard.json`. The window server reads it itself, so they work
+  without the shell. A file with a mistake leaves everything as it was.
+
+Tested in Firefox, Chromium, GNOME Text Editor, Electron, GNOME Files, LibreOffice Writer and foot.
+
 ## Decisions
 
 - **All processes of a program are one app.** Some terminals start one for every window. Cmd-Tab,
@@ -86,8 +112,16 @@ of 60 ms. The Dock has not run on a real PC yet.
 - **A shortcut shown as ⌘ in a Linux app's menu is the one to press here.** The window server
   turns it into the app's own.
 
+- **Your own shortcuts come first,** then what an app is known to need, then the general rules.
+- **Quitting is a rule too.** Firefox quits by its own shortcut, as only then does it remember all of
+  its windows. Apps without such a rule are asked to close their windows.
+
 ## Known gaps
 
+- The rules for VS Code, GIMP, Chrome, Brave, Edge, Vivaldi, KDE's and other file managers, and for
+  remote desktops, are written from general knowledge of those apps and have not been tried in them.
+- A Mac's other Control keys (T, O, Y, L and V) are passed on to Linux apps as they are.
+- Hiding, minimizing, full screen and Force Quit have fixed shortcuts.
 - The up and down arrows in the row of apps do nothing yet. On a Mac they show an app's windows,
   which comes with Mission Control in Phase 3. Files cannot be dropped on the row either.
 - The Dock has no Open at Login and no Show in Finder yet, and files cannot be dragged out of a

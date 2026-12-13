@@ -86,7 +86,7 @@
           symbol    a drawing on a grid of 20 by 20, as an SVG path
           key       the key of its shortcut: a character, or one of left right
                     up down home end pageUp pageDown return tab escape space
-                    deleteBackward deleteForward
+                    deleteBackward deleteForward f1 to f12
           modifiers what to hold with it: 1 Shift, 2 Control, 4 Option,
                     8 Command, added up
           command   a command that the system carries out instead of the app,

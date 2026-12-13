@@ -9,6 +9,7 @@ if [ -z "$SKIP_BUILD" ]; then
 fi
 # SHELL_BAR=1 shows the menu bar and the Dock, with settings and a trash of their own.
 if [ -n "$SHELL_BAR" ]; then
+  export LARKSPUR_CONFIG=/tmp/shell/config/larkspur
   export LARKSPUR_SHELL='env XDG_CONFIG_HOME=/tmp/shell/config XDG_DATA_HOME=/tmp/shell/data $HOME/larkspur/shell/.build/release/larkspur-shell'
   "$here/ssh.sh" 'rm -rf /tmp/shell; mkdir -p /tmp/shell/config/larkspur /tmp/shell/data; python3 larkspur/tests/apps/shell_setup.py'
 fi

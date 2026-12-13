@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use smithay::{
     backend::input::Keycode,
+    input::keyboard::ModifiersState,
     reexports::{
         calloop::{
             timer::{TimeoutAction, Timer},
@@ -18,6 +19,7 @@ use smithay::{
 };
 
 use crate::{
+    keys::{chord, SHIFT},
     rules::{app, is_panel, AppKey},
     state::Larkspur,
     window::Window,
@@ -39,6 +41,8 @@ pub struct Switcher {
 struct Open {
     apps: Vec<AppKey>,
     chosen: usize,
+    /// The modifiers of the shortcut. It closes once one of them is let go.
+    held: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -122,6 +126,10 @@ fn arrange(recent: &[AppKey], running: &[AppKey]) -> Vec<AppKey> {
 impl Switcher {
     pub fn is_open(&self) -> bool {
         self.open.is_some()
+    }
+
+    pub fn is_held(&self, mods: &ModifiersState) -> bool {
+        self.open.as_ref().is_some_and(|open| chord(mods, 0).0 & open.held == open.held)
     }
 
     /// The row and the one chosen in it.
@@ -218,7 +226,9 @@ impl Larkspur {
             Step::Back => apps.len() - 1,
             _ => (is_in_use as usize).min(apps.len() - 1),
         };
-        self.switcher.open = Some(Open { apps, chosen });
+        let mods = self.seat.get_keyboard().unwrap().modifier_state();
+        let held = chord(&mods, 0).0 & !SHIFT;
+        self.switcher.open = Some(Open { apps, chosen, held });
         self.repeat_while_held(pressed, direction);
     }
 

@@ -4,7 +4,7 @@ import Foundation
 
 /// An app that is running, as the window server tells it.
 final class RunningApp {
-    enum Kind: UInt32 { case native, linux, browser, terminal }
+    enum Kind: UInt32 { case native, linux, browser, terminal, raw = 5 }
     enum Command: UInt32 {
         case activate, hide, hideOthers, showAll, quit, forceQuit, closeWindow, minimize, zoom, fullscreen, bringAllToFront
     }
@@ -132,6 +132,11 @@ final class WindowServer {
     func setDock(_ strip: ScreenStrip, thickness: Double, hides: Bool) {
         larkspur_shell_v1_set_dock(object, strip.wlSurface, strip.edge.rawValue, UInt32(thickness.rounded(.up)), hides ? 1 : 0)
     }
+
+    /// The files with the user's choices have changed.
+    func settingsChanged() { larkspur_shell_v1_settings_changed(object) }
+    /// Every key comes here while a shortcut is recorded.
+    func captureKeys(_ active: Bool) { larkspur_shell_v1_capture_keys(object, active ? 1 : 0) }
 
     private func window(_ object: OpaquePointer?) -> ShellWindow? { object.flatMap { object in windows.first { $0.object == object } } }
 

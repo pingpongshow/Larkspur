@@ -106,7 +106,7 @@ final class DBusMenus: MenuSource {
                 item = MenuItem(title, submenu: submenu)
             } else {
                 let keys = child.properties["shortcut"]?.items.first?.items.compactMap(\.string) ?? []
-                item = MenuItem(title, shortcut: MenuText.shortcut(keys)) { [weak self] in self?.send(id, "clicked") }
+                item = MenuItem(title, shortcut: MenuText.shortcut(keys, rules)) { [weak self] in self?.send(id, "clicked") }
                 if !(child.properties["toggle-type"]?.string ?? "").isEmpty {
                     item.state = child.properties["toggle-state"]?.int == 1 ? .on : .off
                 }

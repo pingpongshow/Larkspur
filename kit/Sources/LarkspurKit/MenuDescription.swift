@@ -14,10 +14,12 @@ extension Key {
     /// As in `larkspur_app_v1.set_menu`.
     @_spi(Shell) public var name: String? {
         if case .character(let c) = self { return String(c) }
+        if case .function(let n) = self { return "f\(n)" }
         return Self.names.first { $0.1 == self }?.0
     }
     @_spi(Shell) public init?(name: String) {
         if let named = Self.names.first(where: { $0.0 == name }) { self = named.1 }
+        else if name.hasPrefix("f"), let n = Int(name.dropFirst()), (1...12).contains(n) { self = .function(n) }
         else if name.count == 1, let c = name.lowercased().first { self = .character(c) }
         else { return nil }
     }

@@ -96,6 +96,7 @@ final class MenuBar {
         system.update()
         var entries = [MenuBarView.Entry("System", symbol: .larkspur, menu: system.menu)]
         if let app = server.current, let source = source?.menus {
+            source.rules = KeyboardSettings.store.settings.rules(for: app.id)
             var menus = source.menus
             if app.kind == .native {
                 // Until it has said more, at least the name shows.

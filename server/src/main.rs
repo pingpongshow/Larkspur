@@ -30,6 +30,7 @@ mod screen_reader;
 mod screens;
 mod session;
 mod shell;
+mod shortcuts;
 mod spring;
 mod state;
 mod switcher;

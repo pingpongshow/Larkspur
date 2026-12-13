@@ -6,6 +6,8 @@ final class SystemMenu {
     private let server: WindowServer
     let menu = Menu([])
     private var can: Set<Power> = []
+    /// It also passes on changes of the settings file.
+    private let keyboard: KeyboardSettingsWindow
     private lazy var forceQuit = ForceQuitWindow(server)
     private weak var aboutWindow: Window?
     private weak var question: Window?
@@ -25,6 +27,7 @@ final class SystemMenu {
 
     init(_ server: WindowServer) {
         self.server = server
+        keyboard = KeyboardSettingsWindow(server)
         for power in Power.allCases {
             let (name, path, interface) = Self.logind
             Bus.system.call(name, path, interface, "Can" + power.rawValue) { [weak self] result in
@@ -37,11 +40,14 @@ final class SystemMenu {
     }
 
     func update() {
+        keyboard.update()
         func item(_ power: Power, _ title: String, _ action: @escaping () -> Void) -> MenuItem {
             MenuItem(title, isEnabled: can.contains(power), action: action)
         }
         menu.items = [
             MenuItem("About This Computer") { [unowned self] in showAbout() },
+            .separator,
+            MenuItem("Keyboard…") { [unowned self] in keyboard.show() },
             .separator,
             MenuItem("Force Quit…", shortcut: Shortcut(.escape, [.command, .option])) { [unowned self] in showForceQuit() },
             .separator,

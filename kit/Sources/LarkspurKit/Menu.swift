@@ -27,6 +27,7 @@ public struct Shortcut: Equatable, Sendable {
         case .space: out += "Space"
         case .deleteBackward: out += "⌫"
         case .deleteForward: out += "⌦"
+        case .function(let n): out += "F\(n)"
         case .character(let c): out += c.uppercased()
         case .other: break
         }
