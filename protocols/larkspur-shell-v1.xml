@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="larkspur_shell_v1">
+  <description summary="lets the menu bar and the Dock follow and command the apps">
+    Between the window server and the one program that draws the menu bar and
+    the Dock. Nobody else can see this interface: it names every running app and
+    can end any of them. The surfaces themselves use wlr-layer-shell.
+
+    This is a draft. Until it is declared stable, any version may break clients.
+  </description>
+
+  <interface name="larkspur_shell_v1" version="1">
+    <description summary="the state of the desktop">
+      Everything is sent when this is bound and again when it changes. A group
+      of changes that belong together ends with `done`.
+    </description>
+    <enum name="window_state" bitfield="true">
+      <description summary="what can be done with the window in front"/>
+      <entry name="exists" value="1" summary="there is one"/>
+      <entry name="closable" value="2"/>
+      <entry name="minimizable" value="4"/>
+      <entry name="zoomable" value="8"/>
+      <entry name="fullscreen" value="16" summary="it fills the screen now"/>
+    </enum>
+    <request name="destroy" type="destructor"/>
+    <event name="app">
+      <description summary="an app started"/>
+      <arg name="id" type="new_id" interface="larkspur_shell_app_v1"/>
+    </event>
+    <event name="front">
+      <description summary="the app in use, whose menus are shown"/>
+      <arg name="app" type="object" interface="larkspur_shell_app_v1" allow-null="true"/>
+    </event>
+    <event name="window">
+      <description summary="the window its commands are for"/>
+      <arg name="title" type="string"/>
+      <arg name="state" type="uint" enum="window_state"/>
+    </event>
+    <event name="gtk_menu">
+      <description summary="the window offers its menus as GTK does, over D-Bus">
+        Paths are empty where the window has none.
+      </description>
+      <arg name="bus_name" type="string"/>
+      <arg name="menu_bar" type="string" summary="path of the menu model"/>
+      <arg name="app_menu" type="string" summary="path of another one, for the app's own menu"/>
+      <arg name="app_actions" type="string" summary="path of the actions that start with app."/>
+      <arg name="window_actions" type="string" summary="path of those that start with win."/>
+    </event>
+    <event name="dbus_menu">
+      <description summary="the window offers its menus as com.canonical.dbusmenu"/>
+      <arg name="bus_name" type="string"/>
+      <arg name="path" type="string"/>
+    </event>
+    <event name="no_menu">
+      <description summary="the window says nothing about menus">
+        The app itself may have a menu or not. `rank` tells which of the app's
+        main windows this is, in the order they were opened, for toolkits that
+        announce menus without saying for which window.
+      </description>
+      <arg name="rank" type="uint"/>
+      <arg name="count" type="uint"/>
+    </event>
+    <event name="screen">
+      <description summary="the screen in use, by the name of its wl_output"/>
+      <arg name="name" type="string"/>
+    </event>
+    <event name="focus_menu_bar">
+      <description summary="the user wants to use the menu bar with the keyboard"/>
+    </event>
+    <event name="show_force_quit">
+      <description summary="the shortcut for the list of apps to force to quit"/>
+    </event>
+    <event name="done">
+      <description summary="all changes were sent"/>
+    </event>
+  </interface>
+
+  <interface name="larkspur_shell_app_v1" version="1">
+    <description summary="a running app"/>
+    <enum name="kind">
+      <entry name="native" value="0" summary="describes its own menu"/>
+      <entry name="linux" value="1"/>
+      <entry name="browser" value="2"/>
+      <entry name="terminal" value="3"/>
+      <entry name="shell" value="4" summary="the shell itself, which is also a native app"/>
+    </enum>
+    <enum name="command">
+      <entry name="activate" value="0" summary="bring its windows to the front, or ask for a new one"/>
+      <entry name="hide" value="1"/>
+      <entry name="hide_others" value="2"/>
+      <entry name="show_all" value="3"/>
+      <entry name="quit" value="4"/>
+      <entry name="force_quit" value="5"/>
+      <entry name="close_window" value="6"/>
+      <entry name="minimize" value="7"/>
+      <entry name="zoom" value="8"/>
+      <entry name="fullscreen" value="9" summary="enter or leave"/>
+      <entry name="bring_all_to_front" value="10"/>
+    </enum>
+    <enum name="error">
+      <entry name="invalid_command" value="0"/>
+    </enum>
+    <request name="destroy" type="destructor">
+      <description summary="no longer interested">The app itself goes on.</description>
+    </request>
+    <request name="command">
+      <description summary="do something with the app">
+        Those for a window act on the app's window in front.
+      </description>
+      <arg name="command" type="uint" enum="command"/>
+    </request>
+    <request name="update_menu">
+      <description summary="a menu is about to open">
+        A native app answers with a new `menu` event that has this serial.
+      </description>
+      <arg name="serial" type="uint"/>
+    </request>
+    <request name="choose">
+      <description summary="run an item of its menu"/>
+      <arg name="item" type="uint"/>
+    </request>
+    <request name="press">
+      <description summary="type a shortcut into an app that has no menu">
+        It is translated like one typed by the user, so Command-C copies.
+      </description>
+      <arg name="key" type="string" summary="a character, or a name as in larkspur_app_v1.set_menu"/>
+      <arg name="modifiers" type="uint" summary="1 Shift, 2 Control, 4 Option, 8 Command"/>
+    </request>
+    <event name="identity">
+      <description summary="which app this is"/>
+      <arg name="kind" type="uint" enum="kind"/>
+      <arg name="app_id" type="string"/>
+      <arg name="name" type="string" summary="as the app calls itself; empty if it does not say"/>
+      <arg name="pid" type="uint" summary="its process, or 0"/>
+    </event>
+    <event name="state">
+      <arg name="hidden" type="uint" summary="1 while the user has hidden it"/>
+      <arg name="busy" type="uint" summary="1 while it does not answer"/>
+      <arg name="windows" type="uint" summary="how many windows it has"/>
+    </event>
+    <event name="menu">
+      <description summary="its menu, as given to larkspur_app_v1.set_menu">
+        The file comes from the app and is not to be trusted.
+      </description>
+      <arg name="description" type="fd"/>
+      <arg name="size" type="uint"/>
+      <arg name="serial" type="uint"/>
+    </event>
+    <event name="menu_used">
+      <description summary="a shortcut ran this item"/>
+      <arg name="item" type="uint"/>
+    </event>
+    <event name="closed">
+      <description summary="the app has ended"/>
+    </event>
+  </interface>
+</protocol>

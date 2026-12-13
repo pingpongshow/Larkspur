@@ -12,7 +12,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_app_manager_v1" version="1">
+  <interface name="larkspur_app_manager_v1" version="2">
     <description summary="creates the app object"/>
     <enum name="error">
       <entry name="already_created" value="0" summary="this connection already has an app"/>
@@ -36,7 +36,7 @@
     </request>
   </interface>
 
-  <interface name="larkspur_app_v1" version="1">
+  <interface name="larkspur_app_v1" version="2">
     <description summary="a running app">
       The app counts as running until this object is destroyed or the connection
       ends, whether or not it has windows.
@@ -53,6 +53,9 @@
         The windows come back together when the app is next activated.
       </description>
     </request>
+    <enum name="error">
+      <entry name="invalid_menu" value="0" summary="not a regular file, or too large"/>
+    </enum>
     <event name="reopen">
       <description summary="the app was chosen while it has no windows">
         Sent when someone clicks the app in the Dock, for example. The app
@@ -63,6 +66,68 @@
       <description summary="the app was asked to quit">
         The app may first ask about unsaved work, and may decline.
       </description>
+    </event>
+
+    <request name="set_menu" since="2">
+      <description summary="what the menu bar shows for the app">
+        Replaces the whole description. The file holds `size` bytes of UTF-8
+        text in JSON, at most one mebibyte, and must not change afterwards; a
+        sealed memory file is best. It is a list of menus:
+
+          {"menus": [ITEM, ...]}
+
+        An ITEM has these members, all optional unless noted:
+          id        a positive number that names the item in `choose` (required
+                    for items that can be chosen)
+          title     the text
+          kind      "separator" or "heading"; otherwise a command
+          enabled   false if it cannot be chosen now
+          state     "on" or "mixed" for a check mark or a dash
+          symbol    a drawing on a grid of 20 by 20, as an SVG path
+          key       the key of its shortcut: a character, or one of left right
+                    up down home end pageUp pageDown return tab escape space
+                    deleteBackward deleteForward
+          modifiers what to hold with it: 1 Shift, 2 Control, 4 Option,
+                    8 Command, added up
+          command   a command that the system carries out instead of the app,
+                    even when the app is busy: hide, hideOthers, showAll, quit,
+                    close, minimize, zoom, fullscreen or bringAllToFront
+          items     the items of its submenu
+
+        `serial` is that of the update_menu event this answers, or 0.
+      </description>
+      <arg name="description" type="fd"/>
+      <arg name="size" type="uint"/>
+      <arg name="serial" type="uint"/>
+    </request>
+    <request name="menu_used" since="2">
+      <description summary="a shortcut ran this item">
+        The menu bar lights up the menu that holds it for a moment.
+      </description>
+      <arg name="item" type="uint"/>
+    </request>
+
+    <event name="update_menu" since="2">
+      <description summary="the user is about to open a menu">
+        The app brings its items up to date and answers with set_menu at once,
+        passing on the serial. The menu opens without it if that takes long.
+      </description>
+      <arg name="serial" type="uint"/>
+    </event>
+    <event name="choose" since="2">
+      <description summary="the user chose an item of the menu bar">
+        Arrives after the keyboard has returned to the app.
+      </description>
+      <arg name="item" type="uint"/>
+    </event>
+    <event name="shortcut" since="2">
+      <description summary="a shortcut typed while the app has no window">
+        Without a window there is nothing to have the keyboard, but the app is
+        still the one in use and its shortcuts still work.
+      </description>
+      <arg name="key" type="uint" summary="as in wl_keyboard.key"/>
+      <arg name="modifiers" type="uint" summary="as in wl_keyboard.modifiers, all that are held"/>
+      <arg name="layout" type="uint" summary="as `group` in wl_keyboard.modifiers"/>
     </event>
   </interface>
 </protocol>

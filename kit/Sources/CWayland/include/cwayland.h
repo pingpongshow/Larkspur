@@ -1,14 +1,18 @@
 #pragma once
 #include <wayland-client.h>
+#include "xdg-shell-client-protocol.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "fractional-scale-v1-client-protocol.h"
 #include "larkspur-app-v1-client-protocol.h"
 #include "larkspur-material-v1-client-protocol.h"
+#include "larkspur-shell-v1-client-protocol.h"
 #include "larkspur-window-v1-client-protocol.h"
 #include "pointer-gestures-unstable-v1-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
 #include "viewporter-client-protocol.h"
-#include "xdg-shell-client-protocol.h"
+#define namespace namespace_
+#include "wlr-layer-shell-unstable-v1-client-protocol.h"
+#undef namespace
 
 // An anonymous shared memory file of the given size, or -1.
 int cwl_shared_memory(size_t size);
@@ -25,7 +29,10 @@ CWL_INTERFACE(wl_data_device_manager)
 CWL_INTERFACE(xdg_wm_base)
 CWL_INTERFACE(larkspur_app_manager_v1)
 CWL_INTERFACE(larkspur_material_manager_v1)
+CWL_INTERFACE(larkspur_shell_v1)
 CWL_INTERFACE(larkspur_window_manager_v1)
+CWL_INTERFACE(wl_output)
+CWL_INTERFACE(zwlr_layer_shell_v1)
 CWL_INTERFACE(wp_viewporter)
 CWL_INTERFACE(wp_fractional_scale_manager_v1)
 CWL_INTERFACE(wp_cursor_shape_manager_v1)

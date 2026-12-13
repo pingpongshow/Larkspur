@@ -1,6 +1,7 @@
 //! Draws the scene: cursor, windows with server-side shadows, wallpaper.
 
 use std::{
+    collections::HashMap,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -25,6 +26,7 @@ use smithay::{
         },
     },
     desktop::{
+        layer_map_for_output,
         utils::{bbox_from_surface_tree, send_frames_surface_tree},
         PopupKind, PopupManager, Space,
     },
@@ -47,7 +49,7 @@ use crate::{
     spring::Frame,
     state::Larkspur,
     window::Window,
-    windows::{state, Mode, WindowState},
+    windows::{state, Mode},
 };
 
 /// Space around a window that its shadow may cover. Matches `shadow.frag`.
@@ -256,6 +258,7 @@ impl Larkspur {
         };
         self.graphics_lost = false;
         self.scene = scene;
+        self.shell.shadows.clear();
         for window in self.all_windows() {
             let mut st = state(window);
             st.shadows.clear();
@@ -331,7 +334,16 @@ impl Larkspur {
         let mut stack = Stack { elements: self.cursor_elements(view)?, sheets: Vec::new() };
         let pointer = stack.elements.len();
         let shelf_visible = !self.shelf_is_hidden();
+        let layers = self.layers_on(i);
         let renderer = &mut self.backend.renderer;
+
+        for (layer, at) in layers {
+            let origin = view.point(at).to_i32_round();
+            let surface = layer.wl_surface();
+            let shadows = &mut self.shell.shadows;
+            popup_elements(renderer, &self.scene, surface, Point::default(), origin, view, (view.scale, 1.0), None, shadows, &mut stack);
+            surface_elements(renderer, &self.scene, surface, origin, view.scale, view.scale, 1.0, None, None, &mut stack);
+        }
 
         // Minimised windows and the panel behind them.
         for window in &self.shelf {
@@ -440,6 +452,10 @@ impl Larkspur {
             if self.screen_of(window) == i {
                 self.send_frame(window, i);
             }
+        }
+        let (output, time) = (self.screens[i].output.clone(), self.start_time.elapsed());
+        for layer in layer_map_for_output(&output).layers() {
+            layer.send_frame(&output, time, Some(Duration::ZERO), |_, _| Some(output.clone()));
         }
         for window in self.shelf.iter().filter(|_| i == 0) {
             // On its way to the shelf a window still animates at full speed.
@@ -598,22 +614,7 @@ fn window_elements(
 
     let opacity = st.opacity.value.clamp(0.0, 1.0) as f32;
     let surface = window.surface().wl_surface();
-    for (popup, offset) in PopupManager::popups_for_surface(surface) {
-        let offset: Point<i32, Physical> =
-            (content.loc + offset - popup.geometry().loc).to_physical_precise_round(scale);
-        let (first_element, first_sheet) = (stack.elements.len(), stack.sheets.len());
-        surface_elements(renderer, scene, popup.wl_surface(), origin + offset, scale, unit, opacity, placement, None, stack);
-        // Those that bring a shadow of their own reach past their frame.
-        let own = popup.geometry();
-        let plain = bbox_from_surface_tree(popup.wl_surface(), (0, 0)) == own;
-        if plain && placement.is_none() && matches!(popup, PopupKind::Xdg(_)) && stack.elements.len() > first_element {
-            let at = origin + offset + own.loc.to_physical_precise_round(scale);
-            let area = Rectangle::new(at, own.size.to_f64().to_physical(scale).to_i32_round());
-            let key = (view.screen, Some(popup.wl_surface().id()));
-            cast_shadow(&mut st, key, scene, area, unit, [opacity, MENU_CORNER, MENU_REACH], first_sheet, stack);
-        }
-    }
-    st.shadows.retain(|(_, menu), _| menu.as_ref().is_none_or(|id| PopupManager::popups_for_surface(surface).any(|(p, _)| p.wl_surface().id() == *id)));
+    popup_elements(renderer, scene, surface, content.loc, origin, view, (unit, opacity), placement, &mut st.shadows, stack);
     let first_own_sheet = stack.sheets.len();
     let mut clip = None;
     if bar > 0 {
@@ -644,14 +645,51 @@ fn window_elements(
         return;
     }
     let strength = (0.6 + 0.4 * st.emphasis.value as f32) * opacity;
-    cast_shadow(&mut st, (view.screen, None), scene, area, unit, [strength, WINDOW_CORNER, 1.0], first_own_sheet, stack);
+    cast_shadow(&mut st.shadows, (view.screen, None), scene, area, unit, [strength, WINDOW_CORNER, 1.0], first_own_sheet, stack);
+}
+
+/// By screen; those of menus also by their surface.
+type Shadows = HashMap<(u32, Option<ObjectId>), ShaderElement>;
+
+/// Adds the menus that belong to a surface, whose content starts at `content`
+/// and which is drawn at `origin`.
+#[allow(clippy::too_many_arguments)]
+fn popup_elements(
+    renderer: &mut GlesRenderer,
+    scene: &Scene,
+    surface: &WlSurface,
+    content: Point<i32, Logical>,
+    origin: Point<i32, Physical>,
+    view: View,
+    (unit, opacity): (f64, f32),
+    placement: Option<Placement>,
+    shadows: &mut Shadows,
+    stack: &mut Stack,
+) {
+    let scale = view.scale;
+    for (popup, offset) in PopupManager::popups_for_surface(surface) {
+        let offset: Point<i32, Physical> = (content + offset - popup.geometry().loc).to_physical_precise_round(scale);
+        let (first_element, first_sheet) = (stack.elements.len(), stack.sheets.len());
+        surface_elements(renderer, scene, popup.wl_surface(), origin + offset, scale, unit, opacity, placement, None, stack);
+        // Those that bring a shadow of their own reach past their frame.
+        let own = popup.geometry();
+        let plain = bbox_from_surface_tree(popup.wl_surface(), (0, 0)) == own;
+        if plain && placement.is_none() && matches!(popup, PopupKind::Xdg(_)) && stack.elements.len() > first_element {
+            let at = origin + offset + own.loc.to_physical_precise_round(scale);
+            let area = Rectangle::new(at, own.size.to_f64().to_physical(scale).to_i32_round());
+            let key = (view.screen, Some(popup.wl_surface().id()));
+            cast_shadow(shadows, key, scene, area, unit, [opacity, MENU_CORNER, MENU_REACH], first_sheet, stack);
+        }
+    }
+    let is_open = |id: &ObjectId| PopupManager::popups_for_surface(surface).any(|(p, _)| p.wl_surface().id() == *id);
+    shadows.retain(|(screen, menu), _| *screen != view.screen || menu.as_ref().is_none_or(is_open));
 }
 
 /// Adds the shadow of what was just added. `look` is its strength, corner
 /// radius and reach.
 #[allow(clippy::too_many_arguments)]
 fn cast_shadow(
-    st: &mut WindowState,
+    shadows: &mut Shadows,
     key: (u32, Option<ObjectId>),
     scene: &Scene,
     area: Rectangle<i32, Physical>,
@@ -671,7 +709,7 @@ fn cast_shadow(
     let margin = (SHADOW_MARGIN * unit).round().max(1.0);
     let unit = margin / SHADOW_MARGIN;
     let margin = margin as i32;
-    let shadow = st.shadows.entry(key).or_insert_with(|| ShaderElement::new(scene.shadow.clone(), false));
+    let shadow = shadows.entry(key).or_insert_with(|| ShaderElement::new(scene.shadow.clone(), false));
     let area = Rectangle::new(
         area.loc - Point::from((margin, margin)),
         area.size + Size::from((2 * margin, 2 * margin)),

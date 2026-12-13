@@ -74,6 +74,13 @@ final class Keyboard {
         deliver(event)
     }
 
+    /// A key typed while no window of the app has the keyboard.
+    func event(for code: UInt32, modifiers: UInt32, layout: UInt32) -> KeyEvent? {
+        updateModifiers(depressed: modifiers, latched: 0, locked: 0, group: layout)
+        defer { updateModifiers(depressed: 0, latched: 0, locked: 0, group: layout) }
+        return event(for: code + 8, isRepeat: false)
+    }
+
     func stopRepeating() {
         repeatTimer?.cancel()
         repeatTimer = nil

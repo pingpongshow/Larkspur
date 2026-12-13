@@ -225,7 +225,7 @@ Work through these in order; each one is needed by the next.
 
 ### Phase 2: looks like a Mac
 
-1. **Menu service and menu bar:** native menus, plus menus exported by GTK and Qt apps, and a basic menu for the rest.
+1. **Menu service and menu bar:** native menus, plus menus exported by GTK and Qt apps, and a basic menu for the rest. *Built; see [docs/phase2.md](docs/phase2.md).*
 2. **Dock,** like the one in macOS. Replaces today's shelf.
    - A floating, rounded, blurred bar with evenly spaced app icons and a dot under each running app (identity from `larkspur-app`).
    - A divider, then minimized windows as live thumbnails with a small badge of their app, stacks, and the trash at the end.

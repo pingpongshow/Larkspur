@@ -246,6 +246,31 @@ public class EditableText: Control, TextInputClient {
         if editor.hasSelection { delete(.character, direction) }
     }
 
+    public override func canPerform(_ command: EditCommand) -> Bool {
+        guard isEnabled else { return false }
+        return switch command {
+        case .undo: isEditable && editor.canUndo
+        case .redo: isEditable && editor.canRedo
+        case .cut: isEditable && editor.hasSelection && !isSecureEntry
+        case .copy: editor.hasSelection && !isSecureEntry
+        case .paste: isEditable && Clipboard.shared.hasText
+        case .delete: isEditable && editor.hasSelection
+        case .selectAll: editor.length > 0
+        }
+    }
+    public override func perform(_ command: EditCommand) {
+        guard canPerform(command) else { return }
+        switch command {
+        case .undo: editor.undo(); contentChanged()
+        case .redo: editor.redo(); contentChanged()
+        case .cut: cut()
+        case .copy: copy()
+        case .paste: paste()
+        case .delete: delete(.character, .backward)
+        case .selectAll: selectAll()
+        }
+    }
+
     private func command(_ c: Character, shift: Bool) -> Bool {
         switch (c, shift) {
         case ("a", false): selectAll()

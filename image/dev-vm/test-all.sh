@@ -6,6 +6,7 @@ cd "$(dirname "$0")"; failed=0
 run() { echo "== $1"; shift; env "$@" 2>&1 | grep -E "^FAIL|PASSED|FAILED|^round|rror|panic"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1; }
 echo "== unit tests"
 ./swift.sh kit test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
+./swift.sh shell test | grep -E "Test run|✘"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1
 ./ssh.sh 'cd larkspur/server && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
 run "session, 1x" ./test.sh
 export SKIP_BUILD=1
@@ -44,5 +45,10 @@ run "blur, 1x" APP="$materials" ./test.sh material_test
 run "blur, 4K at 2x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$materials" ./test.sh material_test material_4k
 run "blur, 4K at 1.5x, dark" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 APP="$materials" ./test.sh material_test material_dark
 for app in firefox gtk electron; do run "Linux app: $app" APP="sleep infinity" APP_KIND=$app ./test.sh foreign_test $app; done
+menus='GALLERY=menus exec $HOME/larkspur/apps/Gallery/.build/release/Gallery'
+run "menu bar" SHELL_BAR=1 APP="$menus" ./test.sh menu_bar_test
+run "menu bar, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh menu_bar_test menu_bar_dark
+for app in qt gtk3 gtk4 basic firefox; do run "menus of: $app" SHELL_BAR=1 APP="sleep infinity" APP_KIND=$app ./test.sh menu_apps_test menus_$app; done
+run "window kinds below a menu bar" SHELL_BAR=1 APP="$gallery" ./test.sh windows_test windows_bar
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

@@ -1,0 +1,492 @@
+//! What the menu bar and the Dock know of the apps, and what they can do with
+//! them: which is in use, what its menu has, hiding, quitting and so on.
+
+use std::{
+    collections::HashMap,
+    os::fd::{AsFd, OwnedFd},
+    sync::Arc,
+};
+
+use smithay::{
+    input::keyboard::ModifiersState,
+    reexports::{
+        rustix,
+        wayland_server::{
+            backend::{ClientId, ObjectId},
+            Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, WEnum,
+        },
+    },
+    wayland::shell::wlr_layer::WlrLayerShellState,
+};
+
+use crate::{
+    apps::{keys_for, Keys},
+    elements::ShaderElement,
+    keys::{chord, code_named, translate, Translation},
+    layers::is_shell,
+    menus::{menus, Menus},
+    protocols::{
+        shell::{
+            larkspur_shell_app_v1::{self, Command, Kind, LarkspurShellAppV1},
+            larkspur_shell_v1::{self, LarkspurShellV1, WindowState},
+        },
+        window::larkspur_window_v1::Buttons,
+    },
+    rules::{app, is_panel, rules, AppKey},
+    state::{ClientState, Larkspur, Role},
+    window::Window,
+    windows::{is_fixed_size, state, Mode},
+};
+
+pub struct Shell {
+    pub layers: WlrLayerShellState,
+    /// Space at the top of every screen that the menu bar takes.
+    pub bar: i32,
+    /// Those of its menus, by screen and surface.
+    pub shadows: HashMap<(u32, Option<ObjectId>), ShaderElement>,
+    /// A shell is running or is meant to.
+    expected: bool,
+    object: Option<LarkspurShellV1>,
+    apps: Vec<Told>,
+    front: Option<Front>,
+}
+
+/// An app as the shell knows it.
+struct Told {
+    key: AppKey,
+    object: LarkspurShellAppV1,
+    identity: Option<Identity>,
+    state: Option<(bool, bool, u32)>,
+    menu: u32,
+}
+
+#[derive(Clone, PartialEq)]
+struct Identity {
+    kind: Kind,
+    id: String,
+    name: String,
+    pid: u32,
+}
+
+#[derive(Clone, PartialEq)]
+struct Front {
+    app: Option<AppKey>,
+    title: String,
+    state: WindowState,
+    menus: Menus,
+    /// Which of the app's main windows it is, and how many there are.
+    rank: (u32, u32),
+    screen: String,
+}
+
+/// A native app's description of its menu.
+#[derive(Clone)]
+pub struct MenuFile {
+    pub file: Arc<OwnedFd>,
+    pub size: u32,
+    pub serial: u32,
+    /// Counts up, to tell a new one from one already passed on.
+    pub number: u32,
+}
+
+/// As promised in the protocol.
+const LARGEST_MENU: u32 = 1 << 20;
+
+impl MenuFile {
+    /// `None` unless it is an ordinary file, as reading anything else could
+    /// keep the shell waiting.
+    pub fn new(file: OwnedFd, size: u32, serial: u32, number: u32) -> Option<Self> {
+        let stat = rustix::fs::fstat(&file).ok()?;
+        let is_file = rustix::fs::FileType::from_raw_mode(stat.st_mode) == rustix::fs::FileType::RegularFile;
+        (is_file && size <= LARGEST_MENU && stat.st_size as u64 >= size as u64)
+            .then(|| Self { file: Arc::new(file), size, serial, number })
+    }
+}
+
+impl Shell {
+    pub fn new(layers: WlrLayerShellState, expected: bool) -> Self {
+        Self { layers, bar: 0, shadows: HashMap::new(), expected, object: None, apps: Vec::new(), front: None }
+    }
+
+    pub fn is_expected(&self) -> bool {
+        self.expected
+    }
+
+    pub fn focus_menu_bar(&self) {
+        if let Some(object) = &self.object {
+            object.focus_menu_bar();
+        }
+    }
+
+    pub fn show_force_quit(&self) {
+        if let Some(object) = &self.object {
+            object.show_force_quit();
+        }
+    }
+
+    pub fn menu_used(&self, key: &AppKey, item: u32) {
+        if let Some(told) = self.apps.iter().find(|told| told.key == *key) {
+            told.object.menu_used(item);
+        }
+    }
+}
+
+impl Larkspur {
+    // --- Telling
+
+    /// Tells the shell what changed since the last time.
+    pub fn tell_shell(&mut self) {
+        let Some(shell) = self.shell.object.clone().filter(|o| o.is_alive()) else { return };
+        let Some(client) = shell.client() else { return };
+        let mut changed = false;
+
+        let running = self.running_apps();
+        self.shell.apps.retain(|told| {
+            let stays = running.iter().any(|(key, ..)| *key == told.key);
+            if !stays {
+                told.object.closed();
+                changed = true;
+            }
+            stays
+        });
+        for (key, identity, now) in running {
+            let index = match self.shell.apps.iter().position(|told| told.key == key) {
+                Some(index) => index,
+                None => {
+                    let made = client.create_resource::<LarkspurShellAppV1, _, Self>(&self.display_handle, 1, key.clone());
+                    let Ok(object) = made else { return };
+                    shell.app(&object);
+                    self.shell.apps.push(Told { key: key.clone(), object, identity: None, state: None, menu: 0 });
+                    self.shell.apps.len() - 1
+                }
+            };
+            let menu = self.app_object(&key).and_then(|app| app.menu.clone());
+            let told = &mut self.shell.apps[index];
+            if told.identity.as_ref() != Some(&identity) {
+                told.object.identity(identity.kind, identity.id.clone(), identity.name.clone(), identity.pid);
+                told.identity = Some(identity);
+                changed = true;
+            }
+            if told.state != Some(now) {
+                told.object.state(now.0 as u32, now.1 as u32, now.2);
+                told.state = Some(now);
+                changed = true;
+            }
+            if let Some(menu) = menu.filter(|menu| menu.number != told.menu) {
+                told.object.menu(menu.file.as_fd(), menu.size, menu.serial);
+                told.menu = menu.number;
+                changed = true;
+            }
+        }
+
+        let front = self.front();
+        let old = self.shell.front.take();
+        let is_new = |same: &dyn Fn(&Front) -> bool| !old.as_ref().is_some_and(same);
+        if is_new(&|old| old.app == front.app) {
+            let object = front.app.as_ref().and_then(|key| self.shell.apps.iter().find(|told| told.key == *key));
+            shell.front(object.map(|told| &told.object));
+            changed = true;
+        }
+        if is_new(&|old| old.title == front.title && old.state == front.state) {
+            shell.window(front.title.clone(), front.state);
+            changed = true;
+        }
+        if is_new(&|old| old.app == front.app && old.menus == front.menus && old.rank == front.rank) {
+            match (&front.menus.gtk, &front.menus.dbus) {
+                (_, Some((bus, path))) => shell.dbus_menu(bus.clone(), path.clone()),
+                (Some(gtk), None) => shell.gtk_menu(
+                    gtk.bus.clone(), gtk.menu_bar.clone(), gtk.app_menu.clone(), gtk.app_actions.clone(), gtk.window_actions.clone(),
+                ),
+                (None, None) => shell.no_menu(front.rank.0, front.rank.1),
+            }
+            changed = true;
+        }
+        if is_new(&|old| old.screen == front.screen) {
+            shell.screen(front.screen.clone());
+            changed = true;
+        }
+        self.shell.front = Some(front);
+        if changed {
+            shell.done();
+        }
+    }
+
+    /// Every app with a window, and native ones without.
+    fn running_apps(&self) -> Vec<(AppKey, Identity, (bool, bool, u32))> {
+        let pid = |client: &Client| client.get_credentials(&self.display_handle).map_or(0, |c| c.pid.max(0) as u32);
+        let mut out: Vec<(AppKey, Identity, (bool, bool, u32))> = Vec::new();
+        for native in &self.apps {
+            let Some(client) = native.object.client() else { continue };
+            let kind = if is_shell(&client) { Kind::Shell } else { Kind::Native };
+            let identity = Identity { kind, id: native.id.clone(), name: native.name.clone(), pid: pid(&client) };
+            let key = (client.id(), None);
+            let hidden = self.hidden_apps.contains(&key);
+            out.push((key, identity, (hidden, false, 0)));
+        }
+        let mut windows: Vec<&Window> = self.all_windows().collect();
+        windows.sort_by_key(|w| state(w).order);
+        for window in windows {
+            let Some(key) = app(window) else { continue };
+            let busy = self.is_busy(window);
+            if let Some((.., now)) = out.iter_mut().find(|(k, ..)| *k == key) {
+                (now.1, now.2) = (now.1 || busy, now.2 + 1);
+                continue;
+            }
+            let Some(client) = window.surface().wl_surface().client() else { continue };
+            let is_x11 = client.get_data::<ClientState>().is_some_and(|c| c.role == Role::X11);
+            let id = window.app_id();
+            let kind = match keys_for(&id) {
+                Keys::Browser => Kind::Browser,
+                Keys::Terminal => Kind::Terminal,
+                _ => Kind::Linux,
+            };
+            let identity = Identity { kind, id, name: String::new(), pid: if is_x11 { 0 } else { pid(&client) } };
+            let hidden = self.hidden_apps.contains(&key);
+            out.push((key, identity, (hidden, busy, 1)));
+        }
+        out
+    }
+
+    fn front(&self) -> Front {
+        let key = self.front_app.clone();
+        let main = self.main_window.clone().filter(|w| app(w) == key).or_else(|| self.active_window());
+        let mut state_now = WindowState::empty();
+        let (mut title, mut offered, mut rank) = (String::new(), Menus::default(), (0, 0));
+        if let Some(window) = &main {
+            let rules = rules(window);
+            let full = state(window).mode == Mode::Fullscreen;
+            state_now |= WindowState::Exists;
+            state_now.set(WindowState::Closable, rules.allow(Buttons::Close));
+            state_now.set(WindowState::Minimizable, rules.allow(Buttons::Minimize) && !full);
+            state_now.set(WindowState::Zoomable, rules.allow(Buttons::Zoom) && !is_fixed_size(window));
+            state_now.set(WindowState::Fullscreen, full);
+            title = window.title();
+            // A dialog has the menus of the window it belongs to.
+            let base = self.line_of(window).pop().unwrap_or_else(|| window.clone());
+            offered = menus(window);
+            if offered == Menus::default() {
+                offered = menus(&base);
+            }
+            let mut siblings: Vec<_> = self
+                .all_windows()
+                .filter(|w| app(w) == key && !is_panel(w) && self.parent_of(w).is_none())
+                .map(|w| (state(w).order, w.clone()))
+                .collect();
+            siblings.sort_by_key(|(order, _)| *order);
+            let at = siblings.iter().position(|(_, w)| *w == base).unwrap_or(0);
+            rank = (at as u32, siblings.len() as u32);
+        }
+        let screen = self.screens.get(self.active_screen()).map(|s| s.name.clone()).unwrap_or_default();
+        Front { app: key, title, state: state_now, menus: offered, rank, screen }
+    }
+
+    // --- Doing
+
+    /// The window of an app that its commands are for.
+    fn window_in_front(&self, key: &AppKey) -> Option<Window> {
+        let is_theirs = |w: &&Window| app(w).as_ref() == Some(key);
+        self.main_window.as_ref().filter(is_theirs).or_else(|| {
+            self.space.elements().rev().find(|w| is_theirs(w) && !is_panel(w))
+        }).cloned()
+    }
+
+    /// Brings an app to the front with all of its windows.
+    pub fn activate_app(&mut self, key: &AppKey) {
+        self.hidden_apps.retain(|hidden| hidden != key);
+        self.update_hidden(Some(key));
+        self.raise_app(key);
+        if let Some(window) = self.window_in_front(key) {
+            return self.focus_window(Some(window));
+        }
+        let minimized = self.shelf.iter().rev().find(|w| app(w).as_ref() == Some(key)).cloned();
+        if let Some(window) = minimized {
+            return self.restore(&window);
+        }
+        if let Some(native) = self.app_object(key) {
+            native.object.reopen();
+            self.focus_window(None);
+            self.front_app = Some(key.clone());
+        }
+    }
+
+    /// All windows of an app in front of the others, in the order they have.
+    fn raise_app(&mut self, key: &AppKey) {
+        let windows: Vec<_> = self.space.elements().filter(|w| app(w).as_ref() == Some(key)).cloned().collect();
+        for window in windows {
+            self.space.raise_element(&window, false);
+        }
+        self.needs_redraw = true;
+    }
+
+    pub fn hide_app(&mut self, key: &AppKey) {
+        if !self.hidden_apps.contains(key) {
+            self.hidden_apps.push(key.clone());
+        }
+        self.close_menu();
+        if self.front_app.as_ref() == Some(key) {
+            let next = self.space.elements().rev().find(|w| app(w).as_ref() != Some(key) && !is_panel(w)).cloned();
+            self.focus_window(next);
+        } else {
+            self.update_hidden(self.front_app.clone().as_ref());
+        }
+        self.windows_changed();
+    }
+
+    pub fn hide_others(&mut self, key: &AppKey) {
+        let others: Vec<_> = self.all_windows().filter_map(app).filter(|other| other != key).collect();
+        for other in others {
+            if !self.hidden_apps.contains(&other) {
+                self.hidden_apps.push(other);
+            }
+        }
+        self.update_hidden(Some(key));
+        self.windows_changed();
+    }
+
+    pub fn show_all(&mut self) {
+        self.hidden_apps.clear();
+        self.update_hidden(self.front_app.clone().as_ref());
+        // Those that come back must not cover what is in use.
+        if let Some(window) = self.active_window() {
+            self.focus_window(Some(window));
+        }
+        self.windows_changed();
+    }
+
+    fn windows_changed(&mut self) {
+        self.pointer_stale = true;
+        self.needs_redraw = true;
+    }
+
+    /// Gives the keyboard back first if a menu of the shell had it, as the
+    /// command is for the window that was in use before.
+    fn finish_shell_menu(&mut self) {
+        self.popups.cleanup();
+        self.forget_closed_menu();
+    }
+
+    fn command(&mut self, key: &AppKey, command: Command) {
+        self.finish_shell_menu();
+        let window = self.window_in_front(key);
+        match (command, window) {
+            (Command::Activate, _) => self.activate_app(key),
+            (Command::Hide, _) => self.hide_app(key),
+            (Command::HideOthers, _) => self.hide_others(key),
+            (Command::ShowAll, _) => self.show_all(),
+            (Command::Quit, _) => self.quit_app(key),
+            (Command::ForceQuit, _) => self.force_quit(key),
+            (Command::BringAllToFront, _) => {
+                self.raise_app(key);
+                let window = self.active_window().filter(|w| app(w).as_ref() == Some(key));
+                if let Some(window) = window {
+                    self.focus_window(Some(window));
+                }
+            }
+            (Command::CloseWindow, Some(window)) => {
+                // Like the close button, it does not get past a sheet.
+                if rules(&window).allow(Buttons::Close) && self.blocker(&window).is_none() {
+                    window.surface().send_close();
+                }
+            }
+            (Command::Minimize, Some(window)) => self.minimize(&window),
+            (Command::Zoom, Some(window)) => {
+                if rules(&window).allow(Buttons::Zoom) && self.blocker(&window).is_none() {
+                    self.toggle_zoom(&window);
+                }
+            }
+            (Command::Fullscreen, Some(window)) => self.toggle_fullscreen(&window),
+            _ => {}
+        }
+    }
+
+    /// Types a Mac shortcut into an app that does not know them.
+    fn press_shortcut(&mut self, key: &AppKey, name: &str, modifiers: u32) {
+        self.finish_shell_menu();
+        let Some(window) = self.active_window().filter(|w| app(w).as_ref() == Some(key)) else { return };
+        let held = ModifiersState {
+            shift: modifiers & 1 != 0,
+            ctrl: modifiers & 2 != 0,
+            alt: modifiers & 4 != 0,
+            logo: modifiers & 8 != 0,
+            ..Default::default()
+        };
+        let Some((code, letter)) = code_named(self, name) else {
+            return tracing::debug!("no key types {name:?}");
+        };
+        let keys = self.keys_of(window.surface().wl_surface());
+        let chords = match translate(keys, &held, code, letter) {
+            Translation::Chords(chords) => chords,
+            Translation::Same => vec![chord(&held, code)],
+            Translation::Nothing => return,
+            Translation::CloseWindow => return self.command(key, Command::CloseWindow),
+            Translation::QuitApp => return self.quit_app(key),
+        };
+        let time = self.start_time.elapsed().as_millis() as u32;
+        self.press_chords((code + 8).into(), &chords, time);
+        self.release_chord(time);
+    }
+}
+
+// --- Protocol
+
+impl GlobalDispatch<LarkspurShellV1, ()> for Larkspur {
+    fn bind(
+        state: &mut Self, _: &DisplayHandle, _: &Client, shell: New<LarkspurShellV1>, _: &(),
+        init: &mut DataInit<'_, Self>,
+    ) {
+        // The latest one counts; everything is told to it afresh.
+        state.shell.object = Some(init.init(shell, ()));
+        state.shell.apps.clear();
+        state.shell.front = None;
+    }
+
+    fn can_view(client: Client, _: &()) -> bool {
+        is_shell(&client)
+    }
+}
+
+impl Dispatch<LarkspurShellV1, ()> for Larkspur {
+    fn request(
+        _: &mut Self, _: &Client, _: &LarkspurShellV1, _: larkspur_shell_v1::Request, _: &(), _: &DisplayHandle,
+        _: &mut DataInit<'_, Self>,
+    ) {
+    }
+
+    fn destroyed(state: &mut Self, _: ClientId, object: &LarkspurShellV1, _: &()) {
+        if state.shell.object.as_ref() == Some(object) {
+            state.shell.object = None;
+            state.shell.apps.clear();
+            state.shell.front = None;
+        }
+    }
+}
+
+impl Dispatch<LarkspurShellAppV1, AppKey> for Larkspur {
+    fn request(
+        state: &mut Self, _: &Client, object: &LarkspurShellAppV1, request: larkspur_shell_app_v1::Request,
+        key: &AppKey, _: &DisplayHandle, _: &mut DataInit<'_, Self>,
+    ) {
+        use larkspur_shell_app_v1::{Error, Request};
+        match request {
+            Request::Command { command: WEnum::Value(command) } => state.command(key, command),
+            Request::Command { .. } => object.post_error(Error::InvalidCommand, "unknown command"),
+            Request::UpdateMenu { serial } => {
+                if let Some(native) = state.app_object(key).filter(|app| app.object.version() >= 2) {
+                    native.object.update_menu(serial);
+                }
+            }
+            Request::Choose { item } => {
+                state.finish_shell_menu();
+                if let Some(native) = state.app_object(key).filter(|app| app.object.version() >= 2) {
+                    native.object.choose(item);
+                }
+            }
+            Request::Press { key: name, modifiers } => state.press_shortcut(key, &name, modifiers),
+            Request::Destroy => {}
+        }
+    }
+
+    fn destroyed(state: &mut Self, _: ClientId, object: &LarkspurShellAppV1, _: &AppKey) {
+        state.shell.apps.retain(|told| told.object != *object);
+    }
+}

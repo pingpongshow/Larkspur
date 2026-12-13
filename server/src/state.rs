@@ -22,7 +22,7 @@ use smithay::{
         output::OutputManagerState,
         pointer_gestures::PointerGesturesState,
         selection::{data_device::DataDeviceState, wlr_data_control::DataControlState},
-        shell::xdg::{decoration::XdgDecorationState, XdgShellState},
+        shell::{wlr_layer::WlrLayerShellState, xdg::{decoration::XdgDecorationState, XdgShellState}},
         xdg_activation::XdgActivationState,
         tablet_manager::TabletManagerState,
         text_input::TextInputManagerState,
@@ -38,9 +38,15 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmC
 use crate::{
     alive::Questions,
     apps::App,
+    layers::is_shell,
+    shell::Shell,
+    rules::AppKey,
     keys::HeldChord,
     protocols::{
         app::larkspur_app_manager_v1::LarkspurAppManagerV1,
+        appmenu::org_kde_kwin_appmenu_manager::OrgKdeKwinAppmenuManager,
+        gtk::gtk_shell1::GtkShell1,
+        shell::larkspur_shell_v1::LarkspurShellV1,
         material::larkspur_material_manager_v1::LarkspurMaterialManagerV1,
         window::{larkspur_window_manager_v1::LarkspurWindowManagerV1, larkspur_window_v1::Buttons},
     },
@@ -89,6 +95,13 @@ pub struct Larkspur {
     pub hidden: Vec<(Window, Point<i32, Logical>)>,
     /// The window whose commands the menu bar shows.
     pub main_window: Option<Window>,
+    /// The window with the keyboard, also while a menu of the shell has it.
+    pub key_window: Option<Window>,
+    /// The app in use. It can go on without a window.
+    pub front_app: Option<AppKey>,
+    /// Apps that the user has hidden.
+    pub hidden_apps: Vec<AppKey>,
+    pub shell: Shell,
     /// The last press in a title bar, to notice double-clicks.
     pub title_click: Option<(Window, u32, Point<f64, Logical>)>,
     /// The button of a drawn title bar that the mouse went down on.
@@ -155,9 +168,16 @@ impl Larkspur {
         XdgDecorationState::new::<Self>(&dh);
         PointerGesturesState::new::<Self>(&dh);
         TextInputManagerState::new::<Self>(&dh);
-        dh.create_global::<Self, LarkspurAppManagerV1, _>(1, ());
+        dh.create_global::<Self, LarkspurAppManagerV1, _>(2, ());
         dh.create_global::<Self, LarkspurMaterialManagerV1, _>(1, ());
-        dh.create_global::<Self, LarkspurWindowManagerV1, _>(1, ());
+        dh.create_global::<Self, LarkspurWindowManagerV1, _>(2, ());
+        dh.create_global::<Self, LarkspurShellV1, _>(1, ());
+        dh.create_global::<Self, GtkShell1, _>(4, ());
+        let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, is_shell);
+        let has_shell = std::env::var("LARKSPUR_SHELL").is_ok_and(|command| !command.is_empty());
+        if has_shell {
+            dh.create_global::<Self, OrgKdeKwinAppmenuManager, _>(2, ());
+        }
         // Both could read or fake typing, so only our own input method gets them.
         InputMethodManagerState::new::<Self, _>(&dh, is_input_method);
         VirtualKeyboardManagerState::new::<Self, _>(&dh, is_input_method);
@@ -176,6 +196,10 @@ impl Larkspur {
             shelf: Vec::new(),
             hidden: Vec::new(),
             main_window: None,
+            key_window: None,
+            front_app: None,
+            hidden_apps: Vec::new(),
+            shell: Shell::new(layers, has_shell),
             title_click: None,
             held_button: None,
             x11: x11::Display::open().inspect_err(|err| tracing::warn!("X11 apps cannot run: {err}")).ok(),
@@ -264,6 +288,8 @@ pub enum Role {
     RemoteDesktop,
     /// Stands for every X11 app.
     X11,
+    /// Draws the menu bar and the Dock.
+    Shell,
 }
 
 impl std::fmt::Display for Role {
@@ -273,6 +299,7 @@ impl std::fmt::Display for Role {
             Role::InputMethod => "input method",
             Role::RemoteDesktop => "remote desktop",
             Role::X11 => "X11 support",
+            Role::Shell => "shell",
         })
     }
 }

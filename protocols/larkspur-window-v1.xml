@@ -11,7 +11,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_window_manager_v1" version="1">
+  <interface name="larkspur_window_manager_v1" version="2">
     <description summary="extends xdg_toplevel windows"/>
     <enum name="error">
       <entry name="already_extended" value="0" summary="the window already has a larkspur_window_v1"/>
@@ -26,7 +26,7 @@
     </request>
   </interface>
 
-  <interface name="larkspur_window_v1" version="1">
+  <interface name="larkspur_window_v1" version="2">
     <description summary="extra state of a window">
       State is double-buffered: it takes effect with the next wl_surface.commit.
       The object becomes inert when the window is destroyed.
@@ -108,5 +108,12 @@
       <arg name="main" type="uint"/>
       <arg name="blocked" type="uint" summary="1 while a sheet or modal window must be answered first"/>
     </event>
+
+    <request name="activate" since="2">
+      <description summary="bring the window to the front">
+        For a list of the app's windows in its menu. It also brings back a
+        minimised window. Ignored unless the app is the one in use.
+      </description>
+    </request>
   </interface>
 </protocol>

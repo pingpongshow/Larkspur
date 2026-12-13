@@ -7,6 +7,7 @@
 //! `blur` (materials, with a picture, updates so far, and their cost if timed),
 //! `blur-timing on|off` (slow; waits for the GPU), `blur-forget` (redo every material).
 //! `focus` prints the titles of the window with the keyboard, the main one, blocked ones, and all from back to front.
+//! `popup-frames` prints `x y width height` of every open menu, `shell` the app in use, hidden ones and the height of each menu bar.
 //! `windows` prints `x y width height state app-id` from back to front.
 
 use std::{
@@ -19,12 +20,13 @@ use std::{
 use calloop::{generic::Generic, Interest, LoopHandle, Mode, PostAction};
 
 use smithay::{
-    desktop::{PopupManager},
-    utils::Rectangle,
+    desktop::PopupManager,
+    utils::{Point, Rectangle},
 };
 
 use crate::{
     material::BlurStats,
+    rules::{app, AppKey},
     screens::Target,
     state::Larkspur,
     window::Window,
@@ -187,12 +189,30 @@ impl Larkspur {
                 format!("{:.1} {:.1} over-app={over} held={held} cursor={:?} edge={:?}\n", at.x, at.y, self.cursor_status, self.edge_cursor)
             }
             ("popups", _) => {
-                let count = self
-                    .space
-                    .elements()
-                    .map(|w| PopupManager::popups_for_surface(w.surface().wl_surface()).count())
-                    .sum::<usize>();
-                format!("{count}\n")
+                let windows = self.space.elements().map(|w| w.surface().wl_surface().clone());
+                let layers = (0..self.screens.len()).flat_map(|i| self.layers_on(i)).map(|(l, _)| l.wl_surface().clone());
+                format!("{}\n", windows.chain(layers).map(|s| PopupManager::popups_for_surface(&s).count()).sum::<usize>())
+            }
+            ("popup-frames", _) => {
+                let mut out = String::new();
+                let windows = self.space.elements().filter_map(|w| Some((w.surface().wl_surface().clone(), self.space.element_geometry(w)?.loc + Point::from((0, w.bar())))));
+                let layers = (0..self.screens.len()).flat_map(|i| self.layers_on(i)).map(|(l, at)| (l.wl_surface().clone(), at.to_i32_round()));
+                for (root, at) in windows.chain(layers) {
+                    for (popup, offset) in PopupManager::popups_for_surface(&root) {
+                        let size = popup.geometry().size;
+                        out += &format!("{} {} {} {}\n", at.x + offset.x, at.y + offset.y, size.w, size.h);
+                    }
+                }
+                out
+            }
+            ("shell", _) => {
+                let name = |key: &AppKey| match (self.app_object(key), self.all_windows().find(|w| app(w).as_ref() == Some(key))) {
+                    (Some(app), _) => app.name.clone(),
+                    (None, window) => window.map_or("?".into(), |w| w.app_id()),
+                };
+                let hidden: Vec<_> = self.hidden_apps.iter().map(name).collect();
+                let bars: Vec<_> = self.screens.iter().map(|s| format!("{:.0}", s.bar.value * self.shell.bar as f64)).collect();
+                format!("front={}\nhidden={}\nbars={}\n", self.front_app.as_ref().map_or("none".into(), name), hidden.join("|"), bars.join(" "))
             }
             ("apps", _) => self.apps.iter().map(|app| format!("{} {}\n", app.id, app.name)).collect(),
             ("blur", _) => {

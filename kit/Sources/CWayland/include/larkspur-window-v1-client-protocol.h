@@ -233,6 +233,7 @@ larkspur_window_v1_add_listener(struct larkspur_window_v1 *larkspur_window_v1,
 #define LARKSPUR_WINDOW_V1_SET_BUTTONS 5
 #define LARKSPUR_WINDOW_V1_SET_DOCUMENT 6
 #define LARKSPUR_WINDOW_V1_REQUEST_KEYBOARD 7
+#define LARKSPUR_WINDOW_V1_ACTIVATE 8
 
 /**
  * @ingroup iface_larkspur_window_v1
@@ -271,6 +272,10 @@ larkspur_window_v1_add_listener(struct larkspur_window_v1 *larkspur_window_v1,
  * @ingroup iface_larkspur_window_v1
  */
 #define LARKSPUR_WINDOW_V1_REQUEST_KEYBOARD_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_window_v1
+ */
+#define LARKSPUR_WINDOW_V1_ACTIVATE_SINCE_VERSION 2
 
 /** @ingroup iface_larkspur_window_v1 */
 static inline void
@@ -388,6 +393,19 @@ larkspur_window_v1_request_keyboard(struct larkspur_window_v1 *larkspur_window_v
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_window_v1,
 			 LARKSPUR_WINDOW_V1_REQUEST_KEYBOARD, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_window_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_window_v1
+ *
+ * For a list of the app's windows in its menu. It also brings back a
+ * minimised window. Ignored unless the app is the one in use.
+ */
+static inline void
+larkspur_window_v1_activate(struct larkspur_window_v1 *larkspur_window_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_window_v1,
+			 LARKSPUR_WINDOW_V1_ACTIVATE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_window_v1), 0);
 }
 
 #ifdef  __cplusplus

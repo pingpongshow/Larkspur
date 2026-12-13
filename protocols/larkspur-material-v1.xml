@@ -45,6 +45,7 @@
       <entry name="title_bar" value="2" summary="title bars and toolbars"/>
       <entry name="menu" value="3" summary="menus and pop-up lists"/>
       <entry name="panel" value="4" summary="floating panels, search, the Dock"/>
+      <entry name="menu_bar" value="5" summary="the bar along the top of the screen"/>
     </enum>
     <enum name="appearance">
       <entry name="automatic" value="0" summary="follow the system"/>

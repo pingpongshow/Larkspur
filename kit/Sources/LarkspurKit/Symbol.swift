@@ -15,6 +15,7 @@ public struct Symbol: Equatable, Sendable {
     public static let chevronUp = Symbol(path: "M4.5 12.5 L10 7 L15.5 12.5")
     public static let chevronDown = Symbol(path: "M4.5 7.5 L10 13 L15.5 7.5")
     public static let chevronUpDown = Symbol(path: "M6.5 8 L10 4.5 L13.5 8 M6.5 12 L10 15.5 L13.5 12")
+    public static let chevronsRight = Symbol(path: "M5 5 L10 10 L5 15 M10.5 5 L15.5 10 L10.5 15")
     public static let sidebar = Symbol(path: "M5 4 H15 A2 2 0 0 1 17 6 V14 A2 2 0 0 1 15 16 H5 A2 2 0 0 1 3 14 V6 A2 2 0 0 1 5 4 Z M8 4 V16 M5 7 H6 M5 9.5 H6")
     public static let search = Symbol(path: "M13 8.5 A4.5 4.5 0 1 1 4 8.5 A4.5 4.5 0 1 1 13 8.5 M12 12 L16 16")
     public static let share = Symbol(path: "M10 12 V3 M6.8 6 L10 2.8 L13.2 6 M7 8.5 H5 V17 H15 V8.5 H13")

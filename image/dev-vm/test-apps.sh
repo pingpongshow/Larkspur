@@ -3,7 +3,7 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 sudo apt-get install -yq --no-install-recommends firefox-esr gnome-text-editor npm adwaita-icon-theme \
-  dbus-user-session xdg-desktop-portal-gtk fonts-noto-color-emoji libnss3 libasound2t64 >/dev/null
+  python3-pyqt6 libdbusmenu-gtk3-4 gir1.2-gtk-4.0 gir1.2-gtk-3.0 dbus-user-session xdg-desktop-portal-gtk fonts-noto-color-emoji libnss3 libasound2t64 >/dev/null
 mkdir -p ~/electron && cd ~/electron
 [ -f package.json ] || npm init -y >/dev/null
 npm install electron@45.7.0 --no-fund --no-audit >/dev/null 2>&1

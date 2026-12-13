@@ -1,0 +1,141 @@
+import CWayland
+import Foundation
+@_spi(Shell) import LarkspurKit
+
+/// An app that is running, as the window server tells it.
+final class RunningApp {
+    enum Kind: UInt32 { case native, linux, browser, terminal }
+    enum Command: UInt32 {
+        case activate, hide, hideOthers, showAll, quit, forceQuit, closeWindow, minimize, zoom, fullscreen, bringAllToFront
+    }
+    fileprivate let object: OpaquePointer
+    fileprivate(set) var kind = Kind.linux
+    fileprivate(set) var id = "", ownName = "", pid: UInt32 = 0
+    fileprivate(set) var isHidden = false, isBusy = false, windows = 0
+    /// What a native app says its menu is, and the answer to which request.
+    fileprivate(set) var menu = MenuDescription()
+    var onMenu: (_ serial: UInt32) -> Void = { _ in }
+    var onMenuUsed: (_ item: UInt32) -> Void = { _ in }
+
+    fileprivate init(_ object: OpaquePointer) { self.object = object }
+
+    /// The name as people know it.
+    var name: String {
+        if !ownName.isEmpty { return ownName }
+        if let entry = DesktopEntry.find(id) { return entry.name }
+        // The last part of a name such as org.example.Photos.
+        let last = id.split(separator: ".").last.map(String.init) ?? id
+        return last.isEmpty ? "App" : last.prefix(1).uppercased() + last.dropFirst()
+    }
+    /// The shell itself, which has windows now and then.
+    fileprivate(set) var isShell = false
+
+    func perform(_ command: Command) { larkspur_shell_app_v1_command(object, command.rawValue) }
+    func updateMenu(_ serial: UInt32) { larkspur_shell_app_v1_update_menu(object, serial) }
+    func choose(_ item: UInt32) { larkspur_shell_app_v1_choose(object, item) }
+    func press(_ shortcut: Shortcut) {
+        if let key = shortcut.key.name { larkspur_shell_app_v1_press(object, key, UInt32(shortcut.modifiers.rawValue)) }
+    }
+}
+
+/// The connection to the window server for what only the shell may know and do.
+final class WindowServer {
+    struct Window: Equatable {
+        var title = ""
+        var exists = false, canClose = false, canMinimize = false, canZoom = false, isFullscreen = false
+    }
+    enum ExportedMenu: Equatable {
+        case none(rank: Int, count: Int)
+        case gtk(GtkMenuAddress)
+        case dbus(name: String, path: String)
+    }
+
+    private(set) var apps: [RunningApp] = []
+    /// The app in use. Without one it is the shell itself.
+    private(set) var front: RunningApp?
+    private(set) var window = Window()
+    private(set) var exported = ExportedMenu.none(rank: 0, count: 0)
+    /// The name of the screen in use.
+    private(set) var screen = ""
+    var onChange: () -> Void = {}
+    var onFocusMenuBar: () -> Void = {}
+    var onForceQuit: () -> Void = {}
+    private var object: OpaquePointer?
+
+    func connect() {
+        Application.shared.forEachGlobal { [unowned self] registry, name, interface in
+            guard interface == "larkspur_shell_v1", object == nil else { return }
+            object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_shell_v1(), 1))
+            larkspur_shell_v1_add_listener(object, Self.listener, Unmanaged.passUnretained(self).toOpaque())
+        }
+    }
+
+    /// The app that menus are for.
+    var current: RunningApp? { front ?? apps.first(where: \.isShell) }
+
+    private func app(_ object: OpaquePointer?) -> RunningApp? { object.flatMap { object in apps.first { $0.object == object } } }
+
+    private func readMenu(_ object: OpaquePointer?, _ fd: Int32, _ size: UInt32, _ serial: UInt32) {
+        defer { close(fd) }
+        guard let app = app(object), size > 0, size <= 1 << 20 else { return }
+        var data = Data(count: Int(size)), done = 0
+        data.withUnsafeMutableBytes {
+            while done < $0.count {
+                let n = pread(fd, $0.baseAddress! + done, $0.count - done, off_t(done))
+                if n <= 0 { break }
+                done += n
+            }
+        }
+        if done == data.count, let menu = try? JSONDecoder().decode(MenuDescription.self, from: data) { app.menu = menu }
+        app.onMenu(serial)
+    }
+
+    private static func from(_ data: UnsafeMutableRawPointer?) -> WindowServer {
+        Unmanaged<WindowServer>.fromOpaque(data!).takeUnretainedValue()
+    }
+    private static func text(_ s: UnsafePointer<CChar>?) -> String { s.map { String(cString: $0) } ?? "" }
+
+    private static let listener = Listeners.make(larkspur_shell_v1_listener(
+        app: { data, _, id in
+            let app = RunningApp(id!)
+            from(data).apps.append(app)
+            larkspur_shell_app_v1_add_listener(id, appListener, data)
+        },
+        front: { data, _, app in from(data).front = from(data).app(app) },
+        window: { data, _, title, state in
+            func has(_ flag: larkspur_shell_v1_window_state) -> Bool { state & flag.rawValue != 0 }
+            from(data).window = Window(
+                title: text(title), exists: has(LARKSPUR_SHELL_V1_WINDOW_STATE_EXISTS),
+                canClose: has(LARKSPUR_SHELL_V1_WINDOW_STATE_CLOSABLE), canMinimize: has(LARKSPUR_SHELL_V1_WINDOW_STATE_MINIMIZABLE),
+                canZoom: has(LARKSPUR_SHELL_V1_WINDOW_STATE_ZOOMABLE), isFullscreen: has(LARKSPUR_SHELL_V1_WINDOW_STATE_FULLSCREEN))
+        },
+        gtk_menu: { data, _, bus, menuBar, appMenu, appActions, windowActions in
+            from(data).exported = .gtk(GtkMenuAddress(bus: text(bus), menuBar: text(menuBar), appMenu: text(appMenu),
+                appActions: text(appActions), windowActions: text(windowActions)))
+        },
+        dbus_menu: { data, _, name, path in from(data).exported = .dbus(name: text(name), path: text(path)) },
+        no_menu: { data, _, rank, count in from(data).exported = .none(rank: Int(rank), count: Int(count)) },
+        screen: { data, _, name in from(data).screen = text(name) },
+        focus_menu_bar: { data, _ in from(data).onFocusMenuBar() },
+        show_force_quit: { data, _ in from(data).onForceQuit() },
+        done: { data, _ in from(data).onChange() }))
+
+    private static let appListener = Listeners.make(larkspur_shell_app_v1_listener(
+        identity: { data, object, kind, id, name, pid in
+            guard let app = from(data).app(object) else { return }
+            app.isShell = kind == LARKSPUR_SHELL_APP_V1_KIND_SHELL.rawValue
+            (app.kind, app.id, app.ownName, app.pid) = (app.isShell ? .native : .init(rawValue: kind) ?? .linux, text(id), text(name), pid)
+        },
+        state: { data, object, hidden, busy, windows in
+            guard let app = from(data).app(object) else { return }
+            (app.isHidden, app.isBusy, app.windows) = (hidden != 0, busy != 0, Int(windows))
+        },
+        menu: { data, object, fd, size, serial in from(data).readMenu(object, fd, size, serial) },
+        menu_used: { data, object, item in from(data).app(object)?.onMenuUsed(item) },
+        closed: { data, object in
+            let server = from(data)
+            if server.front?.object == object { server.front = nil }
+            server.apps.removeAll { $0.object == object }
+            larkspur_shell_app_v1_destroy(object)
+        }))
+}

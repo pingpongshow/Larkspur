@@ -1,0 +1,4 @@
+module CSystemd {
+    header "csystemd.h"
+    link "systemd"
+}

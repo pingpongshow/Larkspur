@@ -11,6 +11,8 @@ class Popup: SurfaceHost {
         case below(Rect)
         /// Next to something, as a submenu.
         case beside(Rect)
+        /// Right below something, as from the menu bar.
+        case hanging(Rect)
         /// On top of something, moved by an offset.
         case over(Rect, Point)
     }
@@ -21,7 +23,8 @@ class Popup: SurfaceHost {
     private var popup: OpaquePointer!
 
     override var window: Window? { parent.window }
-    override func contentChanged() { window?.accessibilityNeedsUpdate() }
+    override var base: BaseHost? { parent.base }
+    override func contentChanged() { base?.accessibilityNeedsUpdate() }
 
     /// Takes the mouse and keyboard until it closes.
     init(parent: SurfaceHost, size: Size, place: Place) {
@@ -43,6 +46,10 @@ class Popup: SurfaceHost {
             anchor = rtl ? XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT : XDG_POSITIONER_ANCHOR_BOTTOM_LEFT
             offset.y = 4
             adjust |= XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X.rawValue | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_Y.rawValue
+        case .hanging(let r):
+            rect = r
+            anchor = rtl ? XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT : XDG_POSITIONER_ANCHOR_BOTTOM_LEFT
+            adjust |= XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X.rawValue
         case .beside(let r):
             rect = r
             anchor = rtl ? XDG_POSITIONER_ANCHOR_TOP_LEFT : XDG_POSITIONER_ANCHOR_TOP_RIGHT
@@ -61,17 +68,18 @@ class Popup: SurfaceHost {
         xdg_positioner_set_offset(positioner, Int32(offset.x.rounded()), Int32(offset.y.rounded()))
         popup = xdg_surface_get_popup(xdgSurface, parent.xdgSurface, positioner)
         xdg_positioner_destroy(positioner)
+        if let bar = parent as? ScreenBar { bar.adopt(popup) }
         xdg_popup_add_listener(popup, Self.listener, Unmanaged.passUnretained(self).toOpaque())
         xdg_popup_grab(popup, Application.shared.seat, Application.shared.lastSerial)
         wl_surface_commit(surface)
-        window?.popups.append(self)
+        base?.popups.append(self)
     }
 
     func close() {
         guard !isClosed else { return }
-        window?.popups.removeAll { $0 === self }
+        base?.popups.removeAll { $0 === self }
         destroy { xdg_popup_destroy(popup) }
-        window?.accessibilityNeedsUpdate()
+        base?.accessibilityNeedsUpdate()
     }
 
     /// The window server closed it, for example after a click elsewhere.

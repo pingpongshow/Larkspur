@@ -79,6 +79,7 @@ build kit --build-tests
 build apps/Hello -c release
 build apps/Materials -c release
 build apps/Gallery -c release
+build shell -c release
 
 echo "== Window server"
 rustup target add $TRIPLE >/dev/null 2>&1

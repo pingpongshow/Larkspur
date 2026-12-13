@@ -37,7 +37,7 @@ static const struct wl_message larkspur_window_manager_v1_requests[] = {
 };
 
 WL_PRIVATE const struct wl_interface larkspur_window_manager_v1_interface = {
-	"larkspur_window_manager_v1", 1,
+	"larkspur_window_manager_v1", 2,
 	2, larkspur_window_manager_v1_requests,
 	0, NULL,
 };
@@ -51,6 +51,7 @@ static const struct wl_message larkspur_window_v1_requests[] = {
 	{ "set_buttons", "uiii", larkspur_window_v1_types + 0 },
 	{ "set_document", "?su", larkspur_window_v1_types + 0 },
 	{ "request_keyboard", "", larkspur_window_v1_types + 0 },
+	{ "activate", "2", larkspur_window_v1_types + 0 },
 };
 
 static const struct wl_message larkspur_window_v1_events[] = {
@@ -58,8 +59,8 @@ static const struct wl_message larkspur_window_v1_events[] = {
 };
 
 WL_PRIVATE const struct wl_interface larkspur_window_v1_interface = {
-	"larkspur_window_v1", 1,
-	8, larkspur_window_v1_requests,
+	"larkspur_window_v1", 2,
+	9, larkspur_window_v1_requests,
 	1, larkspur_window_v1_events,
 };
 

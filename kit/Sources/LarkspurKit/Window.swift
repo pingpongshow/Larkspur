@@ -2,7 +2,7 @@ import CGraphics
 import CWayland
 import Foundation
 
-public final class Window: SurfaceHost {
+public final class Window: BaseHost {
     public enum Kind {
         case document
         /// A palette above the app's windows. It leaves the keyboard to them,
@@ -34,8 +34,6 @@ public final class Window: SurfaceHost {
     /// Drawn as in use. Also true for the main window while a panel or sheet
     /// has the keyboard.
     public private(set) var isActive = false
-    /// Whether keys go to this window.
-    public var isKey: Bool { Application.shared.keyWindow === self }
     /// The window the menu bar belongs to.
     public private(set) var isMain = false
     /// A sheet or modal window must be closed first.
@@ -45,6 +43,23 @@ public final class Window: SurfaceHost {
     public private(set) var isMaximized = false
     public private(set) var isFullscreen = false
     public private(set) weak var focusedView: View?
+
+    /// The user can change its size.
+    public let isResizable: Bool
+    /// Counts up, for the order in the Window menu.
+    let number: Int
+    private static var lastNumber = 0
+    var isDocument: Bool { if case .document = kind { true } else { false } }
+    /// Its buttons or the menu can close it.
+    var canClose: Bool {
+        switch kind {
+        case .document: !isBlocked
+        case .panel: true
+        case .modal, .sheet, .alert: false
+        }
+    }
+    /// Its place in the Window menu.
+    private(set) lazy var menuItem = MenuItem(title) { [unowned self] in activate() }
 
     private var toplevel: OpaquePointer!
     private let titleBar: TitleBar
@@ -58,12 +73,6 @@ public final class Window: SurfaceHost {
     private var extended: OpaquePointer?
     private var sheets: [Window] = []
     private let naturalSize: Size
-    /// Menus that are open on this window, with submenus after their parents.
-    var popups: [Popup] = []
-
-    private var accessibilityBridge: AccessibilityBridge?
-    private var accessibilityChanged = true
-
     override var window: Window? { self }
     override var cornerRadius: Double { isFullscreen ? 0 : Theme.cornerRadius }
 
@@ -75,7 +84,9 @@ public final class Window: SurfaceHost {
         self.kind = kind
         self.toolbar = toolbar
         self.isFullHeight = isFullHeight
-        let resizable = minimumSize != size
+        isResizable = minimumSize != size
+        Self.lastNumber += 1
+        number = Self.lastNumber
         switch kind {
         case .document:
             titleBarHeight = toolbar == nil ? Theme.titleBarHeight : Theme.toolbarHeight
@@ -96,7 +107,7 @@ public final class Window: SurfaceHost {
         xdg_toplevel_set_title(toplevel, title)
         xdg_toplevel_set_app_id(toplevel, ProcessInfo.processInfo.processName)
         xdg_toplevel_set_min_size(toplevel, Int32(minimumSize.width), Int32(minimumSize.height + titleBarHeight))
-        if !resizable {
+        if !isResizable {
             xdg_toplevel_set_max_size(toplevel, Int32(self.size.width), Int32(self.size.height))
         }
         if let manager = app.windowManager {
@@ -106,7 +117,7 @@ public final class Window: SurfaceHost {
         setUpKind()
         rulesChanged()
         wl_surface_commit(surface)
-        accessibilityBridge = AccessibilityBridge(window: self)
+        startAccessibility()
     }
 
     /// Closes the window as its close button does.
@@ -117,7 +128,7 @@ public final class Window: SurfaceHost {
         for sheet in sheets { sheet.close() }
         if case .sheet(let parent) = kind { parent.sheets.removeAll { $0 === self } }
         MenuSession.current?.close(ifOn: self)
-        accessibilityBridge = nil
+        stopAccessibility()
         focus(nil)
         destroy {
             if let extended { larkspur_window_v1_destroy(extended) }
@@ -126,6 +137,10 @@ public final class Window: SurfaceHost {
         onClose()
     }
 
+    /// Brings it in front of the app's other windows, also from the Dock.
+    public func activate() {
+        if let extended, larkspur_window_v1_get_version(extended) >= 2 { larkspur_window_v1_activate(extended) }
+    }
     public func minimize() { xdg_toplevel_set_minimized(toplevel) }
     public func toggleMaximized() {
         isMaximized ? xdg_toplevel_unset_maximized(toplevel) : xdg_toplevel_set_maximized(toplevel)
@@ -191,12 +206,6 @@ public final class Window: SurfaceHost {
         needsCommit = true
     }
 
-    func keyStatusChanged() {
-        guard !isClosed else { return }
-        root.forEachView { $0.windowActivityChanged() }
-        accessibilityBridge?.windowActivityChanged()
-    }
-
     func beginMove() {
         pressed = nil // The server owns the mouse until the drag ends.
         xdg_toplevel_move(toplevel, Application.shared.seat, Application.shared.lastSerial)
@@ -237,13 +246,15 @@ public final class Window: SurfaceHost {
     func textInputChanged() { Application.shared.inputMethod?.update() }
 
     override func keyDown(_ event: KeyEvent) {
+        // Shortcuts belong to the menus first, as these show what is possible.
+        if event.modifiers.contains(.command), !isBlocked, Application.shared.menuBar.perform(event) { return }
         // The focused view first, then its parents, then the window.
         var view = focusedView
         while let v = view {
             if v.keyDown(event) || isClosed { return }
             view = v.superview
         }
-        if Application.shared.mainMenu?.perform(event) == true { return }
+        if !event.modifiers.contains(.command), !isBlocked, Application.shared.menuBar.perform(event) { return }
         switch event.key {
         case .tab where event.modifiers.isSubset(of: [.shift, .control]):
             moveFocus(backward: event.modifiers.contains(.shift))
@@ -267,41 +278,16 @@ public final class Window: SurfaceHost {
 
     // MARK: Accessibility
 
-    func accessibilityNeedsUpdate() { accessibilityChanged = true }
-
-    /// Also runs while minimised, when nothing is drawn.
-    func updateAccessibility() {
-        guard accessibilityChanged, isConfigured, !isClosed else { return }
+    override var accessibilityTitle: String { title }
+    override var accessibilityFocus: UInt64? { focusedView?.accessibilityFocus }
+    override func updateAccessibility() {
         titleBar.isAccessibilityHidden = isFullscreen
-        accessibilityChanged = false
-        var layers = [(root, Point(0, 0))], at = Point(0, 0)
-        for popup in popups {
-            at = Point(at.x + popup.position.x, at.y + popup.position.y)
-            layers.append((popup.root, at))
-        }
-        accessibilityBridge?.update(layers, focus: MenuSession.current?.accessibilityFocus(in: self) ?? focusedView?.accessibilityFocus)
+        super.updateAccessibility()
     }
-
-    func perform(_ request: AccessibilityBridge.Request) {
-        var target: View?
-        for root in [root] + popups.map(\.root) { root.forEachView { if $0.accessibilityID == request.target { target = $0 } } }
-        guard let target, target.accessibility?.isEnabled == true else { return }
-        switch request.kind {
-        case .press: target.accessibilityPress()
-        case .focus: focus(target)
-        case .blur: if target === focusedView { focus(nil) }
-        case .edit(let edit): target.accessibilityEdit(edit)
-        case .scroll(let direction): target.accessibilityScroll(direction)
-        case .show: target.scrollToVisible()
-        case .adjust(let up): target.accessibilityAdjust(up: up)
-        case .setNumber(let value): target.accessibilitySet(value)
-        case .select, .other: break
-        }
-    }
+    override func accessibilityFocusRequested(_ view: View?) { focus(view) }
 
     // MARK: Drawing
 
-    override func contentChanged() { accessibilityChanged = true }
     override func placeViews() {
         let bar = isFullscreen ? 0 : titleBarHeight
         titleBar.frame = Rect(0, bar - titleBarHeight, size.width, titleBarHeight)
@@ -349,7 +335,7 @@ public final class Window: SurfaceHost {
         if active != isActive {
             isActive = active
             root.forEachView { $0.windowActivityChanged() }
-            accessibilityBridge?.windowActivityChanged()
+            accessibilityActivityChanged()
         }
     }
 

@@ -45,8 +45,13 @@ public final class MenuItem {
     public var state: State
     public var submenu: Menu?
     public var action: () -> Void
-    fileprivate enum Kind { case item, separator, heading }
-    fileprivate let kind: Kind
+    /// What the system does for this item instead of `action`.
+    var command: SystemCommand?
+    /// Which of the standard menus this is the title of.
+    var role: Role?
+    enum Role { case app, file, edit, view, window, help }
+    enum Kind { case item, separator, heading }
+    private(set) var kind: Kind
 
     public init(_ title: String, symbol: Symbol? = nil, shortcut: Shortcut? = nil, isEnabled: Bool = true, state: State = .off,
                 action: @escaping () -> Void) {
@@ -65,7 +70,8 @@ public final class MenuItem {
     /// A title for the items below it.
     public static func heading(_ title: String) -> MenuItem { MenuItem(.heading, title) }
 
-    fileprivate var canBeChosen: Bool { kind == .item && isEnabled }
+    @_spi(Shell) public var isSeparator: Bool { kind == .separator }
+    var canBeChosen: Bool { kind == .item && isEnabled }
 }
 
 /// A list of commands. It opens at the mouse, from a button, or beside another menu.
@@ -77,15 +83,36 @@ public final class Menu {
 
     /// Runs the item with this shortcut, here or in a submenu.
     public func perform(_ event: KeyEvent) -> Bool {
+        guard let item = item(for: event) else { return false }
+        item.action()
+        return true
+    }
+    /// The item that a key would choose.
+    func item(for event: KeyEvent) -> MenuItem? {
         willOpen(self)
         for item in items {
-            if let submenu = item.submenu, submenu.perform(event) { return true }
-            if item.isEnabled, item.shortcut?.matches(event) == true {
-                item.action()
-                return true
+            if let found = item.submenu?.item(for: event) { return found }
+            if item.isEnabled, item.submenu == nil, item.shortcut?.matches(event) == true { return item }
+        }
+        return nil
+    }
+
+    /// What kinds of rows it has.
+    var shape: [String] { items.map { "\($0.kind)\($0.submenu == nil ? "" : "+")" } }
+
+    /// Takes over a newer version of the same menu, while it is open if need
+    /// be. Returns false if it has other items than before.
+    func update(from new: Menu) -> Bool {
+        guard shape == new.shape else { return false }
+        for (old, new) in zip(items, new.items) {
+            (old.title, old.symbol, old.shortcut, old.isEnabled) = (new.title, new.symbol, new.shortcut, new.isEnabled)
+            (old.state, old.action, old.command) = (new.state, new.action, new.command)
+            if let submenu = old.submenu, let other = new.submenu {
+                if !submenu.update(from: other) { submenu.items = other.items }
+                submenu.willOpen = other.willOpen
             }
         }
-        return false
+        return true
     }
 
     /// Opens with its corner at a point of a view.
@@ -119,6 +146,8 @@ final class MenuSession {
     private(set) static var current: MenuSession?
 
     private var levels: [MenuPopup] = []
+    /// The menu bar it opened from, where the arrow keys go to the next menu.
+    private(set) weak var bar: MenuBarView?
     private let onClose: () -> Void
     private let openedAt = EventLoop.now
     private var openedWhere: Point?
@@ -129,8 +158,9 @@ final class MenuSession {
     private var lastMouse = Point(0, 0)
 
     @discardableResult
-    init(_ menu: Menu, _ host: SurfaceHost, _ place: Popup.Place, minimumWidth: Double, highlight: Int?, onClose: @escaping () -> Void) {
+    init(_ menu: Menu, _ host: SurfaceHost, _ place: Popup.Place, minimumWidth: Double, highlight: Int?, bar: MenuBarView? = nil, onClose: @escaping () -> Void) {
         self.onClose = onClose
+        self.bar = bar
         Self.current = self
         menu.willOpen(menu)
         let popup = MenuPopup(menu, parent: host, place: place, minimumWidth: minimumWidth, session: self)
@@ -146,10 +176,26 @@ final class MenuSession {
         levels = []
         onClose()
     }
-    func close(ifOn window: Window) { if levels.first?.window === window { close() } }
+    func close(ifOn host: BaseHost) { if levels.first?.base === host { close() } }
+    func highlightFirst() { levels.first?.move(1) }
+    /// The items changed while they can be seen.
+    func itemsChanged() {
+        for (i, level) in levels.enumerated() {
+            guard i > 0, level.shape != level.menu.shape else { level.itemsChanged(); continue }
+            // A submenu with other items than before opens again.
+            let parent = levels[i - 1], open = parent.openItem
+            closeSubmenus(of: parent)
+            parent.openItem = nil
+            if parent.highlighted == open { openSubmenu(of: parent, highlightFirst: false) }
+            return
+        }
+        if let (level, item, first) = awaited, levels.last === level, level.highlighted == item { openSubmenu(of: level, highlightFirst: first) }
+    }
+    /// A submenu that had nothing in it yet when it was to open.
+    private var awaited: (level: MenuPopup, item: Int, highlightFirst: Bool)?
 
-    func accessibilityFocus(in window: Window) -> UInt64? {
-        guard levels.first?.window === window else { return nil }
+    func accessibilityFocus(in host: BaseHost) -> UInt64? {
+        guard levels.first?.base === host else { return nil }
         return levels.last(where: { $0.highlighted != nil })?.highlightedID ?? levels.first?.listID
     }
 
@@ -167,7 +213,8 @@ final class MenuSession {
         }
         closeSubmenus(of: level)
         submenu.willOpen(submenu)
-        guard !submenu.items.isEmpty else { return }
+        guard !submenu.items.isEmpty else { awaited = (level, i, highlightFirst); return }
+        awaited = nil
         let popup = MenuPopup(submenu, parent: level, place: .beside(level.rowFrame(i)), minimumWidth: 0, session: self)
         levels.append(popup)
         level.openItem = i
@@ -219,7 +266,7 @@ final class MenuSession {
     func release(_ level: MenuPopup, at index: Int?, _ p: Point) {
         // The click that opened the menu ends here too; it chooses nothing.
         let still = openedWhere.map { abs($0.x - p.x) < 4 && abs($0.y - p.y) < 4 } ?? true
-        if still, EventLoop.now - openedAt < 0.35 { return }
+        if still, bar == nil, EventLoop.now - openedAt < 0.35 { return }
         guard let index else { return }
         if level.menu.items[index].canBeChosen { level.highlighted = index; choose(level) }
     }
@@ -256,9 +303,11 @@ final class MenuSession {
         case .up: step(level, -1)
         case .home, .pageUp: level.highlighted = nil; step(level, 1)
         case .end, .pageDown: level.highlighted = nil; step(level, -1)
-        case forward: openSubmenu(of: level, highlightFirst: true)
+        case forward:
+            if let i = level.highlighted, level.menu.items[i].submenu != nil { return openSubmenu(of: level, highlightFirst: true) }
+            bar?.move(1)
         case back:
-            guard let i = levels.firstIndex(where: { $0 === level }), i > 0 else { return }
+            guard let i = levels.firstIndex(where: { $0 === level }), i > 0 else { bar?.move(-1); return }
             closeSubmenus(of: levels[i - 1])
             levels[i - 1].openItem = nil
         case .returnKey, .space:
@@ -301,6 +350,8 @@ final class MenuPopup: Popup {
     let menu: Menu
     private unowned let session: MenuSession
     private let background = MaterialView(.menu)
+    /// The rows it was made with.
+    let shape: [String]
     private let list: MenuList
     private let scroller: ScrollView
     private var autoscroll: EventLoop.Timer?
@@ -310,8 +361,13 @@ final class MenuPopup: Popup {
         didSet {
             guard highlighted != oldValue else { return }
             for i in [oldValue, highlighted] { if let i { list.rows[i].setNeedsDisplay() } }
-            window?.accessibilityNeedsUpdate()
+            base?.accessibilityNeedsUpdate()
         }
+    }
+    func itemsChanged() {
+        if let i = highlighted, !menu.items[i].canBeChosen { highlighted = nil }
+        for row in list.rows { row.setNeedsDisplay() }
+        base?.accessibilityNeedsUpdate()
     }
     /// The item whose submenu is open.
     var openItem: Int?
@@ -322,6 +378,7 @@ final class MenuPopup: Popup {
     init(_ menu: Menu, parent: SurfaceHost, place: Popup.Place, minimumWidth: Double, session: MenuSession) {
         self.menu = menu
         self.session = session
+        shape = menu.shape
         list = MenuList(menu)
         scroller = ScrollView(list)
         var size = list.naturalSize()

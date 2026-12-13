@@ -23,5 +23,8 @@ macro_rules! protocol {
 }
 
 protocol!(app, "../protocols/larkspur-app-v1.xml");
+protocol!(appmenu, "../protocols/foreign/kde-appmenu.xml");
+protocol!(gtk, "../protocols/foreign/gtk-shell.xml");
 protocol!(material, "../protocols/larkspur-material-v1.xml");
+protocol!(shell, "../protocols/larkspur-shell-v1.xml");
 protocol!(window, "../protocols/larkspur-window-v1.xml", uses wayland_protocols::xdg::shell::server);

@@ -18,14 +18,14 @@ final class AccessibilityBridge {
         var children: [UInt64] = []
     }
 
-    private unowned let window: Window
+    private unowned let window: BaseHost
     private let adapter: OpaquePointer
     private let id: UInt
     private var isWanted = false
     private var reported: [UInt64: Node] = [:]
     private var reportedFocus: UInt64 = 0
 
-    init(window: Window) {
+    init(window: BaseHost) {
         self.window = window
         id = AccessibilityMailbox.shared.register()
         // These run on another thread, so they only leave a note for ours.
@@ -55,7 +55,7 @@ final class AccessibilityBridge {
         guard isWanted else { return }
         var nodes: [UInt64: Node] = [:]
         let root = layers[0].root, rootID = root.accessibilityID
-        nodes[rootID] = Node(content: .window(title: window.title), frame: root.bounds,
+        nodes[rootID] = Node(content: .window(title: window.accessibilityTitle), frame: root.bounds,
                              children: layers.flatMap { Self.describe($0.root.subviews, at: $0.at, into: &nodes) })
         var focus = wanted ?? rootID
         if nodes[focus] == nil { focus = rootID }
@@ -195,6 +195,7 @@ final class AccessibilityBridge {
             case .toolbar: ACCESSKIT_ROLE_TOOLBAR
             case .alert: ACCESSKIT_ROLE_ALERT_DIALOG
             case .menu: ACCESSKIT_ROLE_MENU
+            case .menuBar: ACCESSKIT_ROLE_MENU_BAR
             case .menuItem: element.toggle == nil ? ACCESSKIT_ROLE_MENU_ITEM : ACCESSKIT_ROLE_MENU_ITEM_CHECK_BOX
             case .list: ACCESSKIT_ROLE_LIST_BOX
             case .listItem: ACCESSKIT_ROLE_LIST_BOX_OPTION

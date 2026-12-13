@@ -1,0 +1,206 @@
+//! The surfaces of the menu bar, which lie above all windows and keep their
+//! place at the edge of a screen. Only our own shell may have such surfaces.
+
+use smithay::{
+    desktop::{
+        find_popup_root_surface, layer_map_for_output, LayerSurface, PopupKind, WindowSurfaceType,
+    },
+    reexports::wayland_server::{
+        protocol::{wl_output::WlOutput, wl_surface::WlSurface},
+        Client,
+    },
+    utils::{Logical, Point, Rectangle},
+    wayland::{
+        compositor::with_states,
+        shell::{
+            wlr_layer::{self, Layer, LayerSurfaceData, WlrLayerShellHandler, WlrLayerShellState},
+            xdg::PopupSurface,
+        },
+    },
+};
+
+use crate::{
+    spring::Spring,
+    state::{ClientState, Larkspur, Role},
+    windows::{state, Mode},
+};
+
+/// How long the menu bar takes to slide in or out beside a full-screen window.
+const SLIDE: f64 = 0.3;
+
+pub fn is_shell(client: &Client) -> bool {
+    client.get_data::<ClientState>().is_some_and(|c| c.role == Role::Shell)
+}
+
+impl WlrLayerShellHandler for Larkspur {
+    fn shell_state(&mut self) -> &mut WlrLayerShellState {
+        &mut self.shell.layers
+    }
+
+    fn new_layer_surface(&mut self, surface: wlr_layer::LayerSurface, output: Option<WlOutput>, _: Layer, namespace: String) {
+        let wanted = output.and_then(|o| self.screens.iter().position(|s| s.output.owns(&o)));
+        let Some(screen) = self.screens.get(wanted.unwrap_or(0)) else { return };
+        let layer = LayerSurface::new(surface, namespace);
+        if let Err(err) = layer_map_for_output(&screen.output).map_layer(&layer) {
+            tracing::warn!("cannot show a part of the shell: {err}");
+        }
+    }
+
+    fn new_popup(&mut self, _: wlr_layer::LayerSurface, popup: PopupSurface) {
+        // Its parent was not known before.
+        self.keep_popup_on_screen(&popup);
+    }
+
+    fn layer_destroyed(&mut self, surface: wlr_layer::LayerSurface) {
+        for screen in self.screens.iter() {
+            let mut map = layer_map_for_output(&screen.output);
+            let layer = map.layers().find(|l| *l.layer_surface() == surface).cloned();
+            if let Some(layer) = layer {
+                map.unmap_layer(&layer);
+            }
+        }
+        // The space stays reserved. The shell is about to start again, and
+        // windows should not jump up and down meanwhile.
+        self.pointer_stale = true;
+        self.needs_redraw = true;
+    }
+}
+
+impl Larkspur {
+    /// What lies on a screen and where, the topmost first.
+    pub fn layers_on(&self, screen: usize) -> Vec<(LayerSurface, Point<f64, Logical>)> {
+        let Some(s) = self.screens.get(screen) else { return Vec::new() };
+        if s.bar.value <= 0.001 {
+            return Vec::new();
+        }
+        let slide = Point::from((0.0, (s.bar.value - 1.0) * self.shell.bar as f64));
+        let origin = self.area(screen).loc.to_f64() + slide;
+        let map = layer_map_for_output(&s.output);
+        let place = |layer: &LayerSurface| Some((layer.clone(), origin + map.layer_geometry(layer)?.loc.to_f64()));
+        map.layers().rev().filter_map(place).collect()
+    }
+
+    /// The surface of the shell at a point, and where it starts.
+    pub fn layer_under(&self, at: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
+        self.layers_on(self.screen_at(at)).into_iter().find_map(|(layer, loc)| {
+            let (surface, offset) = layer.surface_under(at - loc, WindowSurfaceType::ALL)?;
+            Some((surface, loc + offset.to_f64()))
+        })
+    }
+
+    /// The screen of a surface of the shell, or of a menu that belongs to one.
+    pub fn layer_screen(&self, surface: &WlSurface) -> Option<usize> {
+        let root = match self.popups.find_popup(surface) {
+            Some(popup) => find_popup_root_surface(&popup).ok()?,
+            None => surface.clone(),
+        };
+        self.screens.iter().position(|s| layer_map_for_output(&s.output).layers().any(|l| *l.wl_surface() == root))
+    }
+
+    /// Where a layer surface is, or the parent of its menus.
+    pub fn layer_place(&self, root: &WlSurface) -> Option<Point<i32, Logical>> {
+        let screen = self.layer_screen(root)?;
+        let map = layer_map_for_output(&self.screens[screen].output);
+        let layer = map.layer_for_surface(root, WindowSurfaceType::TOPLEVEL)?;
+        Some(self.area(screen).loc + map.layer_geometry(layer)?.loc)
+    }
+
+    /// Whether the keyboard is with a menu of the shell, on behalf of the app
+    /// in use.
+    pub fn shell_has_keyboard(&self) -> Option<usize> {
+        self.layer_screen(&self.seat.get_keyboard()?.current_focus()?.0)
+    }
+
+    /// A surface of the shell drew something, or asks where to go.
+    pub fn layer_committed(&mut self, surface: &WlSurface) {
+        let Some(screen) = self.layer_screen(surface).filter(|_| self.popups.find_popup(surface).is_none()) else { return };
+        let output = self.screens[screen].output.clone();
+        let mut map = layer_map_for_output(&output);
+        // First the place, so that the first answer has the right size.
+        map.arrange();
+        let top = map.non_exclusive_zone().loc.y;
+        if let Some(layer) = map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL) {
+            let configured = with_states(surface, |states| {
+                states.data_map.get::<LayerSurfaceData>().is_some_and(|data| data.lock().unwrap().initial_configure_sent)
+            });
+            if !configured {
+                layer.layer_surface().send_configure();
+            }
+        }
+        drop(map);
+        if top != self.shell.bar {
+            self.shell.bar = top;
+            self.make_room();
+        }
+    }
+
+    /// Moves windows out from under the menu bar when it first appears.
+    fn make_room(&mut self) {
+        self.refit_zoomed();
+        let windows: Vec<_> = self.space.elements().cloned().collect();
+        for window in windows {
+            let top = self.usable_area(self.screen_of(&window)).loc.y;
+            let Some(at) = self.space.element_location(&window) else { continue };
+            if at.y < top && state(&window).mode == Mode::Normal && !crate::rules::is_sheet(&window) {
+                self.relocate(&window, (at.x, top).into());
+            }
+        }
+    }
+
+    /// The menu bar hides beside a full-screen window, until the mouse goes to
+    /// the top of the screen.
+    fn shows_bar(&self, screen: usize) -> bool {
+        let front = self.space.elements().rev().find(|w| self.screen_of(w) == screen);
+        if front.is_none_or(|w| state(w).mode != Mode::Fullscreen) || self.shell_has_keyboard() == Some(screen) {
+            return true;
+        }
+        let pointer = self.seat.get_pointer().unwrap();
+        let at = pointer.current_location();
+        if self.screen_at(at) != screen || self.shell.bar == 0 {
+            return false;
+        }
+        let depth = at.y - self.area(screen).loc.y as f64;
+        let is_coming = self.screens[screen].bar.target == 1.0;
+        // Not while something is dragged past it.
+        if is_coming { depth < self.shell.bar as f64 } else { depth < 1.0 && !pointer.is_grabbed() }
+    }
+
+    /// Slides the menu bars in or out. Returns whether any still moves.
+    pub fn advance_bars(&mut self, dt: f64) -> bool {
+        let mut moving = false;
+        for i in 0..self.screens.len() {
+            let target = if self.shows_bar(i) { 1.0 } else { 0.0 };
+            let bar = &mut self.screens[i].bar;
+            bar.target = target;
+            if bar.settled(0.005) {
+                *bar = Spring::at(target);
+            } else {
+                bar.step(dt, SLIDE);
+                moving = true;
+                self.pointer_stale = true;
+            }
+        }
+        moving
+    }
+
+    /// The part of a screen that menus may cover.
+    pub fn menu_area(&self, screen: usize) -> Rectangle<i32, Logical> {
+        let mut area = self.area(screen);
+        if !self.is_covered(screen) {
+            area.loc.y += self.shell.bar;
+            area.size.h -= self.shell.bar;
+        }
+        area
+    }
+
+    /// The root of a menu: a window, or the menu bar.
+    pub fn may_have_menus(&self, root: &WlSurface) -> bool {
+        self.window_for(root).is_some() || self.layer_screen(root).is_some()
+    }
+
+    pub fn is_shell_popup(&self, popup: &PopupKind) -> bool {
+        find_popup_root_surface(popup).is_ok_and(|root| self.layer_screen(&root).is_some())
+    }
+}
+
+smithay::delegate_layer_shell!(Larkspur);

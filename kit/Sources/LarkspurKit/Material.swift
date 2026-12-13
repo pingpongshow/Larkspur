@@ -2,7 +2,7 @@ import CWayland
 
 /// What a translucent area is for. The window server chooses the look.
 public enum Material: UInt32, Sendable {
-    case window, sidebar, titleBar, menu, panel
+    case window, sidebar, titleBar, menu, panel, menuBar
 }
 
 /// Shows a blurred picture of what is behind the window, instead of the

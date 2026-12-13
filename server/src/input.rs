@@ -29,6 +29,9 @@ use crate::{
     windows::{state, Mode},
 };
 
+/// The kernel's number of the F2 key.
+const F2: u32 = 60;
+
 enum Shortcut {
     Quit,
     CloseWindow,
@@ -36,6 +39,10 @@ enum Shortcut {
     ToggleFullscreen,
     QuitApp,
     ForceQuit,
+    HideApp,
+    HideOthers,
+    FocusMenuBar,
+    ShowForceQuit,
     /// Keys an app expects in place of the ones pressed.
     Chords(Vec<Chord>),
     Nothing,
@@ -99,10 +106,17 @@ impl Larkspur {
                     _ => {}
                 }
                 // As on the Mac, for an app that does not react.
-                if mods.logo && mods.alt && mods.shift && !mods.ctrl && key.raw_syms().iter().any(|s| s.raw() == keysyms::KEY_Escape) {
-                    return FilterResult::Intercept(Shortcut::ForceQuit);
+                if mods.logo && mods.alt && !mods.ctrl && key.raw_syms().iter().any(|s| s.raw() == keysyms::KEY_Escape) {
+                    let now = mods.shift;
+                    return FilterResult::Intercept(if now { Shortcut::ForceQuit } else { Shortcut::ShowForceQuit });
+                }
+                if mods.ctrl && !mods.logo && !mods.alt && !mods.shift && kernel_code(key.raw_code()) == F2 {
+                    return FilterResult::Intercept(Shortcut::FocusMenuBar);
                 }
                 let letter = letter(&key);
+                if mods.logo && !mods.ctrl && !mods.shift && letter == Some('h') {
+                    return FilterResult::Intercept(if mods.alt { Shortcut::HideOthers } else { Shortcut::HideApp });
+                }
                 if mods.logo && !mods.alt && !mods.shift {
                     match letter {
                         Some('m') if !mods.ctrl => return FilterResult::Intercept(Shortcut::MinimizeWindow),
@@ -125,6 +139,9 @@ impl Larkspur {
                 }
             },
         );
+        if pressed && shortcut.is_none() && keyboard.current_focus().is_none() {
+            self.send_shortcut(code, keyboard.modifier_state());
+        }
         match shortcut {
             Some(Shortcut::Quit) => self.loop_signal.stop(),
             Some(Shortcut::SwitchVt(vt)) => {
@@ -144,26 +161,25 @@ impl Larkspur {
             }
             Some(Shortcut::ToggleFullscreen) => {
                 if let Some(window) = self.active_window() {
-                    let mode = state(&window).mode;
-                    if mode == Mode::Fullscreen {
-                        self.leave_fullscreen(&window);
-                    } else {
-                        self.set_mode(&window, Mode::Fullscreen);
-                    }
+                    self.toggle_fullscreen(&window);
                 }
             }
-            Some(Shortcut::QuitApp) => {
-                if let Some(window) = self.active_window() {
-                    self.quit_app(&window);
-                }
-            }
-            Some(Shortcut::ForceQuit) => {
-                if let Some(window) = self.active_window() {
-                    self.force_quit(&window);
+            Some(Shortcut::ShowForceQuit) => self.shell.show_force_quit(),
+            Some(Shortcut::FocusMenuBar) => self.shell.focus_menu_bar(),
+            Some(app_command) if matches!(
+                app_command,
+                Shortcut::QuitApp | Shortcut::ForceQuit | Shortcut::HideApp | Shortcut::HideOthers
+            ) => {
+                let Some(app) = self.front_app.clone() else { return };
+                match app_command {
+                    Shortcut::QuitApp => self.quit_app(&app),
+                    Shortcut::ForceQuit => self.force_quit(&app),
+                    Shortcut::HideApp => self.hide_app(&app),
+                    _ => self.hide_others(&app),
                 }
             }
             Some(Shortcut::Chords(chords)) => self.press_chords(code, &chords, time),
-            Some(Shortcut::Nothing) | None => {}
+            Some(_) | None => {}
         }
     }
 
@@ -177,7 +193,10 @@ impl Larkspur {
         let left = button == 0x110; // BTN_LEFT
         let serial = SERIAL_COUNTER.next_serial();
         if button_state == ButtonState::Pressed && !pointer.is_grabbed() {
-            if let Some(window) = self.minimized_under(location) {
+            if self.layer_under(location).is_some() {
+                // The menu bar leaves the window in use as it is.
+                self.title_click = None;
+            } else if let Some(window) = self.minimized_under(location) {
                 self.pressed_thumbnail = left.then_some(window);
             } else if let Some((window, edge)) = self.edge_under(location) {
                 self.focus_window(Some(window.clone()));
@@ -242,6 +261,14 @@ impl Larkspur {
         if let Some(mut grab) = WindowGrab::new(self, window, start, Action::Move) {
             grab.slack = 3.0;
             pointer.set_grab(self, grab, serial, Focus::Clear);
+        }
+    }
+
+    pub fn toggle_fullscreen(&mut self, window: &Window) {
+        if state(window).mode == Mode::Fullscreen {
+            self.leave_fullscreen(window);
+        } else {
+            self.set_mode(window, Mode::Fullscreen);
         }
     }
 

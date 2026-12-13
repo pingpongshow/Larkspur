@@ -6,6 +6,7 @@ use smithay::{
         backend::ClientId, protocol::wl_surface::WlSurface, Client, DataInit, Dispatch, DisplayHandle,
         GlobalDispatch, New, Resource,
     },
+    input::keyboard::{Keycode, ModifiersState},
 };
 
 use crate::{
@@ -13,7 +14,9 @@ use crate::{
         larkspur_app_manager_v1::{self, LarkspurAppManagerV1},
         larkspur_app_v1::{self, LarkspurAppV1},
     },
-    rules::app,
+    keys::kernel_code,
+    rules::{app, AppKey},
+    shell::MenuFile,
     state::{ClientState, Larkspur, Role},
     window::Window,
 };
@@ -23,6 +26,7 @@ pub struct App {
     pub object: LarkspurAppV1,
     pub id: String,
     pub name: String,
+    pub menu: Option<MenuFile>,
 }
 
 /// Which shortcuts an app understands.
@@ -64,6 +68,11 @@ impl Larkspur {
         self.apps.iter().find(|app| app.object.client().is_some_and(|c| c.id() == *client))
     }
 
+    /// The native app behind a key, if it is one.
+    pub fn app_object(&self, key: &AppKey) -> Option<&App> {
+        self.native_app(&key.0).filter(|_| key.1.is_none())
+    }
+
     /// The window of a surface, also when it is one of the window's menus.
     pub fn window_or_parent(&self, surface: &WlSurface) -> Option<Window> {
         match self.popups.find_popup(surface) {
@@ -81,15 +90,21 @@ impl Larkspur {
 
     /// Asks an app to quit. Linux apps have no such request, so all of their
     /// windows are asked to close, which lets them offer to save.
-    pub fn quit_app(&self, window: &Window) {
-        let Some(client) = window.surface().wl_surface().client() else { return };
-        if let Some(app) = self.native_app(&client.id()) {
+    pub fn quit_app(&self, key: &AppKey) {
+        if let Some(app) = self.app_object(key) {
             app.object.quit();
             return;
         }
-        let key = app(window);
-        for other in self.all_windows().filter(|w| app(w) == key) {
-            other.surface().send_close();
+        for window in self.all_windows().filter(|w| app(w).as_ref() == Some(key)) {
+            window.surface().send_close();
+        }
+    }
+
+    /// Nothing has the keyboard, but a native app in use still gets shortcuts.
+    pub fn send_shortcut(&self, code: Keycode, mods: ModifiersState) {
+        let app = self.front_app.as_ref().and_then(|key| self.app_object(key));
+        if let Some(app) = app.filter(|app| mods.logo && app.object.version() >= 2) {
+            app.object.shortcut(kernel_code(code), mods.serialized.depressed, mods.serialized.layout_effective);
         }
     }
 }
@@ -104,7 +119,7 @@ impl GlobalDispatch<LarkspurAppManagerV1, ()> for Larkspur {
 
     /// The input method works for other apps and is never one itself.
     fn can_view(client: Client, _: &()) -> bool {
-        client.get_data::<ClientState>().is_some_and(|c| c.role == Role::App)
+        client.get_data::<ClientState>().is_some_and(|c| matches!(c.role, Role::App | Role::Shell))
     }
 }
 
@@ -121,7 +136,7 @@ impl Dispatch<LarkspurAppManagerV1, ()> for Larkspur {
             } else if !(1..=255).contains(&app_id.len()) {
                 manager.post_error(Error::InvalidId, "an app identifier has 1 to 255 bytes");
             } else {
-                state.apps.push(App { object, id: app_id, name });
+                state.apps.push(App { object, id: app_id, name, menu: None });
             }
         }
     }
@@ -132,28 +147,30 @@ impl Dispatch<LarkspurAppV1, ()> for Larkspur {
         state: &mut Self, client: &Client, object: &LarkspurAppV1, request: larkspur_app_v1::Request,
         _: &(), _: &DisplayHandle, _: &mut DataInit<'_, Self>,
     ) {
-        use larkspur_app_v1::Request;
+        use larkspur_app_v1::{Error, Request};
         match request {
             Request::SetName { name } => {
                 if let Some(app) = state.apps.iter_mut().find(|app| app.object == *object) {
                     app.name = name;
                 }
             }
-            Request::Hide => {
-                let windows: Vec<_> = state.all_windows().cloned().collect();
-                for window in windows {
-                    let owner = window.surface().wl_surface().client();
-                    if owner.is_some_and(|c| c.id() == client.id()) {
-                        state.minimize(&window);
-                    }
+            Request::Hide => state.hide_app(&(client.id(), None)),
+            Request::SetMenu { description, size, serial } => {
+                let Some(app) = state.apps.iter_mut().find(|app| app.object == *object) else { return };
+                let number = app.menu.as_ref().map_or(1, |menu| menu.number.wrapping_add(1));
+                match MenuFile::new(description, size, serial, number) {
+                    Some(menu) => app.menu = Some(menu),
+                    None => object.post_error(Error::InvalidMenu, "a menu must be a regular file of at most 1 MiB"),
                 }
             }
+            Request::MenuUsed { item } => state.shell.menu_used(&(client.id(), None), item),
             _ => {}
         }
     }
 
-    fn destroyed(state: &mut Self, _: ClientId, object: &LarkspurAppV1, _: &()) {
+    fn destroyed(state: &mut Self, client: ClientId, object: &LarkspurAppV1, _: &()) {
         state.apps.retain(|app| app.object != *object);
+        state.app_ended(&(client, None));
     }
 }
 

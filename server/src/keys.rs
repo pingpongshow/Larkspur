@@ -31,6 +31,7 @@ const SUPER: u32 = 1 << 6;
 
 /// The kernel's numbers of keys.
 mod code {
+    pub const ESCAPE: u32 = 1;
     pub const BACKSPACE: u32 = 14;
     pub const TAB: u32 = 15;
     pub const ENTER: u32 = 28;
@@ -122,6 +123,41 @@ fn us_letter(code: u32) -> Option<char> {
     [(2, "1234567890-="), (16, "qwertyuiop[]"), (30, "asdfghjkl;'`"), (43, "\\zxcvbnm,./")]
         .into_iter()
         .find_map(|(first, row)| row.chars().nth(code.checked_sub(first)? as usize))
+}
+
+/// The modifiers as bits, with a key.
+pub fn chord(mods: &ModifiersState, code: u32) -> Chord {
+    let held = [(mods.shift, SHIFT), (mods.ctrl, CTRL), (mods.alt, ALT), (mods.logo, SUPER)];
+    (held.iter().filter(|(on, _)| *on).map(|(_, bit)| bit).sum(), code)
+}
+
+/// The key for a shortcut in the user's layout: a character, or a name from
+/// `larkspur_app_v1.set_menu`.
+pub fn code_named(data: &mut Larkspur, name: &str) -> Option<(u32, Option<char>)> {
+    use code::*;
+    let named = [
+        ("left", LEFT), ("right", RIGHT), ("up", UP), ("down", DOWN), ("home", HOME), ("end", END), ("pageUp", PAGE_UP),
+        ("pageDown", PAGE_DOWN), ("return", ENTER), ("tab", TAB), ("escape", ESCAPE), ("space", SPACE),
+        ("deleteBackward", BACKSPACE), ("deleteForward", DELETE),
+    ];
+    if let Some((_, code)) = named.iter().find(|(known, _)| *known == name) {
+        return Some((*code, None));
+    }
+    let wanted = name.chars().next().filter(|c| c.is_ascii_graphic() && name.len() == 1)?.to_ascii_lowercase();
+    // The number block has digits and signs as well, and comes later.
+    let keyboard = data.seat.get_keyboard().unwrap();
+    let found = keyboard.with_xkb_state(data, |context| {
+        let xkb = context.xkb().lock().unwrap();
+        let active = xkb.active_layout();
+        let others = xkb.layouts().filter(|l| *l != active).collect::<Vec<_>>();
+        std::iter::once(active).chain(others).find_map(|layout| {
+            (1..120u32).find(|code| {
+                let symbols = xkb.raw_syms_for_key_in_layout((code + 8).into(), layout);
+                symbols.first().and_then(|s| s.key_char()) == Some(wanted)
+            })
+        })
+    });
+    found.or_else(|| (1..60).find(|code| us_letter(*code) == Some(wanted))).map(|code| (code, Some(wanted)))
 }
 
 /// The Latin letter, digit or sign on a key, in any layout.

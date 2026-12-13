@@ -16,7 +16,7 @@ use smithay::{
         drm::VrrSupport,
         renderer::{damage::OutputDamageTracker, gles::GlesTexture},
     },
-    desktop::{PopupManager},
+    desktop::{layer_map_for_output, PopupManager},
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::{
         drm::control::{connector, crtc},
@@ -33,7 +33,7 @@ use crate::{
     backend::{share_out, Surface},
     elements::ShaderElement,
     remote::Mirror,
-    spring::Frame,
+    spring::{Frame, Spring},
     state::Larkspur,
     window::Window,
     windows::{clamp_size, request_size, state, Away, Mode as WindowMode},
@@ -70,6 +70,8 @@ pub struct Screen {
     /// A frame is on its way to the display; wait for it before drawing again.
     pub frame_pending: bool,
     pub last_frame: Instant,
+    /// How much of the menu bar shows: 0 beside a full-screen window.
+    pub bar: Spring,
 }
 
 impl Screen {
@@ -212,6 +214,7 @@ impl Larkspur {
 
     /// Tells apps how sharp to draw when a window got to another screen.
     pub fn update_scales(&mut self) {
+        self.update_layer_scales();
         for window in self.all_windows() {
             let scale = self.screens[self.screen_of(window)].scale();
             if state(window).scale.replace(scale) == Some(scale) {
@@ -221,6 +224,18 @@ impl Larkspur {
             set_scale(surface, scale);
             for (popup, _) in PopupManager::popups_for_surface(surface) {
                 set_scale(popup.wl_surface(), scale);
+            }
+        }
+    }
+
+    /// The same for the menu bars.
+    pub fn update_layer_scales(&self) {
+        for screen in self.screens.iter() {
+            for layer in layer_map_for_output(&screen.output).layers() {
+                set_scale(layer.wl_surface(), screen.scale());
+                for (popup, _) in PopupManager::popups_for_surface(layer.wl_surface()) {
+                    set_scale(popup.wl_surface(), screen.scale());
+                }
             }
         }
     }
@@ -385,6 +400,7 @@ impl Larkspur {
             needs_redraw: true,
             frame_pending: false,
             last_frame: Instant::now(),
+            bar: Spring::at(1.0),
         };
         self.screens.push(screen);
         Ok(())

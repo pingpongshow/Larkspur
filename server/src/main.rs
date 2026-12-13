@@ -17,7 +17,9 @@ mod handlers;
 mod helpers;
 mod input;
 mod keys;
+mod layers;
 mod material;
+mod menus;
 mod protocols;
 mod remote;
 mod render;
@@ -25,6 +27,7 @@ mod rules;
 mod screen_reader;
 mod screens;
 mod session;
+mod shell;
 mod spring;
 mod state;
 mod text_input;
@@ -71,6 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for (role, setting) in [
         (Role::InputMethod, "LARKSPUR_INPUT_METHOD"),
         (Role::RemoteDesktop, "LARKSPUR_REMOTE_DESKTOP"),
+        (Role::Shell, "LARKSPUR_SHELL"),
     ] {
         if let Some(command) = std::env::var(setting).ok().filter(|c| !c.is_empty()) {
             state.start_helper(role, command);
@@ -90,6 +94,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         state.forget_closed_menu();
         state.refresh_pointer();
         state.update_scales();
+        state.tell_shell();
         state.render_if_needed();
         let _ = state.display_handle.flush_clients();
     })?;

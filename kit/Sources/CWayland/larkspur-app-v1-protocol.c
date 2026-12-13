@@ -19,6 +19,8 @@ extern const struct wl_interface larkspur_app_v1_interface;
 
 static const struct wl_interface *larkspur_app_v1_types[] = {
 	NULL,
+	NULL,
+	NULL,
 	&larkspur_app_v1_interface,
 	NULL,
 	NULL,
@@ -26,11 +28,11 @@ static const struct wl_interface *larkspur_app_v1_types[] = {
 
 static const struct wl_message larkspur_app_manager_v1_requests[] = {
 	{ "destroy", "", larkspur_app_v1_types + 0 },
-	{ "create_app", "nss", larkspur_app_v1_types + 1 },
+	{ "create_app", "nss", larkspur_app_v1_types + 3 },
 };
 
 WL_PRIVATE const struct wl_interface larkspur_app_manager_v1_interface = {
-	"larkspur_app_manager_v1", 1,
+	"larkspur_app_manager_v1", 2,
 	2, larkspur_app_manager_v1_requests,
 	0, NULL,
 };
@@ -39,16 +41,21 @@ static const struct wl_message larkspur_app_v1_requests[] = {
 	{ "destroy", "", larkspur_app_v1_types + 0 },
 	{ "set_name", "s", larkspur_app_v1_types + 0 },
 	{ "hide", "", larkspur_app_v1_types + 0 },
+	{ "set_menu", "2huu", larkspur_app_v1_types + 0 },
+	{ "menu_used", "2u", larkspur_app_v1_types + 0 },
 };
 
 static const struct wl_message larkspur_app_v1_events[] = {
 	{ "reopen", "", larkspur_app_v1_types + 0 },
 	{ "quit", "", larkspur_app_v1_types + 0 },
+	{ "update_menu", "2u", larkspur_app_v1_types + 0 },
+	{ "choose", "2u", larkspur_app_v1_types + 0 },
+	{ "shortcut", "2uuu", larkspur_app_v1_types + 0 },
 };
 
 WL_PRIVATE const struct wl_interface larkspur_app_v1_interface = {
-	"larkspur_app_v1", 1,
-	3, larkspur_app_v1_requests,
-	2, larkspur_app_v1_events,
+	"larkspur_app_v1", 2,
+	5, larkspur_app_v1_requests,
+	5, larkspur_app_v1_events,
 };
 

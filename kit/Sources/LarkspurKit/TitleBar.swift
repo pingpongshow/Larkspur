@@ -96,9 +96,12 @@ final class WindowButton: View {
     override var accessibility: Accessibility? {
         var element = Accessibility(.button, label: kind == .close ? "Close" : kind == .minimize ? "Minimize" : "Zoom")
         element.actions = [.press]
+        element.isEnabled = isEnabled
         return element
     }
     override func accessibilityPress() { act() }
+    /// A window of a fixed size has nothing to zoom to.
+    private var isEnabled: Bool { kind != .zoom || window?.isResizable != false }
 
     private var group: WindowButtonGroup? { superview as? WindowButtonGroup }
 
@@ -113,7 +116,7 @@ final class WindowButton: View {
         if hit { act() }
     }
     private func act() {
-        guard let window else { return }
+        guard let window, isEnabled else { return }
         switch kind {
         case .close: window.requestClose()
         case .minimize: window.minimize()
@@ -129,11 +132,11 @@ final class WindowButton: View {
             case .zoom: Color(hex: 0x4FAF5B)
         }
         if !hovered && window?.isActive != true { color = theme.inactiveButton }
-        if isPressed { color = color.mixed(with: Color(0, 0, 0), 0.25) }
+        if !isEnabled { color = theme.inactiveButton } else if isPressed { color = color.mixed(with: Color(0, 0, 0), 0.25) }
         let dot = Rect(4, 4, 12, 12)
         canvas.fill(dot, radius: 6, color)
         canvas.stroke(dot, radius: 6, width: 0.5, Color(0, 0, 0, 0.18))
-        guard hovered else { return }
+        guard hovered, isEnabled else { return }
         let ink = Color(0, 0, 0, 0.55)
         let line = { (a: Point, b: Point) in canvas.line(from: a, to: b, width: 1.3, ink) }
         switch kind {

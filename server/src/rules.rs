@@ -113,7 +113,7 @@ pub fn is_sheet(window: &Window) -> bool {
     rules(window).sheet_parent.is_some_and(|p| p.upgrade().is_ok())
 }
 
-fn is_panel(window: &Window) -> bool {
+pub fn is_panel(window: &Window) -> bool {
     rules(window).role == Role::Panel
 }
 
@@ -128,7 +128,7 @@ impl Larkspur {
     }
 
     /// This window, its parent, and so on.
-    fn line_of(&self, window: &Window) -> Vec<Window> {
+    pub fn line_of(&self, window: &Window) -> Vec<Window> {
         let mut line = vec![window.clone()];
         while let Some(parent) = self.parent_of(line.last().unwrap()) {
             if line.len() > DEPTH || line.contains(&parent) {
@@ -212,6 +212,7 @@ impl Larkspur {
     /// answered first. `None` clears focus.
     pub fn focus_window(&mut self, window: Option<Window>) {
         let app_of = window.as_ref().and_then(app);
+        self.hidden_apps.retain(|hidden| Some(hidden) != app_of.as_ref());
         self.update_hidden(app_of.as_ref());
         let mut key = None;
         // A sheet that waits its turn leaves the keyboard to the one before it.
@@ -241,6 +242,8 @@ impl Larkspur {
     }
 
     fn give_keyboard(&mut self, key: Option<Window>) {
+        self.key_window = key.clone();
+        self.front_app = key.as_ref().and_then(app);
         self.main_window = key.as_ref().and_then(|key| {
             let base = self.base_of(key);
             if !is_panel(&base) {
@@ -310,12 +313,13 @@ impl Larkspur {
             && self.all_windows().any(|w| {
                 w != window && is_sheet(w) && state(w).order < order && self.parent_of(w).as_ref() == line.get(1)
             });
-        idle || waits || line[1..].iter().any(|w| self.is_minimized(w))
+        let hidden = app(window).is_some_and(|key| self.hidden_apps.contains(&key));
+        hidden || idle || waits || line[1..].iter().any(|w| self.is_minimized(w))
             || line.get(1).is_some_and(|parent| line.len() < DEPTH && self.should_hide(parent, active))
     }
 
     /// Takes away windows that should not be seen now and brings back the others.
-    fn update_hidden(&mut self, active: Option<&AppKey>) {
+    pub fn update_hidden(&mut self, active: Option<&AppKey>) {
         let hide: Vec<_> = self.space.elements().filter(|w| self.should_hide(w, active)).cloned().collect();
         let show: Vec<_> = self.hidden.iter().filter(|(w, _)| !self.should_hide(w, active)).cloned().collect();
         for window in hide {
@@ -354,7 +358,7 @@ impl Larkspur {
     pub fn place_new(&mut self, window: &Window) {
         let size = window.geometry().size;
         let rules = rules(window);
-        let screen = self.area(match self.parent_of(window) {
+        let screen = self.usable_area(match self.parent_of(window) {
             Some(parent) => self.screen_of(&parent),
             None => self.active_screen(),
         });
@@ -491,6 +495,17 @@ impl Dispatch<LarkspurWindowV1, Owner> for Larkspur {
                 let active = data.active_window().is_some_and(|w| app(&w) == app(&window));
                 if active && data.blocker(&window).is_none() {
                     data.give_keyboard(Some(window));
+                }
+            }
+            Request::Activate => {
+                let Some(window) = data.window_for(&surface) else { return };
+                if data.front_app.is_none() || app(&window) != data.front_app {
+                    return;
+                }
+                if data.is_minimized(&window) {
+                    data.restore(&window);
+                } else if window.surface().is_initial_configure_sent() {
+                    data.focus_window(Some(window));
                 }
             }
             Request::Destroy => {

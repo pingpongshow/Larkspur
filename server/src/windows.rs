@@ -29,7 +29,8 @@ use crate::{
     elements::ShaderElement,
     frame::{Bar, Touch},
     protocols::window::larkspur_window_v1::{Buttons, LarkspurWindowV1},
-    rules::{is_sheet, rules, standing},
+    keys::KeyFocus,
+    rules::{app, is_panel, is_sheet, rules, standing, AppKey},
     spring::{Frame, Spring, SpringRect},
     state::Larkspur,
     window::Window,
@@ -205,6 +206,8 @@ impl Larkspur {
     /// The part of a screen a zoomed window fills.
     pub fn usable_area(&self, screen: usize) -> Rectangle<i32, Logical> {
         let mut area = self.area(screen);
+        area.loc.y += self.shell.bar;
+        area.size.h -= self.shell.bar;
         if screen == 0 && !self.shelf.is_empty() {
             area.size.h -= (THUMB.1 + 2.0 * SHELF_PADDING + 2.0 * SHELF_MARGIN) as i32;
         }
@@ -378,6 +381,7 @@ impl Larkspur {
         }
         let surface = window.surface().wl_surface().clone();
         self.close_menu();
+        let had_focus = self.active_window().is_none_or(|w| self.line_of(&w).contains(window) || app(&w) == app(window) && is_panel(&w));
         for (popup, _) in PopupManager::popups_for_surface(&surface).collect::<Vec<_>>() {
             let _ = PopupManager::dismiss_popup(&surface, &popup);
         }
@@ -397,8 +401,15 @@ impl Larkspur {
         window.set_activated(false);
         window.surface().send_pending_configure();
         self.refit_zoomed();
-        let next = self.successor(window);
-        self.focus_window(next);
+        if had_focus {
+            // Without another window the app still stays in front.
+            let next = self.successor(window).filter(|next| app(next) == app(window));
+            let stays = next.is_none();
+            self.focus_window(next);
+            if stays {
+                self.front_app = app(window);
+            }
+        }
         self.pointer_stale = true;
     }
 
@@ -415,6 +426,12 @@ impl Larkspur {
     pub fn window_closed(&mut self, window: &Window) {
         let had_focus = self.active_window().is_none_or(|w| &w == window);
         let next = if had_focus { self.successor(window) } else { self.active_window() };
+        // Closing the last window of a native app does not leave the app. If it
+        // ends now, `app_ended` finds another.
+        let stays = had_focus.then(|| app(window)).flatten().filter(|key| {
+            self.app_object(key).is_some() && next.as_ref().and_then(app).as_ref() != Some(key)
+        });
+        let next = next.filter(|_| stays.is_none());
         self.space.unmap_elem(window);
         self.hidden.retain(|(w, _)| w != window);
         self.main_window.take_if(|w| w == window);
@@ -424,13 +441,27 @@ impl Larkspur {
         }
         // Even without the keyboard it may have blocked another window.
         self.focus_window(next);
+        if stays.is_some() {
+            self.front_app = stays;
+        }
         self.pointer_stale = true;
         self.needs_redraw = true;
     }
 
     pub fn active_window(&self) -> Option<Window> {
-        // An open menu holds the keyboard on behalf of its window.
-        self.window_or_parent(&self.seat.get_keyboard()?.current_focus()?.0)
+        // An open menu holds the keyboard on behalf of its window, and one of
+        // the menu bar on behalf of the window in use.
+        let focus = self.seat.get_keyboard()?.current_focus()?.0;
+        self.window_or_parent(&focus).or_else(|| self.layer_screen(&focus).and(self.key_window.clone()))
+    }
+
+    /// An app is gone. If it was in use, the next one takes over.
+    pub fn app_ended(&mut self, key: &AppKey) {
+        self.hidden_apps.retain(|hidden| hidden != key);
+        if self.front_app.as_ref() == Some(key) && self.active_window().is_none() {
+            let next = self.space.elements().rev().find(|w| app(w).as_ref() != Some(key) && !is_panel(w)).cloned();
+            self.focus_window(next);
+        }
     }
 
     /// Full-screen windows cover the shelf.
@@ -486,8 +517,9 @@ impl Larkspur {
     /// Advances every animation. Returns whether any is still running.
     pub fn advance_windows(&mut self, dt: f64) -> bool {
         self.place_sheets();
+        let bars_move = self.advance_bars(dt);
         let slots = self.shelf_slots();
-        let mut active = false;
+        let mut active = bars_move;
         let mut arrived = false;
 
         let panel = slots.first().zip(slots.last()).map(|(first, last)| {
@@ -709,6 +741,7 @@ impl Larkspur {
         if let Some(mut menu) = self.menu.take() {
             menu.ungrab(PopupUngrabStrategy::All);
             self.release_menu(&menu);
+            self.return_keyboard();
         }
     }
 
@@ -717,10 +750,19 @@ impl Larkspur {
     pub fn forget_closed_menu(&mut self) {
         if let Some(menu) = self.menu.take_if(|menu| menu.has_ended()) {
             self.release_menu(&menu);
+            self.return_keyboard();
         }
     }
 
-    fn release_menu(&mut self, menu: &PopupGrab<Self>) {
+    /// After a menu of the shell the window in use gets the keyboard again.
+    fn return_keyboard(&mut self) {
+        if self.shell_has_keyboard().is_some() {
+            let focus = self.key_window.as_ref().map(|w| KeyFocus(w.surface().wl_surface().clone()));
+            self.seat.get_keyboard().unwrap().set_focus(self, focus, SERIAL_COUNTER.next_serial());
+        }
+    }
+
+    pub fn release_menu(&mut self, menu: &PopupGrab<Self>) {
         let pointer = self.seat.get_pointer().unwrap();
         // A drag that started in the menu may have taken over since.
         if pointer.has_grab(menu.serial()) {
@@ -750,7 +792,9 @@ impl Larkspur {
         let pointer = self.seat.get_pointer().unwrap();
         self.edge_cursor = None;
         let (mut under, mut bar) = (None, None);
-        if pointer.is_grabbed() || self.minimized_under(location).is_none() {
+        if let Some(surface) = self.layer_under(location) {
+            under = Some(surface);
+        } else if pointer.is_grabbed() || self.minimized_under(location).is_none() {
             let hit = self
                 .window_under(location)
                 // A window that has to wait does not react to the mouse.
@@ -785,6 +829,7 @@ impl Larkspur {
         self.shelf.retain(|w| w.alive());
         self.hidden.retain(|(w, _)| w.alive());
         self.main_window.take_if(|w| !w.alive());
+        self.key_window.take_if(|w| !w.alive());
         self.title_click.take_if(|(w, ..)| !w.alive());
         self.held_button.take_if(|(w, _)| !w.alive());
     }

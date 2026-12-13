@@ -6,7 +6,8 @@ import Foundation
 /// from one. It draws them and gives them the mouse.
 public class SurfaceHost {
     let surface: OpaquePointer
-    let xdgSurface: OpaquePointer
+    /// Nil for what is neither a window nor a menu.
+    let xdgSurface: OpaquePointer?
     private var viewport: OpaquePointer?
     private var fractionalScale: OpaquePointer?
     let root = View()
@@ -42,6 +43,8 @@ public class SurfaceHost {
     // What differs between windows and menus.
     /// The window this is, or belongs to.
     var window: Window? { nil }
+    /// The window or bar this is, or that a menu opened from.
+    var base: BaseHost? { nil }
     var cornerRadius: Double { Theme.cornerRadius }
     func placeViews() {}
     func contentChanged() {}
@@ -49,17 +52,17 @@ public class SurfaceHost {
     func resizeEdges(at p: Point) -> UInt32 { 0 }
     func beginResize(at p: Point) -> Bool { false }
 
-    init(size: Size) {
+    init(size: Size, isXdg: Bool = true) {
         let app = Application.shared
         self.size = size
         surface = wl_compositor_create_surface(app.compositor)
-        xdgSurface = xdg_wm_base_get_xdg_surface(app.wmBase, surface)
+        xdgSurface = isXdg ? xdg_wm_base_get_xdg_surface(app.wmBase, surface) : nil
         materials = MaterialLayer(surface: surface)
         root.rootHost = self
         // The app keeps the host alive until `destroy()` removes these objects.
         app.register(self)
         let me = Unmanaged.passUnretained(self).toOpaque()
-        xdg_surface_add_listener(xdgSurface, Self.surfaceListener, me)
+        if let xdgSurface { xdg_surface_add_listener(xdgSurface, Self.surfaceListener, me) }
         if let viewporter = app.viewporter, let manager = app.fractionalScale {
             viewport = wp_viewporter_get_viewport(viewporter, surface)
             fractionalScale = wp_fractional_scale_manager_v1_get_fractional_scale(manager, surface)
@@ -78,7 +81,7 @@ public class SurfaceHost {
         if let viewport { wp_viewport_destroy(viewport) }
         materials.removeAll()
         role()
-        xdg_surface_destroy(xdgSurface)
+        if let xdgSurface { xdg_surface_destroy(xdgSurface) }
         wl_surface_destroy(surface)
     }
 
@@ -155,7 +158,7 @@ public class SurfaceHost {
         if let frameCallback { wl_callback_destroy(frameCallback) }
         frameCallback = wl_surface_frame(surface)
         wl_callback_add_listener(frameCallback, Self.frameListener, Unmanaged.passUnretained(self).toOpaque())
-        xdg_surface_set_window_geometry(xdgSurface, 0, 0, Int32(size.width), Int32(size.height))
+        if let xdgSurface { xdg_surface_set_window_geometry(xdgSurface, 0, 0, Int32(size.width), Int32(size.height)) }
         if let viewport { wp_viewport_set_destination(viewport, Int32(size.width), Int32(size.height)) }
         let damage = pixels(age == 0 || history.isEmpty ? bounds : dirty, width, height)
         history.insert(dirty, at: 0)
@@ -310,8 +313,8 @@ public class SurfaceHost {
 
     // MARK: Server events
 
-    private func configured(serial: UInt32) {
-        xdg_surface_ack_configure(xdgSurface, serial)
+    /// The server said how large to be; the size is in `pendingSize`.
+    func configured() {
         if let new = pendingSize, new != size {
             size = new
             needsLayout = true
@@ -331,7 +334,10 @@ public class SurfaceHost {
     }
 
     private static let surfaceListener = Listeners.make(xdg_surface_listener(
-        configure: { data, _, serial in from(data).configured(serial: serial) }))
+        configure: { data, surface, serial in
+            xdg_surface_ack_configure(surface, serial)
+            from(data).configured()
+        }))
 
     private static let scaleListener = Listeners.make(wp_fractional_scale_v1_listener(
         preferred_scale: { data, _, scale in

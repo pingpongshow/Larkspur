@@ -88,7 +88,8 @@ impl PointerGrab<Larkspur> for WindowGrab {
                 let mut to = self.initial.loc + delta;
                 let left = screen.loc.x + 80 - self.initial.size.w;
                 to.x = to.x.clamp(left, (screen.loc.x + screen.size.w - 80).max(left));
-                to.y = to.y.clamp(screen.loc.y, screen.loc.y + (screen.size.h - 30).max(0));
+                let top = screen.loc.y + data.shell.bar;
+                to.y = to.y.clamp(top, top + (screen.size.h - data.shell.bar - 30).max(0));
                 if to != self.initial.loc {
                     let mut st = state(&self.window);
                     st.fits_screen = false;
@@ -109,7 +110,7 @@ impl PointerGrab<Larkspur> for WindowGrab {
                     size.h += delta.y;
                 } else if edges & ResizeEdge::Top as u32 != 0 {
                     // The title bar must not leave the top of the screen.
-                    let top = data.area(data.screen_at(self.start.location)).loc.y;
+                    let top = data.usable_area(data.screen_at(self.start.location)).loc.y;
                     size.h = (size.h - delta.y).min(self.initial.loc.y + self.initial.size.h - top);
                 }
                 request_size(&self.window, clamp_size(&self.window, size));

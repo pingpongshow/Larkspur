@@ -79,6 +79,7 @@ impl CompositorHandler for Larkspur {
     fn commit(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
         if !is_sync_subsurface(surface) {
+            self.layer_committed(surface);
             let mut root = surface.clone();
             while let Some(parent) = get_parent(&root) {
                 root = parent;
@@ -194,8 +195,14 @@ impl XdgShellHandler for Larkspur {
         let Some(seat) = Seat::<Self>::from_resource(&seat) else { return };
         let popup = PopupKind::Xdg(popup);
         let Ok(root) = find_popup_root_surface(&popup) else { return };
-        if self.window_for(&root).is_none() {
+        if !self.may_have_menus(&root) {
             return;
+        }
+        // Going from one menu of the menu bar to the next, the first has just
+        // closed. The app in between should not notice.
+        self.popups.cleanup();
+        if let Some(old) = self.menu.take_if(|menu| menu.has_ended()) {
+            self.release_menu(&old);
         }
         let Ok(mut grab) = self.popups.grab_popup(KeyFocus(root), popup, &seat, serial) else { return };
         let previous = grab.previous_serial().unwrap_or(serial);
@@ -259,19 +266,25 @@ impl Larkspur {
         popup.set_location(at - content);
     }
 
-    fn keep_popup_on_screen(&self, popup: &PopupSurface) {
+    pub fn keep_popup_on_screen(&self, popup: &PopupSurface) {
         let kind = PopupKind::Xdg(popup.clone());
         let Ok(root) = find_popup_root_surface(&kind) else { return };
-        let Some(window) = self.window_for(&root) else { return };
-        let Some(frame) = self.space.element_geometry(&window) else { return };
+        let window = self.window_for(&root);
+        let place = match &window {
+            Some(window) => self.space.element_geometry(window).map(|frame| frame.loc + Point::from((0, window.bar()))),
+            None => self.layer_place(&root),
+        };
+        let Some(place) = place else { return };
         // The screen with the place it opens from, as a window can span two.
-        let parent = frame.loc + Point::from((0, window.bar())) + get_popup_toplevel_coords(&kind);
+        let parent = place + get_popup_toplevel_coords(&kind);
         let anchor = popup.with_pending_state(|state| state.positioner.anchor_rect);
         let middle = parent + anchor.loc + anchor.size.downscale(2).to_point();
-        let mut target = self.area(self.screen_at(middle.to_f64()));
-        // A menu as tall as the screen keeps clear of its edges.
-        target.loc.y += 4;
-        target.size.h -= 8;
+        let mut target = self.menu_area(self.screen_at(middle.to_f64()));
+        // A menu as tall as the screen keeps clear of its edges, but those of
+        // the menu bar hang from it.
+        let gap = if window.is_some() { 4 } else { 0 };
+        target.loc.y += gap;
+        target.size.h -= gap + 4;
         target.loc -= parent;
         popup.with_pending_state(|state| {
             state.geometry = state.positioner.get_unconstrained_geometry(target);
@@ -378,8 +391,9 @@ impl FractionalScaleHandler for Larkspur {
         }
         // New windows open on the screen in use; menus know theirs already.
         let popup_root = self.popups.find_popup(&root).and_then(|popup| find_popup_root_surface(&popup).ok());
-        let window = self.window_for(popup_root.as_ref().unwrap_or(&root));
-        let screen = window.map_or_else(|| self.active_screen(), |w| self.screen_of(&w));
+        let owner = popup_root.as_ref().unwrap_or(&root);
+        let screen = self.window_for(owner).map(|w| self.screen_of(&w)).or_else(|| self.layer_screen(owner));
+        let screen = screen.unwrap_or_else(|| self.active_screen());
         let scale = self.screens[screen].scale();
         with_states(&surface, |states| {
             with_fractional_scale(states, |s| s.set_preferred_scale(scale));

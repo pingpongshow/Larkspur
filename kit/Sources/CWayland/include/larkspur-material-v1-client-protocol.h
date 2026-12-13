@@ -167,6 +167,10 @@ enum larkspur_material_v1_kind {
 	 * floating panels, search, the Dock
 	 */
 	LARKSPUR_MATERIAL_V1_KIND_PANEL = 4,
+	/**
+	 * the bar along the top of the screen
+	 */
+	LARKSPUR_MATERIAL_V1_KIND_MENU_BAR = 5,
 };
 #endif /* LARKSPUR_MATERIAL_V1_KIND_ENUM */
 

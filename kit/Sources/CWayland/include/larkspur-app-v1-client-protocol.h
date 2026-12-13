@@ -146,6 +146,16 @@ larkspur_app_manager_v1_create_app(struct larkspur_app_manager_v1 *larkspur_app_
 	return (struct larkspur_app_v1 *) id;
 }
 
+#ifndef LARKSPUR_APP_V1_ERROR_ENUM
+#define LARKSPUR_APP_V1_ERROR_ENUM
+enum larkspur_app_v1_error {
+	/**
+	 * not a regular file, or too large
+	 */
+	LARKSPUR_APP_V1_ERROR_INVALID_MENU = 0,
+};
+#endif /* LARKSPUR_APP_V1_ERROR_ENUM */
+
 /**
  * @ingroup iface_larkspur_app_v1
  * @struct larkspur_app_v1_listener
@@ -166,6 +176,41 @@ struct larkspur_app_v1_listener {
 	 */
 	void (*quit)(void *data,
 		     struct larkspur_app_v1 *larkspur_app_v1);
+	/**
+	 * the user is about to open a menu
+	 *
+	 * The app brings its items up to date and answers with set_menu
+	 * at once, passing on the serial. The menu opens without it if
+	 * that takes long.
+	 * @since 2
+	 */
+	void (*update_menu)(void *data,
+			    struct larkspur_app_v1 *larkspur_app_v1,
+			    uint32_t serial);
+	/**
+	 * the user chose an item of the menu bar
+	 *
+	 * Arrives after the keyboard has returned to the app.
+	 * @since 2
+	 */
+	void (*choose)(void *data,
+		       struct larkspur_app_v1 *larkspur_app_v1,
+		       uint32_t item);
+	/**
+	 * a shortcut typed while the app has no window
+	 *
+	 * Without a window there is nothing to have the keyboard, but
+	 * the app is still the one in use and its shortcuts still work.
+	 * @param key as in wl_keyboard.key
+	 * @param modifiers as in wl_keyboard.modifiers, all that are held
+	 * @param layout as `group` in wl_keyboard.modifiers
+	 * @since 2
+	 */
+	void (*shortcut)(void *data,
+			 struct larkspur_app_v1 *larkspur_app_v1,
+			 uint32_t key,
+			 uint32_t modifiers,
+			 uint32_t layout);
 };
 
 /**
@@ -182,6 +227,8 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
 #define LARKSPUR_APP_V1_DESTROY 0
 #define LARKSPUR_APP_V1_SET_NAME 1
 #define LARKSPUR_APP_V1_HIDE 2
+#define LARKSPUR_APP_V1_SET_MENU 3
+#define LARKSPUR_APP_V1_MENU_USED 4
 
 /**
  * @ingroup iface_larkspur_app_v1
@@ -191,6 +238,18 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
  * @ingroup iface_larkspur_app_v1
  */
 #define LARKSPUR_APP_V1_QUIT_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_UPDATE_MENU_SINCE_VERSION 2
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_CHOOSE_SINCE_VERSION 2
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_SHORTCUT_SINCE_VERSION 2
 
 /**
  * @ingroup iface_larkspur_app_v1
@@ -204,6 +263,14 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
  * @ingroup iface_larkspur_app_v1
  */
 #define LARKSPUR_APP_V1_HIDE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_SET_MENU_SINCE_VERSION 2
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_MENU_USED_SINCE_VERSION 2
 
 /** @ingroup iface_larkspur_app_v1 */
 static inline void
@@ -255,6 +322,54 @@ larkspur_app_v1_hide(struct larkspur_app_v1 *larkspur_app_v1)
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
 			 LARKSPUR_APP_V1_HIDE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_app_v1
+ *
+ * Replaces the whole description. The file holds `size` bytes of UTF-8
+ * text in JSON, at most one mebibyte, and must not change afterwards; a
+ * sealed memory file is best. It is a list of menus:
+ *
+ * {"menus": [ITEM, ...]}
+ *
+ * An ITEM has these members, all optional unless noted:
+ * id        a positive number that names the item in `choose` (required
+ * for items that can be chosen)
+ * title     the text
+ * kind      "separator" or "heading"; otherwise a command
+ * enabled   false if it cannot be chosen now
+ * state     "on" or "mixed" for a check mark or a dash
+ * symbol    a drawing on a grid of 20 by 20, as an SVG path
+ * key       the key of its shortcut: a character, or one of left right
+ * up down home end pageUp pageDown return tab escape space
+ * deleteBackward deleteForward
+ * modifiers what to hold with it: 1 Shift, 2 Control, 4 Option,
+ * 8 Command, added up
+ * command   a command that the system carries out instead of the app,
+ * even when the app is busy: hide, hideOthers, showAll, quit,
+ * close, minimize, zoom, fullscreen or bringAllToFront
+ * items     the items of its submenu
+ *
+ * `serial` is that of the update_menu event this answers, or 0.
+ */
+static inline void
+larkspur_app_v1_set_menu(struct larkspur_app_v1 *larkspur_app_v1, int32_t description, uint32_t size, uint32_t serial)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
+			 LARKSPUR_APP_V1_SET_MENU, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0, description, size, serial);
+}
+
+/**
+ * @ingroup iface_larkspur_app_v1
+ *
+ * The menu bar lights up the menu that holds it for a moment.
+ */
+static inline void
+larkspur_app_v1_menu_used(struct larkspur_app_v1 *larkspur_app_v1, uint32_t item)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
+			 LARKSPUR_APP_V1_MENU_USED, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0, item);
 }
 
 #ifdef  __cplusplus

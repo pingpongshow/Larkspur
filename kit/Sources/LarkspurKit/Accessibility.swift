@@ -7,7 +7,7 @@ public struct Accessibility: Equatable, Sendable {
     public enum Role: Sendable {
         case group, label, heading, image, scrollArea, splitter, toolbar, alert
         case button, checkBox, radioButton, radioGroup, popUpButton, switchButton, slider, progress
-        case tab, tabList, menu, menuItem, list, listItem, columnHeader
+        case tab, tabList, menuBar, menu, menuItem, list, listItem, columnHeader
         case textField, secureField, textArea
     }
     /// `adjust` is one step up or down, as with a slider.

@@ -6,8 +6,8 @@ import Foundation
 public final class Application {
     public static let shared = Application()
 
-    let loop = EventLoop()
-    let display: OpaquePointer
+    @_spi(Shell) public let loop = EventLoop()
+    @_spi(Shell) public let display: OpaquePointer
     /// Nil when drawing in software.
     private(set) var gpu: OpaquePointer?
     private(set) var compositor: OpaquePointer!
@@ -23,11 +23,30 @@ public final class Application {
     private(set) var materialManager: OpaquePointer?
     private(set) var windowManager: OpaquePointer?
     private var appObject: OpaquePointer?
+    private(set) var layerShell: OpaquePointer?
+    /// For the shell: what else the window server offers.
+    var onGlobal: (_ registry: OpaquePointer, _ name: UInt32, _ interface: String) -> Void = { _, _, _ in }
+    private var globals: [(registry: OpaquePointer, name: UInt32, interface: String)] = []
+
+    /// The screens, in no particular order.
+    public private(set) var screens: [Screen] = []
+    @_spi(Shell) public var onScreensChange: () -> Void = {}
 
     /// Asked to quit, with Command-Q for example. Return false to stay open.
     public var shouldQuit: () -> Bool = { true }
     /// Chosen while no window is open.
     public var onReopen: () -> Void = {}
+    /// The name in the menu bar.
+    public let name = ProcessInfo.processInfo.processName
+    /// Shown in the window about the app.
+    public var version = "", copyright = ""
+    /// Opens the app's settings. Adds an item for it to the app's menu.
+    public var onSettings: (() -> Void)?
+    /// Goes on when the last window closes, as document apps do. The user
+    /// quits it from its menu, or opens a new window through `onReopen`.
+    public var staysWithoutWindows = false
+    /// The shell never quits.
+    @_spi(Shell) public var staysOpen = false
 
     private(set) var inputMethod: InputMethod?
     private let keyboard = Keyboard()
@@ -49,15 +68,25 @@ public final class Application {
     /// What has the keyboard: a window, or a menu on it.
     private var keyHost: SurfaceHost? {
         didSet {
-            guard keyHost?.window !== oldValue?.window else { return }
-            oldValue?.window?.keyStatusChanged()
-            keyHost?.window?.keyStatusChanged()
+            if let window = keyWindow { lastKeyWindow = window }
+            guard keyHost?.base !== oldValue?.base else { return }
+            oldValue?.base?.keyStatusChanged()
+            keyHost?.base?.keyStatusChanged()
         }
     }
+    /// The window or bar with the keyboard.
+    var keyBase: BaseHost? { keyHost?.base }
+    private weak var lastKeyWindow: Window?
+    /// The window that commands are for. A menu of the menu bar may have the
+    /// keyboard at the moment.
+    var activeWindow: Window? { keyWindow ?? lastKeyWindow.flatMap { $0.isActive && !$0.isClosed ? $0 : nil } }
     /// The window with the keyboard.
     var keyWindow: Window? { keyHost?.window }
-    /// Its keyboard shortcuts work in every window of the app.
-    public var mainMenu: Menu?
+    /// The app's menus in the menu bar, whose shortcuts work in every window.
+    /// The menu with the app's name and the standard ones are added to it. To
+    /// extend those, use `MenuItem.file` and the like.
+    public var mainMenu: Menu? { didSet { menuBar.changed() } }
+    private(set) lazy var menuBar = AppMenuBar()
     private var pointerLocation = Point(0, 0)
     private var lastClick: (time: UInt32, location: Point, count: Int)?
     private(set) var lastSerial: UInt32 = 0
@@ -78,7 +107,6 @@ public final class Application {
         }
         // Before any window, so that the keyboard arrives unchanged from the start.
         if let appManager {
-            let name = ProcessInfo.processInfo.processName
             appObject = larkspur_app_manager_v1_create_app(appManager, Bundle.main.bundleIdentifier ?? name, name)
             larkspur_app_v1_add_listener(appObject, Self.appListener, me)
         }
@@ -100,10 +128,11 @@ public final class Application {
 
     /// Runs until every window has closed or `quit()` is called.
     public func run() {
-        while running, hosts.values.contains(where: { $0 is Window }) {
+        while running, staysOpen || staysWithoutWindows || hosts.values.contains(where: { $0 is Window }) {
+            menuBar.exportIfChanged()
             for host in Array(hosts.values) {
                 host.drawIfNeeded()
-                (host as? Window)?.updateAccessibility()
+                (host as? BaseHost)?.updateAccessibility()
             }
             // Submitting a frame can read events ahead of us. Handle them and
             // draw again before sleeping, or their effect would go unseen.
@@ -130,6 +159,23 @@ public final class Application {
     }
 
     public func quit() { running = false }
+    /// Quits unless the app objects, as with unsaved work.
+    public func requestQuit() { if shouldQuit() { quit() } }
+
+    /// Calls `found` for everything the window server offers, now and later.
+    @_spi(Shell) public func forEachGlobal(_ found: @escaping (_ registry: OpaquePointer, _ name: UInt32, _ interface: String) -> Void) {
+        for global in globals { found(global.registry, global.name, global.interface) }
+        onGlobal = found
+    }
+    func sendMenu(_ fd: Int32, size: Int, serial: UInt32) {
+        guard let appObject, larkspur_app_v1_get_version(appObject) >= 2 else { return }
+        larkspur_app_v1_set_menu(appObject, fd, UInt32(size), serial)
+    }
+    func menuUsed(_ item: UInt32) {
+        if let appObject, larkspur_app_v1_get_version(appObject) >= 2 { larkspur_app_v1_menu_used(appObject, item) }
+    }
+    /// Hides every window of the app until it is chosen again.
+    public func hide() { if let appObject { larkspur_app_v1_hide(appObject) } }
 
     private func check(_ result: Int32) { if result < 0 { connectionLost() } }
     private func connectionLost() -> Never {
@@ -192,15 +238,20 @@ public final class Application {
         func bind(_ type: UnsafePointer<wl_interface>, _ max: UInt32) -> OpaquePointer {
             OpaquePointer(wl_registry_bind(registry, name, type, min(version, max)))
         }
+        if let registry { globals.append((registry, name, interface)); onGlobal(registry, name, interface) }
         switch interface {
+        case "wl_output" where version >= 4:
+            screens.append(Screen(bind(cwl_wl_output(), 4), global: name))
+            onScreensChange()
+        case "zwlr_layer_shell_v1": layerShell = bind(cwl_zwlr_layer_shell_v1(), 4)
         case "wl_compositor": compositor = bind(cwl_wl_compositor(), 4)
         case "wl_shm": shm = bind(cwl_wl_shm(), 1)
         case "xdg_wm_base": wmBase = bind(cwl_xdg_wm_base(), 5)
         case "wl_seat": seat = bind(cwl_wl_seat(), 8)
         case "wl_data_device_manager": dataDevices = bind(cwl_wl_data_device_manager(), 3)
-        case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 1)
+        case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 2)
         case "larkspur_material_manager_v1": materialManager = bind(cwl_larkspur_material_manager_v1(), 1)
-        case "larkspur_window_manager_v1": windowManager = bind(cwl_larkspur_window_manager_v1(), 1)
+        case "larkspur_window_manager_v1": windowManager = bind(cwl_larkspur_window_manager_v1(), 2)
         case "wp_viewporter": viewporter = bind(cwl_wp_viewporter(), 1)
         case "wp_fractional_scale_manager_v1": fractionalScale = bind(cwl_wp_fractional_scale_manager_v1(), 1)
         case "wp_cursor_shape_manager_v1": cursorShapes = bind(cwl_wp_cursor_shape_manager_v1(), 1)
@@ -299,7 +350,12 @@ public final class Application {
         lastSerial = serial
         let isLeft = button == 0x110, isRight = button == 0x111
         // With a menu open, a click elsewhere only closes it.
-        if pressed, let menu = MenuSession.current, !(pointerHost is MenuPopup) { return menu.close() }
+        if pressed, let menu = MenuSession.current, !(pointerHost is MenuPopup) {
+            // The menu bar itself knows whether to close it or open another.
+            guard let bar = menu.bar, bar.host === pointerHost else { return menu.close() }
+            pointerHost?.pointerButton(pressed: true, at: pointerLocation, keyboard.modifiers, clickCount: 1)
+            return
+        }
         if pressed, isRight || isLeft && keyboard.modifiers == .control, !(pointerHost is MenuPopup) {
             pointerHost?.contextClick(at: pointerLocation, keyboard.modifiers)
             return
@@ -325,14 +381,27 @@ public final class Application {
         global: { data, registry, name, interface, version in
             app(data).bind(registry, name, String(cString: interface!), version)
         },
-        global_remove: { _, _, _ in }))
+        global_remove: { data, _, name in
+            let app = app(data)
+            app.globals.removeAll { $0.name == name }
+            guard let i = app.screens.firstIndex(where: { $0.global == name }) else { return }
+            let screen = app.screens.remove(at: i)
+            app.onScreensChange()
+            screen.release()
+        }))
 
     private static let wmBaseListener = Listeners.make(xdg_wm_base_listener(
         ping: { _, base, serial in xdg_wm_base_pong(base, serial) }))
 
     private static let appListener = Listeners.make(larkspur_app_v1_listener(
         reopen: { data, _ in app(data).onReopen() },
-        quit: { data, _ in if app(data).shouldQuit() { app(data).quit() } }))
+        quit: { data, _ in app(data).requestQuit() },
+        update_menu: { data, _, serial in app(data).menuBar.export(serial: serial) },
+        choose: { data, _, item in app(data).menuBar.choose(item) },
+        shortcut: { data, _, key, modifiers, layout in
+            let app = app(data)
+            if let event = app.keyboard.event(for: key, modifiers: modifiers, layout: layout) { _ = app.menuBar.perform(event) }
+        }))
 
     private static let seatListener = Listeners.make(wl_seat_listener(
         capabilities: { data, _, capabilities in app(data).devicesChanged(capabilities) },
@@ -429,8 +498,8 @@ public final class Application {
 }
 
 /// Wayland keeps pointers to listener tables, so they live for ever on the heap.
-enum Listeners {
-    static func make<T>(_ value: T) -> UnsafeMutablePointer<T> {
+@_spi(Shell) public enum Listeners {
+    public static func make<T>(_ value: T) -> UnsafeMutablePointer<T> {
         let p = UnsafeMutablePointer<T>.allocate(capacity: 1)
         p.initialize(to: value)
         return p

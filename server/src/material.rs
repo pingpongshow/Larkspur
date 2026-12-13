@@ -164,6 +164,7 @@ pub fn look(purpose: Purpose, appearance: Appearance) -> Look {
         Purpose::TitleBar => ([0.918, 0.918, 0.933, 1.0], [0.184, 0.192, 0.216, 1.0]),
         Purpose::Menu => ([0.965, 0.965, 0.975, 0.76], [0.150, 0.155, 0.175, 0.74]),
         Purpose::Panel => ([0.960, 0.960, 0.975, 0.46], [0.110, 0.115, 0.135, 0.46]),
+        Purpose::MenuBar => ([0.975, 0.975, 0.985, 0.56], [0.090, 0.095, 0.110, 0.56]),
         _ => ([0.965, 0.965, 0.973, 1.0], [0.141, 0.149, 0.169, 1.0]),
     };
     Look { colour: if dark { dark_tint } else { light }, saturation: 1.7 }

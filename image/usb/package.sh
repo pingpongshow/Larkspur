@@ -8,18 +8,20 @@ case $arch in
 x86-64)
   base=~/x86-64 debian=amd64 machine=X86-64 strip=x86_64-linux-gnu-strip root=~/x86-64/root
   server=$base/build/server/x86_64-unknown-linux-gnu/release/larkspur-server
-  app() { echo $base/build/$1/out/Products/Release-linux-x86_64/$1; } ;;
+  app() { echo $base/build/$1/out/Products/Release-linux-x86_64/$1; }
+  shell=$base/build/shell/out/Products/Release-linux-x86_64/larkspur-shell ;;
 arm64)
   debian=arm64 machine=AArch64 strip=strip root=
   server=$src/server/target/release/larkspur-server
-  app() { echo $src/apps/$1/.build/release/$1; } ;;
+  app() { echo $src/apps/$1/.build/release/$1; }
+  shell=$src/shell/.build/release/larkspur-shell ;;
 *) echo "unknown processor: $arch"; exit 2 ;;
 esac
 work=$(mktemp -d); trap 'rm -rf $work' EXIT; chmod 755 $work
 pkg=$work/larkspur lib=$work/larkspur/usr/lib/larkspur
 mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
-install -m755 $server $lib/bin/
+install -m755 $server $shell $lib/bin/
 install -m755 $root/opt/larkspur/bin/xwayland-satellite $lib/bin/
 for app in Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
 install -m644 $root/opt/larkspur/lib/{liblarkspur-graphics,libaccesskit}.so.0 $lib/lib/
@@ -29,7 +31,7 @@ swift=$root/opt/swift-6.4.3/usr/lib/swift/linux
 needs() { readelf -d "$1" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'; }
 add() { local n; for n in $(needs "$1"); do
   if [ -e $swift/$n ] && [ ! -e $lib/lib/$n ]; then install -m644 $swift/$n $lib/lib/; add $swift/$n; fi; done; }
-for app in Hello Materials Gallery; do add $lib/bin/$app; done
+for app in Hello Materials Gallery larkspur-shell; do add $lib/bin/$app; done
 for f in $lib/bin/*; do $strip $f; patchelf --set-rpath '$ORIGIN/../lib' $f; done
 for f in $lib/lib/*; do patchelf --set-rpath '$ORIGIN' $f; done
 
@@ -37,11 +39,12 @@ install -m755 $src/image/session/larkspur-remote-setup $lib/bin/
 install -Dm644 $src/image/session/larkspur-session.target $pkg/usr/lib/systemd/user/larkspur-session.target
 install -Dm644 $src/image/session/larkspur-portals.conf $pkg/usr/share/xdg-desktop-portal/larkspur-portals.conf
 install -Dm644 $src/image/session/90_larkspur.gschema.override $pkg/usr/share/glib-2.0/schemas/90_larkspur.gschema.override
+install -Dm644 $src/image/session/firefox.js $pkg/etc/firefox-esr/larkspur.js
 install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-license
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,xwayland-satellite,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,xwayland-satellite,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done
@@ -56,6 +59,7 @@ depends=$(for f in ${programs[@]}; do needs $f; done | sort -u | while read -r n
 done | sort -u | paste -sd, | sed 's/,/, /g')
 [ -n "$depends" ]
 version=0.1~$(date -u +%Y%m%d%H%M%S)
+echo /etc/firefox-esr/larkspur.js >$pkg/DEBIAN/conffiles
 cat >$pkg/DEBIAN/control <<C
 Package: larkspur
 Version: $version
@@ -63,7 +67,7 @@ Architecture: $debian
 Section: x11
 Priority: optional
 Maintainer: Larkspur <larkspur@localhost>
-Depends: $depends, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, xkb-data, dbus-user-session, at-spi2-core, xwayland, libpam-systemd, wayvnc, openssh-client
+Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, xkb-data, dbus-user-session, at-spi2-core, xwayland, libpam-systemd, wayvnc, openssh-client
 Description: Larkspur desktop
  Window server, toolkit and first apps.
 C

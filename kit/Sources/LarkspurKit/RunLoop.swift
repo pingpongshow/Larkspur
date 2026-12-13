@@ -1,8 +1,8 @@
 import Foundation
 
 /// Waits for the window server, timers and other files at once.
-final class EventLoop {
-    final class Timer {
+@_spi(Shell) public final class EventLoop {
+    public final class Timer {
         fileprivate var deadline: Double
         fileprivate let interval: Double?
         fileprivate let action: () -> Void
@@ -10,23 +10,23 @@ final class EventLoop {
         fileprivate init(_ deadline: Double, _ interval: Double?, _ action: @escaping () -> Void) {
             self.deadline = deadline; self.interval = interval; self.action = action
         }
-        func cancel() { isValid = false }
+        public func cancel() { isValid = false }
     }
 
     private var timers: [Timer] = []
     private var readers: [Int32: () -> Void] = [:]
 
-    static var now: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
+    public static var now: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
 
     @discardableResult
-    func schedule(after delay: Double, every interval: Double? = nil, _ action: @escaping () -> Void) -> Timer {
+    public func schedule(after delay: Double, every interval: Double? = nil, _ action: @escaping () -> Void) -> Timer {
         let timer = Timer(Self.now + delay, interval, action)
         timers.append(timer)
         return timer
     }
 
-    func whenReadable(_ fd: Int32, _ action: @escaping () -> Void) { readers[fd] = action }
-    func stopReading(_ fd: Int32) { readers[fd] = nil }
+    public func whenReadable(_ fd: Int32, _ action: @escaping () -> Void) { readers[fd] = action }
+    public func stopReading(_ fd: Int32) { readers[fd] = nil }
 
     /// Sleeps until something happens, then runs what is due.
     /// Returns the poll events seen on `display`.

@@ -259,6 +259,11 @@ public final class TableView: View {
                 return type(event.characters)
             }
         }
+        override func canPerform(_ command: EditCommand) -> Bool {
+            command == .selectAll && table.allowsMultipleSelection && table.rowCount > 0
+        }
+        override func perform(_ command: EditCommand) { if canPerform(command) { table.change { $0.selectAll() } } }
+
         /// Typing the start of a name goes to it.
         private func type(_ characters: String) -> Bool {
             let now = EventLoop.now

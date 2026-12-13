@@ -117,15 +117,19 @@ open class View {
     /// Return false to pass the key to the parent view.
     open func keyDown(_ event: KeyEvent) -> Bool { false }
 
+    /// Whether a command of the Edit menu can do something here now.
+    open func canPerform(_ command: EditCommand) -> Bool { false }
+    open func perform(_ command: EditCommand) {}
+
     // MARK: Accessibility
 
     /// Describes this view to a screen reader. Nil for views that only arrange
     /// or decorate; what is inside them is still found.
     open var accessibility: Accessibility? { nil }
     /// A better name than the view would give itself.
-    public var accessibilityLabel: String? { didSet { window?.accessibilityNeedsUpdate() } }
+    public var accessibilityLabel: String? { didSet { host?.base?.accessibilityNeedsUpdate() } }
     /// Leaves out this view and everything in it.
-    public var isAccessibilityHidden = false { didSet { window?.accessibilityNeedsUpdate() } }
+    public var isAccessibilityHidden = false { didSet { host?.base?.accessibilityNeedsUpdate() } }
     /// What in this view is in use, if not all of it, such as a list's selected row.
     var accessibilityFocus: UInt64 { accessibilityID }
     /// Assistive software pressed this view.

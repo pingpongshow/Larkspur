@@ -109,7 +109,7 @@ check("while it was still frozen", "thawed" not in log(), time.time() - start)
 wait(lambda: "thawed" in log(), 8); settle()
 check("it catches up afterwards", wait(lambda: any(w[4] == "zoomed" and w[2] == int(WIDTH) for w in windows())), windows())
 shot("06-zoomed")
-z = windows(); click(WIDTH / 2, 19, times=2); time.sleep(0.2); settle()
+z = next(w for w in windows() if w[4] == "zoomed"); click(WIDTH / 2, z[1] + 19, times=2); time.sleep(0.2); settle()
 check("double-clicking again returns it", near(frame(DOC)[:2], now[:2], 3) if frame(DOC) else False, (now, windows()))
 
 # --- Resizing from inside the edge, and closing

@@ -10,6 +10,7 @@ case "scrolling": showScrolling()
 case "text": showText()
 case "controls": showControls()
 case "browser": showBrowser()
+case "menus": showMenus()
 default: showWindows()
 }
 Application.shared.run()
