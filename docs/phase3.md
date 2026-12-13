@@ -6,8 +6,8 @@
 |---|---|
 | 1. Files | **Built**, see below |
 | 2. Search | **Built**, see below |
-| 3. Mission Control and Spaces | Next |
-| 4. Notifications, Control Center, menu bar extras | |
+| 3. Mission Control and Spaces | **Built**, see below |
+| 4. Notifications, Control Center, menu bar extras | Next |
 | 5. Settings | |
 | 6. Login and lock screen | |
 | 7. Terminal, text editor, Preview, Screenshot, Activity Monitor | |
@@ -71,6 +71,38 @@ completes. What was chosen for some letters comes first the next time.
 
 Not done: searching mail, contacts and calendars (there are no such apps yet), and choosing folders to leave out,
 which comes with Settings (the service already obeys `~/.config/larkspur/search.json`).
+
+## Mission Control and Spaces
+
+![All windows side by side, with three desktops above them](phase3-mission-control.png)
+
+| | Keys | Trackpad |
+|---|---|---|
+| Mission Control: all windows side by side | Control-Up, or the key with three windows on it | three or four fingers up |
+| The windows of the app in use, from all desktops | Control-Down | three or four fingers down |
+| The desktop without windows | F11 | spread four fingers |
+| The desktop to the left or right | Control-Left, Control-Right | three or four fingers sideways |
+| Desktop 1 to 9 | none until you choose some | |
+
+All of these can be changed in the keyboard settings, on the page "Desktops".
+
+- **What you see is live.** Windows and the pictures of desktops go on showing what happens in them. Everything follows the
+  fingers, and goes on at their speed when they let go.
+- **The row at the top** opens as the mouse gets there or a window is dragged up. Drag windows onto a desktop or
+  onto the plus, drag desktops into another order, close them with the cross. There can be 16 on a screen.
+- **Full screen** is a place of its own in the row, beside the desktop the window came from, and it returns there.
+- **Each screen has its own row.** When one is unplugged its desktops join those of the first screen,
+  and they go back when it returns. How many there are is remembered.
+- **A window held at the edge** of the screen while it is dragged goes along to the next desktop.
+- **Command-Tab, the Dock and a click on a window** go to wherever the window is.
+- **Keyboard and screen reader:** Tab and the arrows choose windows and desktops, Return goes there, Delete closes a desktop.
+  The name of the desktop is spoken. With reduced motion, things fade instead of sliding.
+- **Measured** at 1280 x 800 in the development VM: 8.6 ms from frame to frame at 120 Hz (95% below 10 ms).
+  At 4K it keeps up with that screen's 60 Hz.
+
+Not done: giving an app a fixed desktop or all of them (the window server can, the Dock's menu does not offer it yet), a wallpaper
+for each desktop, hot corners, and two windows side by side in full screen. The gestures have only been
+tried with a pretend trackpad; how they feel can only be judged on a laptop.
 
 ## The parts behind it
 

@@ -89,6 +89,14 @@ pub enum System {
     Dock,
     DockHiding,
     Search,
+    /// All windows side by side, those of one app, or none of them.
+    MissionControl,
+    AppWindows,
+    ShowDesktop,
+    PreviousSpace,
+    NextSpace,
+    /// Counted from 0.
+    Desktop(u8),
 }
 
 const SYSTEM: &[(System, &str, &str)] = &[
@@ -98,6 +106,21 @@ const SYSTEM: &[(System, &str, &str)] = &[
     (System::Dock, "dock", "ctrl+f3"),
     (System::DockHiding, "dockHiding", "cmd+option+d"),
     (System::Search, "search", "cmd+space"),
+    (System::MissionControl, "missionControl", "ctrl+up"),
+    (System::AppWindows, "appWindows", "ctrl+down"),
+    (System::ShowDesktop, "showDesktop", "f11"),
+    (System::PreviousSpace, "previousSpace", "ctrl+left"),
+    (System::NextSpace, "nextSpace", "ctrl+right"),
+    // As on the Mac, these only exist once the user wants them.
+    (System::Desktop(0), "desktop1", ""),
+    (System::Desktop(1), "desktop2", ""),
+    (System::Desktop(2), "desktop3", ""),
+    (System::Desktop(3), "desktop4", ""),
+    (System::Desktop(4), "desktop5", ""),
+    (System::Desktop(5), "desktop6", ""),
+    (System::Desktop(6), "desktop7", ""),
+    (System::Desktop(7), "desktop8", ""),
+    (System::Desktop(8), "desktop9", ""),
 ];
 
 /// Programs that show another computer or a whole other world, which needs
@@ -264,6 +287,20 @@ pub fn read_settings<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
     serde_json::from_str(&text).inspect_err(|err| tracing::warn!("{}: {err}", path.display())).ok()
 }
 
+/// Keeps such choices. Whoever reads them meanwhile finds the old ones.
+pub fn write_settings<T: serde::Serialize>(name: &str, value: &T) {
+    let Some(path) = settings_file(name) else { return };
+    let write = || -> std::io::Result<()> {
+        std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
+        let new = path.with_extension("new");
+        std::fs::write(&new, serde_json::to_vec_pretty(value)?)?;
+        std::fs::rename(new, &path)
+    };
+    if let Err(err) = write() {
+        tracing::warn!("cannot keep {}: {err}", path.display());
+    }
+}
+
 impl Shortcuts {
     pub fn load() -> Self {
         Self::new(read_settings::<File>("keyboard").unwrap_or_default())
@@ -384,7 +421,9 @@ mod tests {
         let count = |pairs: &[(&str, &str)]| assert_eq!(rules(pairs.iter().copied()).len(), pairs.len());
         APPS.iter().for_each(|(_, pairs)| count(pairs));
         count(CONTROL);
-        assert_eq!(with("{}").system.len(), SYSTEM.len());
+        // Those without keys wait for the user to choose some.
+        assert_eq!(with("{}").system.len(), SYSTEM.iter().filter(|(.., keys)| !keys.is_empty()).count());
+        assert_eq!(with(r#"{"system": {"desktop2": "ctrl+2"}}"#).system.len(), with("{}").system.len() + 1);
     }
 
     #[test]

@@ -210,6 +210,9 @@ impl Larkspur {
     /// Brings a window to the front and gives it the keyboard, or what must be
     /// answered first. `None` clears focus.
     pub fn focus_window(&mut self, window: Option<Window>) {
+        if let Some(window) = &window {
+            self.show_desk_of(window);
+        }
         let app_of = window.as_ref().and_then(app);
         let family = app_of.as_ref().map(|key| self.kin(key)).unwrap_or_default();
         self.hidden_apps.retain(|hidden| !family.contains(hidden));
@@ -304,6 +307,11 @@ impl Larkspur {
     }
 
     fn should_hide(&self, window: &Window, active: Option<&AppKey>) -> bool {
+        !self.is_on_desk(window) || self.is_kept_away(window, active)
+    }
+
+    /// Whether it would be out of sight even on the desktop in use.
+    pub fn is_kept_away(&self, window: &Window, active: Option<&AppKey>) -> bool {
         let others = || self.all_windows().any(|w| app(w) == app(window) && rules(w).level != Level::Floating);
         let idle = rules(window).level == Level::Floating && app(window).as_ref() != active && others();
         // Its window is in the Dock, or another sheet came first.
@@ -315,7 +323,7 @@ impl Larkspur {
             });
         let hidden = app(window).is_some_and(|key| self.hidden_apps.contains(&key));
         hidden || idle || waits || line[1..].iter().any(|w| self.is_minimized(w))
-            || line.get(1).is_some_and(|parent| line.len() < DEPTH && self.should_hide(parent, active))
+            || line.get(1).is_some_and(|parent| line.len() < DEPTH && self.is_kept_away(parent, active))
     }
 
     /// Takes away windows that should not be seen now and brings back the others.
@@ -350,12 +358,15 @@ impl Larkspur {
         let old = self.active_window();
         // A new window takes over unless another app is in use.
         let opens = !window.surface().is_initial_configure_sent();
-        let target = if opens { Some(window.clone()) } else { parent.or(old) };
+        // A dialog on another desktop does not take the user there.
+        let is_elsewhere = parent.as_ref().is_some_and(|parent| !self.is_on_desk(parent)) && app(window) != self.front_app;
+        let target = if opens && !is_elsewhere { Some(window.clone()) } else if opens { old } else { parent.or(old) };
         self.focus_window(target);
     }
 
     /// Finds a place for a window once its size is known.
     pub fn place_new(&mut self, window: &Window) {
+        self.assign_desk(window);
         let mut size = window.geometry().size;
         let rules = rules(window);
         let screen = self.usable_area(match self.parent_of(window) {

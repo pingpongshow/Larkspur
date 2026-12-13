@@ -326,7 +326,10 @@ impl RenderElement<GlesRenderer> for Picture {
         damage: &[Rectangle<i32, Physical>],
         opaque: &[Rectangle<i32, Physical>],
     ) -> Result<(), GlesError> {
-        let cut = self.clip.as_ref().map(|clip| (&clip.program, clip.uniforms(self.size.to_f64(), src, dst, 1.0)));
+        // As many texels to a pixel as needed, so that it stays crisp when small.
+        let per_pixel = (src.size.w / dst.size.w.max(1) as f64).max(src.size.h / dst.size.h.max(1) as f64);
+        let taps = if per_pixel > 1.02 { per_pixel.ceil().min(8.0) as f32 } else { 1.0 };
+        let cut = self.clip.as_ref().map(|clip| (&clip.program, clip.uniforms(self.size.to_f64(), src, dst, taps)));
         let (program, uniforms) = cut.unzip();
         let uniforms = uniforms.unwrap_or_default();
         frame.render_texture_from_to(&self.texture, src, dst, damage, opaque, Transform::Normal, self.alpha, program, &uniforms)

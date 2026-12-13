@@ -27,8 +27,10 @@ extern "C" {
  * - @subpage page_iface_larkspur_shell_v1 - the state of the desktop
  * - @subpage page_iface_larkspur_shell_app_v1 - a running app
  * - @subpage page_iface_larkspur_shell_window_v1 - an open window
+ * - @subpage page_iface_larkspur_shell_space_v1 - a desktop, or a window that fills the screen
  */
 struct larkspur_shell_app_v1;
+struct larkspur_shell_space_v1;
 struct larkspur_shell_v1;
 struct larkspur_shell_window_v1;
 struct wl_surface;
@@ -78,6 +80,23 @@ extern const struct wl_interface larkspur_shell_app_v1_interface;
  */
 extern const struct wl_interface larkspur_shell_window_v1_interface;
 #endif
+#ifndef LARKSPUR_SHELL_SPACE_V1_INTERFACE
+#define LARKSPUR_SHELL_SPACE_V1_INTERFACE
+/**
+ * @page page_iface_larkspur_shell_space_v1 larkspur_shell_space_v1
+ * @section page_iface_larkspur_shell_space_v1_desc Description
+ *
+ * Those of a screen lie side by side in a row.
+ * @section page_iface_larkspur_shell_space_v1_api API
+ * See @ref iface_larkspur_shell_space_v1.
+ */
+/**
+ * @defgroup iface_larkspur_shell_space_v1 The larkspur_shell_space_v1 interface
+ *
+ * Those of a screen lie side by side in a row.
+ */
+extern const struct wl_interface larkspur_shell_space_v1_interface;
+#endif
 
 #ifndef LARKSPUR_SHELL_V1_WINDOW_STATE_ENUM
 #define LARKSPUR_SHELL_V1_WINDOW_STATE_ENUM
@@ -109,11 +128,53 @@ enum larkspur_shell_v1_edge {
 };
 #endif /* LARKSPUR_SHELL_V1_EDGE_ENUM */
 
+#ifndef LARKSPUR_SHELL_V1_OVERVIEW_ENUM
+#define LARKSPUR_SHELL_V1_OVERVIEW_ENUM
+/**
+ * @ingroup iface_larkspur_shell_v1
+ * what can be seen in place of the desktop as it is
+ */
+enum larkspur_shell_v1_overview {
+	LARKSPUR_SHELL_V1_OVERVIEW_NONE = 0,
+	/**
+	 * all windows side by side: Mission Control
+	 */
+	LARKSPUR_SHELL_V1_OVERVIEW_WINDOWS = 1,
+	/**
+	 * those of the app in use
+	 */
+	LARKSPUR_SHELL_V1_OVERVIEW_APP = 2,
+	/**
+	 * nothing but the desktop
+	 */
+	LARKSPUR_SHELL_V1_OVERVIEW_DESKTOP = 3,
+};
+#endif /* LARKSPUR_SHELL_V1_OVERVIEW_ENUM */
+
 /**
  * @ingroup iface_larkspur_shell_v1
  * @struct larkspur_shell_v1_listener
  */
 struct larkspur_shell_v1_listener {
+	/**
+	 * a screen has one more desktop, or window that fills it
+	 *
+	 * 
+	 */
+	void (*space_added)(void *data,
+			    struct larkspur_shell_v1 *larkspur_shell_v1,
+			    struct larkspur_shell_space_v1 *id);
+	/**
+	 * the overview opens or closes
+	 *
+	 * `leaving` is 1 while it is on its way out: what was shown for
+	 * it can still be seen, but must not react any more. Once `kind`
+	 * is none it is out of sight.
+	 */
+	void (*overview)(void *data,
+			 struct larkspur_shell_v1 *larkspur_shell_v1,
+			 uint32_t kind,
+			 uint32_t leaving);
 	/**
 	 * an app started
 	 *
@@ -289,7 +350,19 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 #define LARKSPUR_SHELL_V1_SET_DOCK 1
 #define LARKSPUR_SHELL_V1_SETTINGS_CHANGED 2
 #define LARKSPUR_SHELL_V1_CAPTURE_KEYS 3
+#define LARKSPUR_SHELL_V1_SHOW_OVERVIEW 4
+#define LARKSPUR_SHELL_V1_SET_OVERVIEW_PART 5
+#define LARKSPUR_SHELL_V1_ADD_SPACE 6
+#define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 7
 
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_SPACE_ADDED_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_OVERVIEW_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_v1
  */
@@ -379,6 +452,22 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_CAPTURE_KEYS_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_SHOW_OVERVIEW_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_SET_OVERVIEW_PART_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_ADD_SPACE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE_SINCE_VERSION 1
 
 /** @ingroup iface_larkspur_shell_v1 */
 static inline void
@@ -451,6 +540,53 @@ larkspur_shell_v1_capture_keys(struct larkspur_shell_v1 *larkspur_shell_v1, uint
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
 			 LARKSPUR_SHELL_V1_CAPTURE_KEYS, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, active);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+static inline void
+larkspur_shell_v1_show_overview(struct larkspur_shell_v1 *larkspur_shell_v1, uint32_t kind)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_SHOW_OVERVIEW, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, kind);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * A surface that covers its screen. It lies above the windows but below
+ * the Dock, appears and goes together with the overview, and gets the
+ * mouse. Windows are arranged below its first `top` points.
+ */
+static inline void
+larkspur_shell_v1_set_overview_part(struct larkspur_shell_v1 *larkspur_shell_v1, struct wl_surface *surface, wl_fixed_t top)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_SET_OVERVIEW_PART, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, surface, top);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+static inline void
+larkspur_shell_v1_add_space(struct larkspur_shell_v1 *larkspur_shell_v1, const char *screen)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_ADD_SPACE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, screen);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * Seen from a surface given to `set_overview_part`, with its next commit.
+ * Without a size there is no such place.
+ */
+static inline void
+larkspur_shell_v1_place_new_space(struct larkspur_shell_v1 *larkspur_shell_v1, struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y, wl_fixed_t width, wl_fixed_t height)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_PLACE_NEW_SPACE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, surface, x, y, width, height);
 }
 
 #ifndef LARKSPUR_SHELL_APP_V1_KIND_ENUM
@@ -750,6 +886,19 @@ enum larkspur_shell_window_v1_state {
  */
 struct larkspur_shell_window_v1_listener {
 	/**
+	 * its place in the overview
+	 *
+	 * Seen from the top left of that screen. Without a size it has
+	 * none, or not any more. Windows may still be on their way there.
+	 */
+	void (*thumbnail)(void *data,
+			  struct larkspur_shell_window_v1 *larkspur_shell_window_v1,
+			  const char *screen,
+			  wl_fixed_t x,
+			  wl_fixed_t y,
+			  wl_fixed_t width,
+			  wl_fixed_t height);
+	/**
 	 */
 	void (*app)(void *data,
 		    struct larkspur_shell_window_v1 *larkspur_shell_window_v1,
@@ -793,7 +942,13 @@ larkspur_shell_window_v1_add_listener(struct larkspur_shell_window_v1 *larkspur_
 #define LARKSPUR_SHELL_WINDOW_V1_DESTROY 0
 #define LARKSPUR_SHELL_WINDOW_V1_ACTIVATE 1
 #define LARKSPUR_SHELL_WINDOW_V1_PLACE 2
+#define LARKSPUR_SHELL_WINDOW_V1_DRAG 3
+#define LARKSPUR_SHELL_WINDOW_V1_DROP 4
 
+/**
+ * @ingroup iface_larkspur_shell_window_v1
+ */
+#define LARKSPUR_SHELL_WINDOW_V1_THUMBNAIL_SINCE_VERSION 1
 /**
  * @ingroup iface_larkspur_shell_window_v1
  */
@@ -827,6 +982,14 @@ larkspur_shell_window_v1_add_listener(struct larkspur_shell_window_v1 *larkspur_
  * @ingroup iface_larkspur_shell_window_v1
  */
 #define LARKSPUR_SHELL_WINDOW_V1_PLACE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_window_v1
+ */
+#define LARKSPUR_SHELL_WINDOW_V1_DRAG_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_window_v1
+ */
+#define LARKSPUR_SHELL_WINDOW_V1_DROP_SINCE_VERSION 1
 
 /** @ingroup iface_larkspur_shell_window_v1 */
 static inline void
@@ -882,6 +1045,211 @@ larkspur_shell_window_v1_place(struct larkspur_shell_window_v1 *larkspur_shell_w
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_window_v1,
 			 LARKSPUR_SHELL_WINDOW_V1_PLACE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_window_v1), 0, x, y, width, height);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_window_v1
+ *
+ * It hangs on the mouse from now on, until `drop`.
+ */
+static inline void
+larkspur_shell_window_v1_drag(struct larkspur_shell_window_v1 *larkspur_shell_window_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_window_v1,
+			 LARKSPUR_SHELL_WINDOW_V1_DRAG, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_window_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_window_v1
+ *
+ * On a desktop in the row, or on the place for a new one, the window goes
+ * there; on another screen, to what is seen there. Otherwise it returns.
+ */
+static inline void
+larkspur_shell_window_v1_drop(struct larkspur_shell_window_v1 *larkspur_shell_window_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_window_v1,
+			 LARKSPUR_SHELL_WINDOW_V1_DROP, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_window_v1), 0);
+}
+
+#ifndef LARKSPUR_SHELL_SPACE_V1_STATE_ENUM
+#define LARKSPUR_SHELL_SPACE_V1_STATE_ENUM
+enum larkspur_shell_space_v1_state {
+	/**
+	 * the one to be seen
+	 */
+	LARKSPUR_SHELL_SPACE_V1_STATE_CURRENT = 1,
+	/**
+	 * the window that is being dragged would land here
+	 */
+	LARKSPUR_SHELL_SPACE_V1_STATE_TARGET = 2,
+};
+#endif /* LARKSPUR_SHELL_SPACE_V1_STATE_ENUM */
+
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ * @struct larkspur_shell_space_v1_listener
+ */
+struct larkspur_shell_space_v1_listener {
+	/**
+	 * @param screen the name of its wl_output
+	 * @param index counted from the left, from 0
+	 */
+	void (*position)(void *data,
+			 struct larkspur_shell_space_v1 *larkspur_shell_space_v1,
+			 const char *screen,
+			 uint32_t index);
+	/**
+	 * what fills it; not sent for a plain desktop
+	 *
+	 * 
+	 */
+	void (*full_screen)(void *data,
+			    struct larkspur_shell_space_v1 *larkspur_shell_space_v1,
+			    struct larkspur_shell_app_v1 *app,
+			    const char *title);
+	/**
+	 */
+	void (*state)(void *data,
+		      struct larkspur_shell_space_v1 *larkspur_shell_space_v1,
+		      uint32_t state);
+	/**
+	 */
+	void (*closed)(void *data,
+		       struct larkspur_shell_space_v1 *larkspur_shell_space_v1);
+};
+
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+static inline int
+larkspur_shell_space_v1_add_listener(struct larkspur_shell_space_v1 *larkspur_shell_space_v1,
+				     const struct larkspur_shell_space_v1_listener *listener, void *data)
+{
+	return wl_proxy_add_listener((struct wl_proxy *) larkspur_shell_space_v1,
+				     (void (**)(void)) listener, data);
+}
+
+#define LARKSPUR_SHELL_SPACE_V1_DESTROY 0
+#define LARKSPUR_SHELL_SPACE_V1_ACTIVATE 1
+#define LARKSPUR_SHELL_SPACE_V1_REMOVE 2
+#define LARKSPUR_SHELL_SPACE_V1_MOVE 3
+#define LARKSPUR_SHELL_SPACE_V1_PLACE 4
+
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+#define LARKSPUR_SHELL_SPACE_V1_POSITION_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+#define LARKSPUR_SHELL_SPACE_V1_FULL_SCREEN_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+#define LARKSPUR_SHELL_SPACE_V1_STATE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+#define LARKSPUR_SHELL_SPACE_V1_CLOSED_SINCE_VERSION 1
+
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+#define LARKSPUR_SHELL_SPACE_V1_DESTROY_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+#define LARKSPUR_SHELL_SPACE_V1_ACTIVATE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+#define LARKSPUR_SHELL_SPACE_V1_REMOVE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+#define LARKSPUR_SHELL_SPACE_V1_MOVE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+#define LARKSPUR_SHELL_SPACE_V1_PLACE_SINCE_VERSION 1
+
+/** @ingroup iface_larkspur_shell_space_v1 */
+static inline void
+larkspur_shell_space_v1_set_user_data(struct larkspur_shell_space_v1 *larkspur_shell_space_v1, void *user_data)
+{
+	wl_proxy_set_user_data((struct wl_proxy *) larkspur_shell_space_v1, user_data);
+}
+
+/** @ingroup iface_larkspur_shell_space_v1 */
+static inline void *
+larkspur_shell_space_v1_get_user_data(struct larkspur_shell_space_v1 *larkspur_shell_space_v1)
+{
+	return wl_proxy_get_user_data((struct wl_proxy *) larkspur_shell_space_v1);
+}
+
+static inline uint32_t
+larkspur_shell_space_v1_get_version(struct larkspur_shell_space_v1 *larkspur_shell_space_v1)
+{
+	return wl_proxy_get_version((struct wl_proxy *) larkspur_shell_space_v1);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ * The desktop itself stays.
+ */
+static inline void
+larkspur_shell_space_v1_destroy(struct larkspur_shell_space_v1 *larkspur_shell_space_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_space_v1,
+			 LARKSPUR_SHELL_SPACE_V1_DESTROY, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_space_v1), WL_MARSHAL_FLAG_DESTROY);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+static inline void
+larkspur_shell_space_v1_activate(struct larkspur_shell_space_v1 *larkspur_shell_space_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_space_v1,
+			 LARKSPUR_SHELL_SPACE_V1_ACTIVATE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_space_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ *
+ * Its windows go to the desktop beside it. The last one of a screen stays.
+ * What fills the screen becomes an ordinary window again.
+ */
+static inline void
+larkspur_shell_space_v1_remove(struct larkspur_shell_space_v1 *larkspur_shell_space_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_space_v1,
+			 LARKSPUR_SHELL_SPACE_V1_REMOVE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_space_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ */
+static inline void
+larkspur_shell_space_v1_move(struct larkspur_shell_space_v1 *larkspur_shell_space_v1, uint32_t index)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_space_v1,
+			 LARKSPUR_SHELL_SPACE_V1_MOVE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_space_v1), 0, index);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_space_v1
+ *
+ * Seen from a surface given to `set_overview_part`. The live picture lies
+ * below what the surface itself shows and above its materials. Takes
+ * effect with the next commit of that surface. Without a size there is none.
+ */
+static inline void
+larkspur_shell_space_v1_place(struct larkspur_shell_space_v1 *larkspur_shell_space_v1, struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y, wl_fixed_t width, wl_fixed_t height, wl_fixed_t radius)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_space_v1,
+			 LARKSPUR_SHELL_SPACE_V1_PLACE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_space_v1), 0, surface, x, y, width, height, radius);
 }
 
 #ifdef  __cplusplus

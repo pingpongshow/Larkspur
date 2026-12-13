@@ -6,10 +6,26 @@ import LarkspurSystem
 struct KeyboardSettings: Codable, Equatable {
     /// What the system does itself, with the usual shortcuts.
     enum Action: String, CaseIterable {
-        case search, switchApps, switchWindows, menuBar, dock, dockHiding
+        case search, missionControl, appWindows, showDesktop, previousSpace, nextSpace
+        case desktop1, desktop2, desktop3, desktop4, desktop5, desktop6, desktop7, desktop8, desktop9
+        case switchApps, switchWindows, menuBar, dock, dockHiding
+        static let desktops: [Action] = [.desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9]
+        var isForDesktops: Bool {
+            switch self {
+            case .missionControl, .appWindows, .showDesktop, .previousSpace, .nextSpace: true
+            default: Self.desktops.contains(self)
+            }
+        }
         var title: String {
             switch self {
             case .search: "Search"
+            case .missionControl: "Mission Control"
+            case .appWindows: "Show the windows of an app"
+            case .showDesktop: "Show the desktop"
+            case .previousSpace: "Go one desktop to the left"
+            case .nextSpace: "Go one desktop to the right"
+            case .desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9:
+                "Go to Desktop \(Self.desktops.firstIndex(of: self)! + 1)"
             case .switchApps: "Switch between apps"
             case .switchWindows: "Switch between windows of an app"
             case .menuBar: "Use the menu bar with the keyboard"
@@ -17,9 +33,16 @@ struct KeyboardSettings: Codable, Equatable {
             case .dockHiding: "Turn Dock hiding on or off"
             }
         }
-        var usual: Shortcut {
+        /// Some only exist once the user wants them.
+        var usual: Shortcut? {
             switch self {
             case .search: Shortcut(.space)
+            case .missionControl: Shortcut(.up, .control)
+            case .appWindows: Shortcut(.down, .control)
+            case .showDesktop: Shortcut(.function(11), [])
+            case .previousSpace: Shortcut(.left, .control)
+            case .nextSpace: Shortcut(.right, .control)
+            case .desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9: nil
             case .switchApps: Shortcut(.tab)
             case .switchWindows: Shortcut("`")
             case .menuBar: Shortcut(.function(2), .control)

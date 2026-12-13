@@ -21,6 +21,7 @@ use smithay::{
 use crate::{
     apps::Keys,
     grabs::{Action, WindowGrab},
+    overview::Kind,
     protocols::window::larkspur_window_v1::Buttons,
     rules::rules,
     keys::{kernel_code, letter, translate, Chord, Translation},
@@ -56,6 +57,11 @@ enum Shortcut {
     Nothing,
     StartSwitcher(Step),
     Switcher(SwitchKey),
+    Overview(Kind),
+    AppOverview,
+    CloseOverview,
+    StepDesk(i32),
+    Desktop(usize),
     SwitchWindow { back: bool },
     SwitchVt(i32),
 }
@@ -84,6 +90,7 @@ impl Larkspur {
                 self.press_button(event.button_code(), event.state(), event.time_msec())
             },
             InputEvent::PointerAxis { event } => self.scroll::<I>(event),
+            _ if self.system_gesture(&event) => {}
             _ => self.gesture(event),
         }
     }
@@ -144,6 +151,9 @@ impl Larkspur {
                 if capturing {
                     return FilterResult::Forward;
                 }
+                if data.overview.is_open && key.modified_sym().raw() == keysyms::KEY_Escape && data.menu.is_none() {
+                    return FilterResult::Intercept(Shortcut::CloseOverview);
+                }
                 let press = Press::new(mods, number, letter);
                 let mut system = data.shortcuts.system(&press);
                 if system.is_none() && is_window_key(number, None) {
@@ -158,10 +168,20 @@ impl Larkspur {
                         System::Dock => Shortcut::FocusDock,
                         System::DockHiding => Shortcut::ToggleDockHiding,
                         System::Search => Shortcut::Search,
+                        System::MissionControl => Shortcut::Overview(Kind::Windows),
+                        System::ShowDesktop => Shortcut::Overview(Kind::Desktop),
+                        System::AppWindows => Shortcut::AppOverview,
+                        System::PreviousSpace => Shortcut::StepDesk(-1),
+                        System::NextSpace => Shortcut::StepDesk(1),
+                        System::Desktop(number) => Shortcut::Desktop(number.into()),
                     });
                 }
                 if let Some(wanted) = app_rules.as_ref().and_then(|rules| rules.chosen(&press)) {
                     return FilterResult::Intercept(Shortcut::Keys(wanted.to_vec()));
+                }
+                // The key with three windows on it, which many laptops have.
+                if key.modified_sym().raw() == keysyms::KEY_XF86LaunchA {
+                    return FilterResult::Intercept(if mods.ctrl { Shortcut::AppOverview } else { Shortcut::Overview(Kind::Windows) });
                 }
                 // As on the Mac, for an app that does not react.
                 if mods.logo && mods.alt && !mods.ctrl && key.raw_syms().iter().any(|s| s.raw() == keysyms::KEY_Escape) {
@@ -235,7 +255,19 @@ impl Larkspur {
             Some(Shortcut::FocusMenuBar) => self.shell.focus_menu_bar(),
             Some(Shortcut::FocusDock) => self.shell.focus_dock(),
             Some(Shortcut::ToggleDockHiding) => self.shell.toggle_dock_hiding(),
-            Some(Shortcut::Search) => self.shell.search(),
+            Some(Shortcut::Search) => {
+                self.close_overview();
+                self.shell.search()
+            }
+            Some(Shortcut::Overview(kind)) => self.toggle_overview(kind),
+            Some(Shortcut::AppOverview) => match self.app_overview() {
+                _ if self.overview.is_open => self.close_overview(),
+                Some(kind) => self.open_overview(kind),
+                None => {}
+            },
+            Some(Shortcut::CloseOverview) => self.leave_overview(),
+            Some(Shortcut::StepDesk(by)) => self.step_desk(by),
+            Some(Shortcut::Desktop(number)) => self.go_to_desktop(number),
             Some(app_command) if matches!(
                 app_command,
                 Shortcut::QuitApp | Shortcut::ForceQuit | Shortcut::HideApp | Shortcut::HideOthers
@@ -256,6 +288,8 @@ impl Larkspur {
 
     pub fn pointer_moved(&mut self, pos: Point<f64, Logical>, time: u32) {
         self.point_at(self.keep_on_screen(pos), time);
+        // What hangs on the mouse moves along.
+        self.needs_redraw |= self.overview.dragged().is_some();
     }
 
     /// Control-click in an app that does not know what that means on a Mac.
@@ -282,6 +316,8 @@ impl Larkspur {
         if button_state == ButtonState::Pressed && !pointer.is_grabbed() {
             if self.layer_under(location).is_some() {
                 // The menu bar leaves the window in use as it is.
+                self.title_click = None;
+            } else if self.click_overview(location) {
                 self.title_click = None;
             } else if let Some(window) = self.minimized_under(location) {
                 self.pressed_thumbnail = left.then_some(window);

@@ -384,7 +384,8 @@ impl Larkspur {
         if self.is_minimized(window) || !self.is_shown(window) || state(window).genie.is_some() {
             return;
         }
-        let Some(frame) = self.drawn_frame(window) else { return };
+        let frame = self.overview_look(window).map(|(frame, _)| frame).or_else(|| self.drawn_frame(window));
+        let Some(frame) = frame else { return };
         let Some(still) = self.picture(window, false) else { return };
         let above = self.space.elements().skip_while(|w| *w != window).nth(1).cloned();
         // Those that were below it stay below the same.

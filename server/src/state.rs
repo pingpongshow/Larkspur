@@ -93,7 +93,8 @@ pub struct Larkspur {
     /// Minimised windows, oldest first.
     pub shelf: Vec<Window>,
     /// Windows kept off the screen for now, and where they belong: the palettes
-    /// of inactive apps, and sheets that wait or whose window is minimised.
+    /// of inactive apps, sheets that wait or whose window is minimised, and all
+    /// on other desktops. Back to front, as in `space`.
     pub hidden: Vec<(Window, Point<i32, Logical>)>,
     /// The window whose commands the menu bar shows.
     pub main_window: Option<Window>,
@@ -128,6 +129,11 @@ pub struct Larkspur {
     pub shelf_frames_scheduled: bool,
     /// What has closed and still fades away, the oldest first.
     pub ghosts: Vec<crate::motion::Ghost>,
+    /// A window that the mouse moves.
+    pub carried: Option<crate::desks::Carried>,
+    pub overview: crate::overview::Overview,
+    /// What three or more fingers are doing on a trackpad.
+    pub gesture: Option<crate::gestures::Gesture>,
     /// What is being dragged from one app to another.
     pub dragging: Option<crate::drag::Dragging>,
     /// A minimised window the mouse button went down on.
@@ -233,6 +239,9 @@ impl Larkspur {
             shelf_frames_scheduled: false,
             ghosts: Vec::new(),
             dragging: None,
+            carried: None,
+            overview: Default::default(),
+            gesture: None,
             pressed_thumbnail: None,
             pointer_stale: false,
             grab_cursor: None,

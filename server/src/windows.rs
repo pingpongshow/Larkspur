@@ -123,6 +123,11 @@ pub struct WindowState {
     pub scale: Option<f64>,
     /// Where it was before its screen was unplugged.
     pub away: Option<Away>,
+    /// The desktop it is on, or on all of them.
+    pub desk: Option<u32>,
+    pub everywhere: bool,
+    /// Its place among all windows side by side.
+    pub overview: Option<SpringRect>,
 }
 
 /// A place on a screen that is not connected now.
@@ -130,6 +135,7 @@ pub struct WindowState {
 pub struct Away {
     pub identity: String,
     pub frame: Rectangle<i32, Logical>,
+    pub desk: Option<u32>,
 }
 
 static ORDER: AtomicU32 = AtomicU32::new(0);
@@ -170,6 +176,9 @@ pub fn state(window: &Window) -> RefMut<'_, WindowState> {
             touch: Touch::default(),
             scale: None,
             away: None,
+            desk: None,
+            everywhere: false,
+            overview: None,
         })
     });
     data.get::<RefCell<WindowState>>().unwrap().borrow_mut()
@@ -262,12 +271,16 @@ impl Larkspur {
         match (st.shown, st.visual) {
             (Some(at), _) => Some(Rectangle::new(at, window.geometry().size.to_f64())),
             (None, Some(visual)) => Some(visual.rect()),
-            (None, None) => Some(self.space.element_geometry(window)?.to_f64()),
+            (None, None) => Some(self.place_of(window)?.to_f64()),
         }
     }
 
     /// Moves a window without changing which windows are in front.
     pub fn relocate(&mut self, window: &Window, to: Point<i32, Logical>) {
+        if let Some((_, at)) = self.hidden.iter_mut().find(|(w, _)| w == window) {
+            *at = to;
+            return;
+        }
         let above: Vec<_> = self
             .space
             .elements()
@@ -322,11 +335,11 @@ impl Larkspur {
         let place = self.drawn_frame(window);
         let before = if covers && is_open { self.picture(window, false) } else { None };
         let usable = self.usable_area(screen);
-        let screen = self.area(screen);
+        let (index, screen) = (screen, self.area(screen));
         let to = {
             let mut st = state(window);
             if old == Mode::Normal && is_open {
-                st.normal = st.goal.or_else(|| self.space.element_geometry(window));
+                st.normal = st.goal.or_else(|| self.place_of(window));
             }
             if mode == Mode::Fullscreen {
                 st.before_fullscreen = old;
@@ -373,6 +386,16 @@ impl Larkspur {
             self.relocate(window, to.loc);
             if toplevel.is_initial_configure_sent() {
                 toplevel.send_configure();
+            }
+        }
+        if mode == Mode::Fullscreen {
+            self.make_full_desk(window, index);
+        } else if old == Mode::Fullscreen {
+            let was_key = self.active_window().filter(|w| self.family_of(window).contains(w));
+            self.leave_full_desk(window);
+            // What was behind it came back, and stays behind.
+            if was_key.is_some() && self.is_on_desk(window) {
+                self.focus_window(was_key);
             }
         }
     }
@@ -469,10 +492,14 @@ impl Larkspur {
     }
 
     pub fn restore(&mut self, window: &Window) {
+        self.close_overview();
         let Some(index) = self.shelf.iter().position(|w| w == window) else { return };
         self.shelf.remove(index);
         let home = state(window).home.take().unwrap_or_default();
         self.space.map_element(window.clone(), home, false);
+        // It comes to the desktop in use, wherever it was before.
+        let desk = self.screens[self.screen_of(window)].desks.plain();
+        self.put_on_desk(window, desk);
         self.refit_zoomed();
         self.focus_window(Some(window.clone()));
         if self.has_genie() {
@@ -487,6 +514,7 @@ impl Larkspur {
 
     pub fn window_closed(&mut self, window: &Window) {
         let had_focus = self.active_window().is_none_or(|w| &w == window);
+        self.leave_full_desk(window);
         let next = if had_focus { self.successor(window) } else { self.active_window() };
         // Closing the last window of a native app does not leave the app. If it
         // ends now, `app_ended` finds another. The shell only shows something
@@ -535,6 +563,9 @@ impl Larkspur {
 
     /// Whether a full-screen window is all there is to see on a screen.
     pub fn is_covered(&self, screen: usize) -> bool {
+        if self.overview.is_active() || self.screens.get(screen).is_none_or(|s| s.desks.is_moving()) {
+            return false;
+        }
         self.space.elements().rev().find(|w| self.screen_of(w) == screen).is_some_and(|w| {
             let st = state(w);
             st.mode == Mode::Fullscreen && st.visual.is_none()
@@ -584,6 +615,8 @@ impl Larkspur {
         let bars_move = self.advance_bars(dt);
         let slots = self.slots();
         let mut active = bars_move | self.advance_ghosts(dt);
+        active |= self.advance_desks(dt);
+        active |= self.advance_overview(dt);
         let mut arrived = false;
 
         let shelf = self.shell.dock.is_missing().then(|| slots.first().zip(slots.last())).flatten();
@@ -612,7 +645,7 @@ impl Larkspur {
         let windows: Vec<_> = self.all_windows().cloned().collect();
         for window in &windows {
             let slot = self.shelf.iter().position(|w| w == window).map(|i| slots[i]);
-            let frame = self.space.element_geometry(window);
+            let frame = self.place_of(window);
             let is_active = window
                 .surface()
                 .with_pending_state(|s| s.states.contains(XdgState::Activated));
@@ -748,7 +781,7 @@ impl Larkspur {
             self.place_new(window);
             self.appear(window);
         }
-        if self.is_minimized(window) {
+        if self.is_minimized(window) || self.overview.is_active() && !self.is_shown(window) {
             self.schedule_shelf_frames();
         }
     }
@@ -786,6 +819,9 @@ impl Larkspur {
 
     /// A window edge just outside the frame, which makes edges easier to grab.
     pub fn edge_under(&self, pos: Point<f64, Logical>) -> Option<(Window, ResizeEdge)> {
+        if self.overview.is_active() {
+            return None;
+        }
         const REACH: f64 = 5.0;
         const INSIDE: f64 = 4.0;
         const CORNER: f64 = 14.0;
@@ -888,6 +924,9 @@ impl Larkspur {
         let (mut under, mut bar) = (None, None);
         if let Some(surface) = self.layer_under(location) {
             under = Some(surface);
+        } else if self.overview.is_active() {
+            // The shell lies over the windows, and they are elsewhere now.
+            self.cursor_status = CursorImageStatus::default_named();
         } else if pointer.is_grabbed() || self.minimized_under(location).is_none() {
             let hit = self
                 .window_under(location)
@@ -923,6 +962,7 @@ impl Larkspur {
         self.shelf.retain(|w| w.alive());
         self.hidden.retain(|(w, _)| w.alive());
         self.main_window.take_if(|w| !w.alive());
+        self.carried.take_if(|carried| !carried.window.alive());
         self.key_window.take_if(|w| !w.alive());
         self.title_click.take_if(|(w, ..)| !w.alive());
         self.held_button.take_if(|(w, _)| !w.alive());

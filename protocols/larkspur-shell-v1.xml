@@ -54,6 +54,54 @@
       </description>
       <arg name="active" type="uint"/>
     </request>
+    <enum name="overview">
+      <description summary="what can be seen in place of the desktop as it is"/>
+      <entry name="none" value="0"/>
+      <entry name="windows" value="1" summary="all windows side by side: Mission Control"/>
+      <entry name="app" value="2" summary="those of the app in use"/>
+      <entry name="desktop" value="3" summary="nothing but the desktop"/>
+    </enum>
+    <request name="show_overview">
+      <description summary="open the overview, or close it"/>
+      <arg name="kind" type="uint" enum="overview"/>
+    </request>
+    <request name="set_overview_part">
+      <description summary="what belongs to the overview on a screen">
+        A surface that covers its screen. It lies above the windows but below
+        the Dock, appears and goes together with the overview, and gets the
+        mouse. Windows are arranged below its first `top` points.
+      </description>
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="top" type="fixed"/>
+    </request>
+    <request name="add_space">
+      <description summary="one more desktop at the end of the row of a screen"/>
+      <arg name="screen" type="string" summary="the name of its wl_output"/>
+    </request>
+    <request name="place_new_space">
+      <description summary="where a window is dropped to get a desktop of its own">
+        Seen from a surface given to `set_overview_part`, with its next commit.
+        Without a size there is no such place.
+      </description>
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+    </request>
+    <event name="space_added">
+      <description summary="a screen has one more desktop, or window that fills it"/>
+      <arg name="id" type="new_id" interface="larkspur_shell_space_v1"/>
+    </event>
+    <event name="overview">
+      <description summary="the overview opens or closes">
+        `leaving` is 1 while it is on its way out: what was shown for it can
+        still be seen, but must not react any more. Once `kind` is none it is
+        out of sight.
+      </description>
+      <arg name="kind" type="uint" enum="overview"/>
+      <arg name="leaving" type="uint"/>
+    </event>
     <event name="app">
       <description summary="an app started"/>
       <arg name="id" type="new_id" interface="larkspur_shell_app_v1"/>
@@ -264,6 +312,28 @@
       <arg name="width" type="fixed"/>
       <arg name="height" type="fixed"/>
     </request>
+    <request name="drag">
+      <description summary="the mouse takes it from its place in the overview">
+        It hangs on the mouse from now on, until `drop`.
+      </description>
+    </request>
+    <request name="drop">
+      <description summary="the button was let go">
+        On a desktop in the row, or on the place for a new one, the window goes
+        there; on another screen, to what is seen there. Otherwise it returns.
+      </description>
+    </request>
+    <event name="thumbnail">
+      <description summary="its place in the overview">
+        Seen from the top left of that screen. Without a size it has none, or
+        not any more. Windows may still be on their way there.
+      </description>
+      <arg name="screen" type="string"/>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+    </event>
     <event name="app">
       <arg name="app" type="object" interface="larkspur_shell_app_v1"/>
     </event>
@@ -277,6 +347,56 @@
       <description summary="its size in points; only sent while it is minimized"/>
       <arg name="width" type="uint"/>
       <arg name="height" type="uint"/>
+    </event>
+    <event name="closed"/>
+  </interface>
+
+  <interface name="larkspur_shell_space_v1" version="1">
+    <description summary="a desktop, or a window that fills the screen">
+      Those of a screen lie side by side in a row.
+    </description>
+    <enum name="state" bitfield="true">
+      <entry name="current" value="1" summary="the one to be seen"/>
+      <entry name="target" value="2" summary="the window that is being dragged would land here"/>
+    </enum>
+    <request name="destroy" type="destructor">
+      <description summary="no longer interested">The desktop itself stays.</description>
+    </request>
+    <request name="activate"><description summary="go there"/></request>
+    <request name="remove">
+      <description summary="close it">
+        Its windows go to the desktop beside it. The last one of a screen stays.
+        What fills the screen becomes an ordinary window again.
+      </description>
+    </request>
+    <request name="move">
+      <description summary="put it elsewhere in the row"/>
+      <arg name="index" type="uint"/>
+    </request>
+    <request name="place">
+      <description summary="where to show a picture of it">
+        Seen from a surface given to `set_overview_part`. The live picture lies
+        below what the surface itself shows and above its materials. Takes
+        effect with the next commit of that surface. Without a size there is none.
+      </description>
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+      <arg name="radius" type="fixed" summary="of its corners"/>
+    </request>
+    <event name="position">
+      <arg name="screen" type="string" summary="the name of its wl_output"/>
+      <arg name="index" type="uint" summary="counted from the left, from 0"/>
+    </event>
+    <event name="full_screen">
+      <description summary="what fills it; not sent for a plain desktop"/>
+      <arg name="app" type="object" interface="larkspur_shell_app_v1" allow-null="true"/>
+      <arg name="title" type="string"/>
+    </event>
+    <event name="state">
+      <arg name="state" type="uint" enum="state"/>
     </event>
     <event name="closed"/>
   </interface>

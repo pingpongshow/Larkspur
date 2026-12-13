@@ -22,6 +22,8 @@ use smithay::{
 use crate::{
     dock::Part,
     keys::KeyFocus,
+    motion::CALM,
+    overview::Kind,
     spring::Spring,
     state::{ClientState, Larkspur, Role},
     windows::{state, Mode},
@@ -63,6 +65,7 @@ impl WlrLayerShellHandler for Larkspur {
         }
         self.shell.dock.surface_gone(surface.wl_surface());
         self.panel_gone(surface.wl_surface());
+        self.forget_overview_part(surface.wl_surface());
         self.shell.shadows.remove(&surface.wl_surface().id());
         // The space stays reserved. The shell is about to start again, and
         // windows should not jump up and down meanwhile.
@@ -82,17 +85,25 @@ impl Larkspur {
                 Part::Bar => (s.bar.value, Point::from((0.0, (s.bar.value - 1.0) * self.shell.bar as f64))),
                 Part::Dock => (s.dock.value, self.dock_slide(screen)),
                 Part::Loose => (1.0, Point::default()),
+                // It comes down a little as it appears.
+                Part::Overview if *CALM => (self.overview.progress(), Point::default()),
+                Part::Overview => (self.overview.progress(), Point::from((0.0, -28.0 * (1.0 - self.overview.progress())))),
             };
             (shown > 0.001).then_some(())?;
             Some((layer.clone(), origin + slide + map.layer_geometry(layer)?.loc.to_f64()))
         };
         let (loose, rest): (Vec<_>, Vec<_>) = map.layers().rev().partition(|layer| self.part_of(layer) == Part::Loose);
-        loose.into_iter().chain(rest).filter_map(place).collect()
+        let (overview, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|layer| self.part_of(layer) == Part::Overview);
+        loose.into_iter().chain(rest).chain(overview).filter_map(place).collect()
     }
 
     /// The surface of the shell at a point, and where it starts.
     pub fn layer_under(&self, at: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
         self.layers_on(self.screen_at(at)).into_iter().find_map(|(layer, loc)| {
+            // On its way out it no longer reacts.
+            if self.part_of(&layer) == Part::Overview && !self.overview.is_open {
+                return None;
+            }
             let (surface, offset) = layer.surface_under(at - loc, WindowSurfaceType::ALL)?;
             Some((surface, loc + offset.to_f64()))
         })
@@ -179,8 +190,10 @@ impl Larkspur {
     /// The menu bar hides beside a full-screen window, until the mouse goes to
     /// the top of the screen.
     fn shows_bar(&self, screen: usize) -> bool {
-        let front = self.space.elements().rev().find(|w| self.screen_of(w) == screen);
-        if front.is_none_or(|w| state(w).mode != Mode::Fullscreen) || self.shell_has_keyboard() == Some(screen) {
+        if let Some(kind) = &self.overview.kind {
+            return *kind == Kind::Desktop;
+        }
+        if !self.is_full(screen) || self.shell_has_keyboard() == Some(screen) {
             return true;
         }
         let pointer = self.seat.get_pointer().unwrap();
@@ -200,7 +213,21 @@ impl Larkspur {
         for i in 0..self.screens.len() {
             moving |= self.screens[i].wallpaper.advance(dt);
             let target = if self.shows_bar(i) { 1.0 } else { 0.0 };
+            let (share, is_moving) = (self.screens[i].desks.plain_share(), self.screens[i].desks.is_moving());
             let bar = &mut self.screens[i].bar;
+            if self.overview.is_active() && self.overview.kind != Some(Kind::Desktop) && !*CALM {
+                // It makes way for the row of desktops, as far as that has come.
+                let shown = (1.0 - 2.0 * self.overview.progress()).max(0.0) * share;
+                moving |= bar.value != shown;
+                *bar = Spring::at(shown);
+                continue;
+            }
+            if is_moving && share > 0.0 && share < 1.0 && !*CALM {
+                // Between a desktop and a window that fills the screen.
+                *bar = Spring::at(share);
+                moving = true;
+                continue;
+            }
             bar.target = target;
             if bar.settled(0.005) {
                 *bar = Spring::at(target);

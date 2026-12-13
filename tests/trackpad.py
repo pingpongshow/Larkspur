@@ -9,7 +9,7 @@ class Trackpad:
     def __init__(self):
         axis = lambda top: AbsInfo(0, 0, top, 0, 0, RES)
         self.ui = UInput({
-            e.EV_KEY: [e.BTN_LEFT, e.BTN_TOUCH, e.BTN_TOOL_FINGER, e.BTN_TOOL_DOUBLETAP, e.BTN_TOOL_TRIPLETAP],
+            e.EV_KEY: [e.BTN_LEFT, e.BTN_TOUCH, e.BTN_TOOL_FINGER, e.BTN_TOOL_DOUBLETAP, e.BTN_TOOL_TRIPLETAP, e.BTN_TOOL_QUADTAP],
             e.EV_ABS: [(e.ABS_X, axis(W)), (e.ABS_Y, axis(H)), (e.ABS_MT_SLOT, AbsInfo(0, 0, 4, 0, 0, 0)),
                        (e.ABS_MT_TRACKING_ID, AbsInfo(0, 0, 65535, 0, 0, 0)),
                        (e.ABS_MT_POSITION_X, axis(W)), (e.ABS_MT_POSITION_Y, axis(H))],
@@ -32,15 +32,15 @@ class Trackpad:
         if points: abs_(e.ABS_X, points[0][0]); abs_(e.ABS_Y, points[0][1])
         if len(points) != self.down:
             self.ui.write(e.EV_KEY, e.BTN_TOUCH, int(bool(points)))
-            for n, tool in ((1, e.BTN_TOOL_FINGER), (2, e.BTN_TOOL_DOUBLETAP), (3, e.BTN_TOOL_TRIPLETAP)):
+            for n, tool in ((1, e.BTN_TOOL_FINGER), (2, e.BTN_TOOL_DOUBLETAP), (3, e.BTN_TOOL_TRIPLETAP), (4, e.BTN_TOOL_QUADTAP)):
                 self.ui.write(e.EV_KEY, tool, int(len(points) == n))
         self.down = len(points)
         self.ui.syn()
 
-    def swipe(self, dx, dy, seconds=0.3, rest=0.0, lift=True, hz=125):
-        """Two fingers move this many millimetres at an even speed."""
+    def swipe(self, dx, dy, seconds=0.3, rest=0.0, lift=True, hz=125, fingers=2):
+        """Fingers move this many millimetres at an even speed."""
         x, y = W / 2 - dx * MM / 2, H / 2 - dy * MM / 2
-        pair = lambda: [(x - 250, y), (x + 250, y)]
+        pair = lambda: [(x + 500 * (i - (fingers - 1) / 2), y) for i in range(fingers)]
         self.touch(pair()); time.sleep(0.02)
         steps = max(2, int(seconds * hz))
         for _ in range(steps):
@@ -51,6 +51,14 @@ class Trackpad:
 
     def rest(self, seconds):
         self.touch([(W / 2 - 250, H / 2), (W / 2 + 250, H / 2)]); time.sleep(seconds); self.touch([])
+
+    def spread(self, start, end, seconds=0.4, hz=125):
+        """Four fingers, at these distances from their middle in millimetres."""
+        steps = int(seconds * hz)
+        for i in range(steps + 1):
+            d = (start + (end - start) * i / steps) * MM
+            self.touch([(W / 2 + x * d, H / 2 + y * d) for x, y in ((-1, .5), (-.5, -.6), (.5, -.6), (1, .5))]); time.sleep(1 / hz)
+        self.touch([])
 
     def pinch(self, start, end, seconds=0.4, hz=125):
         steps = int(seconds * hz)

@@ -26,7 +26,8 @@ final class KeyboardSettingsWindow {
 
     func show() {
         if let window { return window.activate() }
-        let width = 520.0, pages = [("Shortcuts", shortcuts()), ("Modifier Keys", modifierKeys()), ("App Shortcuts", appShortcuts())]
+        fields = []
+        let width = 520.0, pages = [("Shortcuts", shortcuts()), ("Desktops", desktops()), ("Modifier Keys", modifierKeys()), ("App Shortcuts", appShortcuts())]
         let tabs = TabView(pages.map { (title: $0.0, view: $0.1) })
         let height = tabs.naturalSize(forWidth: width - 40).height.rounded(.up)
         let size = Size(width, height + 32)
@@ -53,18 +54,29 @@ final class KeyboardSettingsWindow {
 
     // MARK: Pages
 
-    private func shortcuts() -> View {
-        fields = KeyboardSettings.Action.allCases.map { action in
+    private func fields(for actions: [KeyboardSettings.Action]) -> [View] {
+        let new = actions.map { action in
             (action, recorder { [unowned self] new in
                 // Switching lasts as long as a key is held.
                 if action == .switchApps, let new, new.modifiers.subtracting(.shift).isEmpty { return update() }
                 store.change { $0.set(new, for: action) }
             })
         }
+        fields += new
+        let restore = Button("Restore Defaults") { [unowned self] in
+            store.change { now in for action in actions { now.set(action.usual, for: action) } }
+        }
+        return new.map { Self.row($0.0.title, $0.1) } + [Stack(.horizontal, spacing: 0, [Spacer(), restore])]
+    }
+
+    private func desktops() -> View {
+        Self.page(fields(for: KeyboardSettings.Action.allCases.filter(\.isForDesktops)))
+    }
+
+    private func shortcuts() -> View {
         let edits = Switch { [unowned self] on in store.change { $0.controlEdits = on } }
         self.edits = edits
-        return Self.page(fields.map { Self.row($0.0.title, $0.1) } + [
-            Stack(.horizontal, spacing: 0, [Spacer(), Button("Restore Defaults") { [unowned self] in store.change { $0.system = [:] } }]),
+        return Self.page(fields(for: KeyboardSettings.Action.allCases.filter { !$0.isForDesktops }) + [
             Self.row("Control key works as on a Mac in Linux apps", edits),
             Self.note("Control-A and Control-E go to the start and end of a line, Control-K deletes the rest of it, and Control-click opens a menu. Terminals keep their own keys."),
         ])

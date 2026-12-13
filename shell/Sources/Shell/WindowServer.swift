@@ -53,8 +53,13 @@ final class ShellWindow {
     /// Only known while it is minimized.
     fileprivate(set) var size = Size(4, 3)
     fileprivate var placed: Rect?
+    /// Its place in the overview, seen from the top left of a screen.
+    fileprivate(set) var thumbnail: (screen: String, frame: Rect)?
 
     fileprivate init(_ object: OpaquePointer) { self.object = object }
+    /// The mouse takes it from there, and lets it go.
+    func drag() { larkspur_shell_window_v1_drag(object) }
+    func drop() { larkspur_shell_window_v1_drop(object) }
     func activate() { larkspur_shell_window_v1_activate(object) }
     /// The Dock has a new surface.
     func forgetPlace() { placed = nil }
@@ -64,6 +69,30 @@ final class ShellWindow {
         placed = r
         let r = r ?? Rect(0, 0, 0, 0), fixed = { (v: Double) in wl_fixed_from_double(v) }
         larkspur_shell_window_v1_place(object, fixed(r.x), fixed(r.y), fixed(r.width), fixed(r.height))
+    }
+}
+
+/// A desktop, or a window that fills the screen, as the window server tells it.
+final class Space {
+    fileprivate let object: OpaquePointer
+    fileprivate(set) var screen = "", index = 0
+    /// What fills it.
+    fileprivate(set) var isFull = false, title = ""
+    fileprivate(set) weak var app: RunningApp?
+    fileprivate(set) var isCurrent = false, isTarget = false
+    private var placed: (Rect, Double)?
+
+    fileprivate init(_ object: OpaquePointer) { self.object = object }
+    func activate() { larkspur_shell_space_v1_activate(object) }
+    func remove() { larkspur_shell_space_v1_remove(object) }
+    func move(to index: Int) { larkspur_shell_space_v1_move(object, UInt32(index)) }
+    func forgetPlace() { placed = nil }
+    /// Where its picture goes on that surface, with its next frame.
+    func place(_ r: Rect, radius: Double, on cover: ScreenCover) {
+        if let placed, placed == (r, radius) { return }
+        placed = (r, radius)
+        let fixed = { (v: Double) in wl_fixed_from_double(v) }
+        larkspur_shell_space_v1_place(object, cover.wlSurface, fixed(r.x), fixed(r.y), fixed(r.width), fixed(r.height), fixed(radius))
     }
 }
 
@@ -82,6 +111,10 @@ final class WindowServer {
     private(set) var apps: [RunningApp] = []
     /// The oldest first.
     private(set) var windows: [ShellWindow] = []
+    enum Overview: UInt32 { case none, windows, app, desktop }
+    /// What can be seen in place of the desktop. While `isLeaving`, it goes.
+    private(set) var overview: (kind: Overview, isLeaving: Bool) = (.none, false)
+    private var allSpaces: [Space] = []
     /// The app in use. Without one it is the shell itself.
     private(set) var front: RunningApp?
     private(set) var window = Window()
@@ -135,6 +168,21 @@ final class WindowServer {
         larkspur_shell_v1_set_dock(object, strip.wlSurface, strip.edge.rawValue, UInt32(thickness.rounded(.up)), hides ? 1 : 0)
     }
 
+    // MARK: The overview
+
+    /// Those of a screen, from left to right.
+    func spaces(on screen: String) -> [Space] { allSpaces.filter { $0.screen == screen }.sorted { $0.index < $1.index } }
+    func showOverview(_ kind: Overview) { larkspur_shell_v1_show_overview(object, kind.rawValue) }
+    /// Windows leave the first `top` points free.
+    func setOverviewPart(_ cover: ScreenCover, top: Double) { larkspur_shell_v1_set_overview_part(object, cover.wlSurface, wl_fixed_from_double(top)) }
+    func addSpace(on screen: String) { larkspur_shell_v1_add_space(object, screen) }
+    /// Where windows are dropped for a desktop of their own.
+    func placeNewSpace(_ r: Rect, on cover: ScreenCover) {
+        let fixed = { (v: Double) in wl_fixed_from_double(v) }
+        larkspur_shell_v1_place_new_space(object, cover.wlSurface, fixed(r.x), fixed(r.y), fixed(r.width), fixed(r.height))
+    }
+    private func space(_ object: OpaquePointer?) -> Space? { object.flatMap { object in allSpaces.first { $0.object == object } } }
+
     /// The files with the user's choices have changed.
     func settingsChanged() { larkspur_shell_v1_settings_changed(object) }
     /// Every key comes here while a shortcut is recorded.
@@ -148,6 +196,11 @@ final class WindowServer {
     private static func text(_ s: UnsafePointer<CChar>?) -> String { s.map { String(cString: $0) } ?? "" }
 
     private static let listener = Listeners.make(larkspur_shell_v1_listener(
+        space_added: { data, _, id in
+            from(data).allSpaces.append(Space(id!))
+            larkspur_shell_space_v1_add_listener(id, spaceListener, data)
+        },
+        overview: { data, _, kind, leaving in from(data).overview = (.init(rawValue: kind) ?? .none, leaving != 0) },
         app: { data, _, id in
             let app = RunningApp(id!)
             from(data).apps.append(app)
@@ -193,7 +246,31 @@ final class WindowServer {
         },
         done: { data, _ in from(data).onChange() }))
 
+    private static let spaceListener = Listeners.make(larkspur_shell_space_v1_listener(
+        position: { data, object, screen, index in
+            guard let space = from(data).space(object) else { return }
+            (space.screen, space.index) = (text(screen), Int(index))
+        },
+        full_screen: { data, object, app, title in
+            guard let space = from(data).space(object) else { return }
+            (space.isFull, space.app, space.title) = (true, from(data).app(app), text(title))
+        },
+        state: { data, object, state in
+            guard let space = from(data).space(object) else { return }
+            space.isCurrent = state & LARKSPUR_SHELL_SPACE_V1_STATE_CURRENT.rawValue != 0
+            space.isTarget = state & LARKSPUR_SHELL_SPACE_V1_STATE_TARGET.rawValue != 0
+        },
+        closed: { data, object in
+            from(data).allSpaces.removeAll { $0.object == object }
+            larkspur_shell_space_v1_destroy(object)
+        }))
+
     private static let windowListener = Listeners.make(larkspur_shell_window_v1_listener(
+        thumbnail: { data, object, screen, x, y, width, height in
+            let number = { (v: wl_fixed_t) in wl_fixed_to_double(v) }
+            let frame = Rect(number(x), number(y), number(width), number(height))
+            from(data).window(object)?.thumbnail = frame.width > 0 && frame.height > 0 ? (text(screen), frame) : nil
+        },
         app: { data, object, app in from(data).window(object)?.app = from(data).app(app) },
         title: { data, object, title in from(data).window(object)?.title = text(title) },
         state: { data, object, state in

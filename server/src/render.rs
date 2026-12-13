@@ -14,20 +14,20 @@ use smithay::{
             element::{
                 memory::MemoryRenderBufferRenderElement,
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
-                Element, Kind, RenderElement,
+                Element, Id, Kind, RenderElement,
             },
             gles::{
                 GlesError, GlesPixelProgram, GlesRenderer, GlesTarget, GlesTexProgram, GlesTexture, Uniform, UniformName,
                 UniformType,
             },
-            utils::RendererSurfaceStateUserData,
+            utils::{CommitCounter, RendererSurfaceStateUserData},
             Bind, ExportMem, Frame as _, Offscreen, Renderer,
         },
     },
     desktop::{
         layer_map_for_output,
         utils::{bbox_from_surface_tree, send_frames_surface_tree},
-        PopupKind, PopupManager, Space,
+        PopupKind, PopupManager,
     },
     input::pointer::{CursorIcon, CursorImageStatus, CursorImageSurfaceData},
     reexports::{
@@ -40,11 +40,13 @@ use smithay::{
 
 use crate::{
     cursor::{self, Cursors},
+    desks::Seen,
     elements::{Clip, ScaledSurface, ShaderElement},
     frame::{self, Picture},
     motion::{Ghost, Level, Shadows, Still, StillSheet, Warp},
     rules::is_sheet,
     material::{look, Key, MaterialElement, Materials, Sheet, SurfaceMaterials},
+    overview::Places,
     protocols::material::larkspur_material_v1::{Appearance, Kind as Purpose},
     screens::{Screen, Target, View, UNSEEN},
     spring::Frame,
@@ -274,6 +276,7 @@ impl Larkspur {
         self.scene = scene;
         self.shell.shadows.clear();
         self.forget_motion();
+        self.overview.forget_graphics();
         for window in self.all_windows() {
             let mut st = state(window);
             st.shadows.clear();
@@ -346,8 +349,18 @@ impl Larkspur {
             scale: screen.scale(),
             pixels: screen.pixels(),
         };
+        let miniatures = self.miniatures(i, view);
+        let mut seen = self.seen_on(i);
+        self.gather(&mut seen, i);
+        let seen: Vec<_> = seen.into_iter().map(|seen| (self.look_at(&seen), view.moved(seen.offset), seen.window)).collect();
         let mut stack = Stack { elements: self.cursor_elements(view)?, sheets: Vec::new() };
         let pointer = stack.elements.len();
+        let (carried, seen): (Vec<_>, Vec<_>) = seen.into_iter().partition(|(_, _, window)| {
+            self.overview.dragged().is_some_and(|dragged| self.line_of(window).contains(dragged))
+        });
+        for (look, _, window) in &carried {
+            window_elements(look, window, &mut self.backend.renderer, &self.scene, view, &mut stack);
+        }
         for ghost in self.ghosts.iter_mut().rev().filter(|g| matches!(g.level, Level::Dragged | Level::Menu)) {
             ghost_elements(ghost, &self.scene, view, &mut stack);
         }
@@ -368,17 +381,28 @@ impl Larkspur {
             let shadows = self.shell.shadows.entry(surface.id()).or_default();
             popup_elements(renderer, &self.scene, surface, Point::default(), origin, view, (view.scale, 1.0), None, shadows, &mut stack);
             let (first_sheet, first_element) = (stack.sheets.len(), stack.elements.len() + 1);
-            surface_elements(renderer, &self.scene, surface, origin, view.scale, view.scale, 1.0, None, None, &mut stack);
+            let is_overview = self.overview.part(surface).is_some();
+            let opacity = if is_overview { self.overview.progress() as f32 } else { 1.0 };
+            surface_elements(renderer, &self.scene, surface, origin, view.scale, view.scale, opacity, None, None, &mut stack);
+            if is_overview {
+                // Pictures of desktops lie between the row and what is written on it.
+                let added: Vec<_> = miniatures.iter().filter(|(part, _)| part == surface).map(|(_, picture)| picture.clone()).collect();
+                for pending in &mut stack.sheets[first_sheet..] {
+                    pending.index += added.len();
+                    pending.behind += added.len();
+                }
+                stack.elements.extend(added.into_iter().map(SceneElement::from));
+            }
             if self.shell.dock.is_dock(surface) && stack.elements.len() >= first_element {
                 // Minimized windows lie between the Dock and what is on it.
                 let mut sheets = stack.sheets.split_off(first_sheet);
                 let before = stack.elements.len();
                 for window in &self.shelf {
-                    window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
+                    window_elements(&Look::default(), window, renderer, &self.scene, view, &mut stack);
                 }
                 // Those that come out of it are still in front of its glass.
-                for window in self.space.elements().rev().filter(|w| state(w).genie.is_some()) {
-                    window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
+                for (look, view, window) in seen.iter().filter(|(.., w)| state(w).genie.is_some()) {
+                    window_elements(look, window, renderer, &self.scene, *view, &mut stack);
                 }
                 let added = stack.elements.len() - before;
                 for pending in &mut sheets {
@@ -396,7 +420,7 @@ impl Larkspur {
             let moving = { let st = state(window); st.genie.is_some() || st.visual.is_some_and(|v| !v.settled()) };
             let waits = !is_missing && self.shell.dock.dock.is_none();
             if shelf_visible || waits || moving {
-                window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
+                window_elements(&Look::default(), window, renderer, &self.scene, view, &mut stack);
             }
         }
         if i == 0 && shelf_visible && self.panel_opacity.value > 0.005 {
@@ -421,17 +445,116 @@ impl Larkspur {
         for ghost in self.ghosts.iter_mut().rev().filter(|g| matches!(&g.level, Level::Window(above) if is_gone(above))) {
             ghost_elements(ghost, &self.scene, view, &mut stack);
         }
-        for window in self.space.elements().rev() {
+        for (look, its_view, window) in &seen {
             let in_genie = state(window).genie.is_some();
             if !(in_genie && dock_is_drawn || go_along.contains(window)) {
-                window_elements(&self.space, window, renderer, &self.scene, view, &mut stack);
+                window_elements(look, window, renderer, &self.scene, *its_view, &mut stack);
             }
             for ghost in self.ghosts.iter_mut().rev().filter(|g| matches!(&g.level, Level::Window(Some(above)) if above == window)) {
                 ghost_elements(ghost, &self.scene, view, &mut stack);
             }
         }
-        stack.elements.extend(self.screens[i].wallpaper.pictures(view.pixels).map(SceneElement::from));
-        Ok((stack.finish(renderer, &mut self.scene.materials, view)?, pointer))
+        for (names, offset) in self.backdrops(i) {
+            let x = (offset * view.scale).round() as i32;
+            let area = Rectangle::new((x, 0).into(), view.pixels);
+            stack.elements.extend(self.screens[i].wallpaper.pictures(area, names, None).map(SceneElement::from));
+        }
+        Ok((stack.finish(&mut self.backend.renderer, &mut self.scene.materials, view)?, pointer))
+    }
+
+    /// How a window is drawn now.
+    fn look_at(&self, seen: &Seen) -> Look {
+        let there = self.overview_look(&seen.window);
+        let (frame, opacity) = there.map_or((None, 1.0), |(frame, opacity)| (Some(frame), opacity));
+        Look { at: seen.at, frame, opacity: opacity * seen.opacity, round: self.overview.progress(), is_small: false }
+    }
+
+    /// Pictures of desktops, for the places that the shell has for them.
+    fn miniatures(&mut self, i: usize, view: View) -> Vec<(WlSurface, Picture)> {
+        let mut made = Vec::new();
+        if !self.overview.is_active() {
+            return made;
+        }
+        let parts: Vec<_> = self.layers_on(i).into_iter().filter(|(layer, _)| self.overview.part(layer.wl_surface()).is_some()).collect();
+        let alpha = self.overview.progress() as f32;
+        for (layer, at) in parts {
+            let surface = layer.wl_surface().clone();
+            let places = with_states(&surface, |states| states.cached_state.get::<Places>().current().clone());
+            for (desk, frame, radius) in places.desks {
+                let area = view.rect(Frame::new(at + frame.loc, frame.size));
+                if area.is_empty() || self.find_desk(desk).is_none_or(|(there, _)| there != i) {
+                    continue;
+                }
+                match self.draw_miniature(desk, i, view, area.size, alpha) {
+                    Ok(Some((id, commit, texture))) => made.push((surface.clone(), Picture {
+                        id,
+                        commit,
+                        texture,
+                        size: (area.size.w, area.size.h).into(),
+                        area,
+                        alpha,
+                        clip: Some(Clip {
+                            window: area,
+                            radius: radius * view.scale,
+                            top_radius: radius * view.scale,
+                            edge_width: 0.0,
+                            edge: [0.0; 4],
+                            program: self.scene.rounded.clone(),
+                        }),
+                        opaque: false,
+                    })),
+                    Ok(None) => {}
+                    Err(err) => tracing::warn!("no picture of a desktop: {err}"),
+                }
+            }
+        }
+        made
+    }
+
+    /// Draws what has changed on a desktop into its small picture.
+    #[allow(clippy::type_complexity)]
+    fn draw_miniature(
+        &mut self, desk: u32, i: usize, view: View, pixels: Size<i32, Physical>, alpha: f32,
+    ) -> Result<Option<(Id, CommitCounter, GlesTexture)>, Box<dyn std::error::Error>> {
+        let scale = pixels.w as f64 / view.area.size.w.max(1.0);
+        let screen = self.overview.miniature(desk, pixels, scale).screen();
+        let small = View { screen, scale, pixels, ..view };
+        let (active, dragged) = (self.front_app.as_ref(), self.overview.dragged());
+        let shown = self.space.elements().rev().chain(self.hidden.iter().rev().map(|(w, _)| w));
+        let windows: Vec<(Look, Window)> = shown
+            .filter(|w| state(w).desk == Some(desk) && !self.is_kept_away(w, active))
+            .filter(|w| dragged.is_none_or(|dragged| !self.line_of(w).contains(dragged)))
+            .filter_map(|w| {
+                let look = Look { frame: Some(self.drawn_frame(w)?), is_small: true, ..Look::default() };
+                Some((look, w.clone()))
+            })
+            .collect();
+        let Some((_, index)) = self.find_desk(desk) else { return Ok(None) };
+        let names = self.screens[i].desks.row[index].backdrop.clone();
+        let mut stack = Stack { elements: Vec::new(), sheets: Vec::new() };
+        let renderer = &mut self.backend.renderer;
+        for (look, window) in &windows {
+            window_elements(look, window, renderer, &self.scene, small, &mut stack);
+        }
+        // Through this program, it is averaged on its way to its size.
+        let area = Rectangle::from_size(pixels);
+        let clip = Clip { window: area, radius: 0.0, top_radius: 0.0, edge_width: 0.0, edge: [0.0; 4], program: self.scene.rounded.clone() };
+        stack.elements.extend(self.screens[i].wallpaper.pictures(area, &names, Some(clip)).map(SceneElement::from));
+        let elements = stack.finish(renderer, &mut self.scene.materials, small)?;
+        let miniature = self.overview.miniature(desk, pixels, scale);
+        let age = if miniature.texture.is_some() { 1 } else { 0 };
+        if miniature.texture.is_none() {
+            miniature.texture = Some(renderer.create_buffer(Fourcc::Abgr8888, (pixels.w, pixels.h).into())?);
+        }
+        let texture = miniature.texture.as_mut().unwrap();
+        let mut target = renderer.bind(texture)?;
+        let damage = miniature.tracker.render_output(renderer, &mut target, age, &elements, [0.0, 0.0, 0.0, 1.0])?.damage.is_some();
+        drop(target);
+        if damage || miniature.alpha != alpha {
+            miniature.commit.increment();
+            miniature.alpha = alpha;
+        }
+        Ok(Some((miniature.id.clone(), miniature.commit, texture.clone())))
     }
 
     /// The pointer shape to show, unless an app draws its own.
@@ -520,6 +643,10 @@ impl Larkspur {
                 self.send_frame(window, i);
             }
         }
+        // Those of the desktop that comes or goes, while it can be seen.
+        for seen in self.seen_on(i).iter().filter(|seen| !self.is_shown(&seen.window)) {
+            self.send_frame(&seen.window, i);
+        }
         let (output, time) = (self.screens[i].output.clone(), self.start_time.elapsed());
         for layer in layer_map_for_output(&output).layers() {
             layer.send_frame(&output, time, Some(Duration::ZERO), |_, _| Some(output.clone()));
@@ -557,6 +684,9 @@ impl Larkspur {
         let _ = self.loop_handle.insert_source(timer, |_, _, state| {
             state.shelf_frames_scheduled = false;
             state.shelf.iter().for_each(|window| state.send_frame(window, 0));
+            if state.overview.is_active() {
+                state.hidden.iter().for_each(|(window, _)| state.send_frame(window, state.screen_of(window)));
+            }
             TimeoutAction::Drop
         });
     }
@@ -645,9 +775,28 @@ struct Placement {
     factor: Scale<f64>,
 }
 
+/// How a window is drawn, apart from what it knows itself.
+struct Look {
+    /// Where it belongs.
+    at: Option<Point<i32, Logical>>,
+    /// Where it is drawn instead, at that size.
+    frame: Option<Frame>,
+    opacity: f32,
+    /// How round the corners of one are that fills the screen, from 0 to 1.
+    round: f64,
+    /// It is part of a small picture, so only the window itself counts.
+    is_small: bool,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self { at: None, frame: None, opacity: 1.0, round: 0.0, is_small: false }
+    }
+}
+
 /// Adds a window and its shadow to the scene, front to back.
 fn window_elements(
-    space: &Space<Window>,
+    look: &Look,
     window: &Window,
     renderer: &mut GlesRenderer,
     scene: &Scene,
@@ -661,7 +810,7 @@ fn window_elements(
     let content = window.content();
     let scale = view.scale;
     let mut st = state(window);
-    if let Some(genie) = &mut st.genie {
+    if let Some(genie) = st.genie.as_mut().filter(|_| !look.is_small) {
         stack.elements.push(genie.element(view, &scene.warp).into());
         if let Some([corner, reach]) = genie.still.shadow.filter(|_| genie.shadow() > 0.0) {
             let (strength, area) = (genie.shadow(), view.rect(genie.home));
@@ -671,16 +820,22 @@ fn window_elements(
         return;
     }
     // Everything it draws, with its menus and shadow.
-    let Some(location) = st.shown.or_else(|| Some(space.element_location(window)?.to_f64())).or(st.visual.map(|v| v.rect().loc)) else { return };
+    let place = look.frame.map(|frame| frame.loc);
+    let Some(location) = place.or(st.shown).or(look.at.map(|at| at.to_f64())).or(st.visual.map(|v| v.rect().loc)) else { return };
+    // While it is drawn at another size than its app has drawn it.
+    let stretched = look.frame.or(st.visual.filter(|_| st.shown.is_none()).map(|v| v.rect()));
     let mut reach = window.bbox_with_popups().to_f64();
     reach.loc += location - geometry.loc.to_f64();
-    let reach = st.visual.map_or(reach, |v| reach.merge(v.rect()));
+    let reach = match look.frame {
+        Some(frame) => frame,
+        None => st.visual.map_or(reach, |v| reach.merge(v.rect())),
+    };
     let margin = Point::from((SHADOW_MARGIN, SHADOW_MARGIN));
     if !Frame::new(reach.loc - margin, reach.size + (2.0 * SHADOW_MARGIN, 2.0 * SHADOW_MARGIN).into()).overlaps(view.area) {
         return;
     }
-    let (area, unit, origin, placement) = if let (Some(visual), None) = (st.visual, st.shown) {
-        let area = view.rect(visual.rect());
+    let (area, unit, origin, placement) = if let Some(frame) = stretched {
+        let area = view.rect(frame);
         let inset = geometry.loc.to_physical_precise_round::<_, i32>(scale);
         let factor = Scale::from((
             area.size.w as f64 / (geometry.size.w as f64 * scale),
@@ -693,23 +848,32 @@ fn window_elements(
         (view.rect(Rectangle::new(location, geometry.size.to_f64())), scale, origin, None)
     };
 
-    let opacity = st.opacity.value.clamp(0.0, 1.0) as f32;
+    let opacity = st.opacity.value.clamp(0.0, 1.0) as f32 * look.opacity;
+    if opacity <= 0.004 {
+        return;
+    }
     let surface = window.surface().wl_surface();
-    popup_elements(renderer, scene, surface, content.loc, origin, view, (unit, opacity), placement, &mut st.shadows, stack);
+    if look.frame.is_none() {
+        popup_elements(renderer, scene, surface, content.loc, origin, view, (unit, opacity), placement, &mut st.shadows, stack);
+    }
     let first_own_sheet = stack.sheets.len();
     // On its way to fill the screen or back, it loses or gets its round corners.
     let is_changing = st.cover.value > 0.0 && st.cover.value < 1.0 && window.bbox() == geometry;
-    let cut = is_changing.then(|| {
+    let is_lifted = look.frame.is_some() && look.round > 0.0 && st.mode == Mode::Fullscreen && window.bbox() == geometry;
+    let cut = if is_lifted {
+        let radius = WINDOW_CORNER as f64 * unit * look.round;
+        Some(Clip { window: area, radius, top_radius: radius, edge_width: 0.0, edge: [0.0; 4], program: scene.rounded.clone() })
+    } else { is_changing.then(|| {
         let radius = WINDOW_CORNER as f64 * match placement {
             // What the app draws is round already, and stretched.
             Some(Placement { factor, .. }) if st.mode != Mode::Fullscreen => scale * factor.x.max(factor.y),
             _ => unit * (1.0 - st.cover.value),
         };
         Clip { window: area, radius, top_radius: radius, edge_width: 0.0, edge: [0.0; 4], program: scene.rounded.clone() }
-    });
+    }) };
     let mut shows_content = true;
-    if let Some(dissolve) = &st.dissolve {
-        let frame = st.visual.map_or(Frame::new(location, geometry.size.to_f64()), |v| v.rect());
+    if let Some(dissolve) = st.dissolve.as_ref().filter(|_| !look.is_small) {
+        let frame = look.frame.or(st.visual.map(|v| v.rect())).unwrap_or(Frame::new(location, geometry.size.to_f64()));
         let at = dissolve.still.around(dissolve.place.unwrap_or(frame));
         stack.elements.push(Picture {
             id: dissolve.id.clone(),
@@ -737,10 +901,10 @@ fn window_elements(
 
     // An app that draws outside its own frame brings its own shadow, and one
     // that covers the screen has nothing to cast it on.
-    if window.bbox() != geometry || (st.mode == Mode::Fullscreen && st.visual.is_none()) {
+    if window.bbox() != geometry || (st.mode == Mode::Fullscreen && st.visual.is_none() && !is_lifted) {
         return;
     }
-    let strength = (0.6 + 0.4 * st.emphasis.value as f32) * opacity * (1.0 - st.cover.value as f32);
+    let strength = (0.6 + 0.4 * st.emphasis.value as f32) * opacity * (1.0 - (st.cover.value * (1.0 - look.round)) as f32);
     cast_shadow(&mut st.shadows, (view.screen, None), scene, area, unit, [strength, corner, 1.0], first_own_sheet, stack);
 }
 

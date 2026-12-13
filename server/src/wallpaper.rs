@@ -20,6 +20,7 @@ use smithay::{
 };
 
 use crate::{
+    elements::Clip,
     frame::{Picture, DARK},
     graphics::{self, Color},
     shortcuts::read_settings,
@@ -162,11 +163,14 @@ pub struct Wallpaper {
     /// Still seen through the new one.
     old: Option<Layer>,
     fade: f64,
+    /// Counts every picture and every step from one to the next.
+    changes: usize,
 }
 
 #[derive(Clone)]
 struct Layer {
-    id: Id,
+    /// Which of two names it goes by, so that the old one and the new differ.
+    side: usize,
     commit: CommitCounter,
     texture: GlesTexture,
     size: Size<i32, Buffer>,
@@ -178,7 +182,9 @@ impl Wallpaper {
         if self.old.is_none() || self.fade > 0.5 {
             self.old = self.shown.take();
         }
-        self.shown = Some(Layer { id: Id::new(), commit: CommitCounter::default(), texture, size });
+        let side = self.old.as_ref().map_or(0, |old| 1 - old.side);
+        self.changes += 1;
+        self.shown = Some(Layer { side, commit: CommitCounter::from(self.changes), texture, size });
         self.fade = 0.0;
     }
 
@@ -186,24 +192,27 @@ impl Wallpaper {
     pub fn advance(&mut self, dt: f64) -> bool {
         let Some(shown) = self.shown.as_mut().filter(|_| self.fade < 1.0) else { return false };
         self.fade = (self.fade + dt / FADE).min(1.0);
-        shown.commit.increment();
+        self.changes += 1;
+        shown.commit = CommitCounter::from(self.changes);
         if self.fade == 1.0 {
             self.old = None;
         }
         true
     }
 
-    /// What to draw, from front to back.
-    pub fn pictures(&self, pixels: Size<i32, Physical>) -> impl Iterator<Item = Picture> + '_ {
+    /// What to draw, from front to back. The same may be drawn more than once,
+    /// each time under names of its own, and cut to a shape.
+    pub fn pictures<'a>(&'a self, area: Rectangle<i32, Physical>, names: &'a [Id; 2], clip: Option<Clip>) -> impl Iterator<Item = Picture> + 'a {
         let alpha = (self.fade * self.fade * (3.0 - 2.0 * self.fade)) as f32;
-        self.shown.iter().map(move |layer| (layer, alpha)).chain(self.old.iter().map(|layer| (layer, 1.0))).map(move |(layer, alpha)| Picture {
-            id: layer.id.clone(),
+        let shown = self.shown.iter().map(move |layer| (layer, alpha, &names[layer.side]));
+        shown.chain(self.old.iter().map(|layer| (layer, 1.0, &names[layer.side]))).map(move |(layer, alpha, name)| Picture {
+            id: name.clone(),
             commit: layer.commit,
             texture: layer.texture.clone(),
             size: layer.size,
-            area: Rectangle::from_size(pixels),
+            area,
             alpha,
-            clip: None,
+            clip: clip.clone(),
             opaque: true,
         })
     }

@@ -66,6 +66,10 @@ run "motion, no GPU" SHELL_BAR=1 LARKSPUR_SOFTWARE=1 APP="$gallery" ./test.sh mo
 run "motion, reduced" SHELL_BAR=1 LARKSPUR_REDUCE_MOTION=1 APP_KIND=calm APP="$gallery" ./test.sh motion_test motion_calm
 run "switching apps" SHELL_BAR=1 APP="$menus" ./test.sh switcher_test
 run "switching apps, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh switcher_test switcher_dark
+run "Mission Control" SHELL_BAR=1 APP="$menus" ./test.sh spaces_test
+run "Mission Control, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh spaces_test spaces_dark
+run "Mission Control, reduced motion" SHELL_BAR=1 LARKSPUR_REDUCE_MOTION=1 APP_KIND=calm APP="$menus" ./test.sh spaces_test spaces_calm
+run "Mission Control, several screens" SHELL_BAR=1 APP="$menus" ./test.sh spaces_screens_test
 run "wallpaper" SHELL_BAR=1 APP="sleep infinity" ./test.sh wallpaper_test
 run "wallpaper, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh wallpaper_test wallpaper_dark
 run "sounds" SHELL_BAR=1 APP="sleep infinity" ./test.sh sound_test

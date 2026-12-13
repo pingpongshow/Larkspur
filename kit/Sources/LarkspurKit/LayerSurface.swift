@@ -129,6 +129,20 @@ import CWayland
     public func setReserved(_ space: Double) { setExclusive(space) }
 }
 
+/// Covers a screen, below the Dock and above windows, and shows them through.
+@_spi(Shell) public final class ScreenCover: LayerSurface {
+    override var isTransparent: Bool { true }
+    /// For what the kit does not know, in requests of the shell's own.
+    public var wlSurface: OpaquePointer { surface }
+    public init?(_ title: String, on screen: Screen, content: View) {
+        super.init(title, on: screen, size: Size(0, 0), anchors: Self.anchors(
+            ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP, ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM, ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT, ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT),
+            exclusive: -1, content: content)
+    }
+    /// Shows it. Say first what else belongs to the first picture.
+    public func show() { begin() }
+}
+
 /// A panel in the middle of a screen, or at a distance from its top, above
 /// everything. It has the keyboard only if it asks.
 @_spi(Shell) public final class ScreenPanel: LayerSurface {

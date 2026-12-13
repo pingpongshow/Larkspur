@@ -97,6 +97,7 @@ impl PointerGrab<Larkspur> for WindowGrab {
                     st.away = None;
                 }
                 data.relocate(&self.window, to);
+                data.carry(&self.window, event.location);
             }
             Action::Resize(edge) => {
                 let edges = edge as u32;
@@ -155,6 +156,7 @@ impl PointerGrab<Larkspur> for WindowGrab {
 
     fn unset(&mut self, data: &mut Larkspur) {
         data.grab_cursor = None;
+        data.carried = None;
         data.pointer_stale = true;
         if let Action::Resize(_) = &self.action {
             let toplevel = self.window.surface();

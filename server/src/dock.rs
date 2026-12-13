@@ -22,6 +22,7 @@ use smithay::{
 };
 
 use crate::{
+    motion::CALM,
     shortcuts::read_settings,
     protocols::shell::{
         larkspur_shell_v1::Edge,
@@ -31,7 +32,7 @@ use crate::{
     spring::Frame,
     state::Larkspur,
     window::Window,
-    windows::{state, Mode},
+    windows::state,
 };
 
 /// How long the mouse rests at the edge before a hidden Dock comes, and before
@@ -74,6 +75,8 @@ pub enum Part {
     Dock,
     /// The picture under the mouse during a drag.
     Loose,
+    /// What the shell shows over the windows while all of them can be seen.
+    Overview,
 }
 
 /// The places for pictures on the Dock's surface, by the window's surface.
@@ -146,6 +149,7 @@ impl Larkspur {
     pub fn part_of(&self, layer: &LayerSurface) -> Part {
         match layer.layer() {
             _ if self.shell.dock.is_dock(layer.wl_surface()) => Part::Dock,
+            _ if self.overview.part(layer.wl_surface()).is_some() => Part::Overview,
             Layer::Overlay => Part::Loose,
             _ => Part::Bar,
         }
@@ -243,9 +247,8 @@ impl Larkspur {
         if self.shell.dock.to.is_some() {
             return false;
         }
-        let front = self.space.elements().rev().find(|w| self.screen_of(w) == screen);
-        let is_full = front.is_some_and(|w| state(w).mode == Mode::Fullscreen);
-        if !is_full && !dock.hides || self.dock_is_in_use() {
+        let is_away = !self.overview.is_active() && self.is_full(screen);
+        if !is_away && !dock.hides || self.dock_is_in_use() {
             return true;
         }
         let at = self.seat.get_pointer().unwrap().current_location();
@@ -280,9 +283,14 @@ impl Larkspur {
         }
         for i in 0..self.screens.len() {
             let target = if self.shows_dock(i) { 1.0 } else { 0.0 };
+            let (share, is_moving) = (self.screens[i].desks.plain_share(), self.screens[i].desks.is_moving());
             let place = &mut self.screens[i].dock;
             place.target = target;
-            if place.settled(0.004) {
+            if is_moving && share > 0.0 && share < 1.0 && !hides && home == Some(i) && !self.overview.is_active() && !*CALM {
+                // It comes and goes with the desktop it is on.
+                *place = crate::spring::Spring::at(share);
+                moving = true;
+            } else if place.settled(0.004) {
                 *place = crate::spring::Spring::at(target);
             } else {
                 place.step(dt, slide);
@@ -362,6 +370,8 @@ pub struct ToldWindow {
     pub title: Option<String>,
     pub state: Option<larkspur_shell_window_v1::State>,
     pub size: Option<(u32, u32)>,
+    /// Its place in the overview, and on which screen.
+    pub thumbnail: Option<(String, Frame)>,
 }
 
 impl Larkspur {
@@ -379,6 +389,7 @@ impl Larkspur {
 
     /// Brings one window to the front, wherever it is now.
     fn activate_window(&mut self, window: &Window) {
+        self.close_overview();
         if let Some(key) = app(window) {
             self.hidden_apps.retain(|hidden| *hidden != key);
             self.update_hidden(Some(&key));
@@ -416,6 +427,12 @@ impl Dispatch<LarkspurShellWindowV1, Weak<WlSurface>> for Larkspur {
                     }
                 });
             }
+            Request::Drag => {
+                if let Some(window) = state.window_for(&surface) {
+                    state.drag_from_overview(&window);
+                }
+            }
+            Request::Drop => state.drop_in_overview(),
             Request::Destroy => {}
         }
     }

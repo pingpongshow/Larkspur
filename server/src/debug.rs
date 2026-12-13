@@ -8,7 +8,7 @@
 //! `blur` (materials, with a picture, updates so far, and their cost if timed),
 //! `blur-timing on|off` (slow; waits for the GPU), `blur-forget` (redo every material).
 //! `focus` prints the titles of the window with the keyboard, the main one, blocked ones, and all from back to front.
-//! `popup-frames` prints `x y width height` of every open menu, `shell` the app in use, hidden ones and the height of each menu bar.
+//! `popup-frames` prints `x y width height` of every open menu, `shell` the app in use, hidden ones and the height of each menu bar, `spaces` the desktops and `overview` where windows are drawn in it.
 //! `windows` prints `x y width height state app-id` from back to front.
 
 use std::{
@@ -27,6 +27,7 @@ use smithay::{
 
 use crate::{
     material::BlurStats,
+    overview::Kind,
     rules::{app, AppKey},
     screens::Target,
     state::Larkspur,
@@ -218,6 +219,36 @@ impl Larkspur {
                 let hidden: Vec<_> = self.hidden_apps.iter().map(name).collect();
                 let bars: Vec<_> = self.screens.iter().map(|s| format!("{:.0}", s.bar.value * self.shell.bar as f64)).collect();
                 format!("front={}\nhidden={}\nbars={}\n", self.front_app.as_ref().map_or("none".into(), name), hidden.join("|"), bars.join(" "))
+            }
+            ("spaces", _) => {
+                // For each screen: where the row is, then each desktop and the windows on it.
+                let mut out = String::new();
+                for screen in self.screens.iter() {
+                    let desks = &screen.desks;
+                    out += &format!("{} current={} place={:.3}", screen.name, desks.current, desks.place.value);
+                    for desk in &desks.row {
+                        let titles: Vec<_> = self.all_windows().filter(|w| state(w).desk == Some(desk.id) && !self.is_minimized(w)).map(|w| w.title()).collect();
+                        out += &format!(" | {}:{}", if desk.is_plain() { "desktop" } else { "full" }, titles.join(","));
+                    }
+                    out += "\n";
+                }
+                out
+            }
+            ("overview", _) => {
+                let kind = match &self.overview.kind {
+                    None => "none",
+                    Some(Kind::Windows) => "windows",
+                    Some(Kind::App(_)) => "app",
+                    Some(Kind::Desktop) => "desktop",
+                };
+                let mut out = format!("{kind} open={} progress={:.3} parts={}\n", self.overview.is_open, self.overview.progress(), self.overview.has_parts());
+                for window in self.all_windows() {
+                    if let Some((frame, seen)) = self.overview_look(window) {
+                        let (at, size) = (frame.loc, frame.size);
+                        out += &format!("{:.0} {:.0} {:.0} {:.0} {seen:.2} {}\n", at.x, at.y, size.w, size.h, window.title());
+                    }
+                }
+                out
             }
             ("switcher", _) => match self.switcher.shown() {
                 Some((apps, chosen)) => {

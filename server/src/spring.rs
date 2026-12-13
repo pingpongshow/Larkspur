@@ -25,6 +25,11 @@ impl Spring {
         self.velocity = (self.velocity - omega * c * dt) * decay;
     }
 
+    /// Goes on at a speed, such as that of the fingers that let go of it.
+    pub fn push(&mut self, speed: f64) {
+        self.velocity = speed;
+    }
+
     pub fn settled(&self, tolerance: f64) -> bool {
         (self.value - self.target).abs() < tolerance && self.velocity.abs() < tolerance * 20.0
     }
@@ -57,6 +62,12 @@ impl SpringRect {
 
     pub fn settled(&self) -> bool {
         self.0.iter().all(|s| s.settled(0.25))
+    }
+
+    /// Where it is going.
+    pub fn goal(&self) -> Frame {
+        let [x, y, w, h] = self.0.map(|s| s.target);
+        Rectangle::new(Point::from((x, y)), (w, h).into())
     }
 
     /// Nearly there, whatever its speed.

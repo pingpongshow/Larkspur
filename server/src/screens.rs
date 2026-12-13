@@ -6,7 +6,7 @@
 //! plugged in, a virtual screen keeps apps and the remote desktop going.
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     time::{Duration, Instant},
 };
 
@@ -31,6 +31,7 @@ use smithay::{
 
 use crate::{
     backend::{share_out, Surface},
+    desks::{Desks, Parked},
     remote::Mirror,
     spring::{Frame, Spring},
     state::Larkspur,
@@ -58,7 +59,7 @@ pub struct Screen {
     pub id: u32,
     pub name: String,
     /// The same monitor has the same identity, whichever socket it is in.
-    identity: String,
+    pub identity: String,
     pub output: Output,
     global: GlobalId,
     pub target: Target,
@@ -76,6 +77,7 @@ pub struct Screen {
     pub dock: Spring,
     /// Space that the Dock takes at the left, right and bottom.
     pub dock_room: [i32; 3],
+    pub desks: Desks,
 }
 
 impl Screen {
@@ -133,6 +135,8 @@ pub struct Screens {
     /// For tests: screens in memory, and real ones to act as if unplugged.
     pub extra: Vec<(String, (i32, i32), f64)>,
     pub unplugged: HashSet<String>,
+    /// By identity, what those had that may return.
+    pub parked: HashMap<String, Parked>,
 }
 
 impl std::ops::Deref for Screens {
@@ -260,16 +264,17 @@ impl Larkspur {
         let places = self.remember_places();
 
         // Free the pipelines of old screens before new ones look for one.
-        let mut gone = Vec::new();
+        let (mut gone, mut lost) = (Vec::new(), Vec::new());
         for i in (0..self.screens.len()).rev() {
             if !is_wanted(&self.screens[i]) {
-                let Screen { id, name, output, global, .. } = self.screens.remove(i);
+                let Screen { id, name, output, global, identity, desks, .. } = self.screens.remove(i);
                 tracing::info!("screen {name} is gone");
                 self.scene.materials.forget_screen(id);
                 for window in self.all_windows() {
                     state(window).shadows.retain(|(screen, _), _| *screen != id);
                 }
                 gone.push((output, global));
+                lost.push((identity, desks));
             }
         }
         let missing: Vec<_> = wanted.into_iter().filter(|w| !self.screens.iter().any(|s| w.name == s.name)).collect();
@@ -300,7 +305,10 @@ impl Larkspur {
             self.space.unmap_output(&output);
             self.retire(global);
         }
+        // First the desktops, as windows go back to them.
+        (0..self.screens.len()).for_each(|i| self.return_desks(i));
         self.restore_places(places);
+        self.keep_desks(lost);
         self.needs_redraw = true;
     }
 
@@ -391,6 +399,7 @@ impl Larkspur {
             self.screens.known.insert(at, identity.clone());
         }
         self.screens.last_id += 1;
+        let desks = Self::desks_for(&identity);
         let screen = Screen {
             id: self.screens.last_id,
             name,
@@ -407,6 +416,7 @@ impl Larkspur {
             bar: Spring::at(1.0),
             dock: Spring::at(0.0),
             dock_room: [0; 3],
+            desks,
         };
         self.screens.push(screen);
         Ok(())
@@ -479,7 +489,11 @@ impl Larkspur {
             let away = state(&window).away.clone();
             let returns = away.as_ref().and_then(|away| find(self, &away.identity));
             if let (Some(screen), Some(away)) = (returns, away) {
-                state(&window).away = None;
+                {
+                    let mut st = state(&window);
+                    st.away = None;
+                    st.desk = away.desk.or(st.desk);
+                }
                 self.settle(&window, screen, |_| away.frame, false);
             } else if let Some(screen) = find(self, &identity) {
                 if self.area(screen).loc != origin {
@@ -490,7 +504,7 @@ impl Larkspur {
                 // A virtual screen never returns.
                 if !identity.is_empty() && state(&window).away.is_none() {
                     let frame = Rectangle::new(frame.loc - origin, frame.size);
-                    state(&window).away = Some(Away { identity, frame });
+                    state(&window).away = Some(Away { identity, frame, desk: None });
                 }
                 self.settle(&window, 0, |r| Rectangle::new(r.loc - origin, r.size), true);
             }
@@ -508,15 +522,14 @@ impl Larkspur {
     /// full-screen.
     fn frame_at_rest(&self, window: &Window) -> Rectangle<i32, Logical> {
         let st = state(window);
-        let now = || Some(Rectangle::new(self.space.element_location(window)?, window.geometry().size));
-        let hidden = || Some(Rectangle::new(self.hidden.iter().find(|(w, _)| w == window)?.1, window.geometry().size));
+        let now = || self.place_of(window);
         let home = st.home.map(|home| Rectangle::new(home, window.geometry().size));
-        st.normal.or(home).or(st.goal).or_else(now).or_else(hidden).unwrap_or_default()
+        st.normal.or(home).or(st.goal).or_else(now).unwrap_or_default()
     }
 
     /// Puts a window on a screen. `place` turns where it was into a place on
     /// that screen. If it must `fit`, it moves and shrinks as much as needed.
-    fn settle(
+    pub fn settle(
         &mut self,
         window: &Window,
         screen: usize,
@@ -587,6 +600,14 @@ pub struct View {
 }
 
 impl View {
+    /// The same screen when everything on it is moved to the right, by whole
+    /// pixels so that nothing changes its size on the way.
+    pub fn moved(&self, offset: f64) -> Self {
+        let mut view = *self;
+        view.area.loc.x -= (offset * self.scale).round() / self.scale;
+        view
+    }
+
     pub fn point(&self, at: Point<f64, Logical>) -> Point<f64, Physical> {
         (at - self.area.loc).to_physical(self.scale)
     }

@@ -18,6 +18,9 @@ let menuBar = MenuBar(server)
 let dock = Dock(server)
 let switcher = Switcher(server)
 let search = SearchPanel(server)
+let missionControl = MissionControl(server)
+missionControl.measure = { menuBar.measure($0) }
+missionControl.announce = { menuBar.announce($0) }
 search.measure = { menuBar.measure($0) }
 search.announce = { menuBar.announce($0) }
 search.actions = { menuBar.systemActions }
@@ -27,11 +30,13 @@ switcher.announce = { menuBar.announce($0) }
 server.onChange = {
     menuBar.refresh()
     dock.refresh()
+    missionControl.refresh()
 }
 app.onScreensChange = {
     menuBar.updateScreens()
     dock.updateScreens()
     search.updateScreens()
+    missionControl.refresh()
 }
 greetOnce()
 app.run()

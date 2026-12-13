@@ -37,6 +37,7 @@ use crate::{
     },
     rules::{app, is_panel, rules, AppKey},
     shortcuts::Press,
+    spaces::{given, ToldSpace},
     state::{ClientState, Larkspur, Role},
     window::Window,
     windows::{is_fixed_size, state, Mode},
@@ -57,6 +58,9 @@ pub struct Shell {
     object: Option<LarkspurShellV1>,
     apps: Vec<Told>,
     pub windows: Vec<ToldWindow>,
+    pub spaces: Vec<ToldSpace>,
+    /// What it was last told of the overview.
+    pub overview: Option<(larkspur_shell_v1::Overview, bool)>,
     front: Option<Front>,
     /// The row of the switcher, and the one chosen.
     switcher: Option<(Vec<AppKey>, AppKey)>,
@@ -127,6 +131,8 @@ impl Shell {
             object: None,
             apps: Vec::new(),
             windows: Vec::new(),
+            spaces: Vec::new(),
+            overview: None,
             front: None,
             switcher: None,
         }
@@ -177,6 +183,11 @@ impl Shell {
         if let Some(object) = &self.object {
             object.move_dock(screen);
         }
+    }
+
+    /// An app as the shell knows it.
+    pub fn app_object_told(&self, key: &AppKey) -> Option<LarkspurShellAppV1> {
+        self.apps.iter().find(|told| told.key == *key).map(|told| told.object.clone())
     }
 
     pub fn attention(&self, key: &AppKey) {
@@ -246,6 +257,7 @@ impl Larkspur {
             }
         }
         changed |= self.tell_windows_to_shell(&shell, &client);
+        changed |= self.tell_spaces(&shell, &client);
 
         let front = self.front();
         let old = self.shell.front.take();
@@ -315,7 +327,7 @@ impl Larkspur {
                     let made = client.create_resource::<LarkspurShellWindowV1, _, Self>(&self.display_handle, 1, surface);
                     let Ok(object) = made else { return changed };
                     shell.window_added(&object);
-                    self.shell.windows.push(ToldWindow { window: window.clone(), object, app: None, title: None, state: None, size: None });
+                    self.shell.windows.push(ToldWindow { window: window.clone(), object, app: None, title: None, state: None, size: None, thumbnail: None });
                     self.shell.windows.len() - 1
                 }
             };
@@ -453,6 +465,7 @@ impl Larkspur {
     /// screen comes to the front just like that.
     pub fn bring_app_forward(&mut self, key: &AppKey, fully: bool) {
         let family = self.kin(key);
+        self.close_overview();
         self.hidden_apps.retain(|hidden| !family.contains(hidden));
         self.update_hidden(Some(key));
         for member in &family {
@@ -462,6 +475,12 @@ impl Larkspur {
             return self.focus_window(Some(window));
         }
         let is_theirs = |w: &&Window| app(w).is_some_and(|key| family.contains(&key));
+        // On another desktop, where it was last in front.
+        let elsewhere = self.hidden.iter().rev().map(|(w, _)| w);
+        let elsewhere = elsewhere.filter(|w| is_theirs(w) && !is_panel(w) && !self.is_on_desk(w)).next().cloned();
+        if let Some(window) = elsewhere {
+            return self.focus_window(Some(window));
+        }
         let minimized = self.shelf.iter().rev().find(is_theirs).cloned();
         if let Some(window) = minimized.filter(|_| fully) {
             return self.restore(&window);
@@ -639,8 +658,11 @@ impl GlobalDispatch<LarkspurShellV1, ()> for Larkspur {
         state.shell.object = Some(init.init(shell, ()));
         state.shell.apps.clear();
         state.shell.windows.clear();
+        state.shell.spaces.clear();
+        state.shell.overview = None;
         state.shell.front = None;
         state.shell.switcher = None;
+        state.close_overview();
     }
 
     fn can_view(client: Client, _: &()) -> bool {
@@ -661,6 +683,19 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
         if let larkspur_shell_v1::Request::CaptureKeys { active } = request {
             state.capturing_keys = active != 0;
         }
+        match &request {
+            larkspur_shell_v1::Request::ShowOverview { kind: WEnum::Value(kind) } => state.show_overview(*kind),
+            larkspur_shell_v1::Request::SetOverviewPart { surface, top } => state.set_overview_part(surface.clone(), *top),
+            larkspur_shell_v1::Request::AddSpace { screen } => {
+                if let Some(index) = state.screens.iter().position(|s| s.name == *screen) {
+                    state.add_desk(index);
+                }
+            }
+            larkspur_shell_v1::Request::PlaceNewSpace { surface, x, y, width, height } => {
+                state.place_space(surface, None, given(*x, *y, *width, *height), 0.0);
+            }
+            _ => {}
+        }
         if let larkspur_shell_v1::Request::SetDock { surface, edge, thickness, hides } = request {
             let edge = edge.into_result().unwrap_or(larkspur_shell_v1::Edge::Bottom);
             state.shell.dock.set(surface, edge, thickness.min(1000), hides != 0);
@@ -674,8 +709,12 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
             state.capturing_keys = false;
             state.shell.apps.clear();
             state.shell.windows.clear();
+            state.shell.spaces.clear();
             state.shell.front = None;
-        state.shell.switcher = None;
+            state.shell.switcher = None;
+            state.shell.overview = None;
+            // Nobody would be there to leave it with the mouse.
+            state.close_overview();
         }
     }
 }
