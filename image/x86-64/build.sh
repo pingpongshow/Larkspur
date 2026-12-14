@@ -13,7 +13,7 @@ if [ ! -e $root/.complete ]; then
   sudo rm -rf $root
   sudo mmdebstrap --quiet --variant=minbase --architectures=amd64 --include=ca-certificates,libstdc++-14-dev,libc6-dev,\
 libwayland-dev,libxkbcommon-dev,libegl-dev,libgles-dev,libgbm-dev,libdrm-dev,libinput-dev,libudev-dev,libseat-dev,libpixman-1-dev,libsystemd-dev,\
-libicu-dev,libharfbuzz-dev,libfreetype-dev,libfontconfig-dev,libpng-dev,libjpeg62-turbo-dev,libwebp-dev,libexpat1-dev,zlib1g-dev,libxcb1-dev,libxcb-cursor-dev,libsqlite3-dev,libpulse-dev,libcups2-dev,libpam0g-dev,libpoppler-glib-dev,libgdk-pixbuf-2.0-dev,\
+libicu-dev,libharfbuzz-dev,libfreetype-dev,libfontconfig-dev,libpng-dev,libjpeg62-turbo-dev,libwebp-dev,libexpat1-dev,zlib1g-dev,libxcb1-dev,libxcb-cursor-dev,libsqlite3-dev,libpulse-dev,libcups2-dev,libpam0g-dev,libpoppler-glib-dev,libgdk-pixbuf-2.0-dev,libavformat-dev,libavcodec-dev,libavfilter-dev,libswscale-dev,libswresample-dev,libavutil-dev,\
 libegl1,libgles2,libgl1-mesa-dri,fontconfig,fonts-inter,fonts-noto-core,fonts-noto-cjk,xkb-data,libxml2,libcurl4t64,tzdata trixie $root
   sudo touch $root/.complete
 fi
@@ -70,9 +70,9 @@ SYSROOT=$root TARGET=$TRIPLE OUT=$base/build/terminal CARGO_TARGET_X86_64_UNKNOW
 
 echo "== Helper for X11 apps"
 # Systems made before it was needed lack these.
-[ -e $root/usr/include/xcb/xcb_cursor.h ] && [ -e $root/usr/include/sqlite3.h ] && [ -e $root/usr/include/pulse/pulseaudio.h ] && [ -e $root/usr/include/cups/cups.h ] && [ -e $root/usr/include/security/pam_appl.h ] && [ -e $root/usr/include/poppler/glib/poppler.h ] && [ -e $root/usr/include/gdk-pixbuf-2.0/gdk-pixbuf/gdk-pixbuf.h ] || {
+[ -e $root/usr/include/xcb/xcb_cursor.h ] && [ -e $root/usr/include/sqlite3.h ] && [ -e $root/usr/include/pulse/pulseaudio.h ] && [ -e $root/usr/include/x86_64-linux-gnu/libavformat/avformat.h ] && [ -e $root/usr/include/cups/cups.h ] && [ -e $root/usr/include/security/pam_appl.h ] && [ -e $root/usr/include/poppler/glib/poppler.h ] && [ -e $root/usr/include/gdk-pixbuf-2.0/gdk-pixbuf/gdk-pixbuf.h ] || {
   sudo cp /etc/resolv.conf $root/etc/resolv.conf
-  sudo chroot $root sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends libxcb1-dev libxcb-cursor-dev libsqlite3-dev libpulse-dev libcups2-dev libpam0g-dev libpoppler-glib-dev libgdk-pixbuf-2.0-dev' >$base/apt.log 2>&1 || { tail $base/apt.log; exit 1; }
+  sudo chroot $root sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends libxcb1-dev libxcb-cursor-dev libsqlite3-dev libpulse-dev libcups2-dev libpam0g-dev libpoppler-glib-dev libgdk-pixbuf-2.0-dev libavformat-dev libavcodec-dev libavfilter-dev libswscale-dev libswresample-dev libavutil-dev' >$base/apt.log 2>&1 || { tail $base/apt.log; exit 1; }
 }
 SYSROOT=$root TARGET=$TRIPLE bash $src/server/build-x11-helper.sh
 
@@ -99,6 +99,7 @@ build data -c release
 build apps/Calendar -c release
 build apps/Reminders -c release
 build apps/Contacts -c release
+build apps/Player -c release
 build apps/Weather -c release
 build apps/Dictionary -c release
 build apps/Fonts -c release

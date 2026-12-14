@@ -34,7 +34,7 @@ check("which must be one", not node.get_state_set().contains(Atspi.StateType.SEN
 
 app.launch(walk)
 check("a film opens in a window of its own", wait(lambda: app.titles() == ["Walk.mkv"], 12), app.titles()); settle()
-x, y, w, h = rect(); check("which has its shape", near((w, h), (960, 540), 1), (w, h))
+x, y, w, h = rect(); check("which has its shape", near((w, h), (960 / SCALE, 540 / SCALE), 1), (w, h))
 check("it plays", wait(lambda: status() == "Playing", 5), status())
 check("it shows its picture", red(pixel(0.5, 0.4)), pixel(0.5, 0.4)); shot("film")
 check("which reaches to its top", red(pixel(0.8, 0.14)), pixel(0.8, 0.14))
@@ -81,8 +81,8 @@ key(CMD, e.KEY_W); pump(0.5); key(CMD, e.KEY_W); check("the windows close", wait
 app.launch(f"{D}/Short.mkv"); wait(lambda: app.titles() == ["Short.mkv"], 8); settle(); app.press("More"); app.pick("Export As", "480p…"); app.answer_dialog(f"{D}/Small.mp4")
 check("it shows how far it is", wait(lambda: app.has("Exporting “Small.mp4”…"), 5), app.said()); shot("export"); check("a smaller film is written", wait(lambda: os.path.exists(f"{D}/Small.mp4"), 60), os.listdir(D))
 said = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,height", "-of", "csv=p=0", f"{D}/Small.mp4"], capture_output=True, text=True).stdout.split(); check("with picture and sound", said[:2] == ["h264,480", "aac"], said)
-pump(1.5); app.launch(f"{D}/Short.mkv"); settle(); app.press("More"); app.pick("Export As", "Sound Only…"); app.answer_dialog(f"{D}/Only.m4a"); check("the sound alone is written", wait(lambda: os.path.exists(f"{D}/Only.m4a"), 30), os.listdir(D))
-pump(1.5); app.launch(f"{D}/Short.mkv"); settle(); app.press("Close"); wait(lambda: not app.titles())
+pump(1.5); settle(); app.press("More"); app.pick("Export As", "Sound Only…"); app.answer_dialog(f"{D}/Only.m4a"); check("the sound alone is written", wait(lambda: os.path.exists(f"{D}/Only.m4a"), 30), os.listdir(D))
+pump(1.5); settle(); app.press("Close"); check("the window closes after an export", wait(lambda: not app.titles()), app.titles())
 # Music has a small window.
 app.launch(song); check("music has its title", wait(lambda: app.titles() == ["Quiet River"], 8), app.titles()); settle(); pump(0.5); shot("music")
 check("and its artist", any("Ada Park — Trees" in s for s in app.said()), app.said()); check("the system knows it", "Quiet River" in mpris("get-property", "Metadata") and "Ada Park" in mpris("get-property", "Metadata"), mpris("get-property", "Metadata"))

@@ -164,7 +164,7 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Calendar | Calendar | Events, with CalDAV accounts | Built |
 | Reminders | Reminders | Lists with dates, with CalDAV accounts | Built |
 | Contacts | Contacts | People, with CardDAV accounts | Built |
-| Player | QuickTime Player | Films and sound, trimming | Step 12 |
+| Player | QuickTime Player | Films and sound, trimming | Built |
 | Music | Music | The music on the computer, albums and playlists | Step 12 |
 | Photos | Photos | All pictures by date and album, simple corrections | Step 12 |
 | Books | Books | EPUB and PDF books, with bookmarks and notes | Step 12 |

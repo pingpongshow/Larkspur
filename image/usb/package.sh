@@ -27,7 +27,7 @@ mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
 install -m755 $server $shell $search $books $lib/bin/
 install -m755 $root/opt/larkspur/bin/{xwayland-satellite,larkspur-pages,larkspur-picture} $lib/bin/
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Player Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
 install -m755 $(dirname $(app Installer))/larkspur-{install,disk} $lib/bin/
 install -m644 $root/opt/larkspur/lib/{liblarkspur-graphics,libaccesskit}.so.0 $lib/lib/
 # Only the Swift libraries that our programs lead to.
@@ -36,7 +36,7 @@ swift=$root/opt/swift-6.4.3/usr/lib/swift/linux
 needs() { readelf -d "$1" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'; }
 add() { local n; for n in $(needs "$1"); do
   if [ -e $swift/$n ] && [ ! -e $lib/lib/$n ]; then install -m644 $swift/$n $lib/lib/; add $swift/$n; fi; done; }
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer larkspur-install larkspur-disk Hello Materials Gallery larkspur-shell larkspur-books; do add $lib/bin/$app; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Player Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer larkspur-install larkspur-disk Hello Materials Gallery larkspur-shell larkspur-books; do add $lib/bin/$app; done
 for f in $lib/bin/*; do $strip $f; patchelf --set-rpath '$ORIGIN/../lib' $f; done
 for f in $lib/lib/*; do patchelf --set-rpath '$ORIGIN' $f; done
 
@@ -112,7 +112,7 @@ install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-books,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Calendar,Reminders,Contacts,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-books,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Calendar,Reminders,Contacts,Player,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done
@@ -126,6 +126,8 @@ depends=$(for f in ${programs[@]}; do needs $f; done | sort -u | while read -r n
   echo "$owner"
 done | sort -u | paste -sd, | sed 's/,/, /g')
 [ -n "$depends" ]
+# Intel's chips decode films with a driver of their own.
+video=; [ $debian = arm64 ] || video=", intel-media-va-driver"
 version=0.1~$(date -u +%Y%m%d%H%M%S)
 (cd $pkg; find etc -type f | sed "s|^|/|") >$pkg/DEBIAN/conffiles
 cat >$pkg/DEBIAN/control <<C
@@ -135,7 +137,7 @@ Architecture: $debian
 Section: x11
 Priority: optional
 Maintainer: Larkspur <larkspur@localhost>
-Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, fonts-jetbrains-mono, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, sudo, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, qpdf, ffmpeg, libarchive-tools, curl, ca-certificates, heif-gdk-pixbuf, libavif-gdk-pixbuf, libjxl-gdk-pixbuf, cups-client, wordnet-base, pci.ids, usb.ids, systemd-coredump, gnome-keyring, libpam-gnome-keyring, libsecret-tools, btrfs-progs, exfatprogs, ntfs-3g, dosfstools, cryptsetup-bin, libpam-systemd, greetd, accountsservice, polkitd, pkexec, wayvnc, openssh-client
+Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, fonts-jetbrains-mono, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, sudo, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, qpdf, ffmpeg, libarchive-tools, mesa-va-drivers$video, curl, ca-certificates, heif-gdk-pixbuf, libavif-gdk-pixbuf, libjxl-gdk-pixbuf, cups-client, wordnet-base, pci.ids, usb.ids, systemd-coredump, gnome-keyring, libpam-gnome-keyring, libsecret-tools, btrfs-progs, exfatprogs, ntfs-3g, dosfstools, cryptsetup-bin, libpam-systemd, greetd, accountsservice, polkitd, pkexec, wayvnc, openssh-client
 Recommends: qt6-xdgdesktopportal-platformtheme, qt5-xdgdesktopportal-platformtheme
 Description: Larkspur desktop
  Window server, toolkit and first apps.

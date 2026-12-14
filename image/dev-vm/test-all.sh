@@ -174,6 +174,8 @@ run "Calendar" SHELL_BAR=1 FILES=1 ./test.sh calendar_test
 run "Reminders" SHELL_BAR=1 FILES=1 ./test.sh reminders_test
 run "Contacts" SHELL_BAR=1 FILES=1 ./test.sh contacts_test
 run "accounts on a server" SHELL_BAR=1 FILES=1 ./test.sh accounts_test
+run "Player" SHELL_BAR=1 APP="sleep infinity" ./test.sh player_test
+run "Player, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh player_test player_dark
 run "alerts of the calendar and reminders" SHELL_BAR=1 STATUS=1 APP="sleep infinity" ./test.sh book_alerts_test
 for t in calendar reminders contacts accounts; do run "$t, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh ${t}_test ${t}_dark; done
 run "Print Center, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh print_center_test print_center_dark
