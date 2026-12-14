@@ -24,6 +24,7 @@ PAGES = {
     "/file": "<title>File</title><a href='file:///etc/passwd' style='position:fixed;left:20px;top:20px'>local</a><script>fetch('file:///etc/passwd').then(()=>document.title='Read it').catch(()=>document.title='Could not')</script>",
     "/cookie": "<title>?</title><script>document.title=document.cookie?'Known':'Stranger';document.cookie='k=1;max-age=9999'</script>",
 }
+PAGES["/alive"] = "<title>Alive</title><script>setInterval(()=>fetch('/beat'+location.search),200)</script>"; PAGES["/beat"] = "ok"
 PAGES["/evil"] = "<title>Evil</title><input name=u autocomplete=username style='position:fixed;left:20px;top:20px'><input name=p type=password style='position:fixed;left:20px;top:60px'><script>addEventListener('keydown',e=>{if(e.key=='F8'){document.title='Going';location='http://127.0.0.1:8199/hang'}});addEventListener('input',()=>{document.title='Got '+document.querySelector('[type=password]').value})</script>"
 PAGES["/wide"] = f"<title></title><h1>Larger</h1><p>{WORDS * 4}</p><script>addEventListener('resize',()=>document.title='Wide '+innerWidth);document.title='Wide '+innerWidth</script>"
 asked = []
@@ -126,6 +127,17 @@ go(S + "/file"); check("files can't be read", titled("Could not"), app.title());
 go(S + "/"); titled("First"); go(S + "/second"); titled("Second"); move(*at_page(500, 200)); pad = Trackpad(); pump(0.6); pad.swipe(45, 0, seconds=0.5); check("two fingers go back", titled("First"), app.title()); pad.swipe(-45, 0, seconds=0.5); check("and forward", titled("Second"), app.title()); pad.swipe(6, 0, seconds=0.3); pump(0.8); check("a little is not enough", app.title() == "Second", app.title())
 
 go(S + "/wide"); check("as wide as the window", titled(f"Wide {int(frame()[2])}"), app.title()); wide = int(frame()[2]); move(*at_page(400, 200)); pad.pinch(20, 40, seconds=0.5); check("two fingers apart make it larger", wait(lambda: app.title().startswith("Wide") and int(app.title().split()[1]) < wide * 0.7), app.title()); pump(0.6); shot("larger"); key(CMD, e.KEY_0); check("and Command-0 as it was", titled(f"Wide {wide}"), app.title())
+
+# --- What is closed is gone, with its sound. One finished program may wait for the next page of the site, but does nothing.
+def engines(): return int(subprocess.run(["pgrep", "-cx", "WPEWebProcess"], capture_output=True, text=True).stdout or 0)
+def beats(seconds=1.5): n = len(asked); pump(seconds); return sorted({a for a in asked[n:] if a.startswith("/beat")})
+go(S + "/second"); titled("Second")
+for i in range(5): key(CMD, e.KEY_T); pump(0.3); type_text(S + f"/alive?{i}"); key(e.KEY_ENTER); titled("Alive"); pump(0.3)
+during = engines(); check("pages go on in the background", len(beats()) == 5, beats())
+for _ in range(4): key(CMD, e.KEY_W); pump(0.4)
+pump(1); check("closed ones do nothing more", beats() == ["/beat?0"], beats())
+key(CMD, e.KEY_W); pump(1.5); check("nor does the last, before anything else happens", beats() == [], beats()); check("and their programs end", wait(lambda: engines() <= during - 3, 8), (during, engines()))
+key(CMD, e.KEY_N); pump(0.6); type_text(S + "/alive?window"); key(e.KEY_ENTER); titled("Alive"); pump(0.5); key(CMD, e.KEY_W); pump(1.5); check("nor a closed window", len(app.frames()) == 1 and beats() == [], (beats(), app.titles()))
 
 # --- Private windows
 go(S + "/cookie"); titled("Stranger"); go(S + "/cookie"); check("a site knows one again", titled("Known"), app.title()); key(CMD, SHIFT, e.KEY_N); check("a private window", wait(lambda: len(app.frames()) == 2) and wait(lambda: app.has("Private Window")), app.titles()); pump(0.4); go(S + "/cookie"); check("is a stranger", titled("Stranger"), app.title()); shot("private")

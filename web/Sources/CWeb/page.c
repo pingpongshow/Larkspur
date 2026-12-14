@@ -219,7 +219,7 @@ static cw_page *create(WebKitNetworkSession *session, WebKitWebView *related, cw
         "javascript-can-open-windows-automatically", FALSE, "media-playback-requires-user-gesture", FALSE, NULL);
     p->web = related ? g_object_new(WEBKIT_TYPE_WEB_VIEW, "settings", s, "user-content-manager", p->content, "related-view", related, NULL)
         : g_object_new(WEBKIT_TYPE_WEB_VIEW, "display", cw_display(), "settings", s, "user-content-manager", p->content, "network-session", session, NULL);
-    g_object_ref_sink(p->web);
+    // It is ours already. One more reference, and neither it nor its sound would ever end.
     g_object_unref(s);
     p->session = webkit_web_view_get_network_session(p->web);
     p->view = webkit_web_view_get_wpe_view(p->web);
@@ -267,7 +267,6 @@ void cw_page_destroy(cw_page *p) {
     g_object_set_data(G_OBJECT(p->window), "page", NULL);
     g_clear_object(&p->pending);
     g_clear_object(&p->shown);
-    webkit_web_view_try_close(p->web);
     g_object_unref(p->web);
     g_object_unref(p->content);
     g_object_unref(p->method);

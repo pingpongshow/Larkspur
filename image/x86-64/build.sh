@@ -118,7 +118,8 @@ build apps/Snapshots -c release
 build apps/Software -c release -Xcc -I$root/usr/lib/x86_64-linux-gnu/glib-2.0/include
 build apps/Weather -c release
 web=$root/usr/lib/larkspur/webkit
-PKG_CONFIG_LIBDIR=$PKG_CONFIG_LIBDIR:$web/lib/pkgconfig build apps/Browser -c release $(for d in $web/include/wpe-webkit-2.0 $web/include/wpe-webkit-2.0/wpe-platform $root/usr/include/{glib-2.0,libsoup-3.0,libmount,blkid} $root/usr/lib/x86_64-linux-gnu/glib-2.0/include; do echo -Xcc -I$d; done) -Xlinker -L$web/lib
+PKG_CONFIG_LIBDIR=$PKG_CONFIG_LIBDIR:$web/lib/pkgconfig build apps/Browser -c release $(for d in $web/include/wpe-webkit-2.0 $web/include/wpe-webkit-2.0/wpe-platform $root/usr/include/{glib-2.0,libsoup-3.0,libmount,blkid} $root/usr/lib/x86_64-linux-gnu/glib-2.0/include; do echo -Xcc -I$d; done) -Xlinker -L$web/lib \
+  $(for l in $(PKG_CONFIG_LIBDIR=$PKG_CONFIG_LIBDIR:$web/lib/pkgconfig pkg-config --libs-only-l wpe-webkit-2.0); do echo -Xlinker $l; done)
 build apps/Dictionary -c release
 build apps/Fonts -c release
 build apps/SystemInformation -c release

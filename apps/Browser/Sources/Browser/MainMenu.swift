@@ -5,9 +5,11 @@ import LarkspurSystem
 enum MainMenu {
     static func make() -> Menu {
         /// Filled anew whenever it opens, as what can be done changes.
+        /// Its items must not keep a closed page, which would go on playing until the next time.
         func menu(_ item: MenuItem, _ fill: @escaping () -> [MenuItem]) -> MenuItem { item.submenu!.willOpen = { $0.items = fill() }; return item }
         func fillFile() -> [MenuItem] {
-            let w = BrowserWindow.front, isPage = w.map { !$0.tab.isEmpty } ?? false
+            weak let w = BrowserWindow.front
+            let isPage = w.map { !$0.tab.isEmpty } ?? false
             return [
                 MenuItem("New Window", shortcut: Shortcut("n")) { BrowserWindow.open() },
                 MenuItem("New Private Window", shortcut: Shortcut("n", [.command, .shift])) { BrowserWindow.open(isPrivate: true) },
@@ -34,7 +36,8 @@ enum MainMenu {
             ]
         }
         func fillEdit() -> [MenuItem] {
-            let w = BrowserWindow.front, isPage = w.map { !$0.tab.isEmpty } ?? false
+            weak let w = BrowserWindow.front
+            let isPage = w.map { !$0.tab.isEmpty } ?? false
             return [
                 MenuItem("Find…", shortcut: Shortcut("f"), isEnabled: isPage) { w?.startFinding() },
                 MenuItem("Find Next", shortcut: Shortcut("g"), isEnabled: isPage) { w?.findNext(backwards: false) },
@@ -42,7 +45,8 @@ enum MainMenu {
             ]
         }
         func fillView() -> [MenuItem] {
-            let w = BrowserWindow.front, tab = w?.tab, isPage = tab.map { !$0.isEmpty } ?? false
+            weak let w = BrowserWindow.front, tab = w?.tab
+            let isPage = tab.map { !$0.isEmpty } ?? false
             return [
                 MenuItem(w?.showsSidebar == true ? "Hide Sidebar" : "Show Sidebar", shortcut: Shortcut("l", [.command, .shift]), isEnabled: w != nil) { w?.toggleSidebar() },
                 MenuItem("Show Tab Overview", shortcut: Shortcut("\\", [.command, .shift]), isEnabled: w != nil) { w?.showOverview(true) }, .separator,
@@ -67,7 +71,8 @@ enum MainMenu {
             ] + recent + (recent.isEmpty ? [] : [.separator]) + [MenuItem("Clear History…") { PrivacyReport.askToForget(w) }]
         }
         func fillMarks() -> [MenuItem] {
-            let w = BrowserWindow.front, isPage = w.map { !$0.tab.isEmpty } ?? false, marks = Bookmarks.shared
+            weak let w = BrowserWindow.front
+            let isPage = w.map { !$0.tab.isEmpty } ?? false, marks = Bookmarks.shared
             func items(_ all: [Bookmarks.Mark]) -> [MenuItem] {
                 all.prefix(40).map { m in
                     if let address = m.address { MenuItem(String(m.title.prefix(60))) { if let w { w.tab.load(address) } else { BrowserWindow.open(address) } } } else { MenuItem(m.title, submenu: Menu(items(m.inside ?? []))) }
