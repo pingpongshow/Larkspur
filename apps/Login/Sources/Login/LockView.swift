@@ -5,10 +5,10 @@ import LarkspurSystem
 /// Text on a picture, with a soft shadow so that it can be read on any.
 final class Writing: View {
     var text: String { didSet { if text != oldValue { changed() } } }
-    private let font: Font, opacity: Double, isHeading: Bool, isAnnounced: Bool
+    private let font: Font, strength: Double, isHeading: Bool, isAnnounced: Bool
     private var cache = CachedText(), shadow = CachedText()
     init(_ text: String = "", size: Double, weight: Int = 500, opacity: Double = 1, isHeading: Bool = false, isAnnounced: Bool = false) {
-        (self.text, font, self.opacity, self.isHeading, self.isAnnounced) = (text, Font(size: size, weight: weight), opacity, isHeading, isAnnounced)
+        (self.text, font, self.strength, self.isHeading, self.isAnnounced) = (text, Font(size: size, weight: weight), opacity, isHeading, isAnnounced)
         super.init()
     }
     private func changed() { setNeedsDisplay(); setNeedsLayout() }
@@ -22,7 +22,7 @@ final class Writing: View {
         for (x, y) in [(0.0, reach), (-reach, 0), (reach, 0), (0, reach * 2)] {
             shadow.draw(text, in: bounds.offsetBy(x, y), font: font, color: Color(0, 0, 0, 0.10), alignment: .center, on: canvas)
         }
-        cache.draw(text, in: bounds, font: font, color: Color(1, 1, 1, opacity), alignment: .center, on: canvas)
+        cache.draw(text, in: bounds, font: font, color: Color(1, 1, 1, strength), alignment: .center, on: canvas)
     }
     override var accessibility: Accessibility? {
         guard !text.isEmpty else { return nil }

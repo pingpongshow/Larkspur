@@ -30,6 +30,7 @@ Notifications.shared.openApp = { id in
 Notifications.shared.start()
 let updateNotices = UpdateNotices()
 updateNotices.start()
+SharePortal.shared.start(server)
 Authorization.shared.start()
 ScreenReader.shared.start()
 Levels.shared.screen = { app.screens.first { $0.name == server.screen } ?? app.screens.first }

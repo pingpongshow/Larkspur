@@ -17,6 +17,7 @@ fill files/org.larkspur.Files.service $files $share/dbus-1/services/org.larkspur
 fill files/org.larkspur.Files.FileManager1.service $files $share/dbus-1/services/org.larkspur.Files.FileManager1.service
 fill files/larkspur-files.service $files /usr/local/lib/systemd/user/larkspur-files.service
 put files/larkspur-files.portal $share/xdg-desktop-portal/portals/larkspur-files.portal
+put files/larkspur.portal $share/xdg-desktop-portal/portals/larkspur.portal
 portal=org.freedesktop.impl.portal.desktop.larkspur.files.service; fill files/$portal $files $share/dbus-1/services/$portal
 settings=apps/Settings/.build/release
 fill files/org.larkspur.Settings.desktop $settings $share/applications/org.larkspur.Settings.desktop
@@ -41,6 +42,8 @@ fill files/org.larkspur.Weather.desktop apps/Weather/.build/release $share/appli
 fill files/org.larkspur.Player.desktop apps/Player/.build/release $share/applications/org.larkspur.Player.desktop
 fill files/org.larkspur.Photos.desktop apps/Photos/.build/release $share/applications/org.larkspur.Photos.desktop
 fill files/org.larkspur.Snapshots.desktop apps/Snapshots/.build/release $share/applications/org.larkspur.Snapshots.desktop
+fill files/org.larkspur.Software.desktop apps/Software/.build/release $share/applications/org.larkspur.Software.desktop
+put ../../apps/Software/flathub.flatpakrepo /usr/share/larkspur/flathub.flatpakrepo
 fill files/org.larkspur.Books.desktop apps/Books/.build/release $share/applications/org.larkspur.Books.desktop
 fill files/org.larkspur.Music.desktop apps/Music/.build/release $share/applications/org.larkspur.Music.desktop
 # Those that also open something for others, started by the bus if they do not run.

@@ -723,7 +723,7 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
             larkspur_shell_v1::Request::Lock => state.lock(),
             larkspur_shell_v1::Request::TakePicture { kind: WEnum::Value(kind) } => {
                 use larkspur_shell_v1::Picture;
-                state.take_picture(match kind { Picture::Screen => Wanted::Screen, Picture::Area => Wanted::Area, _ => Wanted::Panel }, false)
+                state.take_picture(match kind { Picture::Screen => Wanted::Screen, Picture::Area => Wanted::Area, Picture::Share => Wanted::Share, _ => Wanted::Panel }, false)
             }
             larkspur_shell_v1::Request::StopRecording => state.stop_recording(),
             larkspur_shell_v1::Request::EndSession => {

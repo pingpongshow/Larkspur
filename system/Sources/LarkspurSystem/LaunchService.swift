@@ -125,6 +125,9 @@ public struct KnownApps: Codable, Equatable {
         }
         let path = URL(fileURLWithPath: entry.path).resolvingSymlinksInPath().path, folder = (path as NSString).deletingLastPathComponent
         if folder.hasPrefix("/usr/") || folder.hasPrefix("/var/lib/") || DesktopEntry.folders.contains(where: { $0 == folder || URL(fileURLWithPath: $0).resolvingSymlinksInPath().path == folder }) { return nil }
+        // From a store, which checked that it is what its maker gave it. Only what Flatpak
+        // itself has unpacked for this user, and not a file that was put next to it.
+        for store in DesktopEntry.stores where folder.hasPrefix(store + "/app/\(entry.id)/") { return nil }
         // These are short, so all of it is remembered.
         return String(decoding: (FileManager.default.contents(atPath: path) ?? Data()).prefix(65536), as: UTF8.self)
     }

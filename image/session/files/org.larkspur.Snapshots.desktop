@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Snapshots
-GenericName=Book Reader
+GenericName=File History
 Comment=Go back to how your files were
-Exec=@bin@/Snapshots 
+Exec=@bin@/Snapshots
 Icon=org.larkspur.Snapshots
 Categories=System;Utility;
 StartupWMClass=Snapshots

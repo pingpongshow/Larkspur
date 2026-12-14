@@ -81,6 +81,10 @@ enum larkspur_capture_v1_kind {
 	 * show all there is to choose from
 	 */
 	LARKSPUR_CAPTURE_V1_KIND_PANEL = 2,
+	/**
+	 * another app asks to see the screen; the shell knows which
+	 */
+	LARKSPUR_CAPTURE_V1_KIND_SHARE = 3,
 };
 #endif /* LARKSPUR_CAPTURE_V1_KIND_ENUM */
 

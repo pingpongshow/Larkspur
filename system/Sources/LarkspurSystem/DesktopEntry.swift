@@ -52,6 +52,9 @@ public struct DesktopEntry {
         return (all.filter { !more.contains($0) } + more).map { $0 + "/applications" }
     }()
 
+    /// Where Flatpak keeps the apps of this user, with links resolved.
+    static let stores: [String] = folders.filter { $0.hasSuffix("/flatpak/exports/share/applications") && !$0.hasPrefix("/var/") }.map { URL(fileURLWithPath: String($0.dropLast("/exports/share/applications".count))).resolvingSymlinksInPath().path }
+
     /// The entry for the identifier that an app gives its windows.
     public static func find(_ id: String) -> DesktopEntry? {
         guard !id.isEmpty, !id.contains("/") else { return nil }

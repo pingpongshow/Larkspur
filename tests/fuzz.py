@@ -43,14 +43,14 @@ SANE = {"wl_shm.create_pool": [1 << 20], "wl_shm_pool.resize": [1 << 20], "wl_sh
         "wl_surface.attach": [0, 0], "wl_surface.set_buffer_scale": [1], "wl_surface.set_buffer_transform": [1]}
 
 class Connection:
-    def __init__(self, rng):
+    def __init__(self, rng, path=None):
         self.rng, self.objects, self.next, self.inbox, self.globals, self.out = rng, {1: ("wl_display", 1)}, 2, b"", [], b""
         self.serials = [0]
         self.wild = rng.choice([0, 0, 0.02, 0.5])   # how often values make no sense
         self.careful = rng.random() < 0.3           # wait after each, to learn from it
         self.last = None
         self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(3)
-        self.s.connect(os.path.join(os.environ["XDG_RUNTIME_DIR"], mdbg.display()))
+        self.s.connect(path or os.path.join(os.environ["XDG_RUNTIME_DIR"], mdbg.display()))
     def new(self, interface, version):
         i = self.next; self.next += 1; self.objects[i] = (interface, version); return i
     def send(self, obj, opcode, body, fds=()):

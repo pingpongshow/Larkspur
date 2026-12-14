@@ -11,6 +11,7 @@ echo "== unit tests"
 ./swift.sh apps/Login test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "LOGIN: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Installer test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "INSTALLER: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Snapshots test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SNAPSHOTS: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Software test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SOFTWARE: UNIT TESTS FAILED"; failed=1; }
 ./ssh.sh 'bash larkspur/tests/root_test.sh; sudo python3 larkspur/tests/snapshot_test.py larkspur/apps/Snapshots/.build/release/larkspur-snapshots-test' </dev/null | grep -vE "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SNAPSHOTS ON BTRFS: FAILED"; failed=1; }
 ./ssh.sh 'sudo python3 larkspur/tests/disk_test.py larkspur/apps/Installer/.build/release/larkspur-disk' </dev/null | grep -vE "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "KEYS OF A DISK: FAILED"; failed=1; }
 ./swift.sh apps/Preview test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PREVIEW: UNIT TESTS FAILED"; failed=1; }
@@ -63,6 +64,7 @@ run "our title bars, 1.5x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 APP="exec 
 run "frozen app" ./test.sh frozen_test
 run "graphics restart" ./test.sh gpu_reset_test
 run "hoarding app" ./test.sh flood_test
+run "app in a container" ./test.sh container_test
 run "input method crash" ./test-input-method.sh input_method_crash_test
 run "X11 apps" APP="sleep infinity" ./test.sh x11_test
 run "X11 apps, 4K at 2x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh x11_test x11_hidpi
@@ -117,6 +119,7 @@ run "settings of the whole computer" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" AP
 run "settings of the whole computer, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh settings_system_test settings_system_dark
 run "disk encryption in Settings" SHELL_BAR=1 STATUS=1 APP="sleep 1" ./test.sh settings_disk_test
 run "disk encryption in Settings, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep 1" ./test.sh settings_disk_test settings_disk_dark
+run "camera and microphone in Settings" SHELL_BAR=1 STATUS=1 APP="sleep 1" ./test.sh settings_privacy_test
 run "software update" SHELL_BAR=1 STATUS=1 LARKSPUR_UPDATE_STATE=/tmp/shell/update/update.json ./test.sh settings_update_test
 run "installer" SHELL_BAR=1 APP="sleep infinity" ./test.sh installer_test
 run "installer, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh installer_test installer_dark
@@ -156,6 +159,7 @@ run "Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf ./test.sh prev
 run "Preview, 4K at 2x, dark" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh preview_test preview_dark
 run "printing from Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Protected.pdf ./test.sh preview_print_test
 run "screenshots" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png ./test.sh screenshot_test
+run "another app shows the screen" SHELL_BAR=1 CAPTURE=1 APP="sleep infinity" ./test.sh sharing_test
 run "Applications and Utilities" SHELL_BAR=1 FILES=1 FILES_CONFIG=/tmp/shell/config SHELL_ENV="HOME=/tmp/files-home CFFIXED_USER_HOME=/tmp/files-home" ./test.sh apps_folder_test
 run "apps at rest" SHELL_BAR=1 APP="sleep infinity" ./test.sh idle_test
 monitor='XDG_CONFIG_HOME=/tmp/shell/config exec $HOME/larkspur/apps/ActivityMonitor/.build/release/ActivityMonitor'
@@ -190,6 +194,7 @@ run "Player, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=
 run "Music" SHELL_BAR=1 APP="sleep infinity" ./test.sh music_test
 run "Photos" SHELL_BAR=1 APP="sleep infinity" ./test.sh photos_test
 run "Books" SHELL_BAR=1 APP="sleep infinity" ./test.sh books_test
+run "Software" SHELL_BAR=1 APP="sleep infinity" ./test.sh software_test
 run "Snapshots" SHELL_BAR=1 FILES=1 APP="sleep infinity" ./test.sh snapshots_test
 run "Mail" SHELL_BAR=1 APP="sleep infinity" ./test.sh mail_test
 run "Music, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh music_test music_dark

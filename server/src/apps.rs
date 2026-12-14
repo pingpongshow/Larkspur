@@ -175,6 +175,9 @@ impl Dispatch<LarkspurAppManagerV1, ()> for Larkspur {
                 if crate::lock::is_lock(client) || crate::capture::is_capture(client) {
                     return;
                 }
+                // An app in a container can't pass for another one.
+                let contained = client.get_data::<ClientState>().and_then(|c| c.container.clone());
+                let app_id = contained.unwrap_or(app_id);
                 state.apps.push(App { object, client: client.id(), id: app_id, name, menu: None, badge: String::new() });
             }
         }

@@ -2,6 +2,7 @@ use std::{ffi::OsString, path::PathBuf, sync::Arc, time::Instant};
 
 use calloop::{generic::Generic, EventLoop, Interest, LoopHandle, LoopSignal, Mode, PostAction, RegistrationToken};
 use smithay::{
+    delegate_security_context,
     backend::{input::Keycode, renderer::ImportDma},
     desktop::{PopupGrab, PopupManager, Space},
     input::{
@@ -28,6 +29,7 @@ use smithay::{
         tablet_manager::TabletManagerState,
         text_input::TextInputManagerState,
         viewporter::ViewporterState,
+        security_context::{SecurityContext, SecurityContextHandler, SecurityContextListenerSource, SecurityContextState},
         virtual_keyboard::VirtualKeyboardManagerState,
         shm::ShmState,
         socket::ListeningSocketSource,
@@ -224,6 +226,8 @@ impl Larkspur {
             dh.create_global::<Self, OrgKdeKwinAppmenuManager, _>(2, ());
         }
         // Both could read or fake typing, so only our own input method gets them.
+        // Whoever came in that way can't open another one.
+        SecurityContextState::new::<Self, _>(&dh, |client| is_free(client) && client.get_data::<ClientState>().is_some_and(|c| c.role.is_app()));
         InputMethodManagerState::new::<Self, _>(&dh, is_input_method);
         VirtualKeyboardManagerState::new::<Self, _>(&dh, is_input_method);
 
@@ -345,6 +349,9 @@ fn listen(
 pub struct ClientState {
     pub compositor_state: CompositorClientState,
     pub role: Role,
+    /// The name of an app that runs in a container, as the container gives it.
+    /// Such an app gets only what it needs for its windows.
+    pub container: Option<String>,
 }
 
 /// What a program may do beyond what every app can.
@@ -387,6 +394,28 @@ impl std::fmt::Display for Role {
         })
     }
 }
+
+/// An app that is in no container, or one of our own parts.
+pub fn is_free(client: &Client) -> bool {
+    client.get_data::<ClientState>().is_some_and(|c| c.container.is_none())
+}
+
+/// Flatpak makes a way in of its own for each app, so that we know them apart.
+impl SecurityContextHandler for Larkspur {
+    fn context_created(&mut self, source: SecurityContextListenerSource, context: SecurityContext) {
+        let name = context.app_id.filter(|id| !id.is_empty()).unwrap_or_else(|| "unknown".into());
+        let added = self.loop_handle.insert_source(source, move |stream, _, state| {
+            let data = ClientState { container: Some(name.clone()), ..Default::default() };
+            if let Err(err) = state.display_handle.insert_client(stream, Arc::new(data)) {
+                tracing::warn!("rejected client: {err}");
+            }
+        });
+        if let Err(err) = added {
+            tracing::warn!("no way in for an app in a container: {err}");
+        }
+    }
+}
+delegate_security_context!(Larkspur);
 
 fn is_input_method(client: &Client) -> bool {
     client.get_data::<ClientState>().is_some_and(|c| c.role == Role::InputMethod)

@@ -76,6 +76,7 @@
       <entry name="screen" value="0"/>
       <entry name="area" value="1"/>
       <entry name="panel" value="2"/>
+      <entry name="share" value="3"/>
     </enum>
     <request name="take_picture">
       <description summary="the user wants a picture of the screen"/>

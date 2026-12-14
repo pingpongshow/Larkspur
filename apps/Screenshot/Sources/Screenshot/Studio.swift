@@ -12,17 +12,22 @@ final class Studio {
     private var app: Application { .shared }
     private var choices: Choices { Choices.store.settings }
     private let problems = Problems()
+    private lazy var sharing = Sharing(connection)
+    /// The sign in the menu bar, which also ends it.
+    private func showRecording() { connection.setRecording(recorder != nil || sharing.isOn) }
 
     init(_ connection: Connection) {
         self.connection = connection
         connection.onAsk = { [unowned self] kind, toClipboard in asked(kind, toClipboard) }
-        connection.onStop = { [unowned self] in recorder?.stop() }
-        app.onScreensChange = { [unowned self] in session?.cancel(); recorder?.screensChanged() }
+        connection.onStop = { [unowned self] in recorder?.stop(); sharing.stop() }
+        sharing.onChange = { [unowned self] in showRecording(); rest() }
+        app.onScreensChange = { [unowned self] in session?.cancel(); recorder?.screensChanged(); sharing.screensChanged() }
         rest()
     }
 
     private func asked(_ kind: Connection.Kind, _ toClipboard: Bool) {
         switch kind {
+        case .share: sharing.next()
         case .screen: take(app.screens, toClipboard: toClipboard, isQuick: true)
         case .area, .panel:
             // The same keys again change nothing, others take over.
@@ -46,7 +51,7 @@ final class Studio {
     private func rest() {
         resting?.cancel()
         resting = nil
-        guard session == nil, recorder == nil, thumbnail == nil, atWork == 0, !problems.areOpen else { return }
+        guard session == nil, recorder == nil, thumbnail == nil, atWork == 0, !sharing.isBusy, !problems.areOpen else { return }
         resting = app.loop.schedule(after: 20) { [unowned self] in if !problems.areOpen { app.quit() } else { rest() } }
     }
 
@@ -115,7 +120,7 @@ final class Studio {
         let new = Recorder(connection, screen, area: area, pointer: choices.showsPointer, sound: choices.recordsSound, path)
         new.onEnd = { [unowned self] problem, first in
             recorder = nil
-            connection.setRecording(false)
+            showRecording()
             if let problem { problems.tell("The screen can’t be recorded.", problem) }
             else {
                 Sound.screenshot.play()
@@ -124,7 +129,7 @@ final class Studio {
             rest()
         }
         recorder = new
-        connection.setRecording(true)
+        showRecording()
         new.start()
         rest()
     }

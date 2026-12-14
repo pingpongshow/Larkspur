@@ -160,6 +160,8 @@ final class WindowServer {
     func stopRecording() { larkspur_shell_v1_stop_recording(object) }
     /// Lets the user choose what to take a picture of.
     func showCapturePanel() { larkspur_shell_v1_take_picture(object, LARKSPUR_SHELL_V1_PICTURE_PANEL.rawValue) }
+    /// Another app asks to see the screen. SharePortal tells which.
+    func share() { larkspur_shell_v1_take_picture(object, LARKSPUR_SHELL_V1_PICTURE_SHARE.rawValue) }
     func useLayout(_ index: Int) { larkspur_shell_v1_use_layout(object, UInt32(index)) }
     private var object: OpaquePointer?
 

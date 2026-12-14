@@ -7,7 +7,7 @@ import LarkspurSystem
 /// What the window server tells this program, and no other: what the user asks
 /// for, and what can be seen.
 final class Connection {
-    enum Kind: UInt32 { case screen, area, panel }
+    enum Kind: UInt32 { case screen, area, panel, share }
     struct Window: Equatable { var number: Int, screen: String, title: String, frame: Rect }
 
     /// The user wants a picture.

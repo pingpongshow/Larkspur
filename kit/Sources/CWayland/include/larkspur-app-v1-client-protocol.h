@@ -406,7 +406,8 @@ larkspur_app_v1_hide(struct larkspur_app_v1 *larkspur_app_v1)
  * id        a positive number that names the item in `choose` (required
  * for items that can be chosen)
  * title     the text
- * kind      "separator" or "heading"; otherwise a command
+ * kind      "separator", "heading", or "dots" for a row of colours,
+ * which are its items; otherwise a command
  * enabled   false if it cannot be chosen now
  * state     "on" or "mixed" for a check mark or a dash
  * symbol    a drawing on a grid of 20 by 20, as an SVG path
@@ -419,6 +420,7 @@ larkspur_app_v1_hide(struct larkspur_app_v1 *larkspur_app_v1)
  * even when the app is busy: hide, hideOthers, showAll, quit,
  * close, minimize, zoom, fullscreen or bringAllToFront
  * items     the items of its submenu
+ * color     of an item in such a row, such as "ff5b52"
  *
  * A second list, "dock", holds what the app adds to its menu in the Dock.
  *

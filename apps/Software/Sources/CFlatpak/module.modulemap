@@ -1,0 +1,5 @@
+module CFlatpak [system] {
+    header "shim.h"
+    link "flatpak"
+    export *
+}

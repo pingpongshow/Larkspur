@@ -16,6 +16,7 @@
       <entry name="screen" value="0" summary="all screens, at once"/>
       <entry name="area" value="1" summary="a part of one, or a window, still to be chosen"/>
       <entry name="panel" value="2" summary="show all there is to choose from"/>
+      <entry name="share" value="3" summary="another app asks to see the screen; the shell knows which"/>
     </enum>
     <request name="destroy" type="destructor"/>
     <request name="list_windows">

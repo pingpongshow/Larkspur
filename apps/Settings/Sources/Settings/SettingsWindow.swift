@@ -262,7 +262,6 @@ extension SettingsApp.Page {
         case .network: Network.shared.exists
         case .users: Users.shared.exists
         case .printers: Printers.shared.exists
-        case .privacy: DiskEncryption.exists
         case .update: UpdatePage.exists
         case .battery: Battery.shared.exists || !PowerModes.shared.all.isEmpty
         default: true

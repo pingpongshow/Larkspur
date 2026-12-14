@@ -67,10 +67,13 @@ U
   [ -z "$debug" ] || extra="$extra systemd.journald.forward_to_console=1 loglevel=7 ${EXTRA:-}"
   disk=drive1.img; [ $from = drive ] || disk=stick.img
   at=$disk@@$(/usr/sbin/sfdisk -J $disk | python3 -c "import json,sys; p=json.load(sys.stdin)[\"partitiontable\"][\"partitions\"]; print(([q for q in p if q.get(\"name\")==\"larkspur-start\"] or p)[0][\"start\"]*512)")
-  entry=$(mdir -b -i $at ::/loader/entries | head -n1); mcopy -n -i $at "$entry" entry.conf
-  sed -i "s| systemd.set_credential_binary.*||" entry.conf
-  while IFS= read -r line; do case $line in options*) line="$line$extra" ;; esac; printf "%s\n" "$line"; done <entry.conf >entry.new
-  mcopy -o -i $at entry.new "$entry"; rm entry.conf entry.new
+  # All of them: an update brings one more, and so does recovery.
+  mdir -b -i $at ::/loader/entries | while IFS= read -r entry; do
+    rm -f entry.conf; mcopy -n -i $at "$entry" entry.conf
+    sed -i "s| systemd.set_credential_binary.*||" entry.conf
+    while IFS= read -r line; do case $line in options*) line="$line$extra" ;; esac; printf "%s\n" "$line"; done <entry.conf >entry.new
+    mcopy -o -i $at entry.new "$entry"; rm entry.conf entry.new
+  done
   "$@" -accel tcg,thread=multi,tb-size=1024 -cpu max -smp 6 -m 4G \
     -drive if=pflash,format=raw,unit=0,readonly=on,file=$code -drive if=pflash,format=raw,unit=1,file=vars.fd \
     -display none -device usb-tablet -device usb-kbd -device virtio-rng-pci \

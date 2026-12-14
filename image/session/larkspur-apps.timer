@@ -1,0 +1,13 @@
+[Unit]
+Description=Look for new versions of apps once a day
+# From the stick, nothing is installed that could be updated.
+ConditionKernelCommandLine=!larkspur.live
+PartOf=larkspur-session.target
+
+[Timer]
+OnActiveSec=10min
+OnUnitActiveSec=1d
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=larkspur-session.target

@@ -284,7 +284,7 @@ impl GlobalDispatch<LarkspurDisplaysV1, ()> for Larkspur {
     }
 
     fn can_view(client: Client, _: &()) -> bool {
-        client.get_data::<ClientState>().is_some_and(|c| c.role.is_app() || c.role == Role::Shell)
+        client.get_data::<ClientState>().is_some_and(|c| c.role.is_app() && c.container.is_none() || c.role == Role::Shell)
     }
 }
 

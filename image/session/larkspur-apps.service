@@ -1,0 +1,8 @@
+[Unit]
+Description=Keep apps from Flathub up to date
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/larkspur/bin/Software --automatic
+Nice=15
+IOSchedulingClass=idle

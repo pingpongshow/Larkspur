@@ -1,0 +1,5 @@
+Explanation: What drives the hardware is newer than the rest of the system, so
+Explanation: that computers work which came after it. Nothing else is taken from there.
+Package: src:linux src:linux-signed-amd64 src:linux-signed-arm64 src:mesa src:firmware-nonfree src:firmware-free
+Pin: release n=trixie-backports
+Pin-Priority: 700
