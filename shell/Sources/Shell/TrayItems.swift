@@ -104,7 +104,7 @@ final class TrayItems {
         item.shown = state
         let ink = Theme.current.text
         Application.shared.loop.inBackground({ () -> Image? in
-            if let file = TrayIcons.find(name, in: folder, pixels: pixels), let image = Image(path: file, fitting: pixels, pixels) {
+            if let file = TrayIcons.find(name, in: folder, pixels: pixels), let image = PictureFile.image(file, fitting: pixels, pixels) {
                 // Made of one colour, to be given that of the text around it.
                 return file.contains("-symbolic") ? TrayIcons.inked(image, ink) : image
             }

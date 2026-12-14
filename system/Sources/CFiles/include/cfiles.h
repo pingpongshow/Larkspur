@@ -1,6 +1,7 @@
 // System calls for files that Swift's own module for Linux leaves out. All
 // return what the system does, with the reason for a failure in errno.
 #pragma once
+#include "lock.h"
 #include <stddef.h>
 #include <sys/types.h>
 

@@ -4,6 +4,9 @@ import Foundation
 public final class Alert {
     public enum Role: Sendable {
         case normal, cancel, destructive
+        /// Gives somebody else a right. A question about that may come up while one types, so
+        /// no key says yes.
+        case permission
         var isDestructive: Bool { self == .destructive }
     }
     public enum Style: Sendable { case message, warning, locked }
@@ -57,8 +60,8 @@ public final class Alert {
 
         var close: () -> Void = {}
         views = buttons.enumerated().map { i, b -> Button in
-            let button = Button(b.title, style: b.role == .destructive ? .destructive : i == 0 ? .prominent : .standard) { if !b.staysOpen { close() }; b.action() }
-            button.isDefault = i == 0 && b.role != .destructive
+            let button = Button(b.title, style: b.role == .destructive ? .destructive : i == 0 && b.role != .permission ? .prominent : .standard) { if !b.staysOpen { close() }; b.action() }
+            button.isDefault = i == 0 && b.role != .destructive && b.role != .permission
             button.isCancel = b.role == .cancel || buttons.count == 1
             return button
         }
@@ -77,7 +80,7 @@ public final class Alert {
         // The space bar must not destroy anything by accident either.
         func field(_ view: View) -> TextField? { view.isHidden ? nil : (view as? TextField).flatMap { $0.isEnabled ? $0 : nil } ?? view.subviews.lazy.compactMap(field).first }
         // What is asked for can be typed at once.
-        shown.focus(extra.flatMap(field) ?? views.first { !buttons[0].role.isDestructive || $0.isCancel } ?? views.first)
+        shown.focus(extra.flatMap(field) ?? views.first { !(buttons[0].role.isDestructive || buttons[0].role == .permission) || $0.isCancel } ?? views.first)
         return shown
     }
 

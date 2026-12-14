@@ -202,7 +202,8 @@ impl Index {
         self.db.prepare_cached("SELECT path FROM files WHERE path >= ?1 || '/' AND path < ?1 || '0' AND kind = 1")?.query_map([folder], |row| row.get(0))?.collect()
     }
     pub fn count(&self) -> Result<(u64, u64)> {
-        Ok((self.db.query_row("SELECT count(*) FROM files", [], |row| row.get(0))?, self.db.query_row("SELECT count(*) FROM files WHERE waits = 1", [], |row| row.get(0))?))
+        let count = |what: &str| self.db.query_row(what, [], |row| row.get::<_, i64>(0)).map(|n| n as u64);
+        Ok((count("SELECT count(*) FROM files")?, count("SELECT count(*) FROM files WHERE waits = 1")?))
     }
 
     // MARK: Contents

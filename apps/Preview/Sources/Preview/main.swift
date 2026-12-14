@@ -2,6 +2,9 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
+// The same program draws small pictures of files, locked in.
+if Thumbnail.runIfAsked() { exit(0) }
+
 // A reader that has ended must not take the app with it.
 signal(SIGPIPE, SIG_IGN)
 

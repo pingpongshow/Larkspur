@@ -234,7 +234,7 @@ final class Covers {
         clock += 1
         if images[key] != nil { images[key]!.used = clock; return images[key]!.image }
         guard loading.insert(key).inserted else { return nil }
-        Application.shared.loop.inBackground({ Image(path: path, fitting: key.pixels * 2, key.pixels) ?? nil }) { [self] image in
+        Application.shared.loop.inBackground({ PictureFile.image(path, fitting: key.pixels * 2, key.pixels) ?? nil }) { [self] image in
             loading.remove(key)
             if images.count > 500 { for old in images.sorted(by: { $0.value.used < $1.value.used }).prefix(150) { images[old.key] = nil } }
             images[key] = (image, clock)

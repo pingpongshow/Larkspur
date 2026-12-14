@@ -75,7 +75,7 @@ final class UsersPage: Page {
             // A small square is enough, and the system takes no large files.
             let target = NSTemporaryDirectory() + "larkspur-picture-\(UInt32.random(in: 0 ... .max)).png"
             let side = 256.0
-            guard let self, let picture = Image(path: files[0], fitting: 1024, 1024), let small = Image(width: Int(side), height: Int(side), { canvas in
+            guard let self, let picture = PictureFile.image(files[0], fitting: 1024, 1024), let small = Image(width: Int(side), height: Int(side), { canvas in
                 let w = Double(picture.width), h = Double(picture.height), scale = side / min(w, h)
                 canvas.draw(picture, in: Rect((side - w * scale) / 2, (side - h * scale) / 2, w * scale, h * scale))
             }), small.save(to: target) else { self?.report("This picture cannot be used.", "It may be damaged."); return }
@@ -143,11 +143,17 @@ final class UsersPage: Page {
 
 /// The picture of somebody, or the first letter of the name.
 final class Portrait: View {
-    private let user: Users.User, image: Image?
+    private let user: Users.User
+    private var image: Image?
     init(_ user: Users.User) {
         self.user = user
-        image = user.picture.flatMap { Image(path: $0, fitting: 128, 128) }
         super.init()
+        // Everybody chooses their own, so it is read where it can do no harm.
+        guard let path = user.picture else { return }
+        Application.shared.loop.inBackground({ PictureFile.image(path, fitting: 128, 128) }) { [weak self] found in
+            self?.image = found
+            self?.setNeedsDisplay()
+        }
     }
     private static let colors: [UInt32] = [0x5B7FE8, 0x2AA5B8, 0x3BA55D, 0xD98A2B, 0xDB3F73, 0x9468DC]
     override func draw(_ canvas: Canvas) {

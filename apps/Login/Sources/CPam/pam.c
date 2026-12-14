@@ -3,6 +3,7 @@
 #include <security/pam_appl.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 
 struct talk {
     const char *password;
@@ -63,3 +64,5 @@ int cp_check(const char *service, const char *user, const char *password, char *
     default: return 1;
     }
 }
+
+void cp_keep_private(void) { prctl(PR_SET_DUMPABLE, 0, 0, 0, 0); }

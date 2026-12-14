@@ -54,7 +54,7 @@ final class PlayerWindow {
                     let file = try MediaFile(path, isRemote: isRemote)
                     if !isRemote { for texts in textFiles(besides: path) { _ = file.addTexts(texts, language: language(of: texts)) } }
                     let cover = file.hasPictures ? nil : file.cover.flatMap(keep)
-                    return .success((file, cover.flatMap { Image(path: $0, fitting: 512, 512) }, cover))
+                    return .success((file, cover.flatMap { PictureFile.image($0, fitting: 512, 512) }, cover))
                 } catch { return .failure(error as? MediaError ?? MediaError(message: "\(error)")) }
             }) { result in
                 switch result {

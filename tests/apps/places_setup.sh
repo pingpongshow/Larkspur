@@ -34,7 +34,7 @@ C
 # Samba's helper that lists the folders knows only the system's file.
 sudo pkill -x samba-dcerpcd 2>/dev/null || true; sed "/^\[global\]/,/^\[Share\]/{/^\[Share\]/!d;}" $work/smb.conf | cat /etc/samba/smb.conf - >$work/listed.conf; sudo mount --bind $work/listed.conf /etc/samba/smb.conf
 printf 'testing\ntesting\n' | sudo smbpasswd -c $work/smb.conf -s -a "$USER" >/dev/null
-sudo smbd -D -s $work/smb.conf
+sudo mkdir -p /run/samba; sudo smbd -D -s $work/smb.conf
 # Who sits at the computer may use disks; in the VM nobody does.
 echo 'polkit.addRule(function(a, s) { if (a.id.indexOf("org.freedesktop.udisks2.") == 0 && s.user == "'"$USER"'") return polkit.Result.YES; });' | sudo tee /etc/polkit-1/rules.d/90-larkspur-test.rules >/dev/null
 truncate -s 64M $work/stick.img; /usr/sbin/mkfs.vfat -n HOLIDAY $work/stick.img >/dev/null

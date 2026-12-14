@@ -186,7 +186,7 @@ private final class Player {
         cm_player_choose(p.handle, 115, -1)
         #expect(p.wait { p.text().isEmpty })
         // From a file of its own, while it is open.
-        #expect(cm_source_add_texts(p.state.source, Films.write("late.srt", "1\n00:00:03,000 --> 00:00:04,000\nLate\n")))
+        #expect(cm_source_add_texts(p.state.source, Films.write("late.srt", "1\n00:00:03,000 --> 00:00:04,000\nLate\n"), ""))
         let late = MediaFile.tracks(p.state.source!).last!
         cm_player_choose(p.handle, 115, Int32(late.index))
         #expect(p.wait { p.text() == "Late" }, "\(p.text())")

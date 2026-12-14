@@ -11,13 +11,13 @@ wait(lambda: "Wi-Fi" in parts(), 15)
 start_settings()
 click(20, 12); wait(menus); choose("Settings…"); check("it opens from the system's menu", wait(settings_window)); settle(); time.sleep(0.5); shot("01-first")
 check("with the network first", title() == "Wi-Fi", title())
-pages = listed(); check("all pages are there", len(pages) == 23, pages)
+pages = listed(); check("all pages are there", len(pages) == 25, pages)
 key(CMD, e.KEY_W); check("closing ends it", wait(ended, 6)); start_settings("keyboard"); check("it starts at a page", title() == "Keyboard", title())
 
 # --- Getting around
 open_page("Sound"); key(CMD, e.KEY_LEFTBRACE); check("back", wait(lambda: title() == "Keyboard"), title()); key(CMD, e.KEY_RIGHTBRACE); check("forward", wait(lambda: title() == "Sound"), title())
 key(CMD, e.KEY_F); type_text("ethernet"); check("the search knows other words", wait(lambda: listed() == ["Network"]), listed()); key(e.KEY_ENTER); check("Return opens it", wait(lambda: title() == "Network")); shot("02-search")
-key(e.KEY_ESC); check("Escape shows all again", wait(lambda: len(listed()) == 23))
+key(e.KEY_ESC); check("Escape shows all again", wait(lambda: len(listed()) == 25))
 
 # --- Appearance
 open_page("Appearance"); do("Dark", "radio button"); check("dark", stored("appearance", lambda s: s["mode"] == "dark")); time.sleep(0.8); shot("03-dark")

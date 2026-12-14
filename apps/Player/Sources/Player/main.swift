@@ -3,6 +3,9 @@ import Foundation
 import LarkspurMedia
 import LarkspurSystem
 
+// The same program draws small pictures of files, locked in.
+if Thumbnail.runIfAsked() { exit(0) }
+
 signal(SIGPIPE, SIG_IGN)
 let app = Application.shared
 app.name = "Player"

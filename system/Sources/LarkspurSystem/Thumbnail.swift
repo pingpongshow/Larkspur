@@ -1,8 +1,10 @@
+import CFiles
 import Foundation
 @_spi(Shell) import LarkspurKit
 
 /// Small versions of pictures. Reading one that is damaged on purpose must not
-/// take the menu bar down, so a process of its own does it.
+/// take the menu bar down or reach anything of the user, so a process of its own does
+/// it, which can read that file, write in a folder that goes, and reach nobody.
 public enum Thumbnail {
     public static let endings: Set = ["png", "jpg", "jpeg", "webp", "svg"], fonts: Set = ["ttf", "otf", "ttc", "otc"]
     /// What other programs draw for us, if they are installed. `%i` is the file,
@@ -15,7 +17,7 @@ public enum Thumbnail {
     private static func helper(_ ending: String) -> [String]? { helpers.first { $0.endings.contains(ending) && Launcher.find($0.words[0]) != nil }?.words }
     /// Whether there is a picture of files with this ending.
     public static func canDraw(_ ending: String) -> Bool { endings.contains(ending) || fonts.contains(ending) || helper(ending) != nil }
-    private static let flag = "--thumbnail"
+    private static let flag = "--thumbnail", infoFlag = "--document-info"
     public static let largest = 4096
     /// So that a folder full of photos does not keep the whole computer busy.
     private static let turns = DispatchSemaphore(value: 3)
@@ -24,9 +26,14 @@ public enum Thumbnail {
     public static func make(_ path: String, pixels: Int, page: Int = 1) -> Image? {
         turns.wait()
         defer { turns.signal() }
+        // The only place where it can write.
+        var name = Array((NSTemporaryDirectory() + "/larkspur-XXXXXX").utf8CString)
+        guard mkdtemp(&name) != nil else { return nil }
+        let folder = String(cString: name)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
         let process = Process(), output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath()
-        process.arguments = [flag, path, String(min(pixels, largest)), String(page)]
+        process.arguments = [flag, path, String(min(pixels, largest)), String(page), folder]
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
@@ -50,9 +57,9 @@ public enum Thumbnail {
     /// How many pages a document has, and the shape of the first one.
     public static func pages(_ path: String) -> (count: Int, width: Double, height: Double) {
         let process = Process(), output = Pipe()
-        guard let program = Launcher.find("pdfinfo") else { return (1, 1, 1.414) }
-        process.executableURL = URL(fileURLWithPath: program)
-        process.arguments = [path]
+        guard Launcher.find("pdfinfo") != nil else { return (1, 1, 1.414) }
+        process.executableURL = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath()
+        process.arguments = [infoFlag, path]
         process.environment = ProcessInfo.processInfo.environment.merging(["LC_ALL": "C.UTF-8"]) { $1 }
         (process.standardOutput, process.standardError) = (output, FileHandle.nullDevice)
         guard (try? process.run()) != nil else { return (1, 1, 1.414) }
@@ -69,36 +76,51 @@ public enum Thumbnail {
     /// The other side. Returns false if this process was not started for it.
     public static func runIfAsked() -> Bool {
         let words = CommandLine.arguments
-        guard words.count == 5, words[1] == flag, let size = Int(words[3]), let page = Int(words[4]), (1...largest).contains(size) else { return false }
-        // No picture needs more than this.
-        var memory = rlimit(rlim_cur: 2 << 30, rlim_max: 2 << 30), time = rlimit(rlim_cur: 8, rlim_max: 8)
-        setrlimit(__rlimit_resource_t(RLIMIT_AS.rawValue), &memory)
-        setrlimit(__rlimit_resource_t(RLIMIT_CPU.rawValue), &time)
-        var picture = words[2], made: String?
-        defer { if let made { unlink(made) } }
+        if words.count == 3, words[1] == infoFlag {
+            limit()
+            guard lock(words[2], folder: nil), let program = Launcher.find("pdfinfo") else { exit(1) }
+            var given: [UnsafeMutablePointer<CChar>?] = [strdup(program), strdup(words[2]), nil]
+            execv(program, &given)
+            exit(1)
+        }
+        guard words.count == 6, words[1] == flag, let size = Int(words[3]), let page = Int(words[4]), (1...largest).contains(size) else { return false }
+        limit()
+        var picture = words[2]
+        let folder = words[5]
+        // Programs that keep something do so there.
+        for name in ["TMPDIR", "HOME", "XDG_CACHE_HOME"] { setenv(name, folder, 1) }
+        guard lock(picture, folder: folder) else { exit(1) }
         let ending = (picture as NSString).pathExtension.lowercased()
         if !endings.contains(ending), let words = helper(ending) {
-            let out = NSTemporaryDirectory() + "larkspur-\(getpid())", process = Process()
-            process.executableURL = URL(fileURLWithPath: Launcher.find(words[0])!)
-            process.arguments = words.dropFirst().map {
+            let out = folder + "/picture", program = Launcher.find(words[0])!
+            // Foundation would want connections for this.
+            var given: [UnsafeMutablePointer<CChar>?] = ([program] + words.dropFirst().map {
                 $0.replacingOccurrences(of: "%s", with: String(size)).replacingOccurrences(of: "%p", with: String(page)).replacingOccurrences(of: "%o", with: out).replacingOccurrences(of: "%i", with: picture)
-            }
-            (process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice)
-            guard (try? process.run()) != nil else { return true }
-            process.waitUntilExit()
-            (picture, made) = (out + ".png", out + ".png")
+            }).map { strdup($0) } + [nil]
+            guard larkspur_run(program, &given) == 0 else { exit(1) }
+            picture = out + ".png"
         }
         if fonts.contains(ending) {
             guard let font = FontFile(picture), let pixels = letters(of: font, size) else { exit(1) }
             write(pixels, size, size)
-            return true
+            exit(0)
         }
         guard let image = Image(path: picture, fitting: size, size),
               let pixels = Image.render(width: image.width, height: image.height, { $0.draw(image, in: Rect(0, 0, Double(image.width), Double(image.height))) })
-        else { if let made { unlink(made) }; exit(1) }
+        else { exit(1) }
         write(pixels, image.width, image.height)
-        return true
+        exit(0)
     }
+    /// No picture needs more than this.
+    private static func limit() {
+        var memory = rlimit(rlim_cur: 2 << 30, rlim_max: 2 << 30), time = rlimit(rlim_cur: 8, rlim_max: 8)
+        setrlimit(__rlimit_resource_t(RLIMIT_AS.rawValue), &memory)
+        setrlimit(__rlimit_resource_t(RLIMIT_CPU.rawValue), &time)
+        var none = rlimit(rlim_cur: 0, rlim_max: 0)
+        setrlimit(__rlimit_resource_t(RLIMIT_CORE.rawValue), &none)
+    }
+    /// For good. Without it nothing unknown is opened.
+    private static func lock(_ file: String, folder: String?) -> Bool { larkspur_lock_down(file, folder) == 0 }
     /// Two letters of a font on a sheet of paper.
     private static func letters(of font: FontFile, _ size: Int) -> [UInt32]? {
         let side = Double(size), sheet = Rect(side * 0.12, 0, side * 0.76, side)

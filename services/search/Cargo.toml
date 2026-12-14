@@ -8,14 +8,14 @@ publish = false
 blocking = "1"
 landlock = "0.4" # Keeps what reads documents from doing anything else.
 libc = "0.2"
-quick-xml = { version = "0.38", features = ["escape-html"] }
-rusqlite = "0.37"
+quick-xml = { version = "0.42", features = ["escape-html"] }
+rusqlite = "0.44"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 zbus = "5.19"
-zip = { version = "5", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [profile.dev]
 opt-level = 1

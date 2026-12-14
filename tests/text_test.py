@@ -54,14 +54,14 @@ drag((X + 12, TOP + 20), (X + 100, TOP + 100)); check("dragging selects across l
 click(X + 12, TOP + 20)
 right_click(X + 60, TOP + 66); check("right-click opens the menu", popups() == 1, popups()); shot("5-menu")
 check("and selects the word it is about", state()[1] - state()[0] == 5, state())
-key(e.KEY_DOWN); key(e.KEY_DOWN); shot("6-menu-keys"); key(e.KEY_ENTER); time.sleep(0.3)
+key(e.KEY_DOWN); key(e.KEY_DOWN); key(e.KEY_DOWN); shot("6-menu-keys"); key(e.KEY_ENTER); time.sleep(0.3)
 check("Copy by keyboard closes it", popups() == 0, popups())
 key(CMD, e.KEY_DOWN); key(CMD, e.KEY_V); check("what was copied can be pasted", state()[2] == length + 5 and "endquick" in state()[3], state())
 right_click(X + 60, TOP + 66); popups(); click(X + 300, TOP + 250); check("a click elsewhere only closes it", popups() == 0 and state()[1] - state()[0] == 5, state())
-before = state(); right_click(X + 60, TOP + 66); popups(); move(X + 80, TOP + 66 + 5 + 11); time.sleep(0.1); shot("7-menu-mouse"); press(True); press(False); time.sleep(0.4)
+before = state(); right_click(X + 60, TOP + 66); popups(); move(X + 80, TOP + 66 + 5 + 33 + 11); time.sleep(0.1); shot("7-menu-mouse"); press(True); press(False); time.sleep(0.4)
 check("Cut with the mouse", popups() == 0 and state()[2] == before[2] - 5, (before, state()))
 key(CMD, e.KEY_Z); right_click(WIDTH - 60 if X + W > WIDTH - 60 else X + W - 20, Y + H - 12); popups(); shot("8-corner"); key(e.KEY_ESC); check("Escape closes it", popups() == 0)
-mouse.write(e.EV_KEY, e.BTN_RIGHT, 1); move(X + 60, TOP + 66); mouse.syn(); time.sleep(0.5); move(X + 80, TOP + 66 + 5 + 22 * 2 + 11 * 1); time.sleep(0.2)
+mouse.write(e.EV_KEY, e.BTN_RIGHT, 1); move(X + 60, TOP + 66); mouse.syn(); time.sleep(0.5); move(X + 80, TOP + 66 + 5 + 33 + 22 * 2 + 11 * 1); time.sleep(0.2)
 mouse.write(e.EV_KEY, e.BTN_RIGHT, 0); mouse.syn(); time.sleep(0.4); check("press, drag and release chooses too", popups() == 0)
 
 # --- Scrolling

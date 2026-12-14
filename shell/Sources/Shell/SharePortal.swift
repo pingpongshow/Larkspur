@@ -162,7 +162,7 @@ final class SharePortal {
         }
         // What an app writes there itself is shown as its words, below ours.
         let alert = Alert(String((a[3].string ?? "").prefix(200)), message: [subtitle, body].filter { !$0.isEmpty }.joined(separator: "\n\n").prefix(600).description)
-        alert.button(label("grant_label", "Allow")) { answer(true) }
+        alert.button(label("grant_label", "Allow"), role: .permission) { answer(true) }
         alert.button(label("deny_label", "Don’t Allow"), role: .cancel) { answer(false) }
         let window = alert.show()
         questions[handle] = window

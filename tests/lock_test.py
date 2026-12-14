@@ -61,6 +61,12 @@ type_text("wrong"); key(e.KEY_ENTER); check("a wrong one is refused", wait(lambd
 key(e.KEY_ENTER); time.sleep(0.6); check("nothing is not a password", locked(), None)
 key(e.KEY_CAPSLOCK); check("it warns about Caps Lock", wait(lambda: any("Caps Lock" in t for t in seen())), seen()); shot("6-caps"); key(e.KEY_CAPSLOCK)
 
+# --- Other apps of the same user
+def peeks(pid):
+    try: open(f"/proc/{pid}/mem", "rb").close(); return True
+    except PermissionError: return False
+check("nobody can look into it while the password is typed", program() and not any(peeks(p) for p in program()), program())
+
 # --- The program fails
 for i in range(4):
     for p in program(): os.kill(p, signal.SIGKILL)

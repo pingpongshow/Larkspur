@@ -47,8 +47,15 @@ final class Portrait: View {
     private var image: Image?
     init(_ person: Person) { self.person = person; super.init(); load() }
     private func load() {
-        image = person.picture.flatMap { Image(path: $0, fitting: 256, 256) }
+        image = nil
         setNeedsDisplay()
+        guard let path = person.picture else { return }
+        // Everybody chooses their own, and this is the login screen of all.
+        Application.shared.loop.inBackground({ PictureFile.image(path, fitting: 256, 256) }) { [weak self] image in
+            guard let self, person.picture == path else { return }
+            self.image = image
+            setNeedsDisplay()
+        }
     }
     private static let colors: [UInt32] = [0x5B7FE8, 0x2AA5B8, 0x3BA55D, 0xD98A2B, 0xDB3F73, 0x9468DC]
     override func draw(_ canvas: Canvas) {

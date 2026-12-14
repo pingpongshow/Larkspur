@@ -24,7 +24,7 @@ sample = make("Sample", LOADS, "--version", "1.2", "--copyright", "Nobody & Co."
 # --- The folders
 check("Files is there", wait(lambda: window().get_name() == "Documents"))
 key(CMD, SHIFT, e.KEY_A); check("the folder Applications", wait(lambda: window().get_name() == "Applications"), titles())
-check("has our apps and others", all_shown("Files", "Settings", "Text Editor", "Preview", "Utilities"), shown()); check("but not the tools", "Terminal" not in shown()); check("and no endings", not any(n.endswith((".desktop", ".app")) for n in shown()), shown()); settle(); time.sleep(1); shot("01-applications")
+check("has our apps and others", all_shown("Files", "Settings", "Preview") and (key(e.KEY_END), all_shown("Text Editor", "Utilities"))[1], shown()); check("but not the tools", "Terminal" not in shown()); check("and no endings", not any(n.endswith((".desktop", ".app")) for n in shown()), shown()); settle(); time.sleep(1); shot("01-applications")
 key(CMD, SHIFT, e.KEY_U); check("the folder Utilities", wait(lambda: window().get_name() == "Utilities") and all_shown("Terminal", "Activity Monitor"), shown()); settle(); time.sleep(1); shot("02-utilities")
 key(CMD, e.KEY_UP); check("is in Applications", wait(lambda: window().get_name() == "Applications"))
 wait(lambda: "Text Editor" in shown()); click(*icon("Text Editor")); wait(lambda: selected() == ["Text Editor"]); key(CMD, e.KEY_BACKSPACE); check("an app of the system stays", asks("Text Editor” can’t be moved to the Trash")); shot("03-stays"); key(e.KEY_ENTER); time.sleep(0.5)

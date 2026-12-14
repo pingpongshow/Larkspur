@@ -2,6 +2,9 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
+// The same program draws small pictures of files, locked in.
+if Thumbnail.runIfAsked() { exit(0) }
+
 // Finds, installs, updates and removes apps from Flathub.
 //   Software [ID]        the window, with one app open
 //   Software --automatic  once a day, without any window

@@ -116,14 +116,23 @@ impl Default for Typing {
     }
 }
 
-/// The layouts chosen for the whole computer, as Debian keeps them.
+/// The layouts chosen for the whole computer, as Debian keeps them, unless the
+/// surroundings name some, as all programs with xkb understand it.
 fn system_layouts() -> Vec<String> {
+    let given = |name: &str| std::env::var(name).unwrap_or_default();
+    let layouts = given("XKB_DEFAULT_LAYOUT");
+    if !layouts.is_empty() {
+        return paired(&layouts, &given("XKB_DEFAULT_VARIANT"));
+    }
     let file = std::fs::read_to_string("/etc/default/keyboard").unwrap_or_default();
     let value = |key: &str| {
         let line = file.lines().find_map(|line| line.trim().strip_prefix(key)?.strip_prefix('='));
         line.unwrap_or_default().trim_matches(['"', '\'']).to_owned()
     };
-    let (layouts, variants) = (value("XKBLAYOUT"), value("XKBVARIANT"));
+    paired(&value("XKBLAYOUT"), &value("XKBVARIANT"))
+}
+
+fn paired(layouts: &str, variants: &str) -> Vec<String> {
     let mut variants = variants.split(',');
     let layouts = layouts.split(',').filter(|layout| !layout.is_empty());
     layouts.map(|layout| match variants.next().filter(|v| !v.is_empty()) {

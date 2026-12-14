@@ -434,6 +434,13 @@ impl Larkspur {
         if self.lock.dark_since.is_none() {
             self.lock.dark_since = Some(Instant::now());
             self.lock.dim.target = 1.0;
+            // On time, however this came about; the regular look may be a while off.
+            if let Some(wait) = self.lock.choice.ask_after() {
+                let _ = self.loop_handle.insert_source(Timer::from_duration(wait + Duration::from_millis(20)), |_, _, state| {
+                    state.consider_rest();
+                    TimeoutAction::Drop
+                });
+            }
             if calm() {
                 self.lock.dim = Spring::at(1.0);
             }

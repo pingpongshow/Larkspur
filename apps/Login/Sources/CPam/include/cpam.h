@@ -6,3 +6,6 @@
 // what the rules have to say about it in `message`, which may stay empty.
 // 2 means that they cannot be asked.
 int cp_check(const char *service, const char *user, const char *password, char *message, size_t size);
+
+/// Other apps of the same user can't look into this process any more, and it leaves nothing behind when it fails.
+void cp_keep_private(void);

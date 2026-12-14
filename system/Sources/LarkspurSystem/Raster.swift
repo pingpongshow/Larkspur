@@ -164,6 +164,8 @@ public enum PictureFile {
         let frames = (0..<count).map { i in Raster(width: w, height: h, pixels: (memory + start + i * each).assumingMemoryBound(to: UInt32.self)) { _ = shared } }
         return .success(Found(frames: frames, milliseconds: words.dropFirst(7).map { Int($0) ?? 100 }, width: fullWidth, height: fullHeight, isDrawing: words[5] == "drawing"))
     }
+    /// The first picture, of a file that came from somewhere else. Not for the main thread.
+    public static func image(_ path: String, fitting width: Int, _ height: Int) -> Image? { (try? read(path, fitting: width, height).get())?.frames.first?.image }
     private final class Mapping {
         let memory: UnsafeMutableRawPointer, size: Int
         init(_ memory: UnsafeMutableRawPointer, _ size: Int) { (self.memory, self.size) = (memory, size) }

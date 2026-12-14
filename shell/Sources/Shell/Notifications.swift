@@ -180,7 +180,7 @@ final class Notifications {
             // A device or a pipe would keep us waiting for ever.
             let about = try? FileManager.default.attributesOfItem(atPath: (file as NSString).resolvingSymlinksInPath)
             guard about?[.type] as? FileAttributeType == .typeRegular, (about?[.size] as? Int ?? .max) < 20 << 20 else { return nil }
-            return Image(path: file, fitting: 256, 256)
+            return PictureFile.image(file, fitting: 256, 256)
         }) { [self] picture in
             guard let picture, notices.contains(where: { $0 === notice }) else { return }
             notice.picture = picture

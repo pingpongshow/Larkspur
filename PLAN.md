@@ -29,7 +29,7 @@ Build a Linux OS whose **window server, UI toolkit, desktop shell and core apps 
 | File manager, Settings, login screen, installer | Debian packages, Flatpak, xdg-desktop-portal |
 | App bundle format and launch service | Darling (later, as an optional component) |
 
-**The rule:** no GNOME, KDE or wlroots-based shell, no theme packs, and no GTK or Qt in anything we ship as part of the desktop.
+**The rule:** no GNOME, KDE or wlroots-based shell, no theme packs, and no GTK or Qt in anything we ship as part of the desktop. (Firefox brings GTK. One small GTK service stays in the background, for the few requests of apps that we do not answer ourselves yet, such as printing from a container.)
 
 **The quality bar, for every phase:** no shortcuts. Each piece is built properly the first time, tested end to end, and polished before the next one starts. Anything missing is listed openly in the status document, never hidden behind something that looks finished.
 
@@ -96,7 +96,7 @@ Render with OpenGL ES first. It works on the widest range of hardware and in vir
 - Kernel, Mesa and firmware come from Debian backports, so new hardware works without moving the whole base.
 - Secure Boot works. Disk encryption (LUKS2) is a choice in the installer, off unless the user turns it on, and can be turned on or off later in Settings. With a security chip (TPM) the password may be short, without one it has to be longer. There is always a written recovery key, and a recovery USB drive if the user wants one.
 - Users install apps as bundles or Flatpaks. Developers get containers (Distrobox) for `apt`.
-- The visible folders are Mac-like (`/Applications`, `~/Library`). The underlying Linux layout remains so that Linux software works.
+- The visible folders are Mac-like (`/Applications`, `~/Applications`). The underlying Linux layout remains so that Linux software works.
 
 *Alternative considered:* Fedora's bootable containers are more mature as image tooling. Debian wins here on stability and your stated preference. The UI stack does not depend on the choice.
 
@@ -113,7 +113,7 @@ Phases refer to section 9.
 | Spotlight-style search | Search service + panel | 3 |
 | Mission Control, Spaces, full-screen spaces, gestures | Window server | 3 |
 | Finder: column view, tags, drag and drop, spring-loaded folders | Files app | 3 |
-| Quick Look on Space bar | Preview service, sandboxed plugins | 3 |
+| Quick Look on Space bar | Files, with readers that are locked in | 3 |
 | Notifications, Control Center, menu bar extras | Shell | 3 |
 | System Settings, login, lock screen | Apps on LarkspurKit | 3 |
 | Drag-to-install `.app` bundles | Launch service | 3 |
@@ -283,6 +283,8 @@ Work through these in order; each one is needed by the next.
 
 ### Phase 3: works like a Mac
 
+*Status: all built; see [docs/phase3.md](docs/phase3.md). It has not been anybody's main computer for two weeks yet.*
+
 1. **Files:** icon, list and column views, tags, spring-loaded folders, Quick Look, trash, network shares.
 2. **Search** in the Spotlight style, with an index that stays out of the way of the battery.
 3. **Mission Control and Spaces,** driven by trackpad gestures.
@@ -301,12 +303,14 @@ Work through these in order; each one is needed by the next.
 
 ### Phase 4: release 1.0
 
+*Status: points 1 to 3 are built, and an audit of our own is in [docs/audit.md](docs/audit.md). Points 4 to 7 need other people; see [docs/phase4.md](docs/phase4.md).*
+
 1. **Updates** to a second system slot, with automatic return to the old one if a start fails.
 2. **Recovery system,** and restore from hourly snapshots.
-3. **Permissions** for camera, microphone, files and screen recording.
+3. **Permissions** for camera, microphone, files and screen recording, and for what opens at login. **Software**, an app for Flathub, and containers for developers.
 4. **Outside security review** and the fixes that come from it.
 5. **Accessibility review** with people who depend on it.
-6. **Legal review:** trademark check for the name, artwork, licenses.
+6. **Legal review:** trademark check for the name, artwork, licenses, and whether Flathub may be the store of a product.
 7. **Public beta** with at least 20 testers on the supported laptops.
 
 ### Phase 5: Mac apps
@@ -379,6 +383,10 @@ OS/
 | 2026-12-12 | Firefox, a GTK app and an Electron app are the Phase 0 test apps | Together they cover most Linux software. This does not settle which browser we ship |
 | 2026-12-13 | Moving wallpapers, menus with symbols and tinted glass, a see-through Control Center, as in macOS 26 | Your request, with screenshots |
 | 2026-12-13 | A full set of standard apps comes with the system, in Applications and Utilities | Your request; see section 6 |
+| 2026-12-14 | The store is Flathub, through an app of our own | The only large collection whose apps are contained and signed |
+| 2026-12-14 | Kernel, Mesa and firmware from Debian backports | New laptops need them; the rest of Debian stays as it is |
+| 2026-12-14 | The computer sleeps by itself on battery, not on mains | Saves the battery; a computer at a desk stays reachable |
+| 2026-12-14 | A declarative layer of the kit comes after 1.0 | None of our apps needs it, and it is for apps of others |
 
 **Why not use pearOS or a theme?** They put a Mac look on an existing desktop and are ready today. Larkspur is worth the effort only for what a theme cannot change: how windows, menus, shortcuts and motion behave, one set of controls in every app of ours, and updates that can always be undone.
 

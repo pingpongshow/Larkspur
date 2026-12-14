@@ -24,4 +24,7 @@ c = Client("1", out); wait(lambda: app.has("Entire Screen"), 12); settle(); app.
 def sign_node(): return next((n for a in children(Atspi.get_desktop(0)) if a.get_name() in ("larkspur-shell", "Larkspur") for w in children(a) for n in everything(w) if "ecord" in (n.get_name() or "")), None)
 node = sign_node(); check("the sign can be pressed", bool(node)); node and node.get_action_iface().do_action(0); check("that ends it, and the app hears so", wait(lambda: c.step("Closed") and not sign(), 20), c.said)
 c = Client("access"); check("a question about the camera", wait(lambda: any(n.get_name() == "Use the camera?" for a in children(Atspi.get_desktop(0)) for w in children(a) for n in everything(w)), 8)); settle(); shot("4-camera"); key(e.KEY_ESC); check("Escape is a no", wait(lambda: c.got("answer"), 5) and c.got("answer")["answer"] == 1, c.said)
+c = Client("access"); wait(lambda: any(n.get_name() == "Use the camera?" for a in children(Atspi.get_desktop(0)) for w in children(a) for n in everything(w)), 8); settle()
+key(e.KEY_ENTER); key(e.KEY_Y); key(e.KEY_SPACE); wait(lambda: c.got("answer"), 2); check("no key says yes by accident", (c.got("answer") or {"answer": 1})["answer"] != 0, c.said)
+if not c.got("answer"): key(e.KEY_ESC)
 check("nothing crashed", not app.crashed(), app.crashed()); finish()

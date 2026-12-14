@@ -1,0 +1,49 @@
+# Audit of interface, system and security
+
+Begun 2026-12-14. It lists what was looked at, what was found, and what was done about it. What is still open is at the end, with the reason.
+This was done by those who build the system. It does not replace the outside review in phase 4 of the plan.
+
+## Security: found and fixed
+
+| Found | Why it matters | Now |
+|---|---|---|
+| Small pictures of files were drawn by a process of its own, but that process could do all the user can | Files draws one for everything in Downloads. A picture or film made to do harm would have had the whole home folder. Shown with a pretended decoder: it read, changed and removed files and opened connections | Locked in with Landlock and a filter for system calls: it reads the system and that one file, writes in a folder that goes, and reaches nobody. `tests/thumbnail_lock_test.py` attacks it from inside |
+| Pictures in notifications, covers of what plays, symbols in the menu bar, pictures of users on the login screen and those in Software were decoded by the program that shows them | Apps in containers hand over such files, and the shell and the login screen have more rights than they do | All go through `larkspur-picture`, which was locked in already, as are PDF files in Preview and what the search reads |
+| Any app of the user could look into the memory of the lock screen | It could read the password while it is typed | The program can't be looked into any more, and in the system an app sees only into those that it started (`ptrace_scope`). Checked in `tests/lock_test.py` |
+| Apps in containers could change the settings of the displays | A container is there to keep an app from that | They don't see that part of the window server any more (`tests/container_test.py`) |
+| An app in a container could give itself the name of another app | It could ask for something as "Settings" | It always has the name that its container says |
+| The search used three libraries with known faults (SQLite, quick-xml, zip) | It opens every document by itself. Those parts were locked in, so the harm was small | Newer versions without known faults |
+| "Allow" was the button that Return presses in questions about camera and microphone | Such a question may come up while somebody types | No key says yes; the question has to be answered on purpose |
+| Remote login (`sshd`), once turned on, would have taken passwords | With a security chip a password may have six characters, as the chip counts the guesses. The network has no such limit | It takes keys only, and never the administrator |
+| The kernel showed its addresses and messages to everybody, and followed hints from the network to send elsewhere | Help for other attacks | `sysctl.d/60-larkspur.conf` |
+
+## Security: looked at and found right
+
+- **The window server.** What can see the screen, type, lock or place windows above others is open only to the programs that the server started itself, not to those that claim a name. The way in for tests exists only with `LARKSPUR_DEBUG`.
+- **Administrator's rights.** Seven small programs run with them, each with a rule of its own. What changes something for everybody asks for an administrator. Requests are checked again on that side: names against fixed forms, files against links put in their place, passwords against line breaks that would have named a second user.
+- **From the network** nothing gets in: `sshd` is off until somebody turns it on in the Terminal. The remote desktop listens on this computer alone.
+- **Updates** need a signature, can't be older than the system, and only an administrator can say where they come from.
+- **Mail and accounts.** The password goes only over a protected connection whose certificate is right, unless somebody chooses "Not Protected" by hand. Pictures from outside are not fetched before the user allows it. Pages have no scripts.
+- **Software.** Only whole names of apps, only from the store whose key came with the system.
+- **No keys, passwords or personal details** are in the source.
+- **Rust libraries** were compared with the public list of faults (`cargo audit`, 2026-12-14). What remains is a note that `zbus_names`, `zvariant` and `cgmath` are no longer maintained under these names. None has a known fault that we use.
+
+## System and interface: found and fixed
+
+| Found | Now |
+|---|---|
+| A computer left alone never went to sleep, so a laptop ran until it was empty | It sleeps after 15 minutes on battery, and on mains if one wants. Not while something plays, records or works, or the screen is shared |
+| Nothing could be opened at login | Settings › Login Items, and *Options › Open at Login* in the Dock |
+| Opening an app from the store asked whether to trust it, though its signature had been checked | It no longer asks for those |
+| An hourly backup or an update could be cut off by sleep | They keep the computer awake, but not against the user's own "Sleep" |
+| The login screen no longer compiled after a change in the kit | Renamed; all packages are now compiled together before each milestone |
+| Two closures in one declaration of stored properties got mixed up by the Swift compiler (6.4.3) | Declared apart everywhere |
+| A title of a window, a grid and some deep layouts could crash or hang an app | Fixed, with unit tests |
+
+## Open
+
+- **Apps outside of containers can do all the user can.** They reach files, camera and microphone without being asked, and the settings of the displays. This is so on every Linux desktop. Apps from Flathub are contained.
+- **Films and music are decoded inside Player, Music and Photos**, not apart. Only what the user opens gets there.
+- **No firewall in Settings.** Nothing listens except for finding printers and other computers.
+- **Whoever can open the computer's case** is kept out only by encrypting the disk, which is a choice.
+- **Outside review** of security, accessibility and the law.

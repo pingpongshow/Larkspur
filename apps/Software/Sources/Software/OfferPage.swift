@@ -162,7 +162,7 @@ private final class Shots: View {
             let path = NSTemporaryDirectory() + "/larkspur-picture-\(UUID().uuidString)"
             defer { try? FileManager.default.removeItem(atPath: path) }
             guard (try? data.write(to: URL(fileURLWithPath: path))) != nil else { return nil }
-            return Image(path: path, fitting: 2600, 2000)
+            return PictureFile.image(path, fitting: 2600, 2000)
         }) { [weak self] image in
             guard let self else { return }
             if let image { pictures[n] = image } else { failed.insert(n) }

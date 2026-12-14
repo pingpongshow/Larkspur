@@ -243,7 +243,7 @@ fn only_read() -> Result<(), landlock::RulesetError> {
 
 fn office(path: &Path) -> Option<String> {
     let mut archive = zip::ZipArchive::new(File::open(path).ok()?).ok()?;
-    let mut parts: Vec<String> = archive.file_names().filter(|name| has_text(name)).map(String::from).collect();
+    let mut parts: Vec<String> = archive.file_names().flatten().filter(|name| has_text(name)).map(String::from).collect();
     parts.sort_by_key(|name| (name.len(), name.clone()));
     let mut out = String::new();
     for name in parts {
@@ -274,27 +274,28 @@ fn has_text(name: &str) -> bool {
 /// paragraphs, cells and the like part words.
 fn from_xml(bytes: &[u8], out: &mut String) {
     use quick_xml::{events::Event, Reader};
-    let mut reader = Reader::from_reader(bytes);
+    let text = String::from_utf8_lossy(bytes);
+    let mut reader = Reader::from_str(&text);
     reader.config_mut().check_end_names = false;
     let mut skips = 0;
     while out.len() < LONGEST {
         match reader.read_event() {
-            Ok(Event::Text(text)) if skips == 0 => out.push_str(&String::from_utf8_lossy(&text)),
+            Ok(Event::Text(text)) if skips == 0 => out.push_str(&text),
             Ok(Event::GeneralRef(name)) if skips == 0 => out.push(match &*name {
-                b"amp" => '&',
-                b"lt" => '<',
-                b"gt" => '>',
-                b"quot" => '"',
-                b"apos" => '\'',
+                "amp" => '&',
+                "lt" => '<',
+                "gt" => '>',
+                "quot" => '"',
+                "apos" => '\'',
                 _ => ' ',
             }),
-            Ok(Event::Start(tag)) if matches!(tag.local_name().as_ref(), b"script" | b"style") => skips += 1,
+            Ok(Event::Start(tag)) if matches!(tag.local_name().as_ref(), "script" | "style") => skips += 1,
             Ok(Event::End(tag)) => match tag.local_name().as_ref() {
-                b"script" | b"style" => skips -= 1,
-                b"r" | b"t" | b"span" | b"a" | b"b" | b"i" | b"em" | b"strong" | b"rPr" => {}
+                "script" | "style" => skips -= 1,
+                "r" | "t" | "span" | "a" | "" | "i" | "em" | "strong" | "rPr" => {}
                 _ => out.push(' '),
             },
-            Ok(Event::Empty(tag)) if matches!(tag.local_name().as_ref(), b"tab" | b"br" | b"s" | b"line-break" | b"cr") => out.push(' '),
+            Ok(Event::Empty(tag)) if matches!(tag.local_name().as_ref(), "tab" | "br" | "s" | "line-break" | "cr") => out.push(' '),
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }

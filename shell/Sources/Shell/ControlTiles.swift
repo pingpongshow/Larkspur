@@ -309,7 +309,7 @@ final class PlayerTile: ControlTile {
                 Application.shared.loop.inBackground({ () -> Image? in
                     let about = try? FileManager.default.attributesOfItem(atPath: (path as NSString).resolvingSymlinksInPath)
                     guard about?[.type] as? FileAttributeType == .typeRegular, (about?[.size] as? Int ?? .max) < 20 << 20 else { return nil }
-                    return Image(path: path, fitting: 160, 160)
+                    return PictureFile.image(path, fitting: 160, 160)
                 }) { [weak self] image in
                     guard let self, artAddress == address else { return }
                     cover2.art = image
