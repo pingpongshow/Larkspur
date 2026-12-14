@@ -235,7 +235,7 @@ Not done: emoji with a skin colour take the place of two, and pictures in the te
 ![Saving a file](phase3-dialog.png)
 
 There is one dialog for opening and saving, and it is Files itself: the same places, views, search and tags. Every app gets it, as it is
-offered the way Linux desktops do (`xdg-desktop-portal`). GTK 3, GTK 4 and Qt 6 apps are tested; Firefox is set to use it but not tried yet.
+offered the way Linux desktops do (`xdg-desktop-portal`). GTK 3, GTK 4 and Qt 6 apps are tested.
 
 - It belongs to the window that asked: it opens in the middle of it, must be answered first, goes when the app goes, and the menu bar stays that of the app.
 - Files that do not fit are dimmed. When saving, a click on a file lends its name, only the part before the ending is selected, and replacing asks first.

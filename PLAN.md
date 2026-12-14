@@ -209,8 +209,12 @@ Steps:
 3. **Done. The browser itself,** its tests and an audit of its own.
 4. **Lasting. Updates:** every security release of WebKit has to be built, tested and shipped within days, for as long as Larkspur exists. This is the lasting cost of the decision.
 
-Known limits: few or no extensions at first, and films with copy protection (Netflix and others) will probably not play. Firefox
-can be installed from Software for both. Printing a page is still missing. As everywhere, no icons, pictures or names of Apple's.
+Known limits: no extensions at first. Films with copy protection (Netflix and others) do not play in it; most services without it do.
+The ways to change that were looked into on 2026-12-14 ([docs/browser.md](docs/browser.md#ways-to-protected-films)):
+1. **Open, waits for your decision:** streaming services as apps of their own, run by Google Chrome, which has the licence on PCs and on ARM.
+2. **Open, needs a contract with Google:** the same part inside our own browser. The engine has the place for it.
+
+Firefox can be installed from Software for what our browser can't do. Printing a page is still missing. As everywhere, no icons, pictures or names of Apple's.
 
 ## 7. Legal boundaries
 
