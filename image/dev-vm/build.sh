@@ -2,7 +2,10 @@
 # Sync the source and build everything in the dev VM.
 here="$(cd "$(dirname "$0")" && pwd)"
 "$here/sync.sh" && "$here/ssh.sh" 'set -e -o pipefail
-export PATH=/opt/swift/usr/bin:$HOME/.cargo/bin:$PATH PKG_CONFIG_PATH=/opt/larkspur/lib/pkgconfig
+# The engine of the browser, see image/webkit.
+engine=$(ls -t ~/webkit/larkspur-webkit_*_arm64.deb | head -1)
+[ "$(dpkg-query -Wf '${Version}' larkspur-webkit 2>/dev/null)" = "$(dpkg-deb -f "$engine" Version)" ] || sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq "$engine" >/dev/null
+export PATH=/opt/swift/usr/bin:$HOME/.cargo/bin:$PATH PKG_CONFIG_PATH=/opt/larkspur/lib/pkgconfig:/usr/lib/larkspur/webkit/lib/pkgconfig
 cd larkspur
 bash graphics/build-skia.sh >/tmp/skia.log 2>&1 || { tail -30 /tmp/skia.log; exit 1; }
 cmake -G Ninja -S graphics -B ~/build/graphics -DCMAKE_CXX_COMPILER=/usr/bin/clang++ -DCMAKE_INSTALL_PREFIX=/opt/larkspur -DCMAKE_INSTALL_LIBDIR=lib >/dev/null
