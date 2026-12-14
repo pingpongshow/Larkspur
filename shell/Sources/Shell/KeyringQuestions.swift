@@ -99,10 +99,28 @@ final class KeyringWindow {
             (title, message, warning) = (text("message"), text("description"), text("warning"))
             // Says less than what comes below it.
             if title.isEmpty || title == "Authentication required" { title = text("title").isEmpty ? "A password is needed" : text("title") }
+            (title, message) = (Self.simple(title), Self.simple(message))
             (choice, yes, no) = (text("choice-label"), Self.plain(text("continue-label")), Self.plain(text("cancel-label")))
             (isChosen, isNew, wantsPassword) = (facts["choice-chosen"]?.bool == true, password && facts["password-new"]?.bool == true, password)
             if yes.isEmpty { yes = "Continue" }
             if no.isEmpty { no = "Cancel" }
+        }
+        /// The keyring speaks of itself. People know it as the place where their passwords are. What isn't known stays as it is.
+        static func simple(_ s: String) -> String {
+            let words = s.split(omittingEmptySubsequences: false) { "'\"“”‘’".contains($0) }
+            switch s {
+            case "Choose password for new keyring", "New Keyring Password": return "Choose a password for your saved passwords"
+            case "Unlock Login Keyring", "Unlock Keyring", "Enter password to unlock your login keyring": return "Unlock your saved passwords"
+            case "Change Keyring Password": return "Change the password of your saved passwords"
+            case "Store passwords unencrypted?": return "Keep your passwords without protection?"
+            case "The login keyring did not get unlocked when you logged into your computer.": return "They did not open when you logged in. Enter the password of your account."
+            case "The password you use to log in to your computer no longer matches that of your login keyring.": return "The password of your account was changed, theirs was not. Enter the one you had before."
+            case let s where s.hasPrefix("By choosing to use a blank password"): return "Everybody who gets to your files could read them."
+            case let s where s.hasPrefix("An application wants to create a new keyring called"): return "An app wants to keep something secret for you. From now on this password opens what apps keep."
+            case let s where s.hasPrefix("An application wants access to the keyring") && words.count > 2 && s.hasSuffix("but it is locked"):
+                return ["login", "Login", "Default keyring", "Default Keyring"].contains(words[1]) ? "An app needs one of them." : "An app needs one of those in “\(words[1])”."
+            default: return s
+            }
         }
         /// Others mark the letter for the keyboard.
         static func plain(_ s: String) -> String { s.replacingOccurrences(of: "_", with: "") }

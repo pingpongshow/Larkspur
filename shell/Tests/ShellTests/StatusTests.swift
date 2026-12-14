@@ -74,4 +74,12 @@ import LarkspurKit
         #expect([1, 0.6, 0.3, 0.1].map(WiFiGlyph.bars) == [3, 2, 1, 0])
         #expect(!WiFiPage.isPossible("seven77") && WiFiPage.isPossible("eight888"))
     }
+    @Test func keyringInPlainWords() {
+        let simple = KeyringWindow.Text.simple
+        #expect(simple("An application wants to create a new keyring called 'Default keyring'. Choose the password you want to use for it.").hasPrefix("An app wants to keep"))
+        #expect(simple("An application wants access to the keyring 'Work', but it is locked") == "An app needs one of those in “Work”.")
+        #expect(simple("An application wants access to the keyring 'Login', but it is locked") == "An app needs one of them.")
+        #expect(simple("An application wants access to the keyring “Default keyring”, but it is locked") == "An app needs one of them.")
+        #expect(simple("Etwas anderes") == "Etwas anderes")
+    }
 }
