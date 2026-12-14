@@ -15,7 +15,6 @@ public final class Alert {
     private var views: [Button] = []
     private weak var body: AlertBody?
     private let text = Label("", font: Font(size: 12), alignment: .center, maxLines: 0)
-    private var strong: Alert?
     /// Between the message and the buttons, such as a checkbox.
     public var extra: View?
 
@@ -76,7 +75,9 @@ public final class Alert {
         close = { [unowned shown] in shown.close() }
         shown.content.addSubview(content)
         // The space bar must not destroy anything by accident either.
-        shown.focus(views.first { !buttons[0].role.isDestructive || $0.isCancel } ?? views.first)
+        func field(_ view: View) -> TextField? { view.isHidden ? nil : (view as? TextField).flatMap { $0.isEnabled ? $0 : nil } ?? view.subviews.lazy.compactMap(field).first }
+        // What is asked for can be typed at once.
+        shown.focus(extra.flatMap(field) ?? views.first { !buttons[0].role.isDestructive || $0.isCancel } ?? views.first)
         return shown
     }
 
@@ -93,9 +94,12 @@ public final class Alert {
     private final class AlertBody: View {
         private let stack: Stack
         private let label: String
+        /// What is typed may change the alert for as long as it is open.
+        private let alert: Alert
+        private var asked: Double?
         var message: String { didSet { window?.accessibilityNeedsUpdate() } }
         init(_ alert: Alert, _ stack: Stack) {
-            (label, message, self.stack) = (alert.title, alert.message, stack)
+            (self.alert, label, message, self.stack) = (alert, alert.title, alert.message, stack)
             super.init()
             addSubview(stack)
         }
@@ -103,6 +107,15 @@ public final class Alert {
         override func layout() {
             if let superview { frame = superview.bounds }
             stack.frame = bounds
+            // It grows and shrinks with what is asked for in it.
+            let height = stack.naturalSize(forWidth: bounds.width).height.rounded(.up)
+            if height != bounds.height, height != asked, bounds.width > 0, let window {
+                asked = height
+                Application.shared.loop.schedule(after: 0) { [weak self, weak window] in
+                    guard let self, let window else { return }
+                    window.resizeContent(to: Size(bounds.width, height))
+                }
+            } else if height == bounds.height { asked = nil }
             if case .alert = window?.kind {
                 stack.layout()
                 var holes: [Rect] = []

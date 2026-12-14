@@ -51,9 +51,12 @@ try() {
     if [[ ! -e /dev/tpmrm0 ]]; then question=no-chip; return; fi
     said=$(PIN=$typed systemd-cryptsetup attach "$volume" "$disk" - luks,discard,headless=1,tries=1,token-timeout=5,tpm2-device=auto 2>&1) && opened password
     echo "$said" >&2
+    # systemd 257 has the same words for all that goes wrong, but the numbers of
+    # the chip are there: 921 for too many tries, 8E and A2 (with the number of the
+    # session before them) for a wrong password.
     case ${said,,} in
-    *lockout*) question=locked ;;
-    *"incorrect pin"*|*"bad pin"*|*"wrong pin"*|*"pin is incorrect"*|*"pin incorrect"*) question=wrong ;;
+    *lockout*|*0x00000921*) question=locked ;;
+    *0x00000?8e*|*0x00000?a2*|*"incorrect pin"*|*"bad pin"*|*"wrong pin"*|*"pin is incorrect"*|*"pin incorrect"*) question=wrong ;;
     *) question=no-chip ;;
     esac
   else
@@ -73,6 +76,7 @@ question=password
 if has larkspur-drive; then udevadm settle --timeout=3; look && opened recovery-drive; fi
 answer=$(mktemp /run/larkspur-answer.XXXXXX)
 while true; do
+  echo "asks: $question" >&2
   systemd-ask-password --timeout=0 --id=larkspur:disk --icon=drive-harddisk "$question" >"$answer" &
   asking=$!
   while kill -0 $asking 2>/dev/null; do

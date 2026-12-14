@@ -10,7 +10,13 @@
 #include <limits>
 #include <memory>
 
+#include "include/core/SkCanvas.h"
+#include "include/core/SkFont.h"
+#include "include/core/SkFontArguments.h"
+#include "include/core/SkFontMetrics.h"
 #include "include/core/SkFontMgr.h"
+#include "include/core/SkStream.h"
+#include "include/core/SkTypeface.h"
 #include "include/ports/SkFontMgr_fontconfig.h"
 #include "include/ports/SkFontScanner_FreeType.h"
 #include "modules/skparagraph/include/FontCollection.h"
@@ -18,6 +24,7 @@
 #include "modules/skparagraph/include/ParagraphBuilder.h"
 #include "modules/skparagraph/include/ParagraphStyle.h"
 #include "modules/skparagraph/include/TextStyle.h"
+#include "modules/skparagraph/include/TypefaceFontProvider.h"
 #include "modules/skunicode/include/SkUnicode_icu.h"
 
 namespace tl = skia::textlayout;
@@ -55,15 +62,76 @@ static SkPaint text_paint(mg_color color) {
     return paint;
 }
 
+struct mg_font {
+    sk_sp<SkTypeface> face;
+    sk_sp<tl::FontCollection> collection;
+};
+static const char *const only_family = "this one";
+
+mg_font *mg_font_open(const char *path, int32_t index) {
+    auto face = font_manager()->makeFromFile(path, index);
+    if (!face || face->countGlyphs() == 0) return nullptr;
+    auto provider = sk_make_sp<tl::TypefaceFontProvider>();
+    provider->registerTypeface(face, SkString(only_family));
+    auto collection = sk_make_sp<tl::FontCollection>();
+    collection->setAssetFontManager(std::move(provider));
+    collection->disableFontFallback();
+    return new mg_font{std::move(face), std::move(collection)};
+}
+void mg_font_destroy(mg_font *f) { delete f; }
+bool mg_font_has(const mg_font *f, uint32_t character) { return f->face->unicharToGlyph(static_cast<SkUnichar>(character)) != 0; }
+int32_t mg_font_glyph_count(const mg_font *f) { return f->face->countGlyphs(); }
+
+size_t mg_font_characters(const mg_font *f, uint32_t *out, size_t capacity) {
+    size_t count = 0;
+    constexpr int block = 1024;
+    SkUnichar characters[block];
+    SkGlyphID glyphs[block];
+    // Whole blocks at a time; there are just over a million code points.
+    for (SkUnichar start = 0; start < 0x110000; start += block) {
+        for (int i = 0; i < block; i++) characters[i] = start + i;
+        f->face->unicharsToGlyphs({characters, block}, {glyphs, block});
+        for (int i = 0; i < block; i++) {
+            if (glyphs[i] == 0) continue;
+            if (count < capacity) out[count] = static_cast<uint32_t>(characters[i]);
+            count++;
+        }
+    }
+    return count;
+}
+
+size_t mg_font_table(const mg_font *f, uint32_t tag, uint8_t *out, size_t capacity) {
+    const size_t size = f->face->getTableSize(tag);
+    if (size > 0 && capacity > 0) f->face->getTableData(tag, 0, std::min(size, capacity), out);
+    return size;
+}
+
+void mg_canvas_draw_character(mg_canvas *c, const mg_font *f, uint32_t character, float size, mg_rect r, mg_color color) {
+    SkFont font(f->face, size);
+    font.setHinting(SkFontHinting::kNone);
+    font.setSubpixel(true);
+    font.setEdging(SkFont::Edging::kAntiAlias);
+    const SkGlyphID glyph = f->face->unicharToGlyph(static_cast<SkUnichar>(character));
+    SkFontMetrics metrics;
+    font.getMetrics(&metrics);
+    // Some fonts claim far more height than they use.
+    const float tall = metrics.fDescent - metrics.fAscent;
+    if (tall > size * 1.6f) font.setSize(size * 1.6f * size / tall), font.getMetrics(&metrics);
+    const float width = font.getWidth(glyph);
+    const SkPoint at = {r.x + (r.width - width) / 2, r.y + (r.height - metrics.fAscent - metrics.fDescent) / 2};
+    c->sk()->drawGlyphs({&glyph, 1}, {&at, 1}, {0, 0}, font, text_paint(color));
+}
+
 mg_text *mg_text_create(const uint16_t *utf16, size_t length, const mg_text_style *style,
                         size_t underline_start, size_t underline_end, float max_width) {
     const auto *chars = reinterpret_cast<const char16_t *>(utf16);
     const bool rtl = length > 0 && ubidi_getBaseDirection(chars, static_cast<int32_t>(length)) == UBIDI_RTL;
 
     tl::TextStyle text;
-    text.setFontFamilies({SkString(style->family)});
+    text.setFontFamilies({SkString(style->font ? only_family : style->family)});
     text.setFontSize(style->size);
-    text.setFontStyle(SkFontStyle(style->weight, SkFontStyle::kNormal_Width, SkFontStyle::kUpright_Slant));
+    // One from a file is as it is, and not made bolder.
+    text.setFontStyle(style->font ? style->font->face->fontStyle() : SkFontStyle(style->weight, SkFontStyle::kNormal_Width, SkFontStyle::kUpright_Slant));
     text.setForegroundPaint(text_paint(style->color));
     // Glyph shapes and spacing stay true at every size and scale.
     text.setFontHinting(SkFontHinting::kNone);
@@ -84,7 +152,8 @@ mg_text *mg_text_create(const uint16_t *utf16, size_t length, const mg_text_styl
         paragraph.setEllipsis(std::u16string(u"…"));
     }
 
-    auto builder = tl::ParagraphBuilder::make(paragraph, fonts(), unicode());
+    const auto from = style->font ? style->font->collection : fonts();
+    auto builder = tl::ParagraphBuilder::make(paragraph, from, unicode());
     underline_end = std::min(underline_end, length);
     underline_start = std::min(underline_start, underline_end);
 
@@ -92,7 +161,7 @@ mg_text *mg_text_create(const uint16_t *utf16, size_t length, const mg_text_styl
     // text. A gap takes up one character, so offsets stay the same.
     float column = 0;
     const auto width_of = [&](size_t start, size_t end) {
-        auto measure = tl::ParagraphBuilder::make(paragraph, fonts(), unicode());
+        auto measure = tl::ParagraphBuilder::make(paragraph, from, unicode());
         measure->pushStyle(text);
         measure->addText(std::u16string(chars + start, end - start));
         auto built = measure->Build();

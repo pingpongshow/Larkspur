@@ -159,8 +159,10 @@ final class SystemMenu {
             let right = Label(value, font: Font(size: 12), isSecondary: true, maxLines: 2)
             views.append(FactRow(left, right))
         }
-        let stack = Stack(.vertical, spacing: 8, insets: Insets(top: 20, left: 24, bottom: 28, right: 24), alignment: .fill, views).spacing(2, after: name)
-            .spacing(20, after: views[2])
+        let facts = views[views.count - 1]
+        views.append(Stack(.horizontal, [Spacer(), Button("More Info…") { Notifications.shared.openApp("org.larkspur.SystemInformation") }, Spacer()]))
+        let stack = Stack(.vertical, spacing: 8, insets: Insets(top: 20, left: 24, bottom: 24, right: 24), alignment: .fill, views).spacing(2, after: name)
+            .spacing(20, after: views[2]).spacing(20, after: facts)
         let width = 340.0
         let size = Size(width, stack.naturalSize(forWidth: width).height.rounded(.up))
         let window = Window(title: "About This Computer", size: size, minimumSize: size)

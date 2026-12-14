@@ -97,6 +97,11 @@ build apps/Calculator -c release
 build apps/Clock -c release
 build apps/Weather -c release
 build apps/Dictionary -c release
+build apps/Fonts -c release
+build apps/SystemInformation -c release
+build apps/DiskUtility -c release
+build apps/Logs -c release
+build apps/PrintCenter -c release
 build apps/Installer -c release
 build apps/Login -c release
 build shell -c release

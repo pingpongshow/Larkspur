@@ -13,6 +13,8 @@ public indirect enum BusValue: Equatable {
     case structure([BusValue])
     case entry(BusValue, BusValue)
     case variant(BusValue)
+    /// An open file. Who gets one has to close it.
+    case handle(Int32)
 
     public var type: String {
         switch self {
@@ -33,6 +35,7 @@ public indirect enum BusValue: Equatable {
         case .structure(let fields): "(" + fields.map(\.type).joined() + ")"
         case .entry(let key, let value): "{" + key.type + value.type + "}"
         case .variant: "v"
+        case .handle: "h"
         }
     }
 
@@ -341,7 +344,8 @@ public final class Bus {
             case "s": basic(none) { .string(text($0)) }
             case "o": basic(none) { .path(text($0)) }
             case "g": basic(none) { .signature(text($0)) }
-            // Files, for example. Nothing we talk to sends any.
+            // It belongs to the message, which goes away.
+            case "h": basic(Int32(-1)) { .handle(fcntl($0, F_DUPFD_CLOEXEC, 0)) }
             default: sd_bus_message_skip(m, nil) >= 0
             }
             if !isRead { return nil }
@@ -374,6 +378,7 @@ public final class Bus {
         case .int64(let v): return basic("x", v)
         case .uint64(let v): return basic("t", v)
         case .double(let v): return basic("d", v)
+        case .handle(let v): return basic("h", v)
         case .string(let v): return text("s", v)
         case .path(let v): return text("o", v)
         case .signature(let v): return text("g", v)

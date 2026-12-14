@@ -37,7 +37,13 @@ struct ListSelection: Equatable {
         guard count > 0 else { return }
         // With nothing selected, start from the end that the arrow comes from.
         let from = lead ?? (distance > 0 ? -1 : count)
-        let to = max(0, min(count - 1, lead == nil && abs(distance) > 1 ? (distance > 0 ? 0 : count - 1) : from + distance))
+        let to = max(0, min(count - 1, from + distance))
+        if extending { extend(to: to) } else { select(to) }
+    }
+    /// To the first or the last row.
+    mutating func jump(toEnd: Bool, extending: Bool) {
+        guard count > 0 else { return }
+        let to = toEnd ? count - 1 : 0
         if extending { extend(to: to) } else { select(to) }
     }
     mutating func selectAll() {

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=System Information
+GenericName=Hardware Information
+Comment=Everything about the hardware and the system
+Keywords=hardware;computer;processor;memory;disk;usb;pci;graphics;battery;temperature;driver;serial;
+Exec=@bin@/SystemInformation
+Icon=org.larkspur.SystemInformation
+Categories=System;
+X-Larkspur-Folder=Utilities
+StartupWMClass=SystemInformation
+StartupNotify=true

@@ -42,5 +42,5 @@ install(FILES ${CMAKE_BINARY_DIR}/larkspur-graphics.pc DESTINATION ${CMAKE_INSTA
 
 enable_testing()
 add_executable(graphics-test tests/graphics_test.cc)
-target_link_libraries(graphics-test PRIVATE larkspur-graphics)
+target_link_libraries(graphics-test PRIVATE larkspur-graphics PkgConfig::DEPS)
 add_test(NAME graphics COMMAND graphics-test)

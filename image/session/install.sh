@@ -32,6 +32,11 @@ fill files/org.larkspur.Screenshot.desktop apps/Screenshot/.build/release $share
 fill files/org.larkspur.ActivityMonitor.desktop apps/ActivityMonitor/.build/release $share/applications/org.larkspur.ActivityMonitor.desktop
 fill files/org.larkspur.Calculator.desktop apps/Calculator/.build/release $share/applications/org.larkspur.Calculator.desktop
 fill files/org.larkspur.Dictionary.desktop apps/Dictionary/.build/release $share/applications/org.larkspur.Dictionary.desktop
+fill files/org.larkspur.Fonts.desktop apps/Fonts/.build/release $share/applications/org.larkspur.Fonts.desktop
+fill files/org.larkspur.SystemInformation.desktop apps/SystemInformation/.build/release $share/applications/org.larkspur.SystemInformation.desktop
+fill files/org.larkspur.DiskUtility.desktop apps/DiskUtility/.build/release $share/applications/org.larkspur.DiskUtility.desktop
+fill files/org.larkspur.Logs.desktop apps/Logs/.build/release $share/applications/org.larkspur.Logs.desktop
+fill files/org.larkspur.PrintCenter.desktop apps/PrintCenter/.build/release $share/applications/org.larkspur.PrintCenter.desktop
 fill files/org.larkspur.Weather.desktop apps/Weather/.build/release $share/applications/org.larkspur.Weather.desktop
 clock=apps/Clock/.build/release
 fill files/org.larkspur.Clock.desktop $clock $share/applications/org.larkspur.Clock.desktop

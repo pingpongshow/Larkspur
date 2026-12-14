@@ -124,6 +124,21 @@ MG_API void mg_canvas_draw_image(mg_canvas *, const mg_image *, mg_rect, float r
 
 /* ---- Text ---- */
 
+/* A typeface straight from its file, installed or not. `index` counts those in
+ * the file; its upper half is the number of a named style of a variable one, as
+ * fontconfig has it. NULL if the file is none or damaged. */
+typedef struct mg_font mg_font;
+MG_API mg_font *mg_font_open(const char *path, int32_t index);
+MG_API void mg_font_destroy(mg_font *);
+MG_API bool mg_font_has(const mg_font *, uint32_t character);
+MG_API int32_t mg_font_glyph_count(const mg_font *);
+/* The characters it has, in order. Returns how many; writes at most `capacity`. */
+MG_API size_t mg_font_characters(const mg_font *, uint32_t *out, size_t capacity);
+/* One of its tables as it is in the file. Returns its size; writes at most `capacity` bytes. */
+MG_API size_t mg_font_table(const mg_font *, uint32_t tag, uint8_t *out, size_t capacity);
+/* One character, in the middle of a rectangle and on a common baseline. */
+MG_API void mg_canvas_draw_character(mg_canvas *, const mg_font *, uint32_t character, float size, mg_rect, mg_color);
+
 /* Leading and trailing follow the direction of the text itself. */
 typedef enum { MG_ALIGN_LEADING, MG_ALIGN_CENTER, MG_ALIGN_TRAILING, MG_ALIGN_LEFT, MG_ALIGN_RIGHT } mg_align;
 
@@ -135,6 +150,7 @@ typedef struct {
     mg_align align;
     int32_t max_lines;    /* 0 for no limit; a limit ends in an ellipsis. */
     float tab_width;      /* Tabs reach to the next multiple; 0 draws them as spaces. */
+    const mg_font *font;  /* In place of `family`, and then only this one: what it lacks is a box. */
 } mg_text_style;
 
 typedef struct {

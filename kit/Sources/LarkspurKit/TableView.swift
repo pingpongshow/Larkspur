@@ -14,6 +14,8 @@ public final class TableColumn {
     /// A small picture before the text, such as the icon of an app. Gets the row
     /// and how many pixels are wanted.
     public var picture: ((_ row: Int, _ pixels: Int) -> Image?)?
+    /// A coloured dot before the text. The text has to say the same for those who can't see it.
+    public var mark: ((_ row: Int, _ theme: Theme) -> Color?)?
 
     /// A column that shows text, with a symbol before it if wanted.
     public init(_ title: String, width: Double = 120, minimumWidth: Double = 40, alignment: TextAlignment = .leading, isFlexible: Bool = false,
@@ -76,7 +78,7 @@ public final class TableView: View {
     public var rowMenu: (IndexSet) -> Menu? = { _ in nil }
     public private(set) var sorting: (column: Int, ascending: Bool)? { didSet { header?.sorting = sorting } }
     /// Shown while there are no rows.
-    public var emptyMessage = "" { didSet { rows.setNeedsDisplay() } }
+    public var emptyMessage = "" { didSet { if emptyMessage != oldValue { rows.setNeedsDisplay(); base?.accessibilityNeedsUpdate() } } }
 
     fileprivate var selection = ListSelection()
     fileprivate let header: ColumnHeader?
@@ -94,7 +96,7 @@ public final class TableView: View {
         selection.resize(rowCount)
         rows.table = self
         scroller.background = { [weak self] in self?.style == .sidebar ? $0.sidebar : $0.fieldBackground }
-        scroller.onScroll = { [unowned self] in header?.offset = scroller.offset.x }
+        scroller.onScroll = { [unowned self] in header?.offset = scroller.offset.x; onScroll() }
         addSubview(scroller)
         if let header {
             header.onSort = { [unowned self] in sort($0) }
@@ -125,7 +127,20 @@ public final class TableView: View {
         if selection != old || isLonger { base?.accessibilityNeedsUpdate() }
         if isLonger { setNeedsLayout(); rows.setNeedsDisplay() }
     }
+    /// The same after rows came `above` all others, or with a negative number
+    /// after some went away there. What is in view stays where it is.
+    public func refresh(count: Int, selected: IndexSet, above: Int) {
+        refresh(count: count, selected: selected)
+        scroller.documentChanged(height: Double(count) * rowHeight + 2 * padding, shift: Double(above) * rowHeight)
+    }
     private var isRefreshing = false
+    public var onScroll: () -> Void = {}
+    /// Whether the first or the last row is in view.
+    public var isAtStart: Bool { scroller.visibleRect.y < rowHeight }
+    public var isAtEnd: Bool { let seen = scroller.visibleRect; return seen.y + seen.height > Double(rowCount) * rowHeight + 2 * padding - rowHeight / 2 }
+    public func scrollToEnd() { scroller.scroll(to: Point(scroller.offset.x, .greatestFiniteMagnitude), animated: false) }
+    /// What Copy does with the rows that are selected.
+    public var onCopy: ((IndexSet) -> Void)?
     public func scrollToRow(_ row: Int) { scroller.scrollToVisible(Rect(scroller.offset.x, rows.y(row) - padding, 1, rowHeight + 2 * padding)) }
     /// Gives the list the keyboard.
     public func focus() { base?.focus(rows) }
@@ -277,11 +292,16 @@ public final class TableView: View {
                 if let lead = table.selection.lead { table.scrollToRow(lead) }
                 return true
             }
+            func jump(_ toEnd: Bool) -> Bool {
+                table.change { $0.jump(toEnd: toEnd, extending: shift) }
+                if let lead = table.selection.lead { table.scrollToRow(lead) }
+                return true
+            }
             switch (event.key, others) {
             case (.down, []): return move(1)
             case (.up, []): return move(-1)
-            case (.down, .option), (.down, .command), (.end, []): return move(table.rowCount)
-            case (.up, .option), (.up, .command), (.home, []): return move(-table.rowCount)
+            case (.down, .option), (.down, .command), (.end, []): return jump(true)
+            case (.up, .option), (.up, .command), (.home, []): return jump(false)
             case (.pageDown, []): return move(page)
             case (.pageUp, []): return move(-page)
             case (.character("a"), .command): table.change { $0.selectAll() }; return table.allowsMultipleSelection
@@ -304,9 +324,12 @@ public final class TableView: View {
             }
         }
         override func canPerform(_ command: EditCommand) -> Bool {
-            command == .selectAll && table.allowsMultipleSelection && table.rowCount > 0
+            command == .selectAll && table.allowsMultipleSelection && table.rowCount > 0 || command == .copy && table.onCopy != nil && !table.selectedRows.isEmpty
         }
-        override func perform(_ command: EditCommand) { if canPerform(command) { table.change { $0.selectAll() } } }
+        override func perform(_ command: EditCommand) {
+            guard canPerform(command) else { return }
+            if command == .copy { table.onCopy?(table.selectedRows) } else { table.change { $0.selectAll() } }
+        }
 
         /// Typing the start of a name goes to it.
         private func type(_ characters: String) -> Bool {
@@ -324,6 +347,7 @@ public final class TableView: View {
         override var accessibility: Accessibility? {
             var element = Accessibility(.list, label: table.accessibilityLabel)
             element.allowsMultipleSelection = table.allowsMultipleSelection
+            if table.rowCount == 0, !table.emptyMessage.isEmpty { element.description = table.emptyMessage }
             return element
         }
         override var accessibilityFocus: UInt64 { table.selection.lead.flatMap { shown[$0] }?.accessibilityID ?? accessibilityID }
@@ -391,6 +415,10 @@ public final class TableView: View {
                 if let picture = column.picture {
                     if let image = picture(index, pixels) { canvas.draw(image, in: Rect(rtl ? r.x + r.width - 18 : r.x, (r.height - 18) / 2, 18, 18)) }
                     r = Rect(rtl ? r.x : r.x + 24, 0, max(0, r.width - 24), r.height)
+                }
+                if let mark = column.mark {
+                    if let tint = mark(index, theme) { canvas.fill(Rect(rtl ? r.x + r.width - 8 : r.x, (r.height - 8) / 2, 8, 8), radius: 4, isSelected && hasKeyboard ? color : tint) }
+                    r = Rect(rtl ? r.x : r.x + 14, 0, max(0, r.width - 14), r.height)
                 }
                 if let symbol = column.symbol {
                     if let symbol = symbol(index) {

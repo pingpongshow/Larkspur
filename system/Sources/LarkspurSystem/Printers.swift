@@ -14,9 +14,18 @@ public final class Printers {
         public var isPrinting: Bool, isStopped: Bool, problem: String?
     }
     public struct Job: Equatable {
+        public enum End: Equatable { case printed, cancelled, failed }
         public var id: Int, printer: String, title: String, isPrinting: Bool, isHeld: Bool
+        public var user = "", size: Int64 = 0, made = Date(timeIntervalSince1970: 0)
+        /// Nil while it is still to be printed.
+        public var end: End?
+        public init(id: Int, printer: String, title: String, isPrinting: Bool, isHeld: Bool, user: String = "", size: Int64 = 0, made: Date = Date(timeIntervalSince1970: 0), end: End? = nil) {
+            (self.id, self.printer, self.title, self.isPrinting, self.isHeld, self.user, self.size, self.made, self.end) = (id, printer, title, isPrinting, isHeld, user, size, made, end)
+        }
     }
     public private(set) var all: [Printer] = [], jobs: [Job] = []
+    /// What was printed before, the newest first.
+    public private(set) var past: [Job] = []
     /// CUPS answers.
     public private(set) var exists = FileManager.default.fileExists(atPath: "/run/cups/cups.sock")
     public private(set) var hasLooked = false
@@ -29,13 +38,13 @@ public final class Printers {
     public func read() {
         guard !isBusy else { again = true; return }
         isBusy = true
-        Application.shared.loop.inBackground({ () -> (Bool, [Printer], [Job]) in
-            guard let server = cupsServer(), FileManager.default.fileExists(atPath: "/run/cups/cups.sock") || server.pointee != 47 else { return (false, [], []) }
-            return (true, Self.printers(), Self.waitingJobs())
+        Application.shared.loop.inBackground({ () -> (Bool, [Printer], [Job], [Job]) in
+            guard let server = cupsServer(), FileManager.default.fileExists(atPath: "/run/cups/cups.sock") || server.pointee != 47 else { return (false, [], [], []) }
+            return (true, Self.printers(), Self.jobs(CUPS_WHICHJOBS_ACTIVE), Array(Self.jobs(CUPS_WHICHJOBS_COMPLETED, ofMe: true).suffix(100).reversed()))
         }) { [self] found in
             isBusy = false
-            let isNew = !hasLooked || (exists, all, jobs) != found
-            (exists, all, jobs, hasLooked) = (found.0, found.1, found.2, true)
+            let isNew = !hasLooked || (exists, all, jobs, past) != found
+            (exists, all, jobs, past, hasLooked) = (found.0, found.1, found.2, found.3, true)
             if isNew { observers.tell() }
             if again { again = false; read() }
         }
@@ -94,13 +103,15 @@ public final class Printers {
         add()
         return out
     }
-    private static func waitingJobs() -> [Job] {
+    private static func jobs(_ which: Int32, ofMe: Bool = false) -> [Job] {
         var list: UnsafeMutablePointer<cups_job_t>?
-        let count = cupsGetJobs2(nil, &list, nil, 0, Int32(CUPS_WHICHJOBS_ACTIVE))
+        let count = cupsGetJobs2(nil, &list, nil, ofMe ? 1 : 0, which)
         defer { cupsFreeJobs(count, list) }
         return (0..<max(0, Int(count))).compactMap { i in
             guard let job = list?[i] else { return nil }
-            return Job(id: Int(job.id), printer: job.dest.map { String(cString: $0) } ?? "", title: job.title.map { String(cString: $0) } ?? "", isPrinting: job.state == IPP_JSTATE_PROCESSING, isHeld: job.state == IPP_JSTATE_HELD)
+            return Job(id: Int(job.id), printer: job.dest.map { String(cString: $0) } ?? "", title: job.title.map { String(cString: $0) } ?? "", isPrinting: job.state == IPP_JSTATE_PROCESSING, isHeld: job.state == IPP_JSTATE_HELD || job.state == IPP_JSTATE_STOPPED,
+                       user: job.user.map { String(cString: $0) } ?? "", size: Int64(job.size) * 1024, made: Date(timeIntervalSince1970: Double(job.creation_time)),
+                       end: job.state == IPP_JSTATE_COMPLETED ? .printed : job.state == IPP_JSTATE_CANCELED ? .cancelled : job.state == IPP_JSTATE_ABORTED ? .failed : nil)
         }
     }
     /// Without a driver CUPS adds how it is done, and often knows no more than that.
@@ -135,6 +146,11 @@ public final class Printers {
     public func remove(_ printer: Printer, _ done: @escaping (String?) -> Void) { run("lpadmin", ["-x", printer.id], asks: true, done) }
     /// After a problem it waits until somebody says so.
     public func resume(_ printer: Printer, _ done: @escaping (String?) -> Void) { run("cupsenable", [printer.id], asks: true, done) }
+    /// What is waiting stays, and can wait for long.
+    public func pause(_ printer: Printer, _ done: @escaping (String?) -> Void) { run("cupsdisable", [printer.id], asks: true, done) }
+    public func hold(_ job: Job, _ isHeld: Bool, _ done: @escaping (String?) -> Void) { run("lp", ["-i", "\(job.printer)-\(job.id)", "-H", isHeld ? "hold" : "resume"], asks: false, done) }
+    /// Before all others that wait.
+    public func hurry(_ job: Job, _ done: @escaping (String?) -> Void) { run("lp", ["-i", "\(job.printer)-\(job.id)", "-q", "100"], asks: false, done) }
     public func cancel(_ job: Job, _ done: @escaping (String?) -> Void) { run("cancel", ["\(job.printer)-\(job.id)"], asks: false, done) }
     public func printTestPage(_ printer: Printer, _ done: @escaping (String?) -> Void) {
         run("lp", ["-d", printer.id, "-t", "Test Page", "/usr/share/cups/data/default-testpage.pdf"], asks: false, done)

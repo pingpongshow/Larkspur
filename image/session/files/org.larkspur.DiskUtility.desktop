@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Utility
+GenericName=Disks
+Comment=Erase, divide, check and encrypt disks
+Keywords=disk;format;erase;partition;usb;stick;encrypt;repair;image;iso;drive;
+Exec=@bin@/DiskUtility %F
+Icon=org.larkspur.DiskUtility
+Categories=System;
+MimeType=application/x-raw-disk-image;application/vnd.efi.img;application/x-cd-image;application/vnd.efi.iso;
+X-Larkspur-Folder=Utilities
+StartupWMClass=DiskUtility
+StartupNotify=true

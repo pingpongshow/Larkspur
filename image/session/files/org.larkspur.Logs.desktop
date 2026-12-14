@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Logs
+GenericName=System Messages
+Comment=What the system and the apps have reported
+Keywords=log;console;journal;error;crash;message;debug;
+Exec=@bin@/Logs
+Icon=org.larkspur.Logs
+Categories=System;
+X-Larkspur-Folder=Utilities
+StartupWMClass=Logs
+StartupNotify=true

@@ -1,4 +1,6 @@
 // Exercises drawing, text layout, hit testing and word rules without a screen.
+#include <algorithm>
+#include <fontconfig/fontconfig.h>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -16,6 +18,32 @@ static mg_text *make(const std::u16string &s, float width = 1000, int lines = 0,
 }
 
 int main() {
+    {   // A typeface from its file, also one style of a variable one.
+        FcPattern *pattern = FcNameParse(reinterpret_cast<const FcChar8 *>("JetBrains Mono:bold"));
+        FcConfigSubstitute(nullptr, pattern, FcMatchPattern); FcDefaultSubstitute(pattern);
+        FcResult result; FcPattern *found = FcFontMatch(nullptr, pattern, &result); FcChar8 *path = nullptr;
+        FcPatternGetString(found, FC_FILE, 0, &path);
+        mg_font *f = mg_font_open(reinterpret_cast<const char *>(path), 0);
+        CHECK(f && mg_font_glyph_count(f) > 500 && !mg_font_open("/etc/passwd", 0) && !mg_font_open("/none", 0));
+        std::vector<uint32_t> has(mg_font_characters(f, nullptr, 0));
+        CHECK(has.size() > 500 && mg_font_characters(f, has.data(), has.size()) == has.size() && std::count(has.begin(), has.end(), U'A') == 1 && std::is_sorted(has.begin(), has.end()));
+        CHECK(mg_font_has(f, U'A') && !mg_font_has(f, 0x10FFFD));
+        uint8_t name[6] = {};
+        CHECK(mg_font_table(f, 'n' << 24 | 'a' << 16 | 'm' << 8 | 'e', name, 6) > 200 && name[3] > 3 && mg_font_table(f, 1, name, 6) == 0);
+        mg_text_style style = {"Inter", 20, 400, {0, 0, 0, 1}, MG_ALIGN_LEADING, 1, 0, f};
+        const std::u16string thin = u"iiii", wide = u"MMMM";
+        mg_text *a = mg_text_create(reinterpret_cast<const uint16_t *>(thin.data()), 4, &style, 0, 0, 1000), *b = mg_text_create(reinterpret_cast<const uint16_t *>(wide.data()), 4, &style, 0, 0, 1000);
+        CHECK(mg_text_get_metrics(a).width > 40 && std::abs(mg_text_get_metrics(a).width - mg_text_get_metrics(b).width) < 0.1f);
+        mg_text_destroy(a); mg_text_destroy(b);
+        std::vector<uint32_t> px(40 * 40, 0);
+        mg_canvas *c = mg_canvas_create_raster(px.data(), 40, 40, 160);
+        mg_canvas_draw_character(c, f, 'H', 24, {0, 0, 40, 40}, {0, 0, 0, 1});
+        mg_canvas_destroy(c);
+        int left = 40, right = 0;
+        for (int y = 0; y < 40; y++) for (int x = 0; x < 40; x++) if (px[static_cast<size_t>(y * 40 + x)] >> 24 > 128) left = std::min(left, x), right = std::max(right, x);
+        CHECK(left > 8 && right < 32 && std::abs(left - (39 - right)) <= 1);
+        mg_font_destroy(f); FcPatternDestroy(found); FcPatternDestroy(pattern);
+    }
     { // Pixels: fill, rounded corner, stroke stays inside, clip.
         const int n = 64;
         std::vector<uint32_t> px(n * n, 0);

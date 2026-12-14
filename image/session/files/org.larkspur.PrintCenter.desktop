@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Print Center
+GenericName=Print Queue
+Comment=What is being printed
+Keywords=print;printer;queue;job;paper;
+Exec=@bin@/PrintCenter
+Icon=org.larkspur.PrintCenter
+Categories=System;
+X-Larkspur-Folder=Utilities
+StartupWMClass=PrintCenter
+StartupNotify=true

@@ -149,3 +149,15 @@ public final class SidebarBackground: View {
     }
     public override func draw(_ canvas: Canvas) { canvas.fill(bounds, theme.sidebar) }
 }
+
+/// What is beside a sidebar in such a window, which starts below the toolbar.
+public final class BelowToolbar: View {
+    private let inside: View
+    public init(_ inside: View) { self.inside = inside; super.init(); addSubview(inside) }
+    private var top: Double { window?.isFullHeight == true ? window!.titleBarHeight : 0 }
+    public override func layout() { inside.frame = Rect(0, top, bounds.width, max(0, bounds.height - top)) }
+    public override func draw(_ canvas: Canvas) {
+        canvas.fill(Rect(0, 0, bounds.width, top), theme.windowBackground)
+        if top > 0 { canvas.fill(Rect(0, top - 1, bounds.width, 1), theme.separator) }
+    }
+}

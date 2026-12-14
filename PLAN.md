@@ -160,7 +160,7 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Clock | Clock | World clock, alarms, stopwatch, timers | Built |
 | Weather | Weather | The forecast of the menu bar, at full size and for several places | Built |
 | Dictionary | Dictionary | Definitions and synonyms without a network, from free dictionaries | Built |
-| Fonts | Font Book | See, install and turn off typefaces | Step 10 |
+| Fonts | Font Book | See, install and turn off typefaces | Built |
 | Calendar | Calendar | Events, with CalDAV accounts | Step 11 |
 | Reminders | Reminders | Lists with dates, with CalDAV accounts | Step 11 |
 | Contacts | Contacts | People, with CardDAV accounts | Step 11 |
@@ -177,12 +177,12 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 
 | App | Like | What it does | State |
 |---|---|---|---|
-| Activity Monitor | Activity Monitor | What runs, and what it needs | Being built |
+| Activity Monitor | Activity Monitor | What runs, and what it needs | Built |
 | Terminal | Terminal | The command line | Built |
-| Disk Utility | Disk Utility | Erase, divide, check and encrypt disks, disk images | Step 10 |
-| Print Center | Print Center | What is being printed, for all printers | Step 10 |
-| System Information | System Information | Everything about the hardware and the system | Step 10 |
-| Logs | Console | What the system and the apps have reported | Step 10 |
+| Disk Utility | Disk Utility | Erase, divide, check and encrypt disks, disk images | Built |
+| Print Center | Print Center | What is being printed, for all printers | Built |
+| System Information | System Information | Everything about the hardware and the system | Built |
+| Logs | Console | What the system and the apps have reported | Built |
 
 An office suite is LibreOffice, from the store of Flatpak apps, and not installed at first.
 

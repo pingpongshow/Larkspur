@@ -314,7 +314,7 @@ struct Box {
 
 // A letter with marks, or an emoji of several parts, as text of its own.
 void draw_cluster(mg_canvas *c, const mg_grid_font *f, const std::u16string &text, const mg_grid_glyph &g, float x, float y) {
-    const mg_text_style style{f->family.c_str(), f->size, g.bold ? 700 : 400, g.color, MG_ALIGN_LEFT, 1, 0};
+    const mg_text_style style{f->family.c_str(), f->size, g.bold ? 700 : 400, g.color, MG_ALIGN_LEFT, 1, 0, nullptr};
     mg_text *t = mg_text_create(reinterpret_cast<const uint16_t *>(text.data()), text.size(), &style, 0, 0, 10000);
     const mg_text_metrics m = mg_text_get_metrics(t);
     const float room = f->metrics.width * (g.wide ? 2 : 1), fit = m.width > room * 1.02f ? room / m.width : 1;

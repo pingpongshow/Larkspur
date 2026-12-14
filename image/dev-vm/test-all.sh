@@ -18,6 +18,11 @@ for reader in pages picture; do ./ssh.sh "python3 larkspur/tests/${reader}_test.
 ./swift.sh apps/Clock test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "CLOCK: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Weather test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "WEATHER: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Dictionary test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "DICTIONARY: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Fonts test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "FONTS: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/SystemInformation test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SYSTEM INFORMATION: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/DiskUtility test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "DISK UTILITY: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Logs test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "LOGS: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/PrintCenter test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PRINT CENTER: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/TextEditor test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TEXT EDITOR: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Terminal test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TERMINAL: UNIT TESTS FAILED"; failed=1; }
 ./ssh.sh 'cd larkspur/terminal && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
@@ -146,9 +151,20 @@ run "Calculator, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_M
 run "Clock" SHELL_BAR=1 APP="sleep infinity" ./test.sh clock_test
 run "Weather app" SHELL_BAR=1 APP="sleep infinity" ./test.sh weather_app_test
 run "Dictionary" SHELL_BAR=1 APP="sleep infinity" ./test.sh dictionary_test
+run "Fonts" SHELL_BAR=1 APP="sleep infinity" ./test.sh fonts_test
+run "System Information" FILES=1 SHELL_BAR=1 APP="sleep infinity" ./test.sh system_information_test
+run "About This Computer" SHELL_BAR=1 APP="sleep infinity" ./test.sh about_test
+run "Disk Utility" FILES=1 SHELL_BAR=1 APP="sleep infinity" ./test.sh disk_utility_test
+run "Logs" FILES=1 SHELL_BAR=1 APP="sleep infinity" ./test.sh logs_test
+run "Print Center" SHELL_BAR=1 APP="sleep infinity" ./test.sh print_center_test
 run "Clock, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh clock_test clock_dark
 run "Weather app, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh weather_app_test weather_app_dark
 run "Dictionary, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh dictionary_test dictionary_dark
+run "Fonts, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh fonts_test fonts_dark
+run "System Information, 4K at 2x, dark" FILES=1 SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh system_information_test system_information_dark
+run "Disk Utility, 4K at 2x, dark" FILES=1 SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh disk_utility_test disk_utility_dark
+run "Logs, 4K at 2x, dark" FILES=1 SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh logs_test logs_dark
+run "Print Center, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh print_center_test print_center_dark
 run "Terminal with Files and search" SHELL_BAR=1 FILES=1 ./test.sh terminal_system_test
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

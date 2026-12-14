@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Fonts
+GenericName=Fonts
+Comment=See, add and turn off typefaces
+Keywords=font;typeface;letters;characters;symbols;install;
+Exec=@bin@/Fonts %F
+Icon=org.larkspur.Fonts
+Categories=Utility;
+MimeType=font/ttf;font/otf;font/collection;application/x-font-ttf;application/x-font-otf;application/vnd.ms-opentype;
+StartupWMClass=Fonts
+StartupNotify=true

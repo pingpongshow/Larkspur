@@ -4,7 +4,7 @@ import Foundation
 /// Small versions of pictures. Reading one that is damaged on purpose must not
 /// take the menu bar down, so a process of its own does it.
 public enum Thumbnail {
-    public static let endings: Set = ["png", "jpg", "jpeg", "webp", "svg"]
+    public static let endings: Set = ["png", "jpg", "jpeg", "webp", "svg"], fonts: Set = ["ttf", "otf", "ttc", "otc"]
     /// What other programs draw for us, if they are installed. `%i` is the file,
     /// `%o` a picture to make, `%s` its size and `%p` the page.
     private static let helpers: [(endings: Set<String>, words: [String])] = [
@@ -14,7 +14,7 @@ public enum Thumbnail {
     ]
     private static func helper(_ ending: String) -> [String]? { helpers.first { $0.endings.contains(ending) && Launcher.find($0.words[0]) != nil }?.words }
     /// Whether there is a picture of files with this ending.
-    public static func canDraw(_ ending: String) -> Bool { endings.contains(ending) || helper(ending) != nil }
+    public static func canDraw(_ ending: String) -> Bool { endings.contains(ending) || fonts.contains(ending) || helper(ending) != nil }
     private static let flag = "--thumbnail"
     public static let largest = 4096
     /// So that a folder full of photos does not keep the whole computer busy.
@@ -85,13 +85,33 @@ public enum Thumbnail {
             process.waitUntilExit()
             (picture, made) = (out + ".png", out + ".png")
         }
+        if fonts.contains(ending) {
+            guard let font = FontFile(picture), let pixels = letters(of: font, size) else { exit(1) }
+            write(pixels, size, size)
+            return true
+        }
         guard let image = Image(path: picture, fitting: size, size),
               let pixels = Image.render(width: image.width, height: image.height, { $0.draw(image, in: Rect(0, 0, Double(image.width), Double(image.height))) })
         else { if let made { unlink(made) }; exit(1) }
+        write(pixels, image.width, image.height)
+        return true
+    }
+    /// Two letters of a font on a sheet of paper.
+    private static func letters(of font: FontFile, _ size: Int) -> [UInt32]? {
+        let side = Double(size), sheet = Rect(side * 0.12, 0, side * 0.76, side)
+        let text = font.has(0x41) && font.has(0x67) ? "Ag" : String(String.UnicodeScalarView(font.characters.filter { $0 > 0xA0 }.compactMap(Unicode.Scalar.init).filter { $0.properties.isAlphabetic || $0.properties.generalCategory == .otherSymbol }.prefix(1)))
+        let large = TextLayout(text, font: Font(font, size: side * 0.42), color: Color(hex: 0x23262E), alignment: .left), fits = min(1, sheet.width * 0.86 / max(1, large.width))
+        let layout = fits < 1 ? TextLayout(text, font: Font(font, size: side * 0.42 * fits), color: Color(hex: 0x23262E), alignment: .left) : large
+        return Image.render(width: size, height: size) { canvas in
+            canvas.fill(sheet, radius: side * 0.03, Color(1, 1, 1))
+            canvas.stroke(sheet, radius: side * 0.03, width: max(1, side / 256), Color(0, 0, 0, 0.15))
+            canvas.draw(layout, at: Point((side - layout.width) / 2, (side - layout.height) / 2))
+        }
+    }
+    private static func write(_ pixels: [UInt32], _ width: Int, _ height: Int) {
         var out = Data()
-        for n in [Int32(image.width), Int32(image.height)] { withUnsafeBytes(of: n) { out.append(contentsOf: $0) } }
+        for n in [Int32(width), Int32(height)] { withUnsafeBytes(of: n) { out.append(contentsOf: $0) } }
         pixels.withUnsafeBytes { out.append(contentsOf: $0) }
         FileHandle.standardOutput.write(out)
-        return true
     }
 }

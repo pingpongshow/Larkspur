@@ -381,6 +381,57 @@ Not done: a map, and a sky that moves. Open-Meteo is free for non-commercial use
 
 Not done: how words are spoken, where they come from, and dictionaries of other languages that come with the system.
 
+## Fonts
+
+![Fonts](phase3-fonts.png)
+
+`apps/Fonts` shows every typeface with its own letters: all of them, those that were added, those with a fixed width, and those for a language.
+
+- **Samples** of each style with any text in any size, **all characters** with their names in Unicode (⌘C copies one), and what the font says about its makers and its license.
+- **Turning off** hides a font from all programs, through fontconfig (`~/.config/fontconfig/conf.d/60-larkspur-off.conf`). Those that Larkspur writes with stay on.
+- **Adding:** with the plus, by dragging files into the window, or by opening a font file, which is shown before it is added. Damaged files and fonts that are there already are refused. Added ones lie in `~/.local/share/fonts`; removing puts them into the Trash.
+- Files shows font files with two of their letters.
+
+The fonts are drawn straight from their files (`mg_font` in the graphics library, `FontFile` in the kit), so one that is off or not installed looks right too.
+
+Not done: choosing the axes of variable fonts freely, collections, and printing samples.
+
+## Disk Utility
+
+![Disk Utility](phase3-disk-utility.png)
+
+`apps/DiskUtility` works through UDisks, which asks for an administrator where one is needed. `DiskTree` in the system library knows all disks, their parts and what is inside encrypted ones.
+
+- **Erase** whole disks or parts as exFAT, Btrfs, Ext4, NTFS or FAT32, with a password (LUKS2) if wanted, and overwrite everything if wanted.
+- **Parts:** add, delete, rename, and make them smaller or larger with all that is on them.
+- **Check** and repair. A part that is in use is closed for it and opened again.
+- **Images:** make new ones, open `.img` and `.iso` files like disks, copy a disk into a file, and write an image to a stick.
+- **The disk that Larkspur runs from is safe.** It, everything that leads to it and the parts that start it can't be erased, deleted or written to from here. Other parts of the same disk can.
+
+Not done: several disks as one (RAID), checking the disk that Larkspur runs from, and adding recovery keys to other disks (Settings has them for Larkspur's own).
+
+## Print Center
+
+![Print Center](phase3-print-center.png)
+
+`apps/PrintCenter` shows what waits for all printers or for one, and what was printed before. Documents can be held, go first or be cancelled; printers can be paused. Printers are added in Settings.
+
+## System Information
+
+![System Information](phase3-system-information.png)
+
+`apps/SystemInformation` tells what the computer is made of: processor with its known weaknesses, memory modules, graphics and displays, disks, USB, cards, sound, battery, temperatures, connections, the system, apps and drivers. File ▸ Save Report puts all of it into a text. "More Info…" in About This Computer opens it. It only reads, and needs no rights for it.
+
+## Logs
+
+![Logs](phase3-logs.png)
+
+`apps/Logs` shows the journal, in which systemd keeps what the system and all apps report. New messages come by themselves; scrolling up brings older ones, back to the first.
+
+- By source: apps, the system, the kernel, warnings and errors, crashes, and each time the computer was started.
+- Searching goes through the whole journal. "Show Only" in the menu of a message leaves one program.
+- Administrators see all messages (`larkspur-tmpfiles.conf`), others their own.
+
 ## Applications
 
 ![The folder Applications](phase3-applications.png)

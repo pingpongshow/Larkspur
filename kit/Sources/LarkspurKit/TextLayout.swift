@@ -4,9 +4,12 @@ public struct Font: Equatable, Sendable {
     public var size: Double
     public var weight: Int
     public var family: String
+    /// In place of the family, straight from its file.
+    public var file: FontFile?
     public init(size: Double = 13, weight: Int = 400, family: String = "Inter") {
         self.size = size; self.weight = weight; self.family = family
     }
+    public init(_ file: FontFile, size: Double) { self.init(size: size); self.file = file }
 }
 
 public enum TextAlignment: Sendable {
@@ -58,7 +61,7 @@ public final class TextLayout {
             var style = mg_text_style(
                 family: family, size: Float(font.size), weight: Int32(font.weight), color: color.c,
                 align: align,
-                max_lines: Int32(maxLines), tab_width: Float(tabWidth))
+                max_lines: Int32(maxLines), tab_width: Float(tabWidth), font: font.file?.handle)
             return mg_text_create(units, units.count, &style, underline?.lowerBound ?? 0, underline?.upperBound ?? 0,
                                   Float(maxWidth))
         }

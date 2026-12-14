@@ -279,6 +279,44 @@ def dictionary():
     i.line("M38.500 58 L49.500 30 H51.500 L62.500 58 M42.500 49 H58.500", "#9B3B4A", 5)
     return finish(i)
 
+def fonts():
+    i = tile("#FFFFFF", "#E6EAF2")
+    i.shadow(lambda f: path("M33 76 V72 L39 70.500 V27.500 L33 26 V22 H70 V37 H65.500 L63.500 28 H48 V46 H58 L59.500 40 H63 V58 H59.500 L58 52 H48 V70.500 L55 72 V76 Z", f), blur=2, dy=1.6, opacity=.22)
+    i.path("M33 76 V72 L39 70.500 V27.500 L33 26 V22 H70 V37 H65.500 L63.500 28 H48 V46 H58 L59.500 40 H63 V58 H59.500 L58 52 H48 V70.500 L55 72 V76 Z", i.gradient("#6C86F5", "#3D4FC4"))
+    return finish(i)
+
+def information():
+    i = tile("#8FA3BC", "#5A6C87")
+    # A chip, and what there is to know about it.
+    for at in (33, 44.3, 55.7, 67):
+        i.line(f"M{at} 17 V82", "#E9EFF7", 3.4).line(f"M17 {at - .5} H83", "#E9EFF7", 3.4)
+    i.shadow(lambda f: rect(25, 24.5, 50, 50, 8, f), opacity=.35).rect(25, 24.5, 50, 50, 8, i.gradient("#3A4660", "#1F273A"))
+    i.circle(50, 38, 3.9, "#FFFFFF").line("M45 47.500 H51 V62 M44 62 H57.500", "#FFFFFF", 4.4)
+    return finish(i)
+
+def disks():
+    i = tile("#DDE3EC", "#AEB9C9")
+    # A disk drive, and the stethoscope's end on it.
+    i.shadow(lambda f: path("M25 22 H75 L85 58 V73 A6 6 0 0 1 79 79 H21 A6 6 0 0 1 15 73 V58 Z", f), opacity=.3)
+    i.path("M25 22 H75 L85 58 H15 Z", i.gradient("#FBFCFE", "#D3DBE6")).path("M15 58 H85 V73 A6 6 0 0 1 79 79 H21 A6 6 0 0 1 15 73 Z", i.gradient("#8793A7", "#59657B"))
+    i.circle(74, 68.5, 3.2, "#7BE3A0").line("M24 68.500 H46", "#FFFFFF", 3.6)
+    i.circle(50, 40, 13.5, i.gradient("#5AA0FF", "#2E62D9")).line("M50 33 V47 M43 40 H57", "#FFFFFF", 4.2)
+    return finish(i)
+
+def logs():
+    i = tile("#39435A", "#1B2132")
+    for y, color, width in ((27, "#7BE3A0", 34), (40, "#FFFFFF", 46), (53, "#FFC247", 28), (66, "#FF7A6B", 40)):
+        i.circle(23, y, 3.6, color).line(f"M33 {y - .01} H{33 + width}", "#E9EFF7", 4.4)
+    return finish(i)
+
+def queue():
+    i = tile("#6FC3F7", "#3577DE")
+    i.shadow(lambda f: rect(31, 18, 38, 34, 3, f), opacity=.2).rect(31, 18, 38, 34, 3, "#FFFFFF")
+    i.line("M38 27.500 H62 M38 35.500 H55", "#B9C7DA", 3.4)
+    i.shadow(lambda f: rect(17, 43, 66, 30, 8, f), opacity=.35).rect(17, 43, 66, 30, 8, i.gradient("#FFFFFF", "#D6DEE9"))
+    i.circle(73, 53, 2.8, "#35B37E").shadow(lambda f: rect(30, 60, 40, 22, 3, f), blur=1.5, opacity=.3).rect(30, 60, 40, 22, 3, "#FFFFFF").line("M37 68 H63 M37 75 H54", "#8FA3BC", 3.2)
+    return finish(i)
+
 def maps():
     i = tile("#CDEFD2", "#9EDBB8")
     i.cut(rect(*BODY), path("M8 60 C28 50 34 78 58 66 S84 50 92 56 V91 H8 Z", "#84C9EA"), path("M-2 30 C30 40 44 20 100 36", stroke="#FFFFFF", stroke_width=8),
@@ -505,7 +543,7 @@ APPS = {
     calculator: "org.larkspur.Calculator accessories-calculator", music: "multimedia-audio-player", video: "multimedia-video-player", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",
     installer: "org.larkspur.Installer", store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
-    notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", weather: "org.larkspur.Weather weather-app", dictionary: "org.larkspur.Dictionary accessories-dictionary",
+    notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", weather: "org.larkspur.Weather weather-app", dictionary: "org.larkspur.Dictionary accessories-dictionary", fonts: "org.larkspur.Fonts preferences-desktop-font", information: "org.larkspur.SystemInformation hardinfo", disks: "org.larkspur.DiskUtility org.gnome.DiskUtility gnome-disks", logs: "org.larkspur.Logs org.gnome.Logs logview", queue: "org.larkspur.PrintCenter system-config-printer",
     maps: "maps", contacts: "x-office-address-book office-address-book"}
 
 TYPES = {
