@@ -202,6 +202,7 @@ run "Snapshots" SHELL_BAR=1 FILES=1 APP="sleep infinity" ./test.sh snapshots_tes
 ./ssh.sh "[ -d /usr/lib/larkspur/webkit ]" </dev/null && {
   ./swift.sh web test | grep -E "Test run|✘|error:"; ./swift.sh apps/Browser test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "BROWSER: UNIT TESTS FAILED"; failed=1; }
   run "Browser" SHELL_BAR=1 APP="sleep infinity" ./test.sh web_browser_test
+  run "Browser and the system" SHELL_BAR=1 STATUS=1 APP="sleep infinity" ./test.sh web_system_test
   run "Browser, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh web_browser_test browser_dark
 }
 run "Questions of the keyring" SHELL_BAR=1 APP="sleep infinity" ./test.sh keyring_test

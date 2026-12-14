@@ -80,6 +80,9 @@ Looked at on 2026-12-14, with the attacks played in `tests/web_browser_test.py`.
 | Terminal asked whether to close a window whose shell was just starting | It asks only if something was typed |
 | The keyring asked for its password in a window of GTK, after an automatic login or a changed password | The question is ours now, and what is typed goes to the keyring encrypted |
 | Asking Settings for a page that does not exist opened a second window | The one that is open comes forward |
+| Each user's session tried to start a service for containers, which failed | It is off for users too, like it was for the system |
+| A small PC was shown as a notebook, since its maker says so | Without a battery and a lid it is a desktop |
+| A site did not learn that its notification was pressed, so a chat could not open what it was about. It could not take one back either | Both work, and titles are shown as they are |
 
 ## On the mini PC
 

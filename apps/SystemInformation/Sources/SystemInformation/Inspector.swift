@@ -75,11 +75,21 @@ struct Inspector: Sendable {
         let all = cpuinfo, real = Set(all.compactMap { cpu in cpu["core id"].map { (cpu["physical id"] ?? "") + "/" + $0 } }).count
         return (real > 0 ? real : all.count, all.count)
     }
+    /// What the maker says it is. Some small PCs call themselves a notebook, so one of those has to have a battery or a lid.
+    var kind: String? {
+        guard let type = read("/sys/class/dmi/id/chassis_type").flatMap({ Int($0) }) else { return nil }
+        if [8, 9, 10, 14].contains(type) {
+            let devices = list("/sys/bus/acpi/devices")
+            // PNP0C0A is a battery, PNP0C0D a lid.
+            if !devices.isEmpty, !devices.contains(where: { $0.hasPrefix("PNP0C0A") || $0.hasPrefix("PNP0C0D") }) { return "Desktop" }
+        }
+        return [3: "Desktop", 4: "Desktop", 6: "Tower", 7: "Tower", 8: "Portable", 9: "Laptop", 10: "Notebook", 13: "All in one", 14: "Notebook", 23: "Server", 30: "Tablet", 31: "Convertible", 32: "Detachable", 35: "Mini PC", 36: "Stick PC"][type]
+    }
     private func overview() -> [Item] {
         var item = Item(title: [dmi("sys_vendor"), dmi("product_name")].compactMap { $0 }.reduce("") { $1.hasPrefix($0) ? $1 : $0 + " " + $1 }.trimmingCharacters(in: .whitespaces))
         if item.title.isEmpty { item.title = read("/sys/firmware/devicetree/base/model") ?? "This Computer" }
         item.add("Model version", dmi("product_version"))
-        item.add("Kind", read("/sys/class/dmi/id/chassis_type").flatMap { Int($0) }.flatMap { [3: "Desktop", 4: "Desktop", 6: "Tower", 7: "Tower", 8: "Portable", 9: "Laptop", 10: "Notebook", 13: "All in one", 14: "Notebook", 23: "Server", 30: "Tablet", 31: "Convertible", 32: "Detachable", 35: "Mini PC", 36: "Stick PC"][$0] })
+        item.add("Kind", kind)
         item.add("Processor", processorName)
         let (real, threads) = cores
         item.add("Cores", real == threads ? "\(real)" : "\(real), running \(threads) threads")

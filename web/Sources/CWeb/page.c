@@ -193,10 +193,31 @@ static gboolean on_credentials(WebKitWebView *web, WebKitAuthenticationRequest *
     TELL(p, credentials, webkit_authentication_request_get_host(r), webkit_authentication_request_get_realm(r), webkit_authentication_request_is_retry(r), ask(ASK_CREDENTIALS, g_object_ref(r)));
     return TRUE;
 }
+static void on_notification_closed(WebKitNotification *n, cw_page *p) {
+    guint64 number = webkit_notification_get_id(n);
+    g_signal_handlers_disconnect_by_data(n, p);
+    if (g_hash_table_remove(p->notices, &number)) TELL(p, notification_gone, number);
+}
 static gboolean on_notification(WebKitWebView *web, WebKitNotification *n, cw_page *p) {
     (void)web;
-    TELL(p, notification, webkit_notification_get_title(n), webkit_notification_get_body(n));
+    guint64 number = webkit_notification_get_id(n);
+    if (!g_hash_table_contains(p->notices, &number)) {
+        g_hash_table_insert(p->notices, g_memdup2(&number, sizeof number), g_object_ref(n));
+        g_signal_connect(n, "closed", G_CALLBACK(on_notification_closed), p);
+    }
+    TELL(p, notification, number, webkit_notification_get_title(n), webkit_notification_get_body(n));
     return TRUE;
+}
+void cw_page_notification_pressed(cw_page *p, uint64_t number) {
+    WebKitNotification *n = g_hash_table_lookup(p->notices, &number);
+    if (n) webkit_notification_clicked(n);
+}
+void cw_page_notification_closed(cw_page *p, uint64_t number) {
+    WebKitNotification *n = g_hash_table_lookup(p->notices, &number);
+    if (!n) return;
+    g_object_ref(n);
+    webkit_notification_close(n);
+    g_object_unref(n);
 }
 static void on_found(WebKitFindController *f, guint count, cw_page *p) { (void)f; TELL(p, found, count == G_MAXUINT ? -1 : (int)count); }
 static void on_not_found(WebKitFindController *f, cw_page *p) { (void)f; TELL(p, found, 0); }
@@ -211,6 +232,7 @@ static void on_message(WebKitUserContentManager *m, JSCValue *value, cw_page *p)
 
 static cw_page *create(WebKitNetworkSession *session, WebKitWebView *related, cw_page_events tell) {
     cw_page *p = g_new0(cw_page, 1);
+    p->notices = g_hash_table_new_full(g_int64_hash, g_int64_equal, g_free, g_object_unref);
     p->tell = tell, p->scale = 1;
     p->content = webkit_user_content_manager_new();
     WebKitSettings *s = related ? g_object_ref(webkit_web_view_get_settings(related)) : webkit_settings_new_with_settings(
@@ -261,6 +283,11 @@ cw_page *cw_page_create_for(cw_page *page, cw_page_events tell) { return create(
 cw_page *cw_page_create_in(WebKitNetworkSession *session, cw_page_events tell) { return create(session, NULL, tell); }
 
 void cw_page_destroy(cw_page *p) {
+    GHashTableIter all;
+    gpointer notice;
+    g_hash_table_iter_init(&all, p->notices);
+    while (g_hash_table_iter_next(&all, NULL, &notice)) g_signal_handlers_disconnect_by_data(notice, p);
+    g_hash_table_unref(p->notices);
     g_signal_handlers_disconnect_by_data(p->web, p);
     g_signal_handlers_disconnect_by_data(webkit_web_view_get_find_controller(p->web), p);
     g_signal_handlers_disconnect_by_data(p->content, p);

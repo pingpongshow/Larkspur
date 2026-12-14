@@ -136,7 +136,9 @@ typedef struct {
     void (*permission)(void *, cw_permission, cw_question *);
     void (*files)(void *, bool many, const char *const *types, cw_question *);
     void (*credentials)(void *, const char *host, const char *realm, bool again, cw_question *);
-    void (*notification)(void *, const char *title, const char *text);
+    void (*notification)(void *, uint64_t number, const char *title, const char *text);
+    /* The page takes one back. */
+    void (*notification_gone)(void *, uint64_t number);
     void (*found)(void *, int count);
     void (*message)(void *, const char *name, const char *json);
     /* Typing begins or ends, or the place or the text around it has changed. */
@@ -172,6 +174,9 @@ void cw_page_mute(cw_page *, bool);
 int cw_page_camera(cw_page *);
 int cw_page_microphone(cw_page *);
 void cw_page_stop_capture(cw_page *);
+/* Somebody pressed a notification, or it is gone. The page learns of it. */
+void cw_page_notification_pressed(cw_page *, uint64_t number);
+void cw_page_notification_closed(cw_page *, uint64_t number);
 /* 0 not protected, 1 protected, 2 something is wrong with it. `issuer` from g_free's memory. */
 int cw_page_protection(cw_page *, char **issuer);
 bool cw_page_color(cw_page *, float rgba[4]);

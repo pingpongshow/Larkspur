@@ -551,8 +551,8 @@ final class BrowserWindow {
         alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [name, password])
         alert.button("Sign In") { answer((name.text, password.text)) }.button("Cancel", role: .cancel) { answer(nil) }.show(on: window)
     }
-    func notify(_ tab: Tab, _ title: String, _ text: String) {
-        SiteNotification.show(Address.short(tab.page.address), String(title.prefix(120)), String(text.prefix(400))) { [weak self, weak tab] in
+    func notify(_ tab: Tab, _ number: UInt64, _ title: String, _ text: String) {
+        SiteNotification.show(tab.page, number, Address.short(tab.page.address), String(title.prefix(120)), String(text.prefix(400))) { [weak self, weak tab] in
             guard let self, let tab, let i = tabs.firstIndex(where: { $0 === tab }) else { return }
             select(i)
             window.activate()

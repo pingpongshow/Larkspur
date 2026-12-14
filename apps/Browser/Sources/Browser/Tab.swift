@@ -118,7 +118,8 @@ final class Tab {
         page.onPermission = { [unowned self] what, answer in owner.ask(self, what, answer) }
         page.onFiles = { [unowned self] many, types, answer in owner.askForFiles(many, types, answer) }
         page.onCredentials = { [unowned self] host, realm, again, answer in owner.askWhoYouAre(host, realm, again, answer) }
-        page.onNotification = { [unowned self] title, text in owner.notify(self, title, text) }
+        page.onNotification = { [unowned self] number, title, text in owner.notify(self, number, title, text) }
+        page.onNotificationGone = { [unowned self] number in SiteNotification.takeBack(page, number) }
         page.onMessage = { [unowned self] name, text in
             if name == Protection.message { return owner.protected(self) }
             // A string within JSON, as what comes is one.

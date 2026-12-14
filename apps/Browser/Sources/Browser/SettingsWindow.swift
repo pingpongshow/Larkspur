@@ -104,21 +104,36 @@ enum SettingsWindow {
 
 /// What sites tell, as notifications of the system.
 enum SiteNotification {
+    private struct Shown { weak var page: WebPage?; var number: UInt64; var pressed: () -> Void }
     private static let notices = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications")
-    private static var waiting: [Int: () -> Void] = [:], subscriptions: [Bus.Subscription] = []
-    static func show(_ site: String, _ title: String, _ text: String, _ pressed: @escaping () -> Void) {
+    private static var shown: [Int: Shown] = [:]
+    private static var subscriptions: [Bus.Subscription] = []
+    static func show(_ page: WebPage, _ number: UInt64, _ site: String, _ title: String, _ text: String, _ pressed: @escaping () -> Void) {
         let (name, path) = notices
         if subscriptions.isEmpty {
             subscriptions = [
-                Bus.session.subscribe(name, path, name, "ActionInvoked") { m in if let id = m.arguments.first?.int { waiting.removeValue(forKey: id)?() } },
-                Bus.session.subscribe(name, path, name, "NotificationClosed") { m in if let id = m.arguments.first?.int { waiting[id] = nil } },
+                Bus.session.subscribe(name, path, name, "ActionInvoked") { m in
+                    guard let id = m.arguments.first?.int, let one = shown[id] else { return }
+                    one.pressed()
+                    one.page?.notificationPressed(one.number)
+                },
+                Bus.session.subscribe(name, path, name, "NotificationClosed") { m in
+                    guard let id = m.arguments.first?.int, let one = shown.removeValue(forKey: id) else { return }
+                    one.page?.notificationClosed(one.number)
+                },
             ]
         }
         // It is shown as it is and not taken for markup, and always with the site it is from.
-        let safe = (site + "\n" + text).replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-        Bus.session.call(name, path, name, "Notify", [.string("Browser"), .uint32(0), .string("org.larkspur.Browser"), .string(title), .string(safe), .array("s", [.string("default"), .string("Open")]),
+        func safe(_ text: String) -> String { text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
+        Bus.session.call(name, path, name, "Notify", [.string("Browser"), .uint32(0), .string("org.larkspur.Browser"), .string(safe(title)), .string(safe(site + "\n" + text)), .array("s", [.string("default"), .string("Open")]),
                                                       .array("{sv}", [.entry(.string("desktop-entry"), .variant(.string("org.larkspur.Browser")))]), .int32(-1)]) { r in
-            if case .success(let v) = r, let id = v.first?.int { waiting[id] = pressed }
+            if case .success(let v) = r, let id = v.first?.int { shown[id] = Shown(page: page, number: number, pressed: pressed) }
         }
+    }
+    /// The page itself takes one back.
+    static func takeBack(_ page: WebPage, _ number: UInt64) {
+        guard let id = shown.first(where: { $0.value.page === page && $0.value.number == number })?.key else { return }
+        shown[id] = nil
+        Bus.session.call(notices.0, notices.1, notices.0, "CloseNotification", [.uint32(UInt32(id))]) { _ in }
     }
 }

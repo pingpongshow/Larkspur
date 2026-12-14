@@ -52,7 +52,11 @@ public final class WebPage {
     public var onPermission: (Permission, _ answer: @escaping (Bool) -> Void) -> Void = { _, answer in answer(false) }
     public var onFiles: (_ many: Bool, _ types: [String], _ answer: @escaping ([String]) -> Void) -> Void = { _, _, answer in answer([]) }
     public var onCredentials: (_ host: String, _ realm: String, _ again: Bool, _ answer: @escaping ((user: String, password: String)?) -> Void) -> Void = { _, _, _, answer in answer(nil) }
-    public var onNotification: (_ title: String, _ text: String) -> Void = { _, _ in }
+    public var onNotification: (_ number: UInt64, _ title: String, _ text: String) -> Void = { _, _, _ in }
+    /// The page took one back, or it was closed.
+    public var onNotificationGone: (_ number: UInt64) -> Void = { _ in }
+    public func notificationPressed(_ number: UInt64) { cw_page_notification_pressed(handle, number) }
+    public func notificationClosed(_ number: UInt64) { cw_page_notification_closed(handle, number) }
     public var onFound: (Int) -> Void = { _ in }
     public var onMessage: (_ name: String, _ json: String) -> Void = { _, _ in }
 
@@ -215,7 +219,8 @@ public final class WebPage {
             guard let page = page(c) else { return cw_answer_credentials(question, nil, nil) }
             page.onCredentials(text(host) ?? "", text(realm) ?? "", again) { cw_answer_credentials(question, $0?.user, $0?.password) }
         }
-        e.notification = { c, title, body in page(c)?.onNotification(text(title) ?? "", text(body) ?? "") }
+        e.notification = { c, number, title, body in page(c)?.onNotification(number, text(title) ?? "", text(body) ?? "") }
+        e.notification_gone = { c, number in page(c)?.onNotificationGone(number) }
         e.found = { c, count in page(c)?.onFound(Int(count)) }
         e.message = { c, name, json in page(c)?.onMessage(text(name) ?? "", text(json) ?? "null") }
         e.typing = { c in page(c)?.view?.typingChanged() }

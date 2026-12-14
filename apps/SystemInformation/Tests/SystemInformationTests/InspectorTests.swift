@@ -33,4 +33,16 @@ struct InspectorTests {
         let text = report { chapter in chapter == .apps ? .table(Table(columns: [], rows: [])) : empty.read(chapter) }
         #expect(text.contains("This computer has no battery.") && text.contains("This Computer"))
     }
+    /// A small PC whose maker calls it a notebook is none.
+    @Test func kinds() throws {
+        let root = NSTemporaryDirectory() + "kinds-\(UUID().uuidString)", files = FileManager.default
+        defer { try? files.removeItem(atPath: root) }
+        try files.createDirectory(atPath: root + "/sys/class/dmi/id", withIntermediateDirectories: true)
+        try files.createDirectory(atPath: root + "/sys/bus/acpi/devices/PNP0C0C:00", withIntermediateDirectories: true)
+        try "10\n".write(toFile: root + "/sys/class/dmi/id/chassis_type", atomically: true, encoding: .utf8)
+        var inspector = Inspector(); inspector.root = root
+        #expect(inspector.kind == "Desktop")
+        try files.createDirectory(atPath: root + "/sys/bus/acpi/devices/PNP0C0A:00", withIntermediateDirectories: true)
+        #expect(inspector.kind == "Notebook")
+    }
 }
