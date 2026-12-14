@@ -26,10 +26,11 @@ public struct WeatherSettings: Codable, Equatable {
         unit = try? c.decode(Unit.self, forKey: .unit)
     }
     public var usesFahrenheit: Bool { unit.map { $0 == .fahrenheit } ?? ["US", "BS", "BZ", "KY", "PW", "LR", "FM", "MH"].contains(RegionSettings.store.settings.locale.region?.identifier ?? "") }
-    public static let most = 8
+    public static let most = 20
     public mutating func add(_ place: Place) {
         places.removeAll { $0.key == place.key }
-        places = Array((places + [place]).suffix(Self.most))
+        // The first one stays, as it is in the menu bar.
+        places = Array(places.prefix(Self.most - 1)) + [place]
     }
 }
 
@@ -73,12 +74,17 @@ public enum Sky: Sendable, Equatable {
 }
 
 public struct Forecast: Sendable, Equatable {
-    public struct Hour: Sendable, Equatable { public var time: Date, degrees: Double, sky: Sky, isDay: Bool, chance: Int }
-    public struct Day: Sendable, Equatable { public var time: Date, low: Double, high: Double, sky: Sky, chance: Int }
+    public struct Hour: Sendable, Equatable { public var time: Date, degrees: Double, sky: Sky, isDay: Bool, chance: Int, pressure: Double? }
+    public struct Day: Sendable, Equatable { public var time: Date, low: Double, high: Double, sky: Sky, chance: Int, rain: Double?, sunrise: Date?, sunset: Date?, uv: Double? }
+    /// More about now, as far as it is known: kilometres per hour, metres, hectopascals, millimetres.
+    public struct Details: Sendable, Equatable {
+        public var feelsLike, humidity, dewPoint, rain, clouds, pressure, visibility, wind, windFrom, gusts, uv: Double?
+    }
+    public struct Air: Sendable, Equatable { public var european: Double?, american: Double?, dust: Double?, ozone: Double? }
     public struct Warning: Sendable, Equatable { public var title: String, text: String }
     /// In Celsius, like all others.
     public var degrees: Double, sky: Sky, isDay: Bool
-    public var hours: [Hour], days: [Day], warnings: [Warning] = []
+    public var hours: [Hour], days: [Day], warnings: [Warning] = [], details = Details(), air: Air? = nil
     public var zone: TimeZone
     public var asked = Date()
 
@@ -91,9 +97,12 @@ public struct Forecast: Sendable, Equatable {
     /// Of an answer from Open-Meteo.
     static func parse(_ data: Data) -> Forecast? {
         struct Answer: Decodable {
-            struct Current: Decodable { var temperature_2m: Double, weather_code: Int, is_day: Int }
-            struct Hourly: Decodable { var time: [Double], temperature_2m: [Double?], weather_code: [Int?], is_day: [Int?], precipitation_probability: [Int?]? }
-            struct Daily: Decodable { var time: [Double], temperature_2m_min: [Double?], temperature_2m_max: [Double?], weather_code: [Int?], precipitation_probability_max: [Int?]? }
+            struct Current: Decodable {
+                var temperature_2m: Double, weather_code: Int, is_day: Int
+                var apparent_temperature, relative_humidity_2m, dew_point_2m, precipitation, cloud_cover, pressure_msl, visibility, wind_speed_10m, wind_direction_10m, wind_gusts_10m, uv_index: Double?
+            }
+            struct Hourly: Decodable { var time: [Double], temperature_2m: [Double?], weather_code: [Int?], is_day: [Int?], precipitation_probability: [Int?]?, pressure_msl: [Double?]? }
+            struct Daily: Decodable { var time: [Double], temperature_2m_min: [Double?], temperature_2m_max: [Double?], weather_code: [Int?], precipitation_probability_max: [Int?]?, precipitation_sum: [Double?]?, sunrise: [Double?]?, sunset: [Double?]?, uv_index_max: [Double?]? }
             var current: Current, hourly: Hourly, daily: Daily, timezone: String?, utc_offset_seconds: Int?
         }
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data), abs(answer.current.temperature_2m) < 100 else { return nil }
@@ -101,14 +110,25 @@ public struct Forecast: Sendable, Equatable {
         let h = answer.hourly, d = answer.daily
         let hours = h.time.indices.compactMap { i -> Hour? in
             guard let degrees = at(h.temperature_2m, i) else { return nil }
-            return Hour(time: Date(timeIntervalSince1970: h.time[i]), degrees: degrees, sky: Sky(code: at(h.weather_code, i) ?? -1), isDay: at(h.is_day, i) != 0, chance: at(h.precipitation_probability, i) ?? 0)
+            return Hour(time: Date(timeIntervalSince1970: h.time[i]), degrees: degrees, sky: Sky(code: at(h.weather_code, i) ?? -1), isDay: at(h.is_day, i) != 0, chance: at(h.precipitation_probability, i) ?? 0, pressure: at(h.pressure_msl, i))
         }
         let days = d.time.indices.compactMap { i -> Day? in
             guard let low = at(d.temperature_2m_min, i), let high = at(d.temperature_2m_max, i) else { return nil }
-            return Day(time: Date(timeIntervalSince1970: d.time[i]), low: low, high: high, sky: Sky(code: at(d.weather_code, i) ?? -1), chance: at(d.precipitation_probability_max, i) ?? 0)
+            // Where the sun does not rise, the time is nothing.
+            func time(_ list: [Double?]?) -> Date? { at(list, i).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil } }
+            return Day(time: Date(timeIntervalSince1970: d.time[i]), low: low, high: high, sky: Sky(code: at(d.weather_code, i) ?? -1), chance: at(d.precipitation_probability_max, i) ?? 0,
+                       rain: at(d.precipitation_sum, i), sunrise: time(d.sunrise), sunset: time(d.sunset), uv: at(d.uv_index_max, i))
         }
         let zone = answer.timezone.flatMap(TimeZone.init(identifier:)) ?? TimeZone(secondsFromGMT: answer.utc_offset_seconds ?? 0) ?? .current
-        return Forecast(degrees: answer.current.temperature_2m, sky: Sky(code: answer.current.weather_code), isDay: answer.current.is_day != 0, hours: hours, days: days, zone: zone)
+        let c = answer.current
+        let details = Details(feelsLike: c.apparent_temperature, humidity: c.relative_humidity_2m, dewPoint: c.dew_point_2m, rain: c.precipitation, clouds: c.cloud_cover, pressure: c.pressure_msl,
+                              visibility: c.visibility, wind: c.wind_speed_10m, windFrom: c.wind_direction_10m, gusts: c.wind_gusts_10m, uv: c.uv_index)
+        return Forecast(degrees: c.temperature_2m, sky: Sky(code: c.weather_code), isDay: c.is_day != 0, hours: hours, days: days, details: details, zone: zone)
+    }
+    static func parseAir(_ data: Data) -> Air? {
+        struct Answer: Decodable { struct Current: Decodable { var european_aqi, us_aqi, pm2_5, ozone: Double? }; var current: Current }
+        guard let now = (try? JSONDecoder().decode(Answer.self, from: data))?.current, now.european_aqi != nil || now.us_aqi != nil else { return nil }
+        return Air(european: now.european_aqi, american: now.us_aqi, dust: now.pm2_5, ozone: now.ozone)
     }
     static func parsePlaces(_ data: Data) -> [WeatherSettings.Place]? {
         struct Answer: Decodable {
@@ -141,7 +161,8 @@ public final class Weather {
     private let observers = Observers(), store = WeatherSettings.store
     private var forecasts: [String: Forecast] = [:], asking: Set<String> = [], timer: EventLoop.Timer?
     public private(set) var hasFailed = false
-    /// For tests, where a server of their own answers.
+    /// Asks for the quality of the air too.
+    public var wantsAir = false
 
     public func observe(_ change: @escaping () -> Void) -> Observation { observers.add(change) }
     private init() { store.onChange = { [unowned self] in observers.tell(); refresh() } }
@@ -171,10 +192,14 @@ public final class Weather {
         guard asking.insert(key).inserted else { return }
         let spot = String(format: "latitude=%.2f&longitude=%.2f", locale: Locale(identifier: "en_US_POSIX"), place.latitude, place.longitude)
         let point = String(format: "%.2f,%.2f", locale: Locale(identifier: "en_US_POSIX"), place.latitude, place.longitude)
+        let wantsAir = wantsAir
         Application.shared.loop.inBackground({ () -> Forecast? in
-            let words = "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-            guard var out = WebFile.load("https://api.open-meteo.com/v1/forecast?\(spot)\(words)&timezone=auto&timeformat=unixtime&forecast_days=7").flatMap(Forecast.parse) else { return nil }
+            let words = "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,cloud_cover,pressure_msl,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index"
+                + "&hourly=temperature_2m,weather_code,is_day,precipitation_probability,pressure_msl"
+                + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max"
+            guard var out = WebFile.load("https://api.open-meteo.com/v1/forecast?\(spot)\(words)&timezone=auto&timeformat=unixtime&forecast_days=10").flatMap(Forecast.parse) else { return nil }
             if place.countryCode == "US" { out.warnings = WebFile.load("https://api.weather.gov/alerts/active?point=\(point)").map(Forecast.parseWarnings) ?? [] }
+            if wantsAir { out.air = WebFile.load("https://air-quality-api.open-meteo.com/v1/air-quality?\(spot)&current=european_aqi,us_aqi,pm2_5,ozone").flatMap(Forecast.parseAir) }
             return out
         }) { [unowned self] found in
             asking.remove(key)
@@ -204,10 +229,11 @@ public enum SkyGlyph {
     private static let bolt = Symbol(path: "M10.8 12 L8.6 15 H11.2 L9.2 18")
     private static let fog = Symbol(path: "M4.5 14 H15.5 M6 16.8 H14")
 
-    public static func draw(_ sky: Sky, isDay: Bool, in r: Rect, size: Double, ink: Color? = nil, on canvas: Canvas) {
+    public static func draw(_ sky: Sky, isDay: Bool, in r: Rect, size: Double, ink: Color? = nil, isOnDark: Bool? = nil, on canvas: Canvas) {
         let box = Rect(r.x + (r.width - size) / 2, r.y + (r.height - size) / 2, size, size)
-        let white = ink ?? (Theme.appearance == .dark ? Color(1, 1, 1) : Color(hex: 0xA9B4C4))
-        let yellow = ink ?? Color(hex: 0xFFCC2E), blue = ink ?? Color(hex: 0x4FB4F7), pale = ink ?? (Theme.appearance == .dark ? Color(hex: 0xE4E9FF) : Color(hex: 0x7F8DB8))
+        let isDark = isOnDark ?? (Theme.appearance == .dark)
+        let white = ink ?? (isDark ? Color(1, 1, 1) : Color(hex: 0xA9B4C4))
+        let yellow = ink ?? Color(hex: 0xFFCC2E), blue = ink ?? Color(hex: 0x4FB4F7), pale = ink ?? (isDark ? Color(hex: 0xE4E9FF) : Color(hex: 0x7F8DB8))
         func part(_ x: Double, _ y: Double, _ scale: Double) -> Rect { Rect(box.x + x * size, box.y + y * size, size * scale, size * scale) }
         func fill(_ path: String, _ r: Rect, _ color: Color) { canvas.mapped(to: r, units: 20) { if let shape = shape(path) { canvas.fill(shape, color) } } }
         func line(_ symbol: Symbol, _ r: Rect, _ weight: Double, _ color: Color) { canvas.draw(symbol, in: r, size: r.width, weight: weight * size / 20, color) }

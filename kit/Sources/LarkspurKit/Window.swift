@@ -87,6 +87,8 @@ public final class Window: BaseHost {
     /// The content also fills the area behind the title bar, as with a sidebar
     /// that reaches up to the window's buttons.
     public let isFullHeight: Bool
+    /// In a window of full height, the content goes up to its edge, with only the buttons above it.
+    public var hasClearTitleBar: Bool { get { titleBar.isClear } set { titleBar.isClear = newValue } }
     public let toolbar: Toolbar?
     private let shade = Shade()
     private var extended: OpaquePointer?

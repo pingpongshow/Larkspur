@@ -265,6 +265,13 @@ def clock():
     i.shadow(lambda f: circle(77.7, 60.5, 7.4, f), blur=1.4, dy=1.2, opacity=.35).circle(77.7, 60.5, 7.4, i.gradient("#FFF0C4", "#FFCB6B")).circle(50, 49, 3.6, "#FFFFFF")
     return finish(i)
 
+def weather():
+    i = tile("#4FA6F2", "#2B62D0")
+    cloud = "M33 74 A13.500 13.500 0 0 1 31 47.200 A19.500 19.500 0 0 1 68.200 42.600 A16 16 0 0 1 68 74 Z"
+    i.shadow(lambda f: circle(64, 35, 15.5, f), blur=5, dy=0, opacity=.22).circle(64, 35, 15.5, i.gradient("#FFE9A0", "#FFC247"))
+    i.shadow(lambda f: path(cloud, f), opacity=.28).path(cloud, i.gradient("#FFFFFF", "#DCEBFF"))
+    return finish(i)
+
 def maps():
     i = tile("#CDEFD2", "#9EDBB8")
     i.cut(rect(*BODY), path("M8 60 C28 50 34 78 58 66 S84 50 92 56 V91 H8 Z", "#84C9EA"), path("M-2 30 C30 40 44 20 100 36", stroke="#FFFFFF", stroke_width=8),
@@ -491,7 +498,8 @@ APPS = {
     calculator: "org.larkspur.Calculator accessories-calculator", music: "multimedia-audio-player", video: "multimedia-video-player", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",
     installer: "org.larkspur.Installer", store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
-    notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", maps: "maps", contacts: "x-office-address-book office-address-book"}
+    notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", weather: "org.larkspur.Weather weather-app",
+    maps: "maps", contacts: "x-office-address-book office-address-book"}
 
 TYPES = {
     "text-x-generic text-plain": paper(lines()), "x-office-document application-msword application-rtf": paper(document),

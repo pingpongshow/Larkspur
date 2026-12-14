@@ -51,7 +51,11 @@ final class TitleBar: MaterialView {
     /// What the window shows was edited or saved.
     func documentChanged() { group.subviews.forEach { $0.setNeedsDisplay() }; setNeedsDisplay() }
 
+    /// Shows the content below it, and no title.
+    var isClear = false { didSet { setNeedsDisplay() } }
+
     override func draw(_ canvas: Canvas) {
+        if isClear { return }
         if !isFullHeight {
             super.draw(canvas)
             canvas.fill(Rect(0, bounds.height - 1, bounds.width, 1), theme.separator)

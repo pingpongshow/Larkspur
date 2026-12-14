@@ -352,6 +352,20 @@ Not done: graphs and sums with letters in them.
 
 Not done: an alarm does not wake a sleeping computer, and on the lock screen it can be heard but not stopped. There is no map of the world.
 
+## Weather
+
+![Weather](phase3-weather-app.png)
+
+`apps/Weather` shows up to 20 places, each under its own sky. The first one is the one in the menu bar; both share one list.
+
+- **For each place:** warnings, the next 24 hours with sunrise and sunset, ten days, and cards for how it feels, UV, wind, sun, rain, humidity,
+  visibility, pressure and air quality.
+- **Units** follow the region: km/h, miles, hPa or inches of mercury, and the European or the US index for the air. °C and °F are in the View menu.
+- **Nothing is sent before a city is typed.** Then the name, and later the position rounded to about a kilometre, go to Open-Meteo.com, without anything about the computer.
+- `tests/apps/fake_weather.py` stands in for the service in the tests.
+
+Not done: a map, and a sky that moves. Open-Meteo is free for non-commercial use only.
+
 ## Applications
 
 ![The folder Applications](phase3-applications.png)

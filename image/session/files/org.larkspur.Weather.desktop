@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Weather
+GenericName=Weather
+Comment=See the weather of the next hours and days
+Keywords=forecast;temperature;rain;snow;wind;sun;sunrise;sunset;air;quality;humidity;
+Exec=@bin@/Weather
+Icon=org.larkspur.Weather
+Categories=Utility;
+StartupWMClass=Weather
+StartupNotify=true

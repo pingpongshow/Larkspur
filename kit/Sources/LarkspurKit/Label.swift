@@ -4,6 +4,8 @@ import Foundation
 public final class Label: View {
     public var text: String { didSet { if text != oldValue { changed() } } }
     public var font: Font { didSet { if font != oldValue { changed() } } }
+    /// Instead of that of the look, such as on a picture.
+    public var color: Color? { didSet { if color != oldValue { changed() } } }
     public var isSecondary: Bool { didSet { changed() } }
     public var alignment: TextAlignment { didSet { changed() } }
     /// 0 for as many lines as it takes.
@@ -35,7 +37,7 @@ public final class Label: View {
 
     public override func draw(_ canvas: Canvas) {
         guard bounds.width > 0 else { return }
-        let color = isSecondary ? theme.secondaryText : theme.text
+        let color = self.color ?? (isSecondary ? theme.secondaryText : theme.text)
         if laidOut?.width != bounds.width || laidOut?.color != color {
             laidOut = (TextLayout(control: text, font: font, color: color, alignment: alignment, maxLines: maxLines, maxWidth: bounds.width), bounds.width, color)
         }

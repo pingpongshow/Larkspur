@@ -31,7 +31,7 @@ final class WeatherPage: ControlPage {
         if new.isAdding { return askForPlace(isFirst: places.isEmpty) }
         let place = places.first { $0.name + $0.detail == chosen } ?? places[0]
         show(place)
-        let others = places.filter { $0 != place }
+        let others = Array(places.filter { $0 != place }.prefix(7))
         if !others.isEmpty {
             stack.addSubview(Line())
             stack.addSubview(Stack(.vertical, spacing: 2, others.map(row)))
@@ -41,7 +41,10 @@ final class WeatherPage: ControlPage {
         add.isEnabled = places.count < WeatherSettings.most
         add.action = { [unowned self] in isAdding = true; refresh(); if let field { center.focus(field) } }
         unit.action = { [unowned self] in store.change { $0.unit = new.fahrenheit ? .celsius : .fahrenheit } }
-        stack.addSubview(Stack(.horizontal, spacing: 14, [add, unit, Spacer()]))
+        let open = TextButton("Open Weather")
+        open.action = { [unowned self] in center.leave { Notifications.shared.openApp("org.larkspur.Weather") } }
+        open.isHidden = DesktopEntry.find("org.larkspur.Weather") == nil
+        stack.addSubview(Stack(.horizontal, spacing: 14, [open, add, unit, Spacer()]))
         stack.addSubview(credit())
         stack.setNeedsLayout()
     }
