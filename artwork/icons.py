@@ -272,6 +272,13 @@ def weather():
     i.shadow(lambda f: path(cloud, f), opacity=.28).path(cloud, i.gradient("#FFFFFF", "#DCEBFF"))
     return finish(i)
 
+def dictionary():
+    i = tile("#C7685C", "#8E3346")
+    i.shadow(lambda f: rect(25, 20, 51, 61, 6, f), opacity=.3).rect(25, 20, 51, 61, 6, "#F3E9DC").rect(29, 73, 47, 3, 1, "#CDBBA8").rect(29, 77, 47, 1.6, .8, "#CDBBA8")
+    i.rect(25, 18, 51, 54, 6, i.gradient("#FFFFFF", "#F4ECE2"))
+    i.line("M38.500 58 L49.500 30 H51.500 L62.500 58 M42.500 49 H58.500", "#9B3B4A", 5)
+    return finish(i)
+
 def maps():
     i = tile("#CDEFD2", "#9EDBB8")
     i.cut(rect(*BODY), path("M8 60 C28 50 34 78 58 66 S84 50 92 56 V91 H8 Z", "#84C9EA"), path("M-2 30 C30 40 44 20 100 36", stroke="#FFFFFF", stroke_width=8),
@@ -498,7 +505,7 @@ APPS = {
     calculator: "org.larkspur.Calculator accessories-calculator", music: "multimedia-audio-player", video: "multimedia-video-player", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",
     installer: "org.larkspur.Installer", store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
-    notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", weather: "org.larkspur.Weather weather-app",
+    notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", weather: "org.larkspur.Weather weather-app", dictionary: "org.larkspur.Dictionary accessories-dictionary",
     maps: "maps", contacts: "x-office-address-book office-address-book"}
 
 TYPES = {

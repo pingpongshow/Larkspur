@@ -96,6 +96,7 @@ build apps/ActivityMonitor -c release
 build apps/Calculator -c release
 build apps/Clock -c release
 build apps/Weather -c release
+build apps/Dictionary -c release
 build apps/Installer -c release
 build apps/Login -c release
 build shell -c release

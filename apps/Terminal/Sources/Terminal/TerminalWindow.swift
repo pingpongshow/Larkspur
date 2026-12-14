@@ -161,7 +161,7 @@ final class TerminalWindow {
         func edit(_ title: String, _ shortcut: Shortcut, _ command: EditCommand) -> MenuItem {
             MenuItem(title, shortcut: shortcut, isEnabled: session.view.canPerform(command)) { [unowned self] in session.view.perform(command) }
         }
-        return Menu([
+        return Menu((session.engine.selectedText.flatMap(LookUp.item).map { [$0, .separator] } ?? []) + [
             edit("Copy", Shortcut("c"), .copy), edit("Paste", Shortcut("v"), .paste), .separator,
             edit("Select All", Shortcut("a"), .selectAll),
             MenuItem("Clear to Start", shortcut: Shortcut("k")) { [unowned self] in clear() }, .separator,

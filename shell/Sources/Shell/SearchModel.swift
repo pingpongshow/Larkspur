@@ -11,12 +11,13 @@ struct SystemAction {
 /// One line of what was found.
 struct SearchHit {
     enum Section: Int, CaseIterable {
-        case top, apps, settings, folders, documents, images, movies, music, others, more
+        case top, apps, settings, words, folders, documents, images, movies, music, others, more
         var title: String {
             switch self {
             case .top: "Top Hit"
             case .apps: "Apps"
             case .settings: "System"
+            case .words: "Dictionary"
             case .folders: "Folders"
             case .documents: "Documents"
             case .images: "Images"
@@ -111,13 +112,13 @@ final class SearchModel {
     }
 
     private func compose() {
-        hits = Self.arrange(text, apps: appHits(), actions: actionHits(), files: files, memory: memory.settings, extra: [calculated()].compactMap { $0 }) + (files.isEmpty ? [] : [inFiles()]) + [web()]
+        hits = Self.arrange(text, apps: appHits(), actions: actionHits(), files: files, memory: memory.settings, extra: [calculated()].compactMap { $0 }, words: defined()) + (files.isEmpty ? [] : [inFiles()]) + [web()]
         onChange()
     }
 
     // MARK: Order
 
-    static func arrange(_ text: String, apps: [SearchHit], actions: [SearchHit], files: [SearchHit], memory: SearchMemory, extra: [SearchHit]) -> [SearchHit] {
+    static func arrange(_ text: String, apps: [SearchHit], actions: [SearchHit], files: [SearchHit], memory: SearchMemory, extra: [SearchHit], words: [SearchHit] = []) -> [SearchHit] {
         var all = (apps + actions + files).sorted { $0.score > $1.score }
         var top = extra.first
         if top == nil {
@@ -128,7 +129,7 @@ final class SearchModel {
         var out: [SearchHit] = []
         if var top { top.section = .top; out.append(top) }
         // Sections stay where they are, as eyes learn the places.
-        for section in SearchHit.Section.allCases { out += all.filter { $0.section == section }.prefix(section.most) }
+        for section in SearchHit.Section.allCases { out += (section == .words ? words : all.filter { $0.section == section }).prefix(section.most) }
         return out
     }
 
@@ -187,6 +188,13 @@ final class SearchModel {
     private func calculated() -> SearchHit? {
         guard let answer = Calculator.answer(text) else { return nil }
         return SearchHit(id: "", title: answer.result, detail: answer.question, picture: .symbol(.calculator, isQuiet: true), section: .top, open: { Clipboard.shared.copy(answer.result) }, isAnswer: true)
+    }
+    /// What the word means, if it is one.
+    private func defined() -> [SearchHit] {
+        guard text.count > 2, text.count < 40, text.allSatisfy({ $0.isLetter || $0 == " " || $0 == "-" || $0 == "'" }), let entry = WordNet.shared.entries(text).first, let sense = entry.senses.first else { return [] }
+        let word = text
+        return [SearchHit(id: "", title: "\(entry.word) — \(entry.kind.title)", detail: sense.definition, picture: .subject(.app(id: "org.larkspur.Dictionary", icon: "org.larkspur.Dictionary", name: "Dictionary")), section: .words,
+                          open: { LookUp.show(word) }, isAnswer: true)]
     }
     private func inFiles() -> SearchHit {
         let text = text

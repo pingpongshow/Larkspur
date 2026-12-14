@@ -646,7 +646,8 @@ final class Desk: View {
                 let word = text.word(at: i)
                 selection = (Spot(id: pdf.id(page), at: word.lowerBound), Spot(id: pdf.id(page), at: word.upperBound))
             }
-            var items = [MenuItem("Copy", isEnabled: hasText) { [unowned self] in perform(.copy) }]
+            var items = (hasText ? LookUp.item(for: selectedText).map { [$0, .separator] } : nil) ?? []
+            items.append(MenuItem("Copy", isEnabled: hasText) { [unowned self] in perform(.copy) })
             if let link = link(at: event.location), let uri = link.uri { items += [MenuItem("Open Link") { [unowned self] in openLink(link) }, MenuItem("Copy Link") { Clipboard.shared.copy(uri) }] }
             items += [.separator, MenuItem("Highlight", isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("highlight", PreviewSettings.now.highlight) },
                       MenuItem("Underline", isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("underline", "e5484d") }, MenuItem("Strikethrough", isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("strike", "e5484d") }]

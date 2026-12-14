@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Dictionary
+GenericName=Dictionary
+Comment=See what words mean, and which others mean the same
+Keywords=word;definition;meaning;thesaurus;synonym;antonym;translate;spelling;
+Exec=@bin@/Dictionary %u
+Icon=org.larkspur.Dictionary
+Categories=Office;Dictionary;
+MimeType=x-scheme-handler/dict;
+StartupWMClass=Dictionary
+StartupNotify=true

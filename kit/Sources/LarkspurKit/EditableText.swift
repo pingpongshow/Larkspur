@@ -194,7 +194,8 @@ public class EditableText: Control, TextInputClient {
             selectionChanged()
         }
         let canCopy = editor.hasSelection && !isSecureEntry
-        return Menu([
+        let lookUp = canCopy ? LookUp.item(for: editor.selectedText) : nil
+        return Menu((lookUp.map { [$0, .separator] } ?? []) + [
             MenuItem("Cut", shortcut: Shortcut("x"), isEnabled: canCopy && isEditable) { [weak self] in self?.cut() },
             MenuItem("Copy", shortcut: Shortcut("c"), isEnabled: canCopy) { [weak self] in self?.copy() },
             MenuItem("Paste", shortcut: Shortcut("v"), isEnabled: isEditable && Clipboard.shared.hasText) { [weak self] in self?.paste() },

@@ -366,6 +366,21 @@ Not done: an alarm does not wake a sleeping computer, and on the lock screen it 
 
 Not done: a map, and a sky that moves. Open-Meteo is free for non-commercial use only.
 
+## Dictionary
+
+![Dictionary](phase3-dictionary.png)
+
+`apps/Dictionary` knows some 147,000 English words, from [WordNet](https://wordnet.princeton.edu). Nothing is sent anywhere.
+
+- **Dictionary** has the meanings with examples. It finds the word behind a form ("geese", "stopped") and offers the likely ones after a slip.
+- **Thesaurus** has words that mean the same or the opposite, and those that are broader, narrower or related.
+- **Every word** in a text leads on with a click. Back and Forward, and the words that were seen, are there too.
+- **Look Up "word"** is in the menu of every text in our apps, in PDFs and in the Terminal. The search (⌘Space) tells what a word means.
+- Other programs can ask with `dict:word`.
+- **More dictionaries:** File ▸ Add Dictionary takes those of dictd, such as the hundred and more of [FreeDict](https://freedict.org) for translating.
+
+Not done: how words are spoken, where they come from, and dictionaries of other languages that come with the system.
+
 ## Applications
 
 ![The folder Applications](phase3-applications.png)
