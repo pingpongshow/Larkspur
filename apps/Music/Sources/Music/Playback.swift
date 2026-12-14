@@ -1,0 +1,170 @@
+import Foundation
+@_spi(Shell) import LarkspurKit
+import LarkspurMedia
+import LarkspurSystem
+
+/// Plays the queue, song after song without a gap.
+final class Playback {
+    static let shared = Playback()
+    private(set) var queue = Queue()
+    let player = MediaPlayer("Music")
+    /// The song or whether it plays has changed, or what comes next.
+    let onChange = Observers()
+    /// The song that is being opened, so that a slow disk can't bring back an old one.
+    private var opening = 0, failures = 0, prepared: (item: Int, index: Int)?, isLoaded = false
+    private let playing = NowPlaying(app: "Music", id: "LarkspurMusic", desktopFile: "org.larkspur.Music")
+
+    var song: Song? { queue.current }
+    var isPlaying: Bool { player.isPlaying }
+    var position: Double { isLoaded ? player.position : start }
+    private var start = 0.0
+
+    private init() {
+        player.onChange = { [unowned self] in
+            if isLoaded, player.state.hasEnded { ended() } else { changed() }
+        }
+        player.onNext = { [unowned self] _ in
+            if let song { Library.shared.wasPlayed(song.path) }
+            queue.go(to: prepared?.index)
+            prepared = nil
+            changed()
+            prepare()
+        }
+        playing.onPlay = { [unowned self] in play() }
+        playing.onPause = { [unowned self] in pause() }
+        playing.onStop = { [unowned self] in pause() }
+        playing.onNext = { [unowned self] in next() }
+        playing.onBack = { [unowned self] in back() }
+        playing.onSeek = { [unowned self] in seek($0) }
+        playing.onVolume = { MusicWindow.setVolume($0) }
+        playing.onRaise = { MusicWindow.show() }
+        playing.position = { [unowned self] in position }
+        player.volume = MusicSettings.now.volume
+        queue.repeats = MusicSettings.now.repeats
+    }
+    private func changed() {
+        let s = song
+        playing.show(s.map { .init(title: $0.title, artist: $0.artistName, album: $0.album, duration: $0.duration, cover: $0.cover.isEmpty ? nil : $0.cover) },
+                     isPlaying ? .playing : .paused, canGoNext: queue.next(byItself: false) != nil, canGoBack: s != nil, volume: player.volume)
+        onChange.tell()
+    }
+
+    // MARK: What is asked for
+
+    func play(_ songs: [Song], at index: Int? = nil, shuffled: Bool? = nil) {
+        guard !songs.isEmpty else { return }
+        countIfHeard()
+        // A song that was chosen comes first, whatever the order of the others.
+        let on = shuffled ?? MusicSettings.now.shuffles
+        queue.start(songs, at: index, shuffled: on)
+        if shuffled != nil { MusicSettings.change { $0.shuffles = on } }
+        failures = 0
+        open()
+    }
+    func play() { if song == nil { if let w = MusicWindow.current { w.playPlace() } } else if isLoaded { player.play() } else { open(at: start) } }
+    func pause() { player.pause() }
+    func toggle() { isPlaying ? pause() : play() }
+    func next() {
+        guard let n = queue.next(byItself: false) else { return }
+        go(to: n)
+    }
+    /// To the beginning first, as one would on a record player.
+    func back() {
+        if position > 3 || queue.previous == nil { seek(0) } else { go(to: queue.previous!) }
+    }
+    func go(to index: Int) { countIfHeard(); queue.go(to: index); failures = 0; open(play: isPlaying || !isLoaded) }
+    func jump(to id: Int) { if let i = queue.items.firstIndex(where: { $0.id == id }) { countIfHeard(); queue.go(to: i); open() } }
+    func seek(_ time: Double) {
+        if isLoaded { player.seek(to: time) } else { start = max(0, min(time, song?.duration ?? 0)) }
+        playing.jumped(to: time)
+        onChange.tell()
+    }
+    func stop() { countIfHeard(); opening += 1; queue = Queue(); (queue.repeats, isLoaded, start, prepared) = (MusicSettings.now.repeats, false, 0, nil); player.load(nil); changed() }
+
+    private func edit(_ change: (inout Queue) -> Void) { change(&queue); prepare(); changed() }
+    func playNext(_ songs: [Song]) { if queue.current == nil { play(songs, at: 0, shuffled: false) } else { edit { $0.playNext(songs) } } }
+    func playLater(_ songs: [Song]) { if queue.current == nil { play(songs, at: 0, shuffled: false) } else { edit { $0.append(songs) } } }
+    func remove(_ ids: Set<Int>) { edit { $0.remove(ids) } }
+    func move(_ rows: [Int], before: Int) { edit { $0.move(rows, before: before) } }
+    func clearComing() { edit { $0.clearComing() } }
+    func setShuffle(_ on: Bool) { MusicSettings.change { $0.shuffles = on }; edit { $0.shuffle(on) } }
+    func setRepeat(_ r: Queue.Repeat) { MusicSettings.change { $0.repeats = r }; edit { $0.repeats = r } }
+    func setVolume(_ v: Double) { player.volume = v; changed() }
+    /// Names or places of songs have changed in the library.
+    func libraryChanged() { queue.update { Library.shared[$0.path] ?? $0 }; changed() }
+
+    // MARK: Doing it
+
+    private static func open(_ song: Song, _ evens: Bool) -> MediaFile? {
+        guard let file = try? MediaFile(song.path), file.hasSound else { return nil }
+        if evens, let gain = song.songGain ?? song.albumGain { file.setGain(gain) }
+        return file
+    }
+    private func open(at time: Double = 0, play: Bool = true) {
+        opening += 1
+        (prepared, start) = (nil, time)
+        let mine = opening, evens = MusicSettings.now.evensLoudness
+        guard let song else { return changed() }
+        changed()
+        Application.shared.loop.inBackground({ Self.open(song, evens) }) { [self] file in
+            guard mine == opening else { return }
+            guard let file else { return failed(song) }
+            failures = 0
+            isLoaded = true
+            player.load(file, at: time, play: play)
+            changed()
+            prepare()
+        }
+    }
+    /// The file may be gone. A few are passed over, but not a whole list in silence.
+    private func failed(_ song: Song) {
+        failures += 1
+        player.load(nil)
+        isLoaded = false
+        if failures < 4, let n = queue.next(byItself: true), n != queue.position { queue.go(to: n); return open() }
+        failures = 0
+        changed()
+        Alert("“\(song.title)” can’t be played.", message: access(song.path, F_OK) == 0 ? "The file is damaged, or of a kind that isn’t known." : "Its file is gone. It may be on a disk that is not connected.", style: .warning).show(on: MusicWindow.current?.window)
+    }
+    /// Opens what comes next early, so that nothing is heard between them.
+    private func prepare() {
+        guard isLoaded, let n = queue.next(byItself: true) else { if prepared != nil { prepared = nil; player.setNext(nil) }; return }
+        let item = queue.items[n], mine = opening, evens = MusicSettings.now.evensLoudness
+        if let p = prepared, p.item == item.id { prepared = (item.id, n); return }
+        prepared = (item.id, n)
+        player.setNext(nil)
+        Application.shared.loop.inBackground({ Self.open(item.song, evens) }) { [self] file in
+            // What can't be opened is found out when its turn comes.
+            if mine == opening, prepared?.item == item.id, let file { player.setNext(file) }
+        }
+    }
+    private func ended() {
+        if let song { Library.shared.wasPlayed(song.path) }
+        if let n = queue.next(byItself: true) { queue.go(to: n); open(); return }
+        // The list is over, and can be heard again.
+        opening += 1
+        (isLoaded, start, prepared) = (false, 0, nil)
+        if !queue.items.isEmpty { queue.go(to: 0) }
+        player.load(nil)
+        changed()
+    }
+    private func countIfHeard() { if isLoaded, let song, song.duration > 0, player.position > min(song.duration / 2, 240) { Library.shared.wasPlayed(song.path) } }
+
+    // MARK: From one day to the next
+
+    func remember() {
+        let some = queue.items.map(\.song.path), at = queue.position ?? 0, from = max(0, at - 50)
+        MusicSettings.change { s in
+            (s.queue, s.position, s.time) = (Array(some.dropFirst(from).prefix(1000)), at - from, song == nil ? 0 : position)
+        }
+    }
+    func restore() {
+        let s = MusicSettings.now
+        guard song == nil, s.queue.indices.contains(s.position) else { return }
+        let now = s.queue[s.position], some = Library.shared.find(s.queue)
+        guard let at = some.firstIndex(where: { $0.path == now }) else { return }
+        queue.start(some, at: at)
+        start = min(s.time, some[at].duration)
+        changed()
+    }
+}

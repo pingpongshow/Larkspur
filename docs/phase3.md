@@ -413,6 +413,21 @@ Not done: Google's calendars and contacts, which need an agreement with Google.
 
 Not done: surround sound, subtitles that are pictures (Blu-ray, DVD), and HDR films in their full range.
 
+## Music
+
+![Music](phase3-music.png)
+
+`apps/Music` plays what is in the folder Music, and in other folders that are added in its settings.
+
+- **The library** finds new, changed and moved files by itself. Albums, artists and songs come from what the files say, covers too.
+- **Playing** goes on without a window and without a gap between songs. Shuffle and repeat, and *Playing Next*, whose order changes by dragging.
+- **Playlists** are filled by dragging songs or files. They are read and written as `.m3u8`. A heart makes a favourite.
+- **Edit Names** (⌘I) writes titles, artists, covers and more into the files, for one song or many. The sound stays as it is.
+- **Equally loud:** songs whose file says how loud they are (ReplayGain) are evened out.
+- The next day the last song waits where it was.
+
+Not done: lyrics, an equalizer, reading CDs, radio stations and any store.
+
 ## Weather
 
 ![Weather](phase3-weather-app.png)

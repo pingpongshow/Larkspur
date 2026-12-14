@@ -8,6 +8,8 @@ public final class TableColumn {
     /// Takes the room that the others leave.
     public var isFlexible: Bool
     public var canSort: Bool
+    /// Names what the row is. The first column does, unless another one says so.
+    public var isMain = false
     let text: (Int) -> String
     let symbol: ((Int) -> Symbol?)?
     let view: ((Int) -> View)?
@@ -480,7 +482,7 @@ public final class TableView: View {
                     }
                     r = Rect(rtl ? r.x : r.x + 24, 0, r.width - 24, r.height)
                 }
-                caches[i].draw(column.text(index), in: r, font: Font(size: 13), color: i == 0 ? color : color.opacity(isSelected && hasKeyboard ? 1 : 0.72),
+                caches[i].draw(column.text(index), in: r, font: Font(size: 13), color: column.isMain || i == 0 && !table.columns.contains(where: \.isMain) ? color : color.opacity(isSelected && hasKeyboard ? 1 : 0.72),
                                alignment: column.alignment, on: canvas)
             }
         }

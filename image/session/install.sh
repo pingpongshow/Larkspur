@@ -39,6 +39,7 @@ fill files/org.larkspur.Logs.desktop apps/Logs/.build/release $share/application
 fill files/org.larkspur.PrintCenter.desktop apps/PrintCenter/.build/release $share/applications/org.larkspur.PrintCenter.desktop
 fill files/org.larkspur.Weather.desktop apps/Weather/.build/release $share/applications/org.larkspur.Weather.desktop
 fill files/org.larkspur.Player.desktop apps/Player/.build/release $share/applications/org.larkspur.Player.desktop
+fill files/org.larkspur.Music.desktop apps/Music/.build/release $share/applications/org.larkspur.Music.desktop
 # Those that also open something for others, started by the bus if they do not run.
 for app in Calendar Reminders Contacts; do
   bin=apps/$app/.build/release; fill files/org.larkspur.$app.desktop $bin $share/applications/org.larkspur.$app.desktop

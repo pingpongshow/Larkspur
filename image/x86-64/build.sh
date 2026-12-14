@@ -100,6 +100,7 @@ build apps/Calendar -c release
 build apps/Reminders -c release
 build apps/Contacts -c release
 build apps/Player -c release
+build apps/Music -c release
 build apps/Weather -c release
 build apps/Dictionary -c release
 build apps/Fonts -c release

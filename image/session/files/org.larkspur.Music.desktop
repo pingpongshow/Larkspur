@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Music
+GenericName=Music Player
+Comment=Listen to the music on this computer
+Keywords=audio;song;album;artist;playlist;mp3;flac;
+Exec=@bin@/Music %F
+Icon=org.larkspur.Music
+Categories=AudioVideo;Audio;Player;
+MimeType=audio/mpeg;audio/mp4;audio/x-m4b;audio/aac;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/vnd.wave;audio/x-wav;audio/x-ms-wma;audio/x-aiff;audio/x-ape;audio/x-wavpack;audio/x-mpegurl;application/vnd.apple.mpegurl;
+StartupWMClass=Music
+StartupNotify=true

@@ -27,7 +27,8 @@ public final class GlyphButton: PressControl {
     public var isOn = false { didSet { if isOn != oldValue { setNeedsDisplay(); accessibilityChanged() } } }
     /// Opens instead of `action`.
     public var menu: (() -> Menu)?
-    private let size: Double, isOnFilm: Bool, action: () -> Void
+    public var action: () -> Void
+    private let size: Double, isOnFilm: Bool
     private var isPointedAt = false
     public init(_ glyph: Glyph, _ label: String, size: Double = 20, isOnFilm: Bool = false, action: @escaping () -> Void = {}) {
         (self.glyph, self.label, self.size, self.isOnFilm, self.action) = (glyph, label, size, isOnFilm, action)
