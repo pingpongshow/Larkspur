@@ -193,7 +193,7 @@ final class PlayingBar: View {
         play = GlyphButton(.play, "Play", size: 28) { p.toggle() }
         next = GlyphButton(.next, "Next", size: 22) { p.next() }
         again = GlyphButton(.symbol(.repeatAll), "Repeat", size: 18) { p.setRepeat([.off: .all, .all: .one, .one: .off][p.queue.repeats]!) }
-        love = GlyphButton(.symbol(.heart), "Favourite", size: 17) { if let s = p.song { Library.shared.love([s.path], !Library.shared.note(s.path).isLoved) } }
+        love = GlyphButton(.symbol(.heart), "Favorite", size: 17) { if let s = p.song { Library.shared.love([s.path], !Library.shared.note(s.path).isLoved) } }
         queue = GlyphButton(.symbol(.queue), "Playing Next", size: 18)
         volume = VolumeLine(MusicSettings.now.volume) { MusicWindow.setVolume($0) }
         super.init()

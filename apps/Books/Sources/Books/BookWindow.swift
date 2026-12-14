@@ -176,7 +176,7 @@ final class BookWindow {
         text.placeholder = "Write a note"
         text.onChange = { t in edit { $0.text = t } }
         let colors = SegmentedControl(PageTheme.colors.map(\.title), selected: PageTheme.colors.firstIndex { $0.name == n.color } ?? 0) { i in edit { $0.color = PageTheme.colors[i].name } }
-        colors.accessibilityLabel = "Colour"
+        colors.accessibilityLabel = "Color"
         let remove = Button("Remove") { [weak self] in self?.popover?.close(); self?.removeNote(n.id) }, done = Button("Done", style: .prominent) { [weak self] in self?.popover?.close() }
         let stack = Stack(.vertical, spacing: 10, insets: Insets(12), alignment: .fill, [colors, Sized(scroller, Size(280, 96)), Stack(.horizontal, [remove, Spacer(), done])])
         popover = Popover(stack, width: 304, beside: r, of: epub.selectionView, .below)

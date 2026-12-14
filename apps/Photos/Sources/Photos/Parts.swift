@@ -36,7 +36,7 @@ final class PhotoTile: GridTile {
     init(_ photo: Photo, _ find: @escaping (Int) -> Photo?) { (self.photo, self.find) = (photo, find); super.init() }
     override func refresh() { if let new = find(index) { photo = new }; setNeedsDisplay() }
     override var label: String { photo.name }
-    override var note: String { (photo.isFilm ? "Video, " : "") + photo.day + (Library.shared.isLoved(photo.path) ? ", favourite" : "") }
+    override var note: String { (photo.isFilm ? "Video, " : "") + photo.day + (Library.shared.isLoved(photo.path) ? ", favorite" : "") }
     override func draw(_ canvas: Canvas) {
         let area = bounds, white = Color(1, 1, 1), radius = 4.0
         // As high as the shorter side needs it.

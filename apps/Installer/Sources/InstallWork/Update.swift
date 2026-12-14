@@ -82,9 +82,19 @@ public final class Updater {
     private var isMounted = false
     public init(_ tell: @escaping (Double) -> Void = { _ in }) { self.tell = tell }
 
+    /// What runs. The start entry that was chosen says it best, as updates put it there.
     public static var version: String {
+        if let chosen = content("/sys/firmware/efi/efivars/LoaderEntrySelected-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f").flatMap(version(ofEntry:)) { return chosen }
         let text = (try? String(contentsOfFile: "/usr/lib/os-release", encoding: .utf8)) ?? ""
         return text.split(separator: "\n").first { $0.hasPrefix("IMAGE_VERSION=") }.map { $0.dropFirst("IMAGE_VERSION=".count).trimmingCharacters(in: CharacterSet(charactersIn: "\"'")) } ?? ""
+    }
+    private static func content(_ path: String) -> Data? { FileManager.default.contents(atPath: path) }
+    /// Out of a variable of the firmware: four bytes about it, and then the name of the entry in UTF-16.
+    static func version(ofEntry data: Data) -> String? {
+        let units = [UInt8](data.dropFirst(4)), text = String(decoding: stride(from: 0, to: units.count - units.count % 2, by: 2).map { UInt16(units[$0]) | UInt16(units[$0 + 1]) << 8 }.prefix { $0 != 0 }, as: UTF16.self)
+        guard text.hasPrefix("larkspur_"), text.hasSuffix(".conf") else { return nil }
+        let version = text.dropFirst(9).dropLast(5).prefix { $0 != "+" }
+        return version.isEmpty || version.contains(where: { !$0.isASCII || !($0.isNumber || $0.isLetter || $0 == ".") }) ? nil : String(version)
     }
     /// Not from a stick, and not a Larkspur that is only a package on another system.
     public static var isPossible: Bool {

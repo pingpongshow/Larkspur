@@ -141,7 +141,7 @@ final class SoftwareWindow {
         switch place {
         case .installed: return store.hasList ? "Apps that you install from here are shown here." : ""
         case .updates: return store.isLooking ? "Looking for updates…" : !store.trouble.isEmpty ? store.trouble : "All apps are up to date."
-        default: return store.isLoading || store.isLooking ? "Loading the catalogue of Flathub…" : store.trouble.isEmpty ? "The catalogue is empty." : store.trouble
+        default: return store.isLoading || store.isLooking ? "Loading the catalog of Flathub…" : store.trouble.isEmpty ? "The catalogue is empty." : store.trouble
         }
     }
     /// Those that are here, also when the catalogue knows nothing of them any more.

@@ -25,8 +25,9 @@ w 20; "$pc" shot "$out/0-stick.png"
 "$vm/ssh.sh" "cd ~/$ARCH/os/pc; chip=$chip;"' s="ssh -q -i key -p 2224 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1"; tool=/usr/lib/larkspur/bin/larkspur-install
 $s $tool --list >disks.json
 drive=$(python3 -c "import json; print(next(p[\"path\"]+\",\"+d[\"serial\"]+\"/\"+p[\"id\"] for d in json.load(open(\"disks.json\")) for p in d[\"parts\"] if p[\"label\"]==\"HOLIDAY\"))")
-print=$($s $tool --disks | grep -A1 "^/dev/nvme0n1" | sed -n "s/^.*fingerprint: //p")
-python3 ~/larkspur/tests/install_order.py /dev/nvme0n1 "$print" ${chip:+chip} "drive=$drive" | $s $tool | tail -n2 | cut -c1-600
+disk=/dev/$($s lsblk -dno NAME,SERIAL | awk "\$2 == \"DRIVE1\" { print \$1 }") # They are found in any order.
+print=$($s $tool --disks | grep -A1 "^$disk" | sed -n "s/^.*fingerprint: //p")
+python3 ~/larkspur/tests/install_order.py $disk "$print" ${chip:+chip} "drive=$drive" | $s $tool | tail -n2 | cut -c1-600
 $s "cryptsetup luksDump --dump-json-metadata \$(blkid -t TYPE=crypto_LUKS -o device | head -n1)" | python3 -c "import json,sys; d=json.load(sys.stdin); print(\"kept in the header:\", sorted(t[\"type\"] for t in d[\"tokens\"].values()), len(d[\"keyslots\"]), \"keys\")"
 mdir -/ -b -i keys.img@@1M ::/' </dev/null
 off

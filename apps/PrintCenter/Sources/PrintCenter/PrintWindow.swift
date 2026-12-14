@@ -44,7 +44,7 @@ final class PrintWindow {
     }
     static func title(_ job: Job) -> String { job.title.isEmpty ? "Document" : job.title }
     static func state(_ job: Job) -> String {
-        switch job.end { case .printed: "Printed"; case .cancelled: "Cancelled"; case .failed: "Failed"; case nil: job.isHeld ? "Held" : job.isPrinting ? "Printing" : "Waiting" }
+        switch job.end { case .printed: "Printed"; case .cancelled: "Canceled"; case .failed: "Failed"; case nil: job.isHeld ? "Held" : job.isPrinting ? "Printing" : "Waiting" }
     }
     static func time(_ date: Date) -> String { Calendar.current.isDateInToday(date) ? date.formatted(date: .omitted, time: .shortened) : date.formatted(.dateTime.month(.abbreviated).day().hour().minute()) }
     private var chosenJobs: [Job] { jobs.filter { chosen.contains($0.id) } }

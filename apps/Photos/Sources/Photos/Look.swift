@@ -9,7 +9,7 @@ struct Tone: Codable, Equatable {
     var fade = 0.0
     static let keys: [(name: String, symbol: String, key: WritableKeyPath<Tone, Double>)] = [
         ("Light", "light", \.light), ("Contrast", "contrast", \.contrast), ("Highlights", "highlights", \.highlights), ("Shadows", "shadows", \.shadows),
-        ("Colour", "colour", \.colour), ("Warmth", "warmth", \.warmth), ("Tint", "tint", \.tint)]
+        ("Color", "colour", \.colour), ("Warmth", "warmth", \.warmth), ("Tint", "tint", \.tint)]
 }
 
 enum Filter: String, Codable, CaseIterable {

@@ -10,7 +10,7 @@ enum Place: Hashable {
         switch word { case "loved": self = .loved; case "films": self = .films; case "screenshots": self = .screenshots
         default: self = word.hasPrefix("album ") ? .album(String(word.dropFirst(6))) : .all }
     }
-    var title: String { switch self { case .all: "Library"; case .loved: "Favourites"; case .films: "Videos"; case .screenshots: "Screenshots"; case .album(let id): Library.shared.album(id)?.name ?? "Album" } }
+    var title: String { switch self { case .all: "Library"; case .loved: "Favorites"; case .films: "Videos"; case .screenshots: "Screenshots"; case .album(let id): Library.shared.album(id)?.name ?? "Album" } }
 }
 
 final class PhotoWindow {
@@ -37,7 +37,7 @@ final class PhotoWindow {
         let toggle = ToolbarButton(.sidebar, "Sidebar") {}
         backButton = ToolbarButton(.back, "Back") {}
         info = ToolbarButton(.info, "Info") {}
-        heart = ToolbarButton(.heart, "Favourite") {}
+        heart = ToolbarButton(.heart, "Favorite") {}
         turn = ToolbarButton(.rotateLeft, "Rotate Left") {}
         edit = ToolbarButton(.sliders, "Edit") {}
         var grouped: (Int) -> Void = { _ in }
@@ -111,7 +111,7 @@ final class PhotoWindow {
     func refresh(selecting: [String]? = nil) {
         if case .album(let id) = place, library.hasLoaded, library.album(id) == nil { place = .all }
         let words = Photo.words(search.text), all = library.photos
-        side.groups = [("Photos", [.init(.all, "Library", .photos), .init(.loved, "Favourites", .heart)] + (all.contains(where: \.isFilm) ? [.init(.films, "Videos", .film)] : []) + (all.contains(where: \.isScreenshot) ? [.init(.screenshots, "Screenshots", .computer)] : [])),
+        side.groups = [("Photos", [.init(.all, "Library", .photos), .init(.loved, "Favorites", .heart)] + (all.contains(where: \.isFilm) ? [.init(.films, "Videos", .film)] : []) + (all.contains(where: \.isScreenshot) ? [.init(.screenshots, "Screenshots", .computer)] : [])),
                        ("Albums", library.mine.albums.map { .init(.album($0.id), $0.name, .layers) } )]
         side.selected = place
         let new = inPlace().filter { library.matches($0, words) }, keep = Set(selecting ?? some(grid.selected).map(\.path))
@@ -282,7 +282,7 @@ final class PhotoWindow {
         var items: [MenuItem] = []
         if !isViewing, isOne { items += [MenuItem("Open") { [unowned self] in if let i = photos.firstIndex(where: { $0.path == paths[0] }) { open(i) } }] }
         items += [MenuItem("Edit", symbol: .sliders, isEnabled: isOne && !pictures.isEmpty) { [unowned self] in beginEditing() }, .separator,
-                  MenuItem(isLoved ? "Remove from Favourites" : "Add to Favourites", symbol: .heart) { [unowned self] in library.love(paths, !isLoved) },
+                  MenuItem(isLoved ? "Remove from Favorites" : "Add to Favorites", symbol: .heart) { [unowned self] in library.love(paths, !isLoved) },
                   MenuItem("Add to Album", submenu: Menu([MenuItem("New Album…") { [unowned self] in newAlbum(paths) }] + (library.mine.albums.isEmpty ? [] : [.separator])
                       + library.mine.albums.map { a in MenuItem(a.name) { [unowned self] in library.add(paths, to: a.id) } }))]
         if case .album(let id) = place { items.append(MenuItem("Remove from Album") { [unowned self] in library.edit(id) { a in a.photos.removeAll(where: paths.contains) } }) }

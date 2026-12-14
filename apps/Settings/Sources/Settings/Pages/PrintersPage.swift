@@ -105,7 +105,7 @@ final class PrintersPage: Page {
         alert.show(on: owner.window).focus(field)
     }
     private func askToRemove(_ printer: Printers.Printer) {
-        Alert("Remove “\(printer.title)”?", message: "What still waits to be printed there is cancelled.")
+        Alert("Remove “\(printer.title)”?", message: "What still waits to be printed there is canceled.")
             .button("Remove") { [unowned self] in printers.remove(printer) { [weak self] in self?.report("The printer cannot be removed.", $0) } }
             .button("Cancel", role: .cancel).show(on: owner.window)
     }

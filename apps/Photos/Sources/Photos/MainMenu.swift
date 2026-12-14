@@ -37,7 +37,7 @@ enum MainMenu {
             let isLoved = !some.isEmpty && some.allSatisfy { library.isLoved($0.path) }
             return [
                 MenuItem("Info", shortcut: Shortcut("i"), isEnabled: some.count == 1 && !isEditing) { w?.showInfo() },
-                MenuItem(isLoved ? "Remove from Favourites" : "Add to Favourites", shortcut: Shortcut("."), isEnabled: !some.isEmpty && !isEditing) { w?.love() }, .separator,
+                MenuItem(isLoved ? "Remove from Favorites" : "Add to Favorites", shortcut: Shortcut("."), isEnabled: !some.isEmpty && !isEditing) { w?.love() }, .separator,
                 MenuItem("Edit", shortcut: Shortcut("e"), isEnabled: some.count == 1 && has && !isEditing) { w?.beginEditing() },
                 MenuItem("Improve by Itself", shortcut: Shortcut("e", [.command, .option]), isEnabled: has) { w?.improve() },
                 MenuItem("Rotate Left", shortcut: Shortcut("r"), isEnabled: has) { w?.rotate(.left) }, MenuItem("Rotate Right", shortcut: Shortcut("r", [.command, .option]), isEnabled: has) { w?.rotate(.right) },

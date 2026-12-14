@@ -409,7 +409,7 @@ final class MailSide: View {
         let p = Post.shared
         func n(_ i: Int) -> String { i > 0 ? DateWords.number(i) : "" }
         func sum(_ r: Role, _ k: KeyPath<Box, Int>) -> String { n(p.boxes.filter { $0.role == r }.reduce(0) { $0 + $1[keyPath: k] }) }
-        var groups: [SourceList<Place>.Group] = [("Favourites", [.init(.inboxes, p.accounts.count > 1 ? "All Inboxes" : "Inbox", .inboxes, note: sum(.inbox, \.unread)), .init(.flagged, "Flagged", .flag), .init(.drafts, "Drafts", .drafts, note: sum(.drafts, \.total)), .init(.sent, "Sent", .send)])]
+        var groups: [SourceList<Place>.Group] = [("Favorites", [.init(.inboxes, p.accounts.count > 1 ? "All Inboxes" : "Inbox", .inboxes, note: sum(.inbox, \.unread)), .init(.flagged, "Flagged", .flag), .init(.drafts, "Drafts", .drafts, note: sum(.drafts, \.total)), .init(.sent, "Sent", .send)])]
         let order: [Role] = [.inbox, .drafts, .sent, .archive, .junk, .trash, .all, .outbox, .none]
         for a in p.accounts {
             let mine = p.boxes.filter { $0.account == a.id && ($0.role != .outbox || $0.total > 0) && ($0.isSelectable || $0.role == .none || $0.role == .outbox) }

@@ -62,7 +62,7 @@ check("songs can be dragged there", wait(lambda: [p.rsplit("/", 1)[1][3:-4] for 
 go("Evening"); picture("list"); r = rows("Fold")[0]; x, y, w, h = app.place(rows("Aurora")[0]); fx, fy, fw, fh = app.place(r); drag((fx + 120, fy + fh / 2), (x + 120, y + 4))
 check("the order changes by dragging", wait(lambda: [p.rsplit("/", 1)[1][3:-4] for p in saved()["playlists"][0]["songs"]] == ["Fold", "Aurora", "Beach"], 5), saved())
 click(*at(rows("Beach")[0])); key(e.KEY_BACKSPACE); check("Delete takes a song out", wait(lambda: len(saved()["playlists"][0]["songs"]) == 2, 4), saved())
-click(*at(rows("Aurora")[0])); right_click(); app.pick("Add to Favourites"); check("a song can be a favourite", wait(lambda: any(v.get("isLoved") for v in saved()["notes"].values())), saved()); go("Favourites"); check("which are together", wait(lambda: rows("Aurora"))); picture("favourites")
+click(*at(rows("Aurora")[0])); right_click(); app.pick("Add to Favorites"); check("a song can be a favourite", wait(lambda: any(v.get("isLoved") for v in saved()["notes"].values())), saved()); go("Favorites"); check("which are together", wait(lambda: rows("Aurora"))); picture("favourites")
 # Names in the files.
 click(*at(rows("Aurora")[0])); key(CMD, e.KEY_I); check("names can be edited", wait(lambda: app.has("Edit Names") and app.nodes("Genre", ("text", "entry"))), app.said()); picture("edit")
 key(CMD, e.KEY_A); type_text("Polar Light"); key(e.KEY_ENTER); check("the list has the new name", wait(lambda: rows("Polar Light"), 10), titles())

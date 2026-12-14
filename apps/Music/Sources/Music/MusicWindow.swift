@@ -10,7 +10,7 @@ enum Place: Hashable {
         switch word { case "artists": self = .artists; case "albums": self = .albums; case "songs": self = .songs; case "loved": self = .loved
         default: self = word.hasPrefix("list ") ? .list(String(word.dropFirst(5))) : .recent }
     }
-    var title: String { switch self { case .recent: "Recently Added"; case .artists: "Artists"; case .albums: "Albums"; case .songs: "Songs"; case .loved: "Favourites"; case .list(let id): Library.shared.playlist(id)?.name ?? "Playlist" } }
+    var title: String { switch self { case .recent: "Recently Added"; case .artists: "Artists"; case .albums: "Albums"; case .songs: "Songs"; case .loved: "Favorites"; case .list(let id): Library.shared.playlist(id)?.name ?? "Playlist" } }
 }
 
 final class MusicWindow {
@@ -100,7 +100,7 @@ final class MusicWindow {
         if case .list(let id) = place, library.hasLoaded, library.playlist(id) == nil { (place, album) = (.recent, nil) }
         if let key = album, library.hasLoaded, !library.albums.contains(where: { $0.key == key }) { album = nil }
         side.groups = [("Library", [.init(.recent, "Recently Added", .clock), .init(.artists, "Artists", .singer), .init(.albums, "Albums", .record), .init(.songs, "Songs", .note)]),
-                       ("Playlists", [.init(.loved, "Favourites", .heart)] + library.mine.playlists.map { .init(.list($0.id), $0.name, .list) })]
+                       ("Playlists", [.init(.loved, "Favorites", .heart)] + library.mine.playlists.map { .init(.list($0.id), $0.name, .list) })]
         side.selected = place
         backButton.isEnabled = album != nil
         var title = place.title
@@ -124,7 +124,7 @@ final class MusicWindow {
             case .loved:
                 let some = filtered(library.loved)
                 listPage.list.playlist = nil
-                listPage.show("Favourites", note: about(some), symbol: .heart, songs: some, empty: words.isEmpty ? "Press the heart of a song that you like." : emptyWords)
+                listPage.show("Favorites", note: about(some), symbol: .heart, songs: some, empty: words.isEmpty ? "Press the heart of a song that you like." : emptyWords)
                 pages.show(listPage)
             case .list(let id):
                 let some = filtered(library.find(library.playlist(id)?.songs ?? []))
@@ -196,7 +196,7 @@ final class MusicWindow {
     func menu(_ songs: [Song], in list: SongList) -> Menu {
         let p = Playback.shared, known = songs.filter { library[$0.path] != nil }, loved = !known.isEmpty && known.allSatisfy { library.note($0.path).isLoved }, one = songs.count == 1 ? songs.first : nil
         var items = [MenuItem("Play", symbol: .play) { p.play(songs, at: 0) }, MenuItem("Play Next") { p.playNext(songs) }, MenuItem("Play Later") { p.playLater(songs) }, .separator,
-                     MenuItem(loved ? "Remove from Favourites" : "Add to Favourites", symbol: .heart, isEnabled: !known.isEmpty) { [unowned self] in library.love(known.map(\.path), !loved) },
+                     MenuItem(loved ? "Remove from Favorites" : "Add to Favorites", symbol: .heart, isEnabled: !known.isEmpty) { [unowned self] in library.love(known.map(\.path), !loved) },
                      MenuItem("Add to Playlist", submenu: addMenu(known))]
         if let id = list.playlist {
             items.append(MenuItem("Remove from Playlist") { [unowned self] in removeSelected(from: id) })

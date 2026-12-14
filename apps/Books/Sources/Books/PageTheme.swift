@@ -6,7 +6,7 @@ struct PageTheme {
     static let all = [
         PageTheme(name: "white", title: "White", paper: Color(1, 1, 1), ink: Color(hex: 0x1B1B1D), link: Color(hex: 0x0A60D8), isDark: false),
         PageTheme(name: "sepia", title: "Sepia", paper: Color(hex: 0xF8F1E1), ink: Color(hex: 0x4A3B28), link: Color(hex: 0x9A5A1E), isDark: false),
-        PageTheme(name: "grey", title: "Grey", paper: Color(hex: 0x4A4A4D), ink: Color(hex: 0xE3E3E6), link: Color(hex: 0x9CC4FF), isDark: true),
+        PageTheme(name: "grey", title: "Gray", paper: Color(hex: 0x4A4A4D), ink: Color(hex: 0xE3E3E6), link: Color(hex: 0x9CC4FF), isDark: true),
         PageTheme(name: "night", title: "Night", paper: Color(hex: 0x121214), ink: Color(hex: 0xB9B9BE), link: Color(hex: 0x6FA8FF), isDark: true),
     ]
     /// Those one can choose, with the one that goes with the rest of the screen.

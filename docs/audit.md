@@ -38,7 +38,20 @@ This was done by those who build the system. It does not replace the outside rev
 | An hourly backup or an update could be cut off by sleep | They keep the computer awake, but not against the user's own "Sleep" |
 | The login screen no longer compiled after a change in the kit | Renamed; all packages are now compiled together before each milestone |
 | Two closures in one declaration of stored properties got mixed up by the Swift compiler (6.4.3) | Declared apart everywhere |
+| After displays went dark other than by the usual timer, the password was asked up to 15 seconds late | Asked on time |
+| British and American spelling side by side ("Favourites" in Mail, "Favorites" in Files) | American everywhere |
+| Two keyboard layouts given by the surroundings were ignored | They count before those of the computer |
 | A title of a window, a grid and some deep layouts could crash or hang an app | Fixed, with unit tests |
+
+## Interface: how it was looked at
+
+Every app and every page of Settings was looked at in pictures, light and dark, at 1x and at 4K with 2x, side by side: sidebars, toolbars, dialogs, empty states, wording. The automatic tests use each window with the mouse, with the keyboard alone, and through the accessibility tree that a screen reader uses. The complete run (about 100 tests in their different configurations) was done on 2026-12-14. 15 of its runs failed at first:
+
+- 3 showed two faults of the system: the late password and the keyboard layouts (above).
+- 7 had not followed changes of the interface, or lacked something in the test computer (a folder for its file server).
+- 5 (scrolling, Preview, two of screenshots, sharing the screen) passed when they ran again without a change that explains it. They are sensitive to time, and a fault that shows only now and then can't be ruled out.
+
+All pass now, each after its correction; the complete run was not repeated as a whole.
 
 ## Open
 

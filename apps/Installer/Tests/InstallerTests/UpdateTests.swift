@@ -68,4 +68,12 @@ import Testing
         let text = Work.entryText(.init(linux: "", initrds: ["a", "b"]), hash: "ff", version: "0.2", options: "rw special")
         #expect(text.contains("options usrhash=ff rw special\n") && text.contains("linux /larkspur/0.2/vmlinuz\n") && text.contains("initrd /larkspur/0.2/initrd-1\ninitrd /larkspur/settings.initrd\n"))
     }
+    @Test func versionOfTheStart() {
+        func said(_ text: String) -> Data { Data([6, 0, 0, 0] + (text + "\0").utf16.flatMap { [UInt8($0 & 255), UInt8($0 >> 8)] }) }
+        #expect(Updater.version(ofEntry: said("larkspur_9.3.conf")) == "9.3")
+        #expect(Updater.version(ofEntry: said("larkspur_0.1.202612141420+2-1.conf")) == "0.1.202612141420")
+        #expect(Updater.version(ofEntry: said("larkspur-recovery.conf")) == nil)
+        #expect(Updater.version(ofEntry: said("larkspur_../x.conf")) == nil)
+        #expect(Updater.version(ofEntry: Data([6, 0])) == nil)
+    }
 }
