@@ -27,12 +27,19 @@ enum Protection {
         guard let parts = URLComponents(string: address), parts.scheme == "https", let host = parts.host?.lowercased() else { return false }
         return services.contains { host == $0 || host.hasSuffix("." + $0) }
     }
-    /// Other browsers, which may have what is needed.
-    static var others: [DesktopEntry] { FileApps.apps(for: "x-scheme-handler/https").filter { $0.id != "org.larkspur.Browser" } }
-    /// Firefox brings the part for PCs. For ARM there is none, whatever one installs.
+    /// Other browsers, those first that bring the licensed part for this kind of computer.
+    static var others: [DesktopEntry] {
+        let all = FileApps.apps(for: "x-scheme-handler/https").filter { $0.id != "org.larkspur.Browser" }
+        return all.filter(mayPlay) + all.filter { !mayPlay($0) }
+    }
+    static func mayPlay(_ app: DesktopEntry) -> Bool { mayPlay(app.id) }
+    static func mayPlay(_ id: String) -> Bool { makers.contains { id.lowercased().contains($0) } }
     #if arch(arm64)
-    static let isElsewhere = false
+    /// Chrome has it for ARM since 2026, Firefox does not.
+    private static let makers = ["chrome"]
+    static let proposed = (name: "Google Chrome", id: "com.google.Chrome")
     #else
-    static let isElsewhere = true
+    private static let makers = ["chrome", "firefox", "edge", "brave", "opera", "vivaldi"]
+    static let proposed = (name: "Firefox", id: "org.mozilla.firefox")
     #endif
 }

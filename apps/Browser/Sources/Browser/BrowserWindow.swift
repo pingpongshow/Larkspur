@@ -531,11 +531,11 @@ final class BrowserWindow {
         let here = tab.page.address, name = Address.short(here)
         guard tab === self.tab, Protection.isService(here), AllSites.of(here).knowsProtection != true, Self.told.insert(name).inserted else { return }
         if !session.isPrivate { AllSites.change(here) { $0.knowsProtection = true } }
-        let other = Protection.isElsewhere ? Protection.others.first : nil
-        let more = !Protection.isElsewhere ? "There is no browser for this kind of computer that can play them." : other.map { "\($0.name) may be able to play them." } ?? "Firefox may be able to play them. It is in Software."
+        let other = Protection.others.first(where: Protection.mayPlay), new = Protection.proposed
+        let more = other.map { "\($0.name) may be able to play them." } ?? "\(new.name) may be able to play them. It is in Software."
         let alert = Alert("Films and songs on “\(name)” may not play", message: "They are copy-protected, and this browser can’t open that. Trailers and everything unprotected play as usual.\n\(more)")
-        if let other { alert.button("Open in \(other.name)") { Self.open(here, in: other) } } else if Protection.isElsewhere { alert.button("Show in Software") { Launcher.openFiles(["appstream:org.mozilla.firefox"]) } }
-        alert.button(Protection.isElsewhere ? "Stay Here" : "OK", role: .cancel).show(on: window)
+        if let other { alert.button("Open in \(other.name)") { Self.open(here, in: other) } } else { alert.button("Show in Software") { Launcher.openFiles(["appstream:\(new.id)"]) } }
+        alert.button("Stay Here", role: .cancel).show(on: window)
     }
     private static var told: Set<String> = []
     private static func open(_ address: String, in app: DesktopEntry) {

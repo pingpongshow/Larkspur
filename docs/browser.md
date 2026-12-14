@@ -62,6 +62,14 @@ Tried on 2026-12-14 without any account, on the mini PC and in the VMs. "Plays" 
 
 The engine has no copy protection at all. Widevine (Google), PlayReady (Microsoft) and FairPlay (Apple) are only given to makers who sign a contract. `Protection.swift` answers pages with a proper "not supported", so players that can do without it go on.
 
+### Ways to protected films
+
+Looked into on 2026-12-14.
+
+1. **A browser that has the licence, opened from ours.** Google Chrome brings Widevine for PCs and, since 2026, for ARM. It is on Flathub for both. Firefox brings it for PCs. This needs no contract of ours.
+2. **Widevine in our browser.** WebKit has the place for it (`ENABLE_ENCRYPTED_MEDIA`, `ENABLE_THUNDER`): it calls 15 functions of a library `opencdm`, which we would write around Google's `libwidevinecdm.so`. The licence of that file says that nobody may use it without an agreement with Google. Google turned down at least one open-source browser (Metastream, 2019). So this comes only after an agreement.
+3. Not an option: copies of the part that work with keys taken from a device (OpenWV and the like). That goes around the protection instead of using it.
+
 A name server that filters advertisements can stop services that live on them. Plex did not play behind one, and did without it.
 
 To find out why a page doesn't work, start the browser with `LARKSPUR_WEB_CONSOLE=1`. What the page reports then goes to its output.
