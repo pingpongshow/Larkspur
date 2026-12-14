@@ -49,7 +49,8 @@ public struct Entry: Equatable, Sendable {
     public var uid: String { main.text("UID") }
     public var rule: Repeat? { mainIndex == nil ? nil : main["RRULE"].flatMap { Repeat($0.value) } }
     public var repeats: Bool { mainIndex != nil && (main["RRULE"] != nil || main["RDATE"] != nil) }
-    public var written: String { file.written }
+    /// With the time zones it uses, as other programs need them.
+    public var written: String { file.withZones().written }
 
     // MARK: When
 
@@ -59,6 +60,7 @@ public struct Entry: Equatable, Sendable {
         /// Which one it is: when it would be if it had not been moved.
         public var id: Moment
         public var content: Component
+        public init(start: Date, end: Date, isDay: Bool, id: Moment, content: Component) { (self.start, self.end, self.isDay, self.id, self.content) = (start, end, isDay, id, content) }
     }
     private func start(_ one: Component) -> Moment? { (one["DTSTART"] ?? one["DUE"]).flatMap { Moment($0) } }
     private func length(_ one: Component, _ start: Moment) -> Span {

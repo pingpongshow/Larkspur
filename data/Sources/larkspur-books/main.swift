@@ -3,6 +3,7 @@ import LarkspurBooks
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
+Application.isService = true
 let app = Application.shared
 app.name = "Larkspur Books"
 app.staysWithoutWindows = true

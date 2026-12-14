@@ -82,6 +82,8 @@ open class View {
     var isOverlay: Bool { false }
     /// Cuts off subviews at the edge of this view.
     public var clipsToBounds = false { didSet { setNeedsDisplay() } }
+    /// Of it and everything in it, from 0 to 1. The mouse does not find what cannot be seen.
+    public var opacity = 1.0 { didSet { if opacity != oldValue { setNeedsDisplay() } } }
     /// The size at which everything in it fits, at a given width or at any.
     open func naturalSize(forWidth width: Double? = nil) -> Size { frame.size }
 
@@ -219,7 +221,10 @@ open class View {
     }
 
     func drawTree(_ canvas: Canvas, dirty: Rect) {
-        guard !isHidden else { return }
+        guard !isHidden, opacity > 0.003 else { return }
+        canvas.faded(opacity) { drawWhole(canvas, dirty: dirty) }
+    }
+    private func drawWhole(_ canvas: Canvas, dirty: Rect) {
         let local = dirty.offsetBy(-frame.x, -frame.y)
         canvas.translated(frame.x, frame.y) {
             if bounds.insetBy(-drawingOutset).intersects(local) { draw(canvas) }
@@ -242,7 +247,7 @@ open class View {
 
     /// The front-most mouse-accepting view at a point in the parent's coordinates.
     func hitTest(_ p: Point) -> View? {
-        guard !isHidden, frame.contains(p) else { return nil }
+        guard !isHidden, opacity > 0.1, frame.contains(p) else { return nil }
         let local = Point(p.x - frame.x, p.y - frame.y)
         for view in subviews.reversed() {
             if let hit = view.hitTest(local) { return hit }

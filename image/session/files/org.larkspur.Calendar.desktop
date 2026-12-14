@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+GenericName=Calendar
+Comment=Events, and calendars to share
+Keywords=event;appointment;date;meeting;agenda;schedule;birthday;holiday;ics;
+Exec=@bin@/Calendar %U
+Icon=org.larkspur.Calendar
+Categories=Office;Calendar;
+MimeType=text/calendar;application/ics;x-scheme-handler/webcal;x-scheme-handler/webcals;
+StartupWMClass=Calendar
+StartupNotify=true
+Actions=new;
+
+[Desktop Action new]
+Name=New Event
+Exec=@bin@/Calendar --new

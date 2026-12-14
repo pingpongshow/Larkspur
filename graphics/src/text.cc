@@ -122,6 +122,9 @@ void mg_canvas_draw_character(mg_canvas *c, const mg_font *f, uint32_t character
     c->sk()->drawGlyphs({&glyph, 1}, {&at, 1}, {0, 0}, font, text_paint(color));
 }
 
+// The window server has its own description of these in server/src/graphics.rs, as Rust can't read ours.
+static_assert(sizeof(mg_text_style) == 56 && sizeof(mg_text_metrics) == 20, "change server/src/graphics.rs too");
+
 mg_text *mg_text_create(const uint16_t *utf16, size_t length, const mg_text_style *style,
                         size_t underline_start, size_t underline_end, float max_width) {
     const auto *chars = reinterpret_cast<const char16_t *>(utf16);

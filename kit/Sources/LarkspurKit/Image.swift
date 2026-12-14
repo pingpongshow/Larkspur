@@ -101,6 +101,47 @@ extension Canvas {
     }
 }
 
+/// One picture of a film, as decoders give it: light in the first plane, colour
+/// in the others. The graphics chip turns it into colours while it is drawn.
+public final class FilmPicture {
+    let handle: OpaquePointer
+    private final class Owner { let release: () -> Void; init(_ release: @escaping () -> Void) { self.release = release } }
+
+    public struct Planes {
+        public var planes: [(UnsafePointer<UInt8>, stride: Int)]
+        public var width, height, downX, downY, matrix: Int
+        public var isFullRange: Bool
+        public var turns: Int
+        public init(_ planes: [(UnsafePointer<UInt8>, stride: Int)], width: Int, height: Int, downX: Int, downY: Int, matrix: Int, isFullRange: Bool, turns: Int) {
+            (self.planes, self.width, self.height, self.downX, self.downY, self.matrix, self.isFullRange, self.turns) = (planes, width, height, downX, downY, matrix, isFullRange, turns)
+        }
+    }
+    /// The planes have to stay until `release` is called. Use it, and let go of
+    /// it, only on the main thread.
+    public init?(_ p: Planes, release: @escaping () -> Void) {
+        var c = mg_frame_planes()
+        guard (2...3).contains(p.planes.count) else { release(); return nil }
+        (c.planes.0, c.planes.1, c.planes.2) = (p.planes[0].0, p.planes[1].0, p.planes.count > 2 ? p.planes[2].0 : nil)
+        (c.strides.0, c.strides.1, c.strides.2) = (p.planes[0].stride, p.planes[1].stride, p.planes.count > 2 ? p.planes[2].stride : 0)
+        (c.width, c.height, c.down_x, c.down_y) = (Int32(p.width), Int32(p.height), Int32(p.downX), Int32(p.downY))
+        (c.matrix, c.is_full_range, c.turns) = (Int32(p.matrix), p.isFullRange, Int32(p.turns))
+        let owner = Unmanaged.passRetained(Owner(release)).toOpaque()
+        guard let handle = mg_frame_create(&c, { let o = Unmanaged<Owner>.fromOpaque($0!).takeRetainedValue(); o.release() }, owner) else {
+            Unmanaged<Owner>.fromOpaque(owner).release(); release(); return nil
+        }
+        self.handle = handle
+    }
+    /// Its colours as BGRA, not turned.
+    public func read(into pixels: UnsafeMutablePointer<UInt32>) { mg_frame_read(handle, pixels) }
+    deinit { mg_frame_destroy(handle) }
+}
+
+extension Canvas {
+    public func draw(_ picture: FilmPicture, in rect: Rect, radius: Double = 0) { mg_canvas_draw_frame(handle, picture.handle, rect.c, Float(radius)) }
+    /// Glass over what was drawn here so far.
+    public func blur(_ rect: Rect, radius: Double = 0, by amount: Double) { mg_canvas_blur(handle, rect.c, Float(radius), Float(amount)) }
+}
+
 /// An outline given as SVG path data.
 public final class Shape {
     let handle: OpaquePointer

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Reminders
+GenericName=Reminders
+Comment=Lists of what is to be done, and when
+Keywords=task;todo;to-do;list;reminder;due;shopping;
+Exec=@bin@/Reminders
+Icon=org.larkspur.Reminders
+Categories=Office;ProjectManagement;
+StartupWMClass=Reminders
+StartupNotify=true
+Actions=new;
+
+[Desktop Action new]
+Name=New Reminder
+Exec=@bin@/Reminders --new

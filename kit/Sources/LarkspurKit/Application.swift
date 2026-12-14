@@ -18,6 +18,7 @@ public final class Application {
     private(set) var fractionalScale: OpaquePointer?
     private(set) var alphaModifier: OpaquePointer?
     private var cursorShapes: OpaquePointer?
+    private(set) var idleInhibitor: OpaquePointer?
     private(set) var dataDevices: OpaquePointer?
     private var textInputs: OpaquePointer?
     private var appManager: OpaquePointer?
@@ -49,6 +50,8 @@ public final class Application {
     /// Goes on when the last window closes, as document apps do. The user
     /// quits it from its menu, or opens a new window through `onReopen`.
     public var staysWithoutWindows = false
+    /// Works unseen: neither the Dock nor the menu bar shows it. Set it before anything else.
+    @_spi(Shell) public static var isService = false
     /// The shell never quits.
     @_spi(Shell) public var staysOpen = false
 
@@ -120,7 +123,7 @@ public final class Application {
             fatalError("The window server lacks a required interface")
         }
         // Before any window, so that the keyboard arrives unchanged from the start.
-        if let appManager {
+        if let appManager, !Self.isService {
             appObject = larkspur_app_manager_v1_create_app(appManager, Bundle.main.bundleIdentifier ?? name, name)
             larkspur_app_v1_add_listener(appObject, Self.appListener, me)
         }
@@ -242,8 +245,10 @@ public final class Application {
     }
     func themeChanged() { for host in hosts.values { host.themeChanged() } }
 
+    /// The window whose view gets what is typed. In a menu, none does.
+    private var typingHost: BaseHost? { keyHost as? BaseHost ?? (keyHost as? Popover)?.base }
     func textFocusChanged(in host: BaseHost) {
-        if host === keyHost { inputMethod?.setClient(host.focusedView as? TextInputClient) }
+        if let client = typingHost, client === host { inputMethod?.setClient(host.focusedView as? TextInputClient) }
     }
 
     /// Typing hides the pointer so it does not cover the text; moving the
@@ -256,6 +261,7 @@ public final class Application {
 
     func setCursor(_ shape: CursorShape) {
         guard shape != shownCursor, let cursorDevice else { return }
+        if shape == .hidden { hideCursorUntilMoved(); shownCursor = .hidden; return }
         shownCursor = shape
         let value = switch shape {
             case .arrow: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT
@@ -268,6 +274,7 @@ public final class Application {
             case .crosshair: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CROSSHAIR
             case .openHand: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_GRAB
             case .closedHand: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_GRABBING
+            case .hidden: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT
         }
         wp_cursor_shape_device_v1_set_shape(cursorDevice, pointerSerial, value.rawValue)
     }
@@ -299,6 +306,7 @@ public final class Application {
         case "wp_alpha_modifier_v1": alphaModifier = bind(cwl_wp_alpha_modifier_v1(), 1)
         case "wp_fractional_scale_manager_v1": fractionalScale = bind(cwl_wp_fractional_scale_manager_v1(), 1)
         case "wp_cursor_shape_manager_v1": cursorShapes = bind(cwl_wp_cursor_shape_manager_v1(), 1)
+        case "zwp_idle_inhibit_manager_v1": idleInhibitor = bind(cwl_zwp_idle_inhibit_manager_v1(), 1)
         case "zwp_pointer_gestures_v1": gestures = bind(cwl_zwp_pointer_gestures_v1(), 3)
         case "zwp_text_input_manager_v3": textInputs = bind(cwl_zwp_text_input_manager_v3(), 1)
         default: break
@@ -390,8 +398,11 @@ public final class Application {
         pointerHost?.pointerLeft()
         pointerHost = nil
     }
+    /// Whether a button of the mouse was used after the last key.
+    @_spi(Shell) public private(set) var lastEventWasMouse = false
     private func pointerButton(_ button: UInt32, pressed: Bool, _ serial: UInt32, _ time: UInt32) {
         lastSerial = serial
+        lastEventWasMouse = true
         if pressed { pressSerial = serial }
         let isLeft = button == 0x110, isRight = button == 0x111
         // With a menu open, a click elsewhere only closes it.
@@ -401,6 +412,8 @@ public final class Application {
             pointerHost?.pointerButton(pressed: true, at: pointerLocation, keyboard.modifiers, clickCount: 1)
             return
         }
+        // Beside a popover, it closes that and does what it does anyway.
+        if pressed { Popover.closeAll(above: pointerHost) }
         if pressed, isRight || isLeft && keyboard.modifiers == .control, !(pointerHost is MenuPopup) {
             pointerHost?.contextClick(at: pointerLocation, keyboard.modifiers)
             return
@@ -520,7 +533,7 @@ public final class Application {
             let app = app(data)
             app.lastSerial = serial
             app.keyHost = surface.flatMap { app.hosts[$0] }
-            app.inputMethod?.setClient((app.keyHost as? BaseHost)?.focusedView as? TextInputClient)
+            app.inputMethod?.setClient(app.typingHost?.focusedView as? TextInputClient)
         }
         l.leave = { data, _, serial, _ in
             let app = app(data)
@@ -532,6 +545,7 @@ public final class Application {
         l.key = { data, _, serial, _, key, state in
             let app = app(data)
             app.lastSerial = serial
+            app.lastEventWasMouse = false
             app.keyboard.key(key, pressed: state == WL_KEYBOARD_KEY_STATE_PRESSED.rawValue, loop: app.loop, released: { app.keyHost?.keyUp($0) }) {
                 app.keyHost?.keyDown($0)
             }

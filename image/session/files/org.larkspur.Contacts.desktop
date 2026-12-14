@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Contacts
+GenericName=Contacts
+Comment=People, with their addresses and numbers
+Keywords=address;book;people;phone;email;birthday;vcard;vcf;
+Exec=@bin@/Contacts %F
+Icon=org.larkspur.Contacts
+Categories=Office;ContactManagement;
+MimeType=text/vcard;text/x-vcard;text/directory;
+StartupWMClass=Contacts
+StartupNotify=true
+Actions=new;
+
+[Desktop Action new]
+Name=New Contact
+Exec=@bin@/Contacts --new

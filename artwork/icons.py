@@ -148,6 +148,22 @@ def calendar():
             else: i.rect(x - 3.6, y - 3.6, 7.2, 7.2, 2.4, "#C7CDD9" if n not in (0, 14) else "#E4E7ED")
     return finish(i)
 
+def calendar_page():
+    """Our calendar shows today's date, which is written onto this when it is shown."""
+    i = tile("#FFFFFF", "#EEF0F5")
+    i.cut(rect(*BODY), rect(8, 7, 84, 25, 0, i.gradient("#8C7BF2", "#6853DA")), rect(8, 32, 84, 1, 0, "#000", fill_opacity=.10))
+    return finish(i)
+
+def reminders():
+    i = tile("#FFFFFF", "#EEF0F5")
+    for row, (a, b) in enumerate((("#FFB35C", "#F0801F"), ("#63B4FF", "#2B7BE4"), ("#72D69A", "#2BA262"))):
+        y = 28 + row * 21
+        i.shadow(lambda f, y=y: circle(27, y, 7.2, f), opacity=.18).circle(27, y, 7.2, i.gradient(a, b))
+        if row == 0: i.line(f"M23.6 {y + .2}l2.5 2.6 4.400-5.200", "#FFFFFF", 2.3)
+        else: i.circle(27, y, 4, "#FFFFFF")
+        i.rect(42, y - 3, 38 - row * 6, 6, 3, "#C7CDD9" if row else "#DDE1E9")
+    return finish(i)
+
 def calculator():
     i = tile("#F9FAFC", "#D9DEE8")
     i.shadow(lambda f: rect(17, 16, 66, 20, 6, f), blur=1.2, dy=.8, opacity=.25).rect(17, 16, 66, 20, 6, i.gradient("#39405A", "#4D5675"))
@@ -539,12 +555,13 @@ def places():
 
 APPS = {
     files: "org.larkspur.Files system-file-manager file-manager", terminal: "org.larkspur.Terminal utilities-terminal", editor: "org.larkspur.TextEditor accessories-text-editor",
-    settings: "org.larkspur.Settings preferences-system preferences-desktop", browser: "web-browser internet-web-browser", mail: "internet-mail", calendar: "office-calendar x-office-calendar",
-    calculator: "org.larkspur.Calculator accessories-calculator", music: "multimedia-audio-player", video: "multimedia-video-player", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
+    settings: "org.larkspur.Settings preferences-system preferences-desktop", browser: "web-browser internet-web-browser", mail: "internet-mail", calendar: "org.larkspur.Calendar office-calendar x-office-calendar",
+    calendar_page: "org.larkspur.Calendar-page", reminders: "org.larkspur.Reminders",
+    calculator: "org.larkspur.Calculator accessories-calculator", music: "multimedia-audio-player", video: "org.larkspur.Player multimedia-video-player", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",
     installer: "org.larkspur.Installer", store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
     notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", weather: "org.larkspur.Weather weather-app", dictionary: "org.larkspur.Dictionary accessories-dictionary", fonts: "org.larkspur.Fonts preferences-desktop-font", information: "org.larkspur.SystemInformation hardinfo", disks: "org.larkspur.DiskUtility org.gnome.DiskUtility gnome-disks", logs: "org.larkspur.Logs org.gnome.Logs logview", queue: "org.larkspur.PrintCenter system-config-printer",
-    maps: "maps", contacts: "x-office-address-book office-address-book"}
+    maps: "maps", contacts: "org.larkspur.Contacts x-office-address-book office-address-book"}
 
 TYPES = {
     "text-x-generic text-plain": paper(lines()), "x-office-document application-msword application-rtf": paper(document),

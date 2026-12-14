@@ -22,6 +22,8 @@ public struct Symbol: Equatable, Sendable {
     public static let trash = Symbol(path: "M4 5.5 H16 M8 5.5 V3.5 H12 V5.5 M5.5 5.5 L6.3 16.5 H13.7 L14.5 5.5 M8.5 8.5 V13.5 M11.5 8.5 V13.5")
     public static let folder = Symbol(path: "M3 6 A1.5 1.5 0 0 1 4.5 4.5 H8 L9.8 6.5 H15.5 A1.5 1.5 0 0 1 17 8 V14 A1.5 1.5 0 0 1 15.5 15.5 H4.5 A1.5 1.5 0 0 1 3 14 Z")
     public static let document = Symbol(path: "M5.5 3 H11.5 L15 6.5 V17 H5.5 Z M11.5 3 V6.5 H15")
+    public static let flag = Symbol(path: "M5 17 V3.8 C7.5 2.6 9.5 5.2 12 4.6 C13.2 4.3 14.4 3.8 15 3.6 V11.2 C12.4 12.6 10.5 10.2 8 10.8 C6.6 11.1 5.6 11.6 5 11.9")
+    public static let tray = Symbol(path: "M3.5 11 L5.6 4.5 H14.4 L16.5 11 V15.5 H3.5 Z M3.5 11 H7.4 A2.6 2.6 0 0 0 12.6 11 H16.5")
     public static let list = Symbol(path: "M3.5 5.5 H4 M7 5.5 H16.5 M3.5 10 H4 M7 10 H16.5 M3.5 14.5 H4 M7 14.5 H16.5")
     public static let grid = Symbol(path: "M4 4 H8.5 V8.5 H4 Z M11.5 4 H16 V8.5 H11.5 Z M4 11.5 H8.5 V16 H4 Z M11.5 11.5 H16 V16 H11.5 Z")
     public static let more = Symbol(path: "M5 10 H5.1 M10 10 H10.1 M15 10 H15.1")

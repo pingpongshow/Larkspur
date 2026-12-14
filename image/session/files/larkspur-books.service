@@ -1,0 +1,15 @@
+# Tells of events and reminders, and keeps calendars and contacts as their servers have them.
+[Unit]
+Description=Larkspur Calendars and Contacts
+PartOf=larkspur-session.target
+After=larkspur-session.target
+
+[Service]
+Type=dbus
+BusName=org.larkspur.Books
+ExecStart=@bin@/larkspur-books
+Slice=background.slice
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=5
+NoNewPrivileges=yes

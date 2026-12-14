@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Player
+GenericName=Film Player
+Comment=Watch films and listen to music
+Keywords=video;movie;film;audio;music;media;play;trim;subtitles;
+Exec=@bin@/Player %U
+Icon=org.larkspur.Player
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-m4v;video/quicktime;video/x-matroska;video/webm;video/x-msvideo;video/vnd.avi;video/ogg;video/mpeg;video/mp2t;video/x-ms-wmv;video/x-flv;video/3gpp;video/x-theora+ogg;audio/mpeg;audio/mp4;audio/x-m4b;audio/aac;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/vnd.wave;audio/x-wav;audio/x-ms-wma;audio/x-aiff;audio/x-matroska;audio/x-ape;audio/x-wavpack;
+StartupWMClass=Player
+StartupNotify=true

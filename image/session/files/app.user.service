@@ -1,0 +1,12 @@
+# Runs when somebody asks for something in it, such as with a click on a notice.
+[Unit]
+Description=Larkspur @app@
+PartOf=larkspur-session.target
+After=larkspur-session.target
+
+[Service]
+Type=dbus
+BusName=org.larkspur.@app@
+ExecStart=@bin@/@app@ --background
+Slice=app.slice
+TimeoutStopSec=3

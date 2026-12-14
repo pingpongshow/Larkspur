@@ -129,40 +129,6 @@ final class AlarmEditor {
     }
 }
 
-/// The days of the week as seven round switches.
-final class DayPicker: View {
-    private let buttons: [DayButton]
-    init(_ days: Set<Int>, _ calendar: Calendar, _ onChange: @escaping (Set<Int>) -> Void) {
-        var days = days
-        buttons = (0..<7).map { i in
-            let day = (i + calendar.firstWeekday - 1) % 7 + 1
-            return DayButton(calendar.veryShortStandaloneWeekdaySymbols[day - 1], calendar.standaloneWeekdaySymbols[day - 1], days.contains(day)) { on in
-                if on { days.insert(day) } else { days.remove(day) }
-                onChange(days)
-            }
-        }
-        super.init()
-        buttons.forEach(addSubview)
-    }
-    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(7 * 26 + 6 * 6, 26) }
-    override func layout() { for (i, button) in buttons.enumerated() { button.frame = Rect(Double(Theme.isRightToLeft ? 6 - i : i) * 32, (bounds.height - 26) / 2, 26, 26) } }
-    override var accessibility: Accessibility? { Accessibility(.group, label: accessibilityLabel) }
-
-    private final class DayButton: PressControl {
-        private let letter: String, name: String, onChange: (Bool) -> Void
-        private var isOn: Bool, text = CachedText()
-        init(_ letter: String, _ name: String, _ isOn: Bool, _ onChange: @escaping (Bool) -> Void) { (self.letter, self.name, self.isOn, self.onChange) = (letter, name, isOn, onChange); super.init() }
-        override func press() { isOn.toggle(); setNeedsDisplay(); accessibilityChanged(); onChange(isOn) }
-        override var ringRadius: Double { 13 }
-        override func draw(_ canvas: Canvas) {
-            canvas.fill(bounds, radius: 13, pressed(isOn ? theme.accent : theme.text.opacity(0.09)))
-            text.draw(letter, in: bounds, font: Font(size: 12, weight: 600), color: isOn ? theme.onAccent : theme.text, alignment: .center, on: canvas)
-            drawFocusRing(canvas)
-        }
-        override var accessibility: Accessibility? { var out = Accessibility(.checkBox, label: name); (out.toggle, out.actions) = (isOn ? .on : .off, [.press]); return out }
-    }
-}
-
 /// A sound for ringing, which is heard when it is chosen.
 final class SoundChoice {
     let popUp: PopUpButton

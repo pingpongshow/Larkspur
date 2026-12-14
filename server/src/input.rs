@@ -1,4 +1,5 @@
 use smithay::{
+    desktop::PopupUngrabStrategy,
     backend::{
         input::{
             AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, GestureBeginEvent, GestureEndEvent,
@@ -15,6 +16,7 @@ use smithay::{
             GestureSwipeUpdateEvent, GrabStartData, MotionEvent,
         },
     },
+    reexports::wayland_server::Resource,
     utils::{Logical, Point, Serial, SERIAL_COUNTER},
 };
 
@@ -432,6 +434,9 @@ impl Larkspur {
     pub fn press_button(&mut self, button: u32, button_state: ButtonState, time: u32) {
         let pointer = self.seat.get_pointer().unwrap();
         let location = pointer.current_location();
+        if button_state == ButtonState::Pressed {
+            self.leave_menu_for_shell(location);
+        }
         let button = if self.counts_as_right_click(button, button_state, location) { BTN_RIGHT } else { button };
         let left = button == BTN_LEFT;
         let serial = SERIAL_COUNTER.next_serial();
@@ -440,6 +445,8 @@ impl Larkspur {
             self.point_at(location, time);
             self.watch_focus();
         } else if button_state == ButtonState::Pressed && !pointer.is_grabbed() {
+            // Something may have come below the mouse since it moved.
+            self.point_at(location, time);
             if self.layer_under(location).is_some() {
                 // The menu bar leaves the window in use as it is.
                 self.title_click = None;
@@ -492,6 +499,20 @@ impl Larkspur {
             },
         );
         pointer.frame(self);
+    }
+
+    /// A press beside the menu or popover of an app only closes it. But the menu bar, the
+    /// Dock and notifications answer at once, as they belong to no app.
+    fn leave_menu_for_shell(&mut self, location: Point<f64, Logical>) {
+        let Some(menu) = self.menu.as_ref().filter(|menu| self.seat.get_pointer().unwrap().has_grab(menu.serial())) else { return };
+        let owner = menu.current_grab().and_then(|focus| focus.0.client());
+        let below = self.layer_under(location).and_then(|(surface, _)| surface.client());
+        if below.is_none() || below == owner {
+            return;
+        }
+        let mut menu = self.menu.take().unwrap();
+        menu.ungrab(PopupUngrabStrategy::All);
+        self.release_menu(&menu);
     }
 
     /// Moves or zooms a window without its app, which may be busy.

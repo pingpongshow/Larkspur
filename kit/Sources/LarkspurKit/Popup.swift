@@ -15,6 +15,10 @@ import Foundation
         case hanging(Rect)
         /// Centred next to something at the edge of the screen, on its inner side.
         case off(Rect, ScreenEdge)
+        /// Centred at the end of something, or at its beginning if there is no room.
+        case next(Rect)
+        /// Centred below something, or above it.
+        case under(Rect)
         /// On top of something, moved by an offset.
         case over(Rect, Point)
     }
@@ -32,8 +36,19 @@ import Foundation
     init(parent: SurfaceHost, size: Size, place: Place) {
         self.parent = parent
         super.init(size: Size(size.width.rounded(.up), size.height.rounded(.up)))
+        let positioner = makePositioner(place, size: self.size)
+        popup = xdg_surface_get_popup(xdgSurface, parent.xdgSurface, positioner)
+        xdg_positioner_destroy(positioner)
+        if let bar = parent as? LayerSurface { bar.adopt(popup) }
+        xdg_popup_add_listener(popup, Self.listener, Unmanaged.passUnretained(self).toOpaque())
+        xdg_popup_grab(popup, Application.shared.seat, Application.shared.lastSerial)
+        wl_surface_commit(surface)
+        base?.popups.append(self)
+    }
+
+    private func makePositioner(_ place: Place, size: Size) -> OpaquePointer? {
         let positioner = xdg_wm_base_create_positioner(Application.shared.wmBase)
-        xdg_positioner_set_size(positioner, Int32(self.size.width), Int32(self.size.height))
+        xdg_positioner_set_size(positioner, Int32(size.width), Int32(size.height))
         let rtl = Theme.isRightToLeft
         let start = rtl ? XDG_POSITIONER_ANCHOR_TOP_RIGHT : XDG_POSITIONER_ANCHOR_TOP_LEFT
         var grow = rtl ? XDG_POSITIONER_GRAVITY_BOTTOM_LEFT : XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT
@@ -66,6 +81,16 @@ import Foundation
             case .right: (anchor, grow, adjust) = (XDG_POSITIONER_ANCHOR_LEFT, XDG_POSITIONER_GRAVITY_LEFT, slide)
             }
             if edge == .bottom { adjust |= XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X.rawValue }
+        case .next(let r):
+            rect = r
+            (anchor, grow) = rtl ? (XDG_POSITIONER_ANCHOR_LEFT, XDG_POSITIONER_GRAVITY_LEFT) : (XDG_POSITIONER_ANCHOR_RIGHT, XDG_POSITIONER_GRAVITY_RIGHT)
+            offset.x = rtl ? -8 : 8
+            adjust |= XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X.rawValue | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X.rawValue | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y.rawValue
+        case .under(let r):
+            rect = r
+            (anchor, grow) = (XDG_POSITIONER_ANCHOR_BOTTOM, XDG_POSITIONER_GRAVITY_BOTTOM)
+            offset.y = 6
+            adjust |= XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X.rawValue | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_Y.rawValue
         case .over(let r, let by):
             (rect, offset) = (r, by)
             adjust |= XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X.rawValue | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y.rawValue
@@ -77,13 +102,15 @@ import Foundation
         xdg_positioner_set_gravity(positioner, grow.rawValue)
         xdg_positioner_set_constraint_adjustment(positioner, adjust)
         xdg_positioner_set_offset(positioner, Int32(offset.x.rounded()), Int32(offset.y.rounded()))
-        popup = xdg_surface_get_popup(xdgSurface, parent.xdgSurface, positioner)
+        return positioner
+    }
+    /// Gives it another size, and the place that goes with that.
+    func place(_ place: Place, size new: Size) {
+        let new = Size(new.width.rounded(.up), new.height.rounded(.up))
+        guard !isClosed, let positioner = makePositioner(place, size: new) else { return }
+        xdg_popup_reposition(popup, positioner, 0)
         xdg_positioner_destroy(positioner)
-        if let bar = parent as? LayerSurface { bar.adopt(popup) }
-        xdg_popup_add_listener(popup, Self.listener, Unmanaged.passUnretained(self).toOpaque())
-        xdg_popup_grab(popup, Application.shared.seat, Application.shared.lastSerial)
-        wl_surface_commit(surface)
-        base?.popups.append(self)
+        setNeedsCommit()
     }
 
     public func close() {

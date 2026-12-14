@@ -78,8 +78,10 @@ final class DockItem: View {
             }
             if let image { images[i] = image }
         }
+        day = subjects.contains(where: Icons.isDated) ? day ?? Icons.shared.observeDay { [weak self] in self?.load() } : nil
         setNeedsDisplay()
     }
+    private var day: Observation?
     var image: Image? { images.first ?? nil }
 
     // MARK: Bouncing

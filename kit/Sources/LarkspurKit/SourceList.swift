@@ -23,6 +23,9 @@ public final class SourceList<ID: Hashable>: View {
     public var selected: ID? { didSet { if selected != oldValue { rows.forEach { $0.update() }; reveal() } } }
     public var onSelect: (ID) -> Void = { _ in }
     public var menuOf: (ID) -> Menu? = { _ in nil }
+    /// Whether files can be dropped on one, and what is done with them.
+    public var takesFiles: (ID) -> Bool = { _ in false }
+    public var onFiles: (ID, [String]) -> Void = { _, _ in }
     private var rows: [SourceRow<ID>] = []
     private let stack = Stack(.vertical, spacing: 1, insets: Insets(top: 4, left: 10, bottom: 12, right: 10), alignment: .fill)
     private let scroller: ScrollView
@@ -97,10 +100,15 @@ private final class SourceRow<ID: Hashable>: PressControl {
         return true
     }
     override func focusChanged() { super.focusChanged(); setNeedsDisplay() }
+    private var isTarget = false { didSet { if isTarget != oldValue { setNeedsDisplay() } } }
+    override func dropMoved(_ drop: Drop) -> Drop.Operation { isTarget = drop.hasFiles && list?.takesFiles(entry.id) == true; return isTarget ? .copy : .none }
+    override func dropExited() { isTarget = false }
+    override func dropped(_ files: [String], _ drop: Drop) { list?.onFiles(entry.id, files) }
     override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 180, 28) }
     override func draw(_ canvas: Canvas) {
         let isOn = isChosen && isFocused && base?.isActive == true, rtl = Theme.isRightToLeft, w = bounds.width
         if isChosen { canvas.fill(bounds, radius: 6, isOn ? theme.accent : theme.inactiveSelection) }
+        if isTarget { canvas.stroke(bounds.insetBy(1), radius: 5, width: 2, theme.accent) }
         let color = isOn ? theme.onAccent : theme.text
         var x = 8 + Double(entry.level) * 14
         if let symbol = entry.symbol {

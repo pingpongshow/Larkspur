@@ -16,6 +16,12 @@ echo "== unit tests"
 for reader in pages picture; do ./ssh.sh "python3 larkspur/tests/${reader}_test.py" </dev/null | grep -vE "^PASS" ; [ "${PIPESTATUS[0]}" = 0 ] || { echo "READER OF ${reader}: FAILED"; failed=1; }; done
 ./swift.sh apps/Calculator test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "CALCULATOR: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Clock test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "CLOCK: UNIT TESTS FAILED"; failed=1; }
+./swift.sh data test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "DATA: UNIT TESTS FAILED"; failed=1; }
+./swift.sh media test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "MEDIA: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Calendar test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "CALENDAR: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Reminders test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "REMINDERS: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Contacts test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "CONTACTS: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Player test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PLAYER: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Weather test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "WEATHER: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Dictionary test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "DICTIONARY: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Fonts test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "FONTS: UNIT TESTS FAILED"; failed=1; }
@@ -164,6 +170,12 @@ run "Fonts, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3
 run "System Information, 4K at 2x, dark" FILES=1 SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh system_information_test system_information_dark
 run "Disk Utility, 4K at 2x, dark" FILES=1 SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh disk_utility_test disk_utility_dark
 run "Logs, 4K at 2x, dark" FILES=1 SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh logs_test logs_dark
+run "Calendar" SHELL_BAR=1 FILES=1 ./test.sh calendar_test
+run "Reminders" SHELL_BAR=1 FILES=1 ./test.sh reminders_test
+run "Contacts" SHELL_BAR=1 FILES=1 ./test.sh contacts_test
+run "accounts on a server" SHELL_BAR=1 FILES=1 ./test.sh accounts_test
+run "alerts of the calendar and reminders" SHELL_BAR=1 STATUS=1 APP="sleep infinity" ./test.sh book_alerts_test
+for t in calendar reminders contacts accounts; do run "$t, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh ${t}_test ${t}_dark; done
 run "Print Center, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh print_center_test print_center_dark
 run "Terminal with Files and search" SHELL_BAR=1 FILES=1 ./test.sh terminal_system_test
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"

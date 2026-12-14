@@ -9,12 +9,14 @@ x86-64)
   base=~/x86-64 debian=amd64 machine=X86-64 strip=x86_64-linux-gnu-strip root=~/x86-64/root
   server=$base/build/server/x86_64-unknown-linux-gnu/release/larkspur-server
   search=$base/build/search/x86_64-unknown-linux-gnu/release/larkspur-search
+  books=$base/build/data/out/Products/Release-linux-x86_64/larkspur-books
   app() { echo $base/build/$1/out/Products/Release-linux-x86_64/$1; }
   shell=$base/build/shell/out/Products/Release-linux-x86_64/larkspur-shell ;;
 arm64)
   debian=arm64 machine=AArch64 strip=strip root=
   server=$src/server/target/release/larkspur-server
   search=$src/services/search/target/release/larkspur-search
+  books=$src/data/.build/release/larkspur-books
   app() { echo $src/apps/$1/.build/release/$1; }
   shell=$src/shell/.build/release/larkspur-shell ;;
 *) echo "unknown processor: $arch"; exit 2 ;;
@@ -23,9 +25,9 @@ work=$(mktemp -d); trap 'rm -rf $work' EXIT; chmod 755 $work
 pkg=$work/larkspur lib=$work/larkspur/usr/lib/larkspur
 mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
-install -m755 $server $shell $search $lib/bin/
+install -m755 $server $shell $search $books $lib/bin/
 install -m755 $root/opt/larkspur/bin/{xwayland-satellite,larkspur-pages,larkspur-picture} $lib/bin/
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
 install -m755 $(dirname $(app Installer))/larkspur-{install,disk} $lib/bin/
 install -m644 $root/opt/larkspur/lib/{liblarkspur-graphics,libaccesskit}.so.0 $lib/lib/
 # Only the Swift libraries that our programs lead to.
@@ -34,7 +36,7 @@ swift=$root/opt/swift-6.4.3/usr/lib/swift/linux
 needs() { readelf -d "$1" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'; }
 add() { local n; for n in $(needs "$1"); do
   if [ -e $swift/$n ] && [ ! -e $lib/lib/$n ]; then install -m644 $swift/$n $lib/lib/; add $swift/$n; fi; done; }
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer larkspur-install larkspur-disk Hello Materials Gallery larkspur-shell; do add $lib/bin/$app; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer larkspur-install larkspur-disk Hello Materials Gallery larkspur-shell larkspur-books; do add $lib/bin/$app; done
 for f in $lib/bin/*; do $strip $f; patchelf --set-rpath '$ORIGIN/../lib' $f; done
 for f in $lib/lib/*; do patchelf --set-rpath '$ORIGIN' $f; done
 
@@ -65,6 +67,14 @@ fill org.larkspur.Logs.desktop $pkg/usr/share/applications/org.larkspur.Logs.des
 fill org.larkspur.PrintCenter.desktop $pkg/usr/share/applications/org.larkspur.PrintCenter.desktop
 fill org.larkspur.SystemInformation.desktop $pkg/usr/share/applications/org.larkspur.SystemInformation.desktop
 fill org.larkspur.Dictionary.desktop $pkg/usr/share/applications/org.larkspur.Dictionary.desktop
+fill org.larkspur.Player.desktop $pkg/usr/share/applications/org.larkspur.Player.desktop
+for app in Calendar Reminders Contacts; do
+  fill org.larkspur.$app.desktop $pkg/usr/share/applications/org.larkspur.$app.desktop
+  bus=$pkg/usr/share/dbus-1/services/org.larkspur.$app.service user=$pkg/usr/lib/systemd/user/larkspur-app-$app.service
+  fill app.bus.service $bus; fill app.user.service $user; sed -i "s|@app@|$app|g" $bus $user
+done
+fill org.larkspur.Books.service $pkg/usr/share/dbus-1/services/org.larkspur.Books.service
+fill larkspur-books.service $pkg/usr/lib/systemd/user/larkspur-books.service
 fill org.larkspur.Clock.desktop $pkg/usr/share/applications/org.larkspur.Clock.desktop
 fill org.larkspur.Clock.service $pkg/usr/share/dbus-1/services/org.larkspur.Clock.service
 fill larkspur-clock.service $pkg/usr/lib/systemd/user/larkspur-clock.service
@@ -86,7 +96,7 @@ fill larkspur-search.service $pkg/usr/lib/systemd/user/larkspur-search.service
 install -Dm644 $src/image/session/60-larkspur.conf $pkg/usr/lib/sysctl.d/60-larkspur.conf
 install -Dm644 $src/image/session/larkspur-tmpfiles.conf $pkg/usr/lib/tmpfiles.d/larkspur.conf
 mkdir -p $pkg/usr/lib/systemd/user/larkspur-session.target.wants
-for service in files search clock; do ln -s ../larkspur-$service.service $pkg/usr/lib/systemd/user/larkspur-session.target.wants/; done
+for service in files search clock books; do ln -s ../larkspur-$service.service $pkg/usr/lib/systemd/user/larkspur-session.target.wants/; done
 install -Dm644 $src/image/session/larkspur-mimeapps.list $pkg/usr/share/applications/larkspur-mimeapps.list
 python3 $src/artwork/icons.py $pkg/usr/share/icons/Larkspur
 # The same for every processor, so the copy for this VM can draw them.
@@ -102,7 +112,7 @@ install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-books,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Calendar,Reminders,Contacts,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done
@@ -125,7 +135,7 @@ Architecture: $debian
 Section: x11
 Priority: optional
 Maintainer: Larkspur <larkspur@localhost>
-Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, fonts-jetbrains-mono, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, sudo, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, qpdf, ffmpeg, libarchive-tools, curl, ca-certificates, heif-gdk-pixbuf, libavif-gdk-pixbuf, libjxl-gdk-pixbuf, cups-client, wordnet-base, pci.ids, usb.ids, systemd-coredump, btrfs-progs, exfatprogs, ntfs-3g, dosfstools, cryptsetup-bin, libpam-systemd, greetd, accountsservice, polkitd, pkexec, wayvnc, openssh-client
+Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, fonts-jetbrains-mono, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, sudo, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, qpdf, ffmpeg, libarchive-tools, curl, ca-certificates, heif-gdk-pixbuf, libavif-gdk-pixbuf, libjxl-gdk-pixbuf, cups-client, wordnet-base, pci.ids, usb.ids, systemd-coredump, gnome-keyring, libpam-gnome-keyring, libsecret-tools, btrfs-progs, exfatprogs, ntfs-3g, dosfstools, cryptsetup-bin, libpam-systemd, greetd, accountsservice, polkitd, pkexec, wayvnc, openssh-client
 Recommends: qt6-xdgdesktopportal-platformtheme, qt5-xdgdesktopportal-platformtheme
 Description: Larkspur desktop
  Window server, toolkit and first apps.

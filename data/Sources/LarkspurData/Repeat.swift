@@ -52,19 +52,20 @@ public struct Repeat: Equatable, Sendable {
     // MARK: Finding the days
 
     /// A day as a number, so that nothing depends on clocks: 0 is 1 January 1970.
-    struct Day: Equatable {
-        static func number(_ y: Int, _ m: Int, _ d: Int) -> Int {
+    /// Days counted from the first of 1970, in the calendar that files use.
+    public struct Day: Equatable {
+        public static func number(_ y: Int, _ m: Int, _ d: Int) -> Int {
             let y = m <= 2 ? y - 1 : y, era = (y >= 0 ? y : y - 399) / 400, of = y - era * 400
             return era * 146097 + of * 365 + of / 4 - of / 100 + (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1 - 719468
         }
-        static func date(_ n: Int) -> (y: Int, m: Int, d: Int) {
+        public static func date(_ n: Int) -> (y: Int, m: Int, d: Int) {
             let z = n + 719468, era = (z >= 0 ? z : z - 146096) / 146097, doe = z - era * 146097, yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
             let doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153, m = mp < 10 ? mp + 3 : mp - 9
             return (yoe + era * 400 + (m <= 2 ? 1 : 0), m, doy - (153 * mp + 2) / 5 + 1)
         }
         /// 1 for Sunday.
-        static func weekday(_ n: Int) -> Int { ((n + 4) % 7 + 7) % 7 + 1 }
-        static func length(_ y: Int, _ m: Int) -> Int { number(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1, 1) - number(y, m, 1) }
+        public static func weekday(_ n: Int) -> Int { ((n + 4) % 7 + 7) % 7 + 1 }
+        public static func length(_ y: Int, _ m: Int) -> Int { number(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1, 1) - number(y, m, 1) }
     }
 
     /// The moments after each other, the first one included, until `body` says

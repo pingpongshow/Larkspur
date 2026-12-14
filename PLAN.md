@@ -161,9 +161,9 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Weather | Weather | The forecast of the menu bar, at full size and for several places | Built |
 | Dictionary | Dictionary | Definitions and synonyms without a network, from free dictionaries | Built |
 | Fonts | Font Book | See, install and turn off typefaces | Built |
-| Calendar | Calendar | Events, with CalDAV accounts | Step 11 |
-| Reminders | Reminders | Lists with dates, with CalDAV accounts | Step 11 |
-| Contacts | Contacts | People, with CardDAV accounts | Step 11 |
+| Calendar | Calendar | Events, with CalDAV accounts | Built |
+| Reminders | Reminders | Lists with dates, with CalDAV accounts | Built |
+| Contacts | Contacts | People, with CardDAV accounts | Built |
 | Player | QuickTime Player | Films and sound, trimming | Step 12 |
 | Music | Music | The music on the computer, albums and playlists | Step 12 |
 | Photos | Photos | All pictures by date and album, simple corrections | Step 12 |

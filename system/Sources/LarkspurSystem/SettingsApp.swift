@@ -10,7 +10,7 @@ public enum SettingsApp {
         case appearance, wallpaper, dock, displays, menuBar, accessibility
         case notifications, sound
         case keyboard, mouse, trackpad
-        case lock, privacy, users, printers, dateTime, language, search, battery, about
+        case lock, privacy, users, accounts, printers, dateTime, language, search, battery, about
 
         public var title: String {
             switch self {
@@ -31,6 +31,7 @@ public enum SettingsApp {
             case .lock: "Lock Screen"
             case .privacy: "Privacy & Security"
             case .users: "Users"
+            case .accounts: "Internet Accounts"
             case .printers: "Printers"
             case .dateTime: "Date & Time"
             case .language: "Language & Region"
@@ -58,6 +59,7 @@ public enum SettingsApp {
             case .lock: .lock
             case .privacy: .hand
             case .users: .people
+            case .accounts: .cloud
             case .printers: .printer
             case .dateTime: .calendar
             case .language: .globe
@@ -86,6 +88,7 @@ public enum SettingsApp {
             case .lock: ["Password", "Turn Displays Off", "Screen Saver", "Require Password", "Sleep", "Security"]
             case .privacy: ["Encryption", "Encrypt Disk", "Recovery Key", "Recovery Drive", "FileVault", "BitLocker", "Password"]
             case .users: ["Accounts", "Password", "Administrator", "People", "Family"]
+            case .accounts: ["Calendar", "Contacts", "Reminders", "CalDAV", "CardDAV", "Nextcloud", "iCloud", "Fastmail", "Sync"]
             case .printers: ["Print", "Printing", "Scanner", "Paper"]
             case .dateTime: ["Clock", "Time Zone", "24-Hour Time", "Seconds"]
             case .language: ["Formats", "Country", "Locale", "First Day of the Week"]

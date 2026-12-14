@@ -64,6 +64,8 @@ public final class SplitView: View {
         return true
     }
 
+    private var isInside: Bool { sequence(first: superview, next: { $0?.superview }).prefix { $0 != nil }.contains { $0 is SplitView } }
+
     public override func layout() {
         let full = fitted(length).rounded(), shown = (full * max(0, min(1, open.value))).rounded()
         sideClip.isHidden = shown <= 0
@@ -76,7 +78,8 @@ public final class SplitView: View {
         let line = isFirst ? shown : whole - shown
         divider.frame = place(line - Divider.reach / 2, Divider.reach)
         divider.isHidden = isCollapsed && !canCollapse
-        if window?.isFullHeight == true, edge == .leading { window?.setSidebarWidth(shown) }
+        // Another split in the main part is not at the window's edge.
+        if window?.isFullHeight == true, edge == .leading, !isInside { window?.setSidebarWidth(shown) }
     }
 
     fileprivate var lengthBeforeDrag = 0.0

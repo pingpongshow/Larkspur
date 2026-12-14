@@ -12,7 +12,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET wayland-client wayland-egl egl glesv2 fontconfig freetype2
   harfbuzz harfbuzz-subset icu-uc icu-i18n libpng libjpeg libwebp libwebpdemux libwebpmux expat zlib)
 
-add_library(larkspur-graphics SHARED src/canvas.cc src/gpu.cc src/grid.cc src/image.cc src/text.cc)
+add_library(larkspur-graphics SHARED src/canvas.cc src/film.cc src/gpu.cc src/grid.cc src/image.cc src/text.cc)
 target_include_directories(larkspur-graphics PUBLIC include)
 target_include_directories(larkspur-graphics SYSTEM PRIVATE ${SKIA})
 # These must match how Skia itself was built.

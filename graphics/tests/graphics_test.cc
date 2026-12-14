@@ -242,6 +242,24 @@ int main() {
         CHECK(std::string(names).find("JetBrains Mono\n") != std::string::npos && std::string(names).find("Inter") == std::string::npos);
         mg_free_string(names);
     }
+    { // Pictures of a film: red on the left, blue on the right, turned once clockwise.
+        std::vector<uint8_t> light(16 * 8), colour(16 * 4);
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) light[static_cast<size_t>(y * 16 + x)] = x < 8 ? 63 : 32;
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 8; x++) { colour[static_cast<size_t>(y * 16 + x * 2)] = x < 4 ? 102 : 240; colour[static_cast<size_t>(y * 16 + x * 2 + 1)] = x < 4 ? 240 : 118; }
+        static int released = 0;
+        mg_frame_planes planes{{light.data(), colour.data(), nullptr}, {16, 16, 0}, 16, 8, 2, 2, 709, false, 1};
+        mg_frame *frame = mg_frame_create(&planes, [](void *) { released++; }, nullptr);
+        std::vector<uint32_t> px(8 * 16, 0);
+        mg_canvas *c = mg_canvas_create_raster(px.data(), 8, 16, 32);
+        mg_canvas_draw_frame(c, frame, {0, 0, 8, 16}, 0);
+        mg_canvas_destroy(c);
+        const auto near = [](uint32_t a, uint32_t b) { for (int s = 0; s < 24; s += 8) if (std::abs(int(a >> s & 255) - int(b >> s & 255)) > 4) return false; return true; };
+        CHECK(near(px[8 * 3 + 4], 0xffff0000) && near(px[8 * 12 + 4], 0xff0000ff));
+        mg_frame_destroy(frame);
+        CHECK(released == 1);
+        planes.planes[1] = nullptr;
+        CHECK(!mg_frame_create(&planes, nullptr, nullptr));
+    }
     std::printf(failures ? "%d FAILED\n" : "graphics: all passed\n", failures);
     return failures != 0;
 }

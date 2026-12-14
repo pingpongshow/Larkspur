@@ -43,7 +43,16 @@ public struct Book: Equatable, Identifiable, Sendable {
 /// Everybody may read and write them; the files are always whole.
 public struct Storage: Sendable {
     public let root: String
+    /// Whether each file is on the disk for sure once it is written. Many at once are made so at their end.
+    public var syncsEach = true
     public init(_ root: String) { self.root = root }
+    public static func sync() {
+        #if os(Linux)
+        Glibc.sync()
+        #else
+        Darwin.sync()
+        #endif
+    }
     public static var standard: Storage {
         let data = ProcessInfo.processInfo.environment["XDG_DATA_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.local/share"
         return Storage(data + "/larkspur/books")
@@ -141,7 +150,7 @@ public struct Storage: Sendable {
                 at += n
             }
         }
-        isFine = isFine && fsync(fd) == 0
+        isFine = isFine && (!syncsEach || fsync(fd) == 0)
         close(fd)
         guard isFine, rename(temporary, folder(book) + "/" + name) == 0 else { unlink(temporary); throw CocoaError(.fileWriteOutOfSpace) }
     }

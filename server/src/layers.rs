@@ -1,6 +1,8 @@
 //! The surfaces of the menu bar, which lie above all windows and keep their
 //! place at the edge of a screen. Only our own shell may have such surfaces.
 
+use std::cell::RefCell;
+
 use smithay::{
     desktop::{
         find_popup_root_surface, layer_map_for_output, LayerSurface, PopupKind, WindowSurfaceType,
@@ -11,7 +13,7 @@ use smithay::{
     },
     utils::{Logical, Point, Rectangle, SERIAL_COUNTER},
     wayland::{
-        compositor::with_states,
+        compositor::{with_states, RectangleKind, SurfaceAttributes},
         shell::{
             wlr_layer::{self, Layer, LayerSurfaceData, WlrLayerShellHandler, WlrLayerShellState},
             xdg::PopupSurface,
@@ -34,6 +36,23 @@ use crate::{
 
 /// How long the menu bar and the Dock take to slide in or out.
 const SLIDE: f64 = 0.3;
+
+/// Whether the part of a surface that takes the mouse is another one than at its last commit.
+fn touchable_changed(surface: &WlSurface) -> bool {
+    type Parts = Option<Vec<(bool, Rectangle<i32, Logical>)>>;
+    #[derive(Default)]
+    struct Last(RefCell<Parts>);
+    with_states(surface, |states| {
+        let now: Parts = states.cached_state.get::<SurfaceAttributes>().current().input_region.as_ref().map(|region| {
+            region.rects.iter().map(|(kind, rect)| (matches!(kind, RectangleKind::Add), *rect)).collect()
+        });
+        states.data_map.insert_if_missing(Last::default);
+        let last = states.data_map.get::<Last>().unwrap();
+        let changed = *last.0.borrow() != now;
+        *last.0.borrow_mut() = now;
+        changed
+    })
+}
 
 pub fn is_shell(client: &Client) -> bool {
     client.get_data::<ClientState>().is_some_and(|c| c.role == Role::Shell)
@@ -172,8 +191,8 @@ impl Larkspur {
         if is_lock_surface(surface) {
             return self.lock_committed();
         }
-        // It opens right below the mouse, which need not move for it.
-        self.pointer_stale |= is_capture_surface(surface);
+        // It can open, or slide in, right below the mouse, which need not move for it.
+        self.pointer_stale |= is_capture_surface(surface) || touchable_changed(surface);
         if top != self.shell.bar {
             self.shell.bar = top;
             self.make_room();

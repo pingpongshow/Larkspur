@@ -36,19 +36,35 @@ public final class Icons {
         case folder, trash(isFull: Bool), disk, innerDisk, server
         case file(path: String, isFolder: Bool, changed: Double)
     }
-    private struct Key: Hashable { var subject: Subject, pixels: Int }
+    private struct Key: Hashable { var subject: Subject, pixels: Int, date: [String] }
+    /// The calendar's icon shows which day it is.
+    public static func isDated(_ subject: Subject) -> Bool { if case .app(_, "org.larkspur.Calendar", _) = subject { true } else { false } }
+    private var date: [String] = []
+    private let days = Observers()
+    /// `action` runs when a new day begins, after which a dated icon looks different.
+    public func observeDay(_ action: @escaping () -> Void) -> Observation { days.add(action) }
+    /// Looks whether it is another day, or written in another way.
+    public func checkDay() {
+        let new = Self.today()
+        guard new != date else { return }
+        date = new
+        days.tell()
+    }
+    private static func today() -> [String] { let now = Date(); return [DateWords.text(now, "ccc"), DateWords.text(now, "d")] }
     private var known: [Key: Image] = [:], order: [Key] = []
     private var waiting: [Key: [(Image) -> Void]] = [:]
 
     /// The picture if it is ready. Otherwise the latest one of another size, or
     /// nil, and `ready` runs once it is.
     public func image(_ subject: Subject, pixels: Int, ready: @escaping (Image) -> Void) -> Image? {
-        let key = Key(subject: subject, pixels: pixels)
+        let isDated = Self.isDated(subject)
+        if isDated { date = Self.today() }
+        let key = Key(subject: subject, pixels: pixels, date: isDated ? date : [])
         if let image = known[key] { return image }
         if waiting[key]?.append(ready) == nil {
             waiting[key] = [ready]
             let theme = IconTheme.shared
-            Application.shared.loop.inBackground({ Self.make(subject, pixels, theme) }) { [self] image in
+            Application.shared.loop.inBackground({ Self.make(subject, pixels, theme, key.date) }) { [self] image in
                 let waiters = waiting.removeValue(forKey: key) ?? []
                 guard let image else { return }
                 known[key] = image
@@ -60,13 +76,22 @@ public final class Icons {
         return order.last { $0.subject == subject }.flatMap { known[$0] }
     }
 
-    private static func make(_ subject: Subject, _ pixels: Int, _ theme: IconTheme) -> Image? {
+    private static func make(_ subject: Subject, _ pixels: Int, _ theme: IconTheme, _ date: [String] = []) -> Image? {
         func drawn(_ draw: (Canvas) -> Void) -> Image? { Image(width: pixels, height: pixels, scale: Double(pixels) / 100, draw) }
         func own(_ names: [String]) -> Image? {
             lock.withLock { theme.findOwn(names) }.flatMap { Image(path: $0, fitting: pixels, pixels) }
         }
         switch subject {
         case .app(_, let icon, let name):
+            if date.count == 2, let page = own([icon + "-page"]) {
+                return drawn { canvas in
+                    canvas.draw(page, in: Rect(0, 0, 100, 100))
+                    let day = TextLayout(date[0].uppercased(), font: Font(size: 15, weight: 700), color: Color(1, 1, 1), alignment: .center, maxWidth: 84)
+                    let number = TextLayout(date[1], font: Font(size: 47, weight: 500), color: Color(hex: 0x2E3340), alignment: .center, maxWidth: 84)
+                    canvas.draw(day, at: Point(8, 20 - day.height / 2))
+                    canvas.draw(number, at: Point(8, 61 - number.height / 2))
+                }
+            }
             // Ours need nothing added.
             if let image = own([icon]) { return image }
             guard let path = lock.withLock({ theme.find(icon, pixels: pixels) }), let image = Image(path: path, fitting: pixels, pixels) else {

@@ -95,6 +95,10 @@ build apps/Settings -c release
 build apps/ActivityMonitor -c release
 build apps/Calculator -c release
 build apps/Clock -c release
+build data -c release
+build apps/Calendar -c release
+build apps/Reminders -c release
+build apps/Contacts -c release
 build apps/Weather -c release
 build apps/Dictionary -c release
 build apps/Fonts -c release

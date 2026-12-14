@@ -93,6 +93,9 @@ MG_API void mg_canvas_save_group(mg_canvas *, float opacity);
 /* The same, where all of it casts one shadow, this far down. */
 MG_API void mg_canvas_save_shadow(mg_canvas *, float y, float blur, mg_color);
 
+/* Blurs what was drawn here so far. */
+MG_API void mg_canvas_blur(mg_canvas *, mg_rect, float radius, float amount);
+
 /* ---- Pictures ---- */
 
 /* Reads a PNG, JPEG, WebP or SVG file. It is made smaller if needed to fit into
@@ -121,6 +124,32 @@ MG_API void mg_image_get_size(const mg_image *, int32_t *width, int32_t *height)
 /* Stretches it over the rectangle, with rounded corners. `shade` darkens it, up
  * to black at 1. */
 MG_API void mg_canvas_draw_image(mg_canvas *, const mg_image *, mg_rect, float radius, float opacity, float shade);
+
+/* ---- Films ---- */
+
+/* One picture of a film as decoders give them: light in the first plane, colour
+ * in the next two, or in the second one alone with both parts of it in turn. */
+typedef struct mg_frame mg_frame;
+typedef struct {
+    const uint8_t *planes[3];
+    size_t strides[3];
+    int32_t width, height;
+    /* How many pixels share one colour, 1 or 2 in each direction. */
+    int32_t down_x, down_y;
+    /* 601, 709 or 2020. */
+    int32_t matrix;
+    bool is_full_range;
+    /* Quarter turns clockwise before it is seen. */
+    int32_t turns;
+} mg_frame_planes;
+/* The planes have to stay until `release` is called. NULL if this cannot be one,
+ * and then nothing is released. */
+MG_API mg_frame *mg_frame_create(const mg_frame_planes *, void (*release)(void *), void *owner);
+/* Only where it was drawn. */
+MG_API void mg_frame_destroy(mg_frame *);
+/* Its colours as BGRA, not turned. */
+MG_API void mg_frame_read(const mg_frame *, uint32_t *pixels);
+MG_API void mg_canvas_draw_frame(mg_canvas *, mg_frame *, mg_rect, float radius);
 
 /* ---- Text ---- */
 

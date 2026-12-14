@@ -4,6 +4,7 @@
 #include "cursor-shape-v1-client-protocol.h"
 #include "alpha-modifier-v1-client-protocol.h"
 #include "fractional-scale-v1-client-protocol.h"
+#include "idle-inhibit-unstable-v1-client-protocol.h"
 #include "larkspur-app-v1-client-protocol.h"
 #include "larkspur-capture-v1-client-protocol.h"
 #include "larkspur-displays-v1-client-protocol.h"
@@ -53,6 +54,7 @@ CWL_INTERFACE(larkspur_shell_v1)
 CWL_INTERFACE(larkspur_window_manager_v1)
 CWL_INTERFACE(wl_output)
 CWL_INTERFACE(zwlr_layer_shell_v1)
+CWL_INTERFACE(zwp_idle_inhibit_manager_v1)
 CWL_INTERFACE(wp_viewporter)
 CWL_INTERFACE(wp_alpha_modifier_v1)
 CWL_INTERFACE(wp_fractional_scale_manager_v1)

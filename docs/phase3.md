@@ -352,6 +352,67 @@ Not done: graphs and sums with letters in them.
 
 Not done: an alarm does not wake a sleeping computer, and on the lock screen it can be heard but not stopped. There is no map of the world.
 
+## Calendar
+
+![Calendar](phase3-calendar.png)
+
+`apps/Calendar` shows events by day, week, month and year (⌘1 to ⌘4).
+
+- **Events** are drawn with the mouse, dragged to another time or day, and made longer at their edge. They repeat, invite, remind, and have a place and notes.
+- **Changing one that repeats** asks whether only this one is meant, the ones after it too, or all.
+- **Time zones** stay with each event, so a meeting keeps its time when the computer travels.
+- **Calendars** are here or on a server. Birthdays come from Contacts, and others can be subscribed to by address (`webcal:`).
+- **Files:** `.ics` files are read and written.
+
+Not done: answering invitations, printing, and showing reminders among the events.
+
+## Reminders
+
+![Reminders](phase3-reminders.png)
+
+`apps/Reminders` has lists, and collects from all of them what is due today, scheduled, flagged or completed.
+
+- **Writing** goes on line by line, and a reminder can have others below it. Dragging puts them in order.
+- **Details:** a day, a time, repeating, how important it is, a flag and notes.
+
+Not done: tags, sharing lists, and reminding at a place.
+
+## Contacts
+
+![Contacts](phase3-contacts.png)
+
+`apps/Contacts` keeps people and companies in address books and groups. Cards are read and written as `.vcf`.
+
+Not done: joining cards that are there twice, a card for oneself, dragging into groups, and printing.
+
+## Internet accounts and alerts
+
+![Internet accounts](phase3-accounts.png)
+
+- **Settings ▸ Internet Accounts** adds a server with CalDAV or CardDAV, such as Nextcloud, Fastmail or iCloud. It finds the calendars and address books by itself.
+- The **password** is kept in the keyring, never in a file. Without encryption a server is refused, unless it is this computer.
+- **One service** in the background, `larkspur-books`, syncs and reminds, also when no window is open. An event's notice can be put off, a reminder's can be ticked.
+- **Nothing is lost** without a network: changes wait. If the same entry was changed in both places, the server's version counts and ours is kept beside it.
+- Everything is in files of the usual formats, in `~/.local/share/larkspur`. Other programs are told when they change.
+
+Not done: Google's calendars and contacts, which need an agreement with Google.
+
+## Player
+
+![Player](phase3-player.png)
+
+`apps/Player` plays films and music in nearly every format, with FFmpeg and, where there is one, the graphics chip. The window is the film; its controls fade away.
+
+- **Going through a film:** pointing at the line of time shows the picture there. Picture by picture with the arrows, ten seconds with ⌥⌘, chapters in the menu.
+- **Subtitles** are in the film or in files beside it, and have the name of their language. Languages are remembered for the next film.
+- **Speed** from half to double, without changing the pitch. A long film goes on where it was left.
+- **Trim** (⌘T) saves a part without changing its quality. **Export As** writes it smaller, or only the sound.
+- The keys of the keyboard, Control Center and other programs can control it (MPRIS).
+
+`media/` is the package behind it, which Music uses too: opening files, sound and pictures at the same time, songs without a gap.
+
+Not done: surround sound, subtitles that are pictures (Blu-ray, DVD), and HDR films in their full range.
+
 ## Weather
 
 ![Weather](phase3-weather-app.png)

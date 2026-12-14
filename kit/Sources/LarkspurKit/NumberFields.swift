@@ -14,7 +14,8 @@ public final class NumberFields: Control {
     public private(set) var values: [Int]
     public var onChange: ([Int]) -> Void = { _ in }
     /// Return was pressed.
-    public var onEnter: () -> Void = {}
+    /// Return was pressed. Without it, that goes to the default button.
+    public var onEnter: (() -> Void)?
     fileprivate let font: Font
     private let parts: [PartView]
 
@@ -104,8 +105,8 @@ public final class NumberFields: Control {
             case .end: owner?.change(index, to: part.range.upperBound)
             case .deleteBackward, .deleteForward: typed = ""; owner?.change(index, to: part.range.lowerBound)
             case .returnKey:
-                guard let owner, !event.isRepeat else { return false }
-                owner.onEnter()
+                guard let enter = owner?.onEnter, !event.isRepeat else { return false }
+                enter()
             default: return type(event.characters)
             }
             return true

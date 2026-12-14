@@ -222,6 +222,7 @@ final class Clock {
     }
     private func update() {
         let new = RegionSettings.store.settings.clock(Date())
+        Icons.shared.checkDay()
         if new != text { text = new; onChange(new) }
     }
     private func tick() {

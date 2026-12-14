@@ -4,6 +4,9 @@ import json, datetime
 from app_rig import *
 app = App("Clock", "Clock", "/tmp/clock-home"); shutil.rmtree(app.home, ignore_errors=True); os.makedirs(app.home + "/.config/larkspur")
 app.env.update(LANG="en_US.UTF-8"); FILE = app.home + "/.config/larkspur/clock.json"; SWITCH = ("toggle button", "switch"); EPOCH = 978307200
+# By itself, not as the service of this computer, which has other settings.
+service = lambda *a: subprocess.run(["systemctl", "--user", *a, "larkspur-clock"], stderr=subprocess.DEVNULL)
+service("stop"); service("mask", "--runtime"); atexit.register(service, "unmask", "--runtime")
 def stored():
     try: return json.load(open(FILE))
     except (OSError, ValueError): return {}

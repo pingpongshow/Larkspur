@@ -74,7 +74,7 @@ public struct MagnifyEvent: Sendable {
     public let rotation: Double
 }
 
-public enum CursorShape: Sendable { case arrow, text, pointingHand, resizeHorizontal, resizeVertical, resizeDiagonalDown, resizeDiagonalUp, crosshair, openHand, closedHand }
+public enum CursorShape: Sendable { case arrow, text, pointingHand, resizeHorizontal, resizeVertical, resizeDiagonalDown, resizeDiagonalUp, crosshair, openHand, closedHand, hidden }
 
 /// Implemented by views that edit text, so that input methods can work in them.
 /// Text offsets are in UTF-16 units; `deleteSurrounding` counts UTF-8 bytes.

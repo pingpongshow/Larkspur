@@ -11,8 +11,6 @@ public final class TextField: EditableText {
     public var onCancel: () -> Bool = { false }
     /// The keyboard went to another view.
     public var onLeave: () -> Void = {}
-    /// The keyboard came or went.
-    var onFocus: (Bool) -> Void = { _ in }
 
     private var textLayout: TextLayout?
     private var layoutColor: Color?
@@ -118,7 +116,6 @@ public final class TextField: EditableText {
 
     public override func focusChanged() {
         super.focusChanged()
-        onFocus(isFocused)
         if !isFocused { onLeave() }
     }
     /// Typing then replaces what was there, as in every form.

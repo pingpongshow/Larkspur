@@ -276,7 +276,7 @@ final class Scroller: View {
     private let axis: Axis
     private unowned let owner: ScrollView
     private var state = ScrollAxis()
-    private var opacity = Spring(0, response: 0.25, damping: 1)
+    private var strength = Spring(0, response: 0.25, damping: 1)
     private var width = Spring(0, response: 0.2, damping: 1)
     private var hide: EventLoop.Timer?
     private var isHovered = false
@@ -291,14 +291,14 @@ final class Scroller: View {
     /// Shows it for a moment.
     func reveal() {
         guard state.canScroll || !owner.isLaidOut else { return }
-        opacity.target = 1
+        strength.target = 1
         hide?.cancel()
         hide = Application.shared.loop.schedule(after: 0.9) { [weak self] in self?.conceal() }
         setNeedsDisplay()
     }
     private func conceal() {
         guard !isHovered, grip == nil else { return reveal() }
-        opacity.target = 0
+        strength.target = 0
         width.target = 0
         setNeedsDisplay()
     }
@@ -310,10 +310,10 @@ final class Scroller: View {
     }
 
     override func animate(by dt: Double) -> Bool {
-        guard !opacity.isSettled || !width.isSettled else { return false }
-        opacity.advance(by: dt); width.advance(by: dt)
+        guard !strength.isSettled || !width.isSettled else { return false }
+        strength.advance(by: dt); width.advance(by: dt)
         setNeedsDisplay()
-        return !opacity.isSettled || !width.isSettled
+        return !strength.isSettled || !width.isSettled
     }
 
     private var length: Double { max(0, (axis == .vertical ? bounds.height : bounds.width) - 4) }
@@ -328,7 +328,7 @@ final class Scroller: View {
         return (2 + (length - size) * part + (state.offset > state.limit ? size - shown : 0), shown)
     }
 
-    override var acceptsMouse: Bool { state.canScroll && opacity.target > 0 }
+    override var acceptsMouse: Bool { state.canScroll && strength.target > 0 }
     override func mouseEntered() { isHovered = true; width.target = 1; reveal() }
     override func mouseExited() { isHovered = false; reveal() }
 
@@ -347,7 +347,7 @@ final class Scroller: View {
     override func mouseUp(_ event: MouseEvent) { grip = nil; reveal() }
 
     override func draw(_ canvas: Canvas) {
-        guard opacity.value > 0.005, state.canScroll else { return }
+        guard strength.value > 0.005, state.canScroll else { return }
         let dark = owner.isDark ?? (Theme.appearance == .dark), ink = dark ? Color(1, 1, 1) : Color(0, 0, 0)
         let wide = 7 + 4 * width.value, knob = knob
         func bar(_ at: Double, _ length: Double, _ thick: Double, _ inset: Double) -> Rect {
@@ -355,8 +355,8 @@ final class Scroller: View {
             return Rect(Theme.isRightToLeft ? inset : bounds.width - thick - inset, at, thick, length)
         }
         if width.value > 0.01 {
-            canvas.fill(bounds, ink.opacity(0.05 * width.value * opacity.value))
+            canvas.fill(bounds, ink.opacity(0.05 * width.value * strength.value))
         }
-        canvas.fill(bar(knob.at, knob.length, wide, 2), radius: wide / 2, ink.opacity((grip == nil ? 0.42 : 0.58) * opacity.value))
+        canvas.fill(bar(knob.at, knob.length, wide, 2), radius: wide / 2, ink.opacity((grip == nil ? 0.42 : 0.58) * strength.value))
     }
 }

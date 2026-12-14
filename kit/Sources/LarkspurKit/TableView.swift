@@ -14,6 +14,7 @@ public final class TableColumn {
     /// A small picture before the text, such as the icon of an app. Gets the row
     /// and how many pixels are wanted.
     public var picture: ((_ row: Int, _ pixels: Int) -> Image?)?
+    public var pictureSize = 18.0
     /// A coloured dot before the text. The text has to say the same for those who can't see it.
     public var mark: ((_ row: Int, _ theme: Theme) -> Color?)?
 
@@ -76,6 +77,12 @@ public final class TableView: View {
     public var onSort: (_ column: Int, _ ascending: Bool) -> Void = { _, _ in }
     public var outline: TableOutline? { didSet { reload() } }
     public var rowMenu: (IndexSet) -> Menu? = { _ in nil }
+    /// The files behind rows. With it, pressing the mouse on a row and moving drags them.
+    public var files: ((IndexSet) -> [String])?
+    /// Rows were dropped between others here: put them before this one.
+    public var onMove: ((IndexSet, Int) -> Void)?
+    /// Files were dropped, to be put before a row. Nil takes none.
+    public var onFiles: (([String], Int) -> Void)?
     public private(set) var sorting: (column: Int, ascending: Bool)? { didSet { header?.sorting = sorting } }
     /// Shown while there are no rows.
     public var emptyMessage = "" { didSet { if emptyMessage != oldValue { rows.setNeedsDisplay(); base?.accessibilityNeedsUpdate() } } }
@@ -197,6 +204,9 @@ public final class TableView: View {
         private var typed = (text: "", time: 0.0)
         private var dragPoint: Point?
         private var autoscroll: EventLoop.Timer?
+        private var pressed: (row: Int, at: Point)?, moved: IndexSet?
+        private var insertion: Int? { didSet { if insertion != oldValue { line.isHidden = insertion == nil; placeLine() } } }
+        private let line = InsertionLine()
 
         func y(_ row: Int) -> Double { table.padding + Double(row) * table.rowHeight }
         func row(at y: Double) -> Int? {
@@ -227,6 +237,40 @@ public final class TableView: View {
                 row.frame = Rect(0, y(i), bounds.width, table.rowHeight)
             }
         }
+        private func placeLine() {
+            guard let insertion else { return }
+            // Above all rows.
+            line.removeFromSuperview()
+            addSubview(line)
+            line.frame = Rect(4, max(0, y(insertion) - 3), bounds.width - 8, 6)
+        }
+
+        // Dragging rows
+        private func drag(_ from: Point) {
+            guard let (hit, at) = pressed, abs(from.x - at.x) + abs(from.y - at.y) > 5, let files = table.files else { return }
+            pressed = nil
+            if !table.selection.rows.contains(hit) { table.change { $0.select(hit) } }
+            let rows = table.selection.rows, paths = files(rows)
+            guard !paths.isEmpty else { return }
+            moved = rows
+            let words = rows.count == 1 ? table.columns.lazy.map { $0.text(hit) }.first { !$0.isEmpty } ?? "" : "\(rows.count) items"
+            let label = TextLayout(words, font: Font(size: 12, weight: 500), color: theme.text, maxWidth: 260), size = Size(label.width + 24, 28)
+            beginDrag(files: paths, size: size, grab: Point(12, 14), ended: { [weak self] _ in self?.moved = nil }) { [theme] canvas in
+                canvas.fill(Rect(0, 0, size.width, size.height), radius: 8, theme.windowBackground.opacity(0.94))
+                canvas.draw(label, at: Point(12, (28 - label.height) / 2))
+            }
+        }
+        private func place(_ drop: Drop) -> Int { max(0, min(table.rowCount, Int(((drop.location.y - table.padding) / table.rowHeight).rounded()))) }
+        override func dropMoved(_ drop: Drop) -> Drop.Operation {
+            guard drop.hasFiles, moved != nil && drop.isOwn ? table.onMove != nil : table.onFiles != nil else { insertion = nil; return .none }
+            insertion = place(drop)
+            return .copy
+        }
+        override func dropExited() { insertion = nil }
+        override func dropped(_ files: [String], _ drop: Drop) {
+            let to = place(drop)
+            if drop.isOwn, let moved, let onMove = table.onMove { self.moved = nil; onMove(moved, to) } else { table.onFiles?(files, to) }
+        }
 
         override func draw(_ canvas: Canvas) {
             if table.style == .plain {
@@ -250,12 +294,16 @@ public final class TableView: View {
             guard let hit else { if !event.modifiers.contains(.command) { table.change { $0.select(nil) } }; return }
             if let outline = table.outline, let isExpanded = outline.isExpanded(hit), table.triangle(hit).contains(event.location.x) { return outline.toggle(hit, !isExpanded) }
             if event.clickCount == 2, event.modifiers.isEmpty { return table.onOpen(hit) }
+            pressed = (hit, event.location)
+            // Several may be about to be dragged; one is chosen when the button is let go.
+            if table.files != nil, event.modifiers.isEmpty, table.selection.rows.count > 1, table.selection.rows.contains(hit) { return }
             table.change {
                 if event.modifiers.contains(.command) { $0.toggle(hit) } else if event.modifiers.contains(.shift) { $0.extend(to: hit) } else { $0.select(hit) }
             }
             table.scrollToRow(hit)
         }
         override func mouseDragged(_ event: MouseEvent) {
+            if table.files != nil { return drag(event.location) }
             dragPoint = convertToWindow(event.location)
             extendDrag()
             let outside = event.location.y < visible.y || event.location.y > visible.y + visible.height
@@ -271,7 +319,11 @@ public final class TableView: View {
             table.change { $0.allowsMultiple ? $0.extend(to: hit) : $0.select(hit) }
             table.scrollToRow(hit)
         }
-        override func mouseUp(_ event: MouseEvent) { dragPoint = nil; autoscroll?.cancel(); autoscroll = nil }
+        override func mouseUp(_ event: MouseEvent) {
+            if let (hit, _) = pressed, table.files != nil, event.modifiers.isEmpty, event.clickCount == 1 { table.change { $0.select(hit) } }
+            pressed = nil
+            dragPoint = nil; autoscroll?.cancel(); autoscroll = nil
+        }
         override func menu(for event: MouseEvent) -> Menu? {
             guard let hit = row(at: event.location.y) else { return table.rowMenu([]) }
             if !table.selection.rows.contains(hit) { table.change { $0.select(hit) } }
@@ -370,10 +422,10 @@ public final class TableView: View {
         /// What is drawn now, to see whether it changes.
         private struct Look: Equatable { var texts: [String], isSelected: Bool, level: Int?, isExpanded: Bool?, pictures: [ObjectIdentifier?] }
         private var look: Look?
-        private var pixels: Int { Int((18 * (base?.scale ?? 1)).rounded()) }
+        private func pixels(_ size: Double) -> Int { Int((size * (base?.scale ?? 1)).rounded()) }
         private func now() -> Look {
             Look(texts: table.columns.map { $0.view == nil ? $0.text(index) : "" }, isSelected: table.selection.rows.contains(index), level: table.outline?.level(index), isExpanded: table.outline?.isExpanded(index),
-                 pictures: table.columns.map { $0.picture?(index, pixels).map(ObjectIdentifier.init) })
+                 pictures: table.columns.map { $0.picture?(index, pixels($0.pictureSize)).map(ObjectIdentifier.init) })
         }
         func refresh() { if now() != look { setNeedsDisplay() } }
         override func layout() {
@@ -413,8 +465,9 @@ public final class TableView: View {
                     }
                 }
                 if let picture = column.picture {
-                    if let image = picture(index, pixels) { canvas.draw(image, in: Rect(rtl ? r.x + r.width - 18 : r.x, (r.height - 18) / 2, 18, 18)) }
-                    r = Rect(rtl ? r.x : r.x + 24, 0, max(0, r.width - 24), r.height)
+                    let size = column.pictureSize
+                    if let image = picture(index, pixels(size)) { canvas.draw(image, in: Rect(rtl ? r.x + r.width - size : r.x, (r.height - size) / 2, size, size)) }
+                    r = Rect(rtl ? r.x : r.x + size + 6, 0, max(0, r.width - size - 6), r.height)
                 }
                 if let mark = column.mark {
                     if let tint = mark(index, theme) { canvas.fill(Rect(rtl ? r.x + r.width - 8 : r.x, (r.height - 8) / 2, 8, 8), radius: 4, isSelected && hasKeyboard ? color : tint) }
@@ -447,4 +500,13 @@ public final class TableView: View {
     }
 
     // MARK: Titles
+}
+
+/// Where rows are put that are dragged.
+private final class InsertionLine: View {
+    override var accessibility: Accessibility? { nil }
+    override func draw(_ canvas: Canvas) {
+        canvas.fill(Rect(6, 2, bounds.width - 6, 2), radius: 1, theme.accent)
+        canvas.stroke(Rect(1, 1, 4, 4), radius: 2, width: 1.5, theme.accent)
+    }
 }

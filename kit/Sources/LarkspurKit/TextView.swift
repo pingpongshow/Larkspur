@@ -18,6 +18,13 @@ public final class TextView: EditableText {
     public var tabColumns: Int? { didSet { if tabColumns != oldValue { layoutAll() } } }
     /// Tab puts in this many spaces instead.
     public var tabSpaces: Int?
+    /// In a form, Tab goes on to the next field.
+    public var tabMovesOn = false
+    /// Sees keys first, and returns whether it used one.
+    public var onKey: (KeyEvent) -> Bool = { _ in false }
+    /// What is said while there is no text.
+    public var placeholder = "" { didSet { if placeholder != oldValue { setNeedsDisplay() } } }
+    private var placeholderText = CachedText()
     /// A new line starts below the one before, and Tab moves selected lines.
     public var indentsLines = false
     /// Keeps characters that cannot be seen, as belongs to a file.
@@ -341,6 +348,7 @@ public final class TextView: EditableText {
     }
 
     public override func keyDown(_ event: KeyEvent) -> Bool {
+        if onKey(event) { return true }
         let m = event.modifiers, extending = m.contains(.shift), others = m.subtracting(.shift)
         switch event.key {
         case .up, .down:
@@ -362,6 +370,7 @@ public final class TextView: EditableText {
             if event.key == .home || event.key == .end { move(.all, down ? .forward : .backward, extending: extending) }
             else { moveVertically(by: (down ? 1 : -1) * max(lineHeight, visible.height - 40), extending: extending) }
         case .returnKey where !m.contains(.command) && isEditable: insertText("\n" + (indentsLines && !extending ? indent(at: editor.selection.lowerBound) : ""))
+        case .tab where tabMovesOn: return super.keyDown(event)
         case .tab where others.isEmpty && isEditable && indentsLines && (extending || selectsLines): shiftLines(right: !extending)
         case .tab where others.isEmpty && !extending && isEditable:
             guard let tabSpaces else { insertText("\t"); break }
@@ -466,6 +475,9 @@ public final class TextView: EditableText {
         // While one searches, the mark stands out better without the selection on it.
         let isMarked = !active && currentMark.map { marks.indices.contains($0) && marks[$0] == selection } ?? false
         drawMarks(canvas, shown)
+        if !placeholder.isEmpty, paragraphs.count == 1, paragraphs[0].length == 0 {
+            placeholderText.draw(placeholder, in: Rect(textInset.width, textInset.height, bounds.width - 2 * textInset.width, self.layout(paragraphs[0]).height), font: font, color: theme.placeholder, on: canvas)
+        }
         for i in shown {
             let p = paragraphs[i], layout = layout(p)
             let from = max(selection.lowerBound, p.start), to = min(selection.upperBound, p.start + p.length)

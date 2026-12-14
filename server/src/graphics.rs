@@ -53,7 +53,12 @@ struct CStyle {
     align: i32,
     max_lines: i32,
     tab_width: f32,
+    /// A font of its own, which we never have.
+    font: *const c_void,
 }
+// The same numbers are in graphics/src/text.cc. Whoever changes a structure there has to
+// change it here too: a field that is missing here would be read from anywhere.
+const _: () = assert!(std::mem::size_of::<CStyle>() == 56 && std::mem::size_of::<CMetrics>() == 20);
 
 #[repr(C)]
 struct CMetrics {
@@ -155,7 +160,7 @@ impl Canvas<'_> {
             return;
         }
         let family = c"Inter";
-        let style = CStyle { family: family.as_ptr(), size, weight, color, align: 1, max_lines: 1, tab_width: 0.0 };
+        let style = CStyle { family: family.as_ptr(), size, weight, color, align: 1, max_lines: 1, tab_width: 0.0, font: std::ptr::null() };
         // SAFETY: the text and style live until the call returns, and the
         // library keeps neither.
         unsafe {

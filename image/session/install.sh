@@ -11,7 +11,7 @@ put 90_larkspur.gschema.override /usr/share/glib-2.0/schemas/90_larkspur.gschema
 [ ! -d /etc/firefox-esr ] || put firefox.js /etc/firefox-esr/larkspur.js
 # Our apps, which run from where they are built. Others find them by these names.
 files=apps/Files/.build/release share=/usr/local/share; filled=$(mktemp -d)
-fill() { sed "s|@bin@|$(cd ../..; pwd)/$2|" "$1" >"$filled/$(basename "$1")"; put "$filled/$(basename "$1")" "$3"; }
+fill() { sed "s|@bin@|$(cd ../..; pwd)/$2|" "$1" >"$filled/done"; put "$filled/done" "$3"; }
 fill files/org.larkspur.Files.desktop $files $share/applications/org.larkspur.Files.desktop
 fill files/org.larkspur.Files.service $files $share/dbus-1/services/org.larkspur.Files.service
 fill files/org.larkspur.Files.FileManager1.service $files $share/dbus-1/services/org.larkspur.Files.FileManager1.service
@@ -38,6 +38,15 @@ fill files/org.larkspur.DiskUtility.desktop apps/DiskUtility/.build/release $sha
 fill files/org.larkspur.Logs.desktop apps/Logs/.build/release $share/applications/org.larkspur.Logs.desktop
 fill files/org.larkspur.PrintCenter.desktop apps/PrintCenter/.build/release $share/applications/org.larkspur.PrintCenter.desktop
 fill files/org.larkspur.Weather.desktop apps/Weather/.build/release $share/applications/org.larkspur.Weather.desktop
+fill files/org.larkspur.Player.desktop apps/Player/.build/release $share/applications/org.larkspur.Player.desktop
+# Those that also open something for others, started by the bus if they do not run.
+for app in Calendar Reminders Contacts; do
+  bin=apps/$app/.build/release; fill files/org.larkspur.$app.desktop $bin $share/applications/org.larkspur.$app.desktop
+  sed "s|@app@|$app|g" files/app.bus.service >"$filled/bus"; fill "$filled/bus" $bin $share/dbus-1/services/org.larkspur.$app.service
+  sed "s|@app@|$app|g" files/app.user.service >"$filled/user"; fill "$filled/user" $bin /usr/local/lib/systemd/user/larkspur-app-$app.service
+done
+fill files/org.larkspur.Books.service data/.build/release $share/dbus-1/services/org.larkspur.Books.service
+fill files/larkspur-books.service data/.build/release /usr/local/lib/systemd/user/larkspur-books.service
 clock=apps/Clock/.build/release
 fill files/org.larkspur.Clock.desktop $clock $share/applications/org.larkspur.Clock.desktop
 fill files/org.larkspur.Clock.service $clock $share/dbus-1/services/org.larkspur.Clock.service

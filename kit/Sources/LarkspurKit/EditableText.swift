@@ -6,6 +6,8 @@ public class EditableText: Control, TextInputClient {
     public var onChange: (String) -> Void = { _ in }
     /// The caret or the selection moved.
     public var onSelect: () -> Void = {}
+    /// The keyboard came here or went away.
+    public var onFocus: (Bool) -> Void = { _ in }
     public internal(set) var editor = TextEditor()
     /// In UTF-16 units.
     public var selectedRange: Range<Int> { editor.selection }
@@ -78,6 +80,7 @@ public class EditableText: Control, TextInputClient {
             contentChanged()
         }
         restartBlink()
+        onFocus(isFocused)
     }
     public override func windowActivityChanged() {
         super.windowActivityChanged()

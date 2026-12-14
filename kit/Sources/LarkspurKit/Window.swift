@@ -89,6 +89,8 @@ public final class Window: BaseHost {
     public let isFullHeight: Bool
     /// In a window of full height, the content goes up to its edge, with only the buttons above it.
     public var hasClearTitleBar: Bool { get { titleBar.isClear } set { titleBar.isClear = newValue } }
+    /// Of the title bar with its buttons, such as while a film plays.
+    public var titleBarOpacity: Double { get { titleBar.opacity } set { titleBar.opacity = newValue } }
     public let toolbar: Toolbar?
     private let shade = Shade()
     private var extended: OpaquePointer?
@@ -157,6 +159,16 @@ public final class Window: BaseHost {
         configured()
     }
 
+    /// While it can be seen, the screen does not turn off, such as for a film.
+    public var keepsScreenOn = false {
+        didSet {
+            guard keepsScreenOn != oldValue, !isClosed, let manager = Application.shared.idleInhibitor else { return }
+            if let inhibitor { zwp_idle_inhibitor_v1_destroy(inhibitor) }
+            inhibitor = keepsScreenOn ? zwp_idle_inhibit_manager_v1_create_inhibitor(manager, surface) : nil
+        }
+    }
+    private var inhibitor: OpaquePointer?
+
     /// Closes the window as its close button does.
     public func requestClose() { if shouldClose() { close() } }
 
@@ -168,6 +180,7 @@ public final class Window: BaseHost {
         stopAccessibility()
         focus(nil)
         destroy {
+            if let inhibitor { zwp_idle_inhibitor_v1_destroy(inhibitor) }
             if let exported { zxdg_exported_v2_destroy(exported) }
             if let imported { zxdg_imported_v2_destroy(imported) }
             if let extended { larkspur_window_v1_destroy(extended) }
@@ -283,7 +296,8 @@ public final class Window: BaseHost {
         needsCommit = true
     }
 
-    func beginMove() {
+    /// Lets the window follow the mouse until its button is let go.
+    @_spi(Shell) public func beginMove() {
         pressed = nil // The server owns the mouse until the drag ends.
         xdg_toplevel_move(toplevel, Application.shared.seat, Application.shared.lastSerial)
     }

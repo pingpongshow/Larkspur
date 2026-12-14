@@ -102,6 +102,8 @@ public final class Menu {
     /// Runs before it opens, to bring the items up to date.
     public var willOpen: (Menu) -> Void = { _ in }
     public init(_ items: [MenuItem] = []) { self.items = items }
+    /// One is open somewhere in this app.
+    public static var isOpen: Bool { MenuSession.current != nil }
 
     /// Brings everything in it up to date.
     @_spi(Shell) public func refresh() {

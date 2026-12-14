@@ -17,7 +17,7 @@ def wait(condition, timeout=5):
         pump(0.03)
         try:
             if condition(): return True
-        except (GLib.Error, AttributeError, IndexError, StopIteration, KeyError, TypeError, ValueError): pass
+        except (GLib.Error, OSError, AttributeError, IndexError, StopIteration, KeyError, TypeError, ValueError): pass
     return False
 def children(n):
     n.clear_cache_single()

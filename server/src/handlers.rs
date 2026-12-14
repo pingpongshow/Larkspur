@@ -312,15 +312,22 @@ impl Larkspur {
         let parent = place + get_popup_toplevel_coords(&kind);
         let anchor = popup.with_pending_state(|state| state.positioner.anchor_rect);
         let middle = parent + anchor.loc + anchor.size.downscale(2).to_point();
-        let mut target = self.menu_area(self.screen_at(middle.to_f64()));
+        let screen = self.screen_at(middle.to_f64());
         // A menu as tall as the screen keeps clear of its edges, but those of
         // the menu bar hang from it.
         let gap = if window.is_some() { 4 } else { 0 };
-        target.loc.y += gap;
-        target.size.h -= gap + 4;
-        target.loc -= parent;
+        let inside = |mut area: Rectangle<i32, Logical>| {
+            area.loc.y += gap;
+            area.size.h -= gap + 4;
+            area.loc -= parent;
+            area
+        };
+        let (free, all) = (inside(self.usable_area(screen)), inside(self.menu_area(screen)));
         popup.with_pending_state(|state| {
-            state.geometry = state.positioner.get_unconstrained_geometry(target);
+            // Beside the Dock, if there is room for all of it.
+            let beside = state.positioner.get_unconstrained_geometry(free);
+            let fits = window.is_some() && state.positioner.rect_size == beside.size && free.contains_rect(beside);
+            state.geometry = if fits { beside } else { state.positioner.get_unconstrained_geometry(all) };
         });
     }
 }

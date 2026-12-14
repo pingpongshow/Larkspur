@@ -112,3 +112,14 @@ void mg_canvas_save_shadow(mg_canvas *c, float y, float blur, mg_color color) {
     paint.setImageFilter(SkImageFilters::DropShadow(0, y, blur, blur, to_sk(color), SkColorSpace::MakeSRGB(), nullptr));
     c->sk()->saveLayer(nullptr, &paint);
 }
+
+void mg_canvas_blur(mg_canvas *c, mg_rect rect, float radius, float amount) {
+    const SkRect area = to_sk(rect);
+    // Beyond the edge it goes on with what is at the edge, or a dark rim would show.
+    const auto blur = SkImageFilters::Blur(amount, amount, SkTileMode::kClamp, nullptr);
+    c->sk()->save();
+    c->sk()->clipRRect(SkRRect::MakeRectXY(area, radius, radius), true);
+    c->sk()->saveLayer(SkCanvas::SaveLayerRec(&area, nullptr, blur.get(), 0));
+    c->sk()->restore();
+    c->sk()->restore();
+}

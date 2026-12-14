@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.larkspur.Books
+Exec=@bin@/larkspur-books
+SystemdService=larkspur-books.service

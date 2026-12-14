@@ -31,5 +31,5 @@ on run argv
   end tell
 end run
 A
-osascript resize.applescript "$NAME" 61440 >/dev/null
+osascript resize.applescript "$NAME" 122880 >/dev/null
 echo "Created $NAME. Start it with: $UTMCTL start $NAME"

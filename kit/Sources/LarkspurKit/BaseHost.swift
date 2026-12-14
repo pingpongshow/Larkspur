@@ -45,7 +45,7 @@ public class BaseHost: SurfaceHost {
     }
     func moveFocus(backward: Bool) {
         var order: [View] = []
-        for view in focusRoots { view.forEachView { if $0.acceptsFocus { order.append($0) } } }
+        for view in (popups.last { $0 is Popover }).map({ [$0.root] }) ?? focusRoots { view.forEachView { if $0.acceptsFocus { order.append($0) } } }
         guard !order.isEmpty else { return }
         guard let i = order.firstIndex(where: { $0 === focusedView }) else {
             return focus(backward ? order.last : order.first, byKeyboard: true)

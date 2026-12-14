@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.larkspur.@app@
+Exec=@bin@/@app@ --background
+SystemdService=larkspur-app-@app@.service
