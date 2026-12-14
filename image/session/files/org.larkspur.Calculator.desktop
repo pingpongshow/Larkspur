@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+GenericName=Calculator
+Comment=Work out sums, convert units and currencies
+Keywords=calculate;math;sum;scientific;programmer;hex;binary;convert;units;currency;percent;
+Exec=@bin@/Calculator
+Icon=org.larkspur.Calculator
+Categories=Utility;Calculator;
+StartupWMClass=Calculator
+StartupNotify=true

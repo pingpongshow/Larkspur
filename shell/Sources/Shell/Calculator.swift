@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurSystem
 
 /// Works out what is typed into the search, such as `12 * (3 + 4)`, `200 + 19%`
 /// or `10 km in miles`.
@@ -187,62 +188,25 @@ enum Calculator {
 
     // MARK: Units
 
-    private struct Measure { var unit: Dimension, name: String, words: [String], other: String? = nil }
-    /// Foundation's own are rounded, so that a thousand miles are four meters short.
-    private static func exact<U: Dimension>(_: U.Type, _ size: Double) -> U { U(symbol: "", converter: UnitConverterLinear(coefficient: size)) }
-    private static let measures: [Measure] = [
-        .init(unit: UnitLength.kilometers, name: "km", words: ["km", "kilometer", "kilometers", "kilometre", "kilometres"], other: "mi"),
-        .init(unit: UnitLength.meters, name: "m", words: ["m", "meter", "meters", "metre", "metres"], other: "ft"),
-        .init(unit: UnitLength.centimeters, name: "cm", words: ["cm", "centimeter", "centimeters", "centimetre", "centimetres"], other: "in"),
-        .init(unit: UnitLength.millimeters, name: "mm", words: ["mm", "millimeter", "millimeters", "millimetre", "millimetres"], other: "in"),
-        .init(unit: exact(UnitLength.self, 1609.344), name: "mi", words: ["mi", "mile", "miles"], other: "km"), .init(unit: UnitLength.yards, name: "yd", words: ["yd", "yard", "yards"], other: "m"),
-        .init(unit: UnitLength.feet, name: "ft", words: ["ft", "foot", "feet", "'"], other: "m"), .init(unit: UnitLength.inches, name: "in", words: ["in", "inch", "inches", "\""], other: "cm"),
-        .init(unit: UnitLength.nauticalMiles, name: "nmi", words: ["nmi", "nautical miles"], other: "km"), .init(unit: UnitLength.lightyears, name: "ly", words: ["ly", "light years", "lightyears"], other: "km"),
-        .init(unit: UnitMass.kilograms, name: "kg", words: ["kg", "kilo", "kilos", "kilogram", "kilograms"], other: "lb"), .init(unit: UnitMass.grams, name: "g", words: ["g", "gram", "grams"], other: "oz"),
-        .init(unit: UnitMass.milligrams, name: "mg", words: ["mg", "milligram", "milligrams"]), .init(unit: UnitMass.metricTons, name: "t", words: ["t", "ton", "tons", "tonne", "tonnes"], other: "lb"),
-        .init(unit: exact(UnitMass.self, 0.45359237), name: "lb", words: ["lb", "lbs", "pound", "pounds"], other: "kg"), .init(unit: exact(UnitMass.self, 0.028349523125), name: "oz", words: ["oz", "ounce", "ounces"], other: "g"),
-        .init(unit: exact(UnitMass.self, 6.35029318), name: "st", words: ["st", "stone", "stones"], other: "kg"),
-        .init(unit: UnitTemperature.celsius, name: "°C", words: ["°c", "c", "celsius"], other: "°f"), .init(unit: UnitTemperature.fahrenheit, name: "°F", words: ["°f", "f", "fahrenheit"], other: "°c"),
-        .init(unit: UnitTemperature.kelvin, name: "K", words: ["k", "kelvin"], other: "°c"),
-        .init(unit: UnitVolume.liters, name: "L", words: ["l", "liter", "liters", "litre", "litres"], other: "gal"), .init(unit: UnitVolume.milliliters, name: "mL", words: ["ml", "milliliter", "milliliters", "millilitres"], other: "fl oz"),
-        .init(unit: exact(UnitVolume.self, 3.785411784), name: "gal", words: ["gal", "gallon", "gallons"], other: "l"), .init(unit: exact(UnitVolume.self, 0.473176473), name: "pt", words: ["pt", "pint", "pints"], other: "ml"),
-        .init(unit: exact(UnitVolume.self, 0.2365882365), name: "cups", words: ["cup", "cups"], other: "ml"), .init(unit: exact(UnitVolume.self, 0.0295735295625), name: "fl oz", words: ["fl oz", "floz", "fluid ounces"], other: "ml"),
-        .init(unit: exact(UnitVolume.self, 0.01478676478125), name: "tbsp", words: ["tbsp", "tablespoon", "tablespoons"], other: "ml"), .init(unit: exact(UnitVolume.self, 0.00492892159375), name: "tsp", words: ["tsp", "teaspoon", "teaspoons"], other: "ml"),
-        .init(unit: exact(UnitSpeed.self, 1 / 3.6), name: "km/h", words: ["km/h", "kmh", "kph"], other: "mph"), .init(unit: exact(UnitSpeed.self, 0.44704), name: "mph", words: ["mph", "mi/h"], other: "km/h"),
-        .init(unit: UnitSpeed.metersPerSecond, name: "m/s", words: ["m/s"], other: "km/h"), .init(unit: exact(UnitSpeed.self, 1852.0 / 3600), name: "kn", words: ["kn", "knot", "knots"], other: "km/h"),
-        .init(unit: UnitArea.squareMeters, name: "m²", words: ["m²", "m2", "sqm", "square meters", "square metres"], other: "ft²"), .init(unit: exact(UnitArea.self, 0.09290304), name: "ft²", words: ["ft²", "ft2", "sqft", "square feet"], other: "m²"),
-        .init(unit: UnitArea.squareKilometers, name: "km²", words: ["km²", "km2"], other: "mi²"), .init(unit: exact(UnitArea.self, 2589988.110336), name: "mi²", words: ["mi²", "mi2"], other: "km²"),
-        .init(unit: UnitArea.hectares, name: "ha", words: ["ha", "hectare", "hectares"], other: "acres"), .init(unit: exact(UnitArea.self, 4046.8564224), name: "acres", words: ["acre", "acres"], other: "ha"),
-        .init(unit: UnitDuration.seconds, name: "s", words: ["s", "sec", "second", "seconds"]), .init(unit: UnitDuration.minutes, name: "min", words: ["min", "mins", "minute", "minutes"]),
-        .init(unit: UnitDuration.hours, name: "h", words: ["h", "hr", "hrs", "hour", "hours"]),
-        .init(unit: UnitEnergy.kilocalories, name: "kcal", words: ["kcal", "calories"], other: "kj"), .init(unit: UnitEnergy.kilojoules, name: "kJ", words: ["kj", "kilojoules"], other: "kcal"),
-        .init(unit: UnitEnergy.kilowattHours, name: "kWh", words: ["kwh"], other: "kj"), .init(unit: UnitPower.kilowatts, name: "kW", words: ["kw", "kilowatts"], other: "hp"), .init(unit: exact(UnitPower.self, 745.69987158227), name: "hp", words: ["hp", "horsepower"], other: "kw"),
-        .init(unit: UnitPressure.bars, name: "bar", words: ["bar", "bars"], other: "psi"), .init(unit: exact(UnitPressure.self, 6894.757293168), name: "psi", words: ["psi"], other: "bar"),
-        .init(unit: UnitInformationStorage.kilobytes, name: "kB", words: ["kb", "kilobytes"]), .init(unit: UnitInformationStorage.megabytes, name: "MB", words: ["mb", "megabytes"]),
-        .init(unit: UnitInformationStorage.gigabytes, name: "GB", words: ["gb", "gigabytes"]), .init(unit: UnitInformationStorage.terabytes, name: "TB", words: ["tb", "terabytes"]),
-        .init(unit: UnitInformationStorage.mebibytes, name: "MiB", words: ["mib"]), .init(unit: UnitInformationStorage.gibibytes, name: "GiB", words: ["gib"]),
-    ]
-    private static func measure(_ word: String) -> Measure? { measures.first { $0.words.contains(word) } }
-
     private static func convert(_ text: String, _ locale: Locale) -> Answer? {
         let lower = text.lowercased()
-        var source = lower, target: Measure?
+        var source = lower, target: MeasuringUnit?
         for link in [" in ", " to ", " into ", " as ", " = "] {
             // From the end: in "5 in in cm" the first one is the unit.
             guard let range = lower.range(of: link, options: .backwards) else { continue }
-            target = measure(lower[range.upperBound...].trimmingCharacters(in: .whitespaces))
+            target = .named(lower[range.upperBound...].trimmingCharacters(in: .whitespaces))
             if target != nil { source = String(lower[..<range.lowerBound]).trimmingCharacters(in: .whitespaces); break }
         }
         // The longest name first, so that "fl oz" is not "oz".
-        let names = measures.flatMap { measure in measure.words.map { ($0, measure) } }.filter { source.hasSuffix($0.0) }.sorted { $0.0.count > $1.0.count }
+        let names = MeasuringUnit.all.flatMap { unit in unit.words.map { ($0, unit) } }.filter { source.hasSuffix($0.0) }.sorted { $0.0.count > $1.0.count }
         for (word, from) in names {
             let amount = source.dropLast(word.count).trimmingCharacters(in: .whitespaces)
             // A single letter may be anything, unless one asks for a unit.
             guard amount.last?.isLetter != true, target != nil || word.count > 1 else { continue }
             var sum = Sum(amount, locale)
-            guard let value = sum.whole(), let to = target ?? from.other.flatMap(measure), type(of: to.unit) == type(of: from.unit), to.name != from.name else { continue }
-            let result = Measurement(value: value, unit: from.unit).converted(to: to.unit).value
-            return Answer(question: "\(write(value, locale)) \(from.name)", result: "\(write(result, locale, digits: 6)) \(to.name)")
+            guard let value = sum.whole(), let to = target ?? from.usual.flatMap({ MeasuringUnit.of(from.kind, $0) }), to.kind == from.kind, to != from else { continue }
+            let result = from.convert(value, to: to)
+            return Answer(question: "\(write(value, locale)) \(from.symbol)", result: "\(write(result, locale, digits: 6)) \(to.symbol)")
         }
         return nil
     }

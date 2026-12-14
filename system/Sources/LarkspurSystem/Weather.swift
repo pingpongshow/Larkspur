@@ -142,7 +142,6 @@ public final class Weather {
     private var forecasts: [String: Forecast] = [:], asking: Set<String> = [], timer: EventLoop.Timer?
     public private(set) var hasFailed = false
     /// For tests, where a server of their own answers.
-    private static let pretended = ProcessInfo.processInfo.environment["LARKSPUR_WEATHER"]
 
     public func observe(_ change: @escaping () -> Void) -> Observation { observers.add(change) }
     private init() { store.onChange = { [unowned self] in observers.tell(); refresh() } }
@@ -174,8 +173,8 @@ public final class Weather {
         let point = String(format: "%.2f,%.2f", locale: Locale(identifier: "en_US_POSIX"), place.latitude, place.longitude)
         Application.shared.loop.inBackground({ () -> Forecast? in
             let words = "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-            guard var out = Self.load("https://api.open-meteo.com/v1/forecast?\(spot)\(words)&timezone=auto&timeformat=unixtime&forecast_days=7").flatMap(Forecast.parse) else { return nil }
-            if place.countryCode == "US" { out.warnings = Self.load("https://api.weather.gov/alerts/active?point=\(point)").map(Forecast.parseWarnings) ?? [] }
+            guard var out = WebFile.load("https://api.open-meteo.com/v1/forecast?\(spot)\(words)&timezone=auto&timeformat=unixtime&forecast_days=7").flatMap(Forecast.parse) else { return nil }
+            if place.countryCode == "US" { out.warnings = WebFile.load("https://api.weather.gov/alerts/active?point=\(point)").map(Forecast.parseWarnings) ?? [] }
             return out
         }) { [unowned self] found in
             asking.remove(key)
@@ -189,21 +188,7 @@ public final class Weather {
     public func find(_ name: String, _ done: @escaping ([WeatherSettings.Place]?) -> Void) {
         let words = name.trimmingCharacters(in: .whitespaces)
         guard words.count > 1, let encoded = words.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return done([]) }
-        Application.shared.loop.inBackground({ Self.load("https://geocoding-api.open-meteo.com/v1/search?count=6&format=json&language=en&name=\(encoded)").flatMap(Forecast.parsePlaces) }, then: done)
-    }
-
-    /// A program of its own talks to the internet.
-    private static func load(_ address: String) -> Data? {
-        guard let program = Launcher.find("curl") else { return nil }
-        let process = Process(), output = Pipe()
-        let address = pretended.map { $0 + "/" + address.dropFirst(8) } ?? address
-        process.executableURL = URL(fileURLWithPath: program)
-        process.arguments = ["-q", "-sS", "--fail", "--proto", pretended == nil ? "=https" : "=http", "--max-time", "20", "--max-filesize", "2000000", "--compressed", "-A", "Larkspur", "--", address]
-        (process.standardOutput, process.standardError, process.standardInput) = (output, FileHandle.nullDevice, FileHandle.nullDevice)
-        guard (try? process.run()) != nil else { return nil }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return process.terminationStatus == 0 && !data.isEmpty ? data : nil
+        Application.shared.loop.inBackground({ WebFile.load("https://geocoding-api.open-meteo.com/v1/search?count=6&format=json&language=en&name=\(encoded)").flatMap(Forecast.parsePlaces) }, then: done)
     }
 }
 

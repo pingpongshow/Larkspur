@@ -25,7 +25,7 @@ mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
 install -m755 $server $shell $search $lib/bin/
 install -m755 $root/opt/larkspur/bin/{xwayland-satellite,larkspur-pages,larkspur-picture} $lib/bin/
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
 install -m755 $(dirname $(app Installer))/larkspur-{install,disk} $lib/bin/
 install -m644 $root/opt/larkspur/lib/{liblarkspur-graphics,libaccesskit}.so.0 $lib/lib/
 # Only the Swift libraries that our programs lead to.
@@ -34,7 +34,7 @@ swift=$root/opt/swift-6.4.3/usr/lib/swift/linux
 needs() { readelf -d "$1" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'; }
 add() { local n; for n in $(needs "$1"); do
   if [ -e $swift/$n ] && [ ! -e $lib/lib/$n ]; then install -m644 $swift/$n $lib/lib/; add $swift/$n; fi; done; }
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Settings Login Installer larkspur-install larkspur-disk Hello Materials Gallery larkspur-shell; do add $lib/bin/$app; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Settings Login Installer larkspur-install larkspur-disk Hello Materials Gallery larkspur-shell; do add $lib/bin/$app; done
 for f in $lib/bin/*; do $strip $f; patchelf --set-rpath '$ORIGIN/../lib' $f; done
 for f in $lib/lib/*; do patchelf --set-rpath '$ORIGIN' $f; done
 
@@ -57,6 +57,7 @@ fill org.larkspur.TextEditor.desktop $pkg/usr/share/applications/org.larkspur.Te
 fill org.larkspur.Preview.desktop $pkg/usr/share/applications/org.larkspur.Preview.desktop
 fill org.larkspur.Screenshot.desktop $pkg/usr/share/applications/org.larkspur.Screenshot.desktop
 fill org.larkspur.ActivityMonitor.desktop $pkg/usr/share/applications/org.larkspur.ActivityMonitor.desktop
+fill org.larkspur.Calculator.desktop $pkg/usr/share/applications/org.larkspur.Calculator.desktop
 # Not among the apps: an installed system has no use for it. The live system puts it there.
 fill org.larkspur.Installer.desktop $lib/live/org.larkspur.Installer.desktop
 fill org.larkspur.Terminal.desktop $pkg/usr/share/applications/org.larkspur.Terminal.desktop
@@ -90,7 +91,7 @@ install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Settings,Login,Installer,larkspur-install,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Settings,Login,Installer,larkspur-install,larkspur-disk,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done

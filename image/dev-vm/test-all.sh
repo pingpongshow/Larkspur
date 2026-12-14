@@ -14,6 +14,7 @@ echo "== unit tests"
 ./swift.sh apps/Preview test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PREVIEW: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Screenshot test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SCREENSHOT: UNIT TESTS FAILED"; failed=1; }
 for reader in pages picture; do ./ssh.sh "python3 larkspur/tests/${reader}_test.py" </dev/null | grep -vE "^PASS" ; [ "${PIPESTATUS[0]}" = 0 ] || { echo "READER OF ${reader}: FAILED"; failed=1; }; done
+./swift.sh apps/Calculator test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "CALCULATOR: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/TextEditor test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TEXT EDITOR: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Terminal test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "TERMINAL: UNIT TESTS FAILED"; failed=1; }
 ./ssh.sh 'cd larkspur/terminal && ~/.cargo/bin/cargo test -q 2>&1 | grep "test result"; [ ${PIPESTATUS[0]} = 0 ]' || failed=1
@@ -137,6 +138,8 @@ run "Activity Monitor" SHELL_BAR=1 APP="$monitor" ./test.sh activity_monitor_tes
 run "Activity Monitor, 4K at 2x, dark" SHELL_BAR=1 APP="$monitor" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh activity_monitor_test monitor_dark
 run "screenshots, 4K at 1.5x, dark" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 ./test.sh screenshot_test screenshot_dark
 run "screenshots, several screens" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png ./test.sh screenshot_screens_test
+run "Calculator" SHELL_BAR=1 APP="sleep infinity" ./test.sh calculator_test
+run "Calculator, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh calculator_test calculator_dark
 run "Terminal with Files and search" SHELL_BAR=1 FILES=1 ./test.sh terminal_system_test
 [ $failed = 0 ] && echo "EVERYTHING PASSED" || echo "SOMETHING FAILED"
 exit $failed

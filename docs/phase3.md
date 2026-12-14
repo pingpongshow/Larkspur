@@ -321,6 +321,22 @@ The microphone has not been tried, as the test VM has none.
 
 Not done: graphics chips and graphs in the Dock icon. Network numbers count TCP only.
 
+## Calculator
+
+![Calculator](phase3-calculator.png)
+
+`apps/Calculator` has four modes (⌘1 to ⌘4), and the window takes the size of each.
+
+- **Basic and Scientific** show the whole sum while it is typed, and follow the order of operations. A function takes the number before it, or the one that follows.
+- It counts with 38 decimal digits, so 0.1 + 0.2 is 0.3 and √2 × √2 − 2 is 0. The sine of 180° is 0, too.
+- **Programmer** works with 8 to 64 bits, signed or not, in four bases. A click turns a single bit over.
+- **Convert** knows 14 kinds of units, and 30 or so currencies. The search uses the same table of units. Rates come from the European Central Bank once a day,
+  asked for only while currencies are on the screen, and the bank is not told what is converted.
+- **History** (⌘Y) keeps the last 200 results, and one click brings one back.
+- = again repeats the last step, Delete after a result brings the sum back, and ⌘Z undoes every key.
+
+Not done: graphs and sums with letters in them.
+
 ## Applications
 
 ![The folder Applications](phase3-applications.png)

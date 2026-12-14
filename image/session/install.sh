@@ -30,6 +30,7 @@ fill files/org.larkspur.TextEditor.desktop apps/TextEditor/.build/release $share
 fill files/org.larkspur.Preview.desktop apps/Preview/.build/release $share/applications/org.larkspur.Preview.desktop
 fill files/org.larkspur.Screenshot.desktop apps/Screenshot/.build/release $share/applications/org.larkspur.Screenshot.desktop
 fill files/org.larkspur.ActivityMonitor.desktop apps/ActivityMonitor/.build/release $share/applications/org.larkspur.ActivityMonitor.desktop
+fill files/org.larkspur.Calculator.desktop apps/Calculator/.build/release $share/applications/org.larkspur.Calculator.desktop
 # For apps that are one folder. Who may administer the computer may put them there.
 for folder in /Applications /Applications/Utilities; do [ -d $folder ] || sudo install -d -m2775 -g sudo $folder; done
 # What other programs start when they need a terminal.

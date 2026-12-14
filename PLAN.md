@@ -156,7 +156,7 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Preview | Preview | Pictures and PDF | Built |
 | Text Editor | TextEdit | Plain text now, formatted text later | Built |
 | Screenshot | Screenshot | Pictures and films of the screen | Built |
-| Calculator | Calculator | Basic, scientific, programmer, conversions, paper tape | Step 10 |
+| Calculator | Calculator | Basic, scientific, programmer, conversions, history | Built |
 | Clock | Clock | World clock, alarms, stopwatch, timers | Step 10 |
 | Weather | Weather | The forecast of the menu bar, at full size and for several places | Step 10 |
 | Dictionary | Dictionary | Definitions and synonyms without a network, from free dictionaries | Step 10 |

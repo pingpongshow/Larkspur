@@ -91,7 +91,7 @@ public final class Window: BaseHost {
     private let shade = Shade()
     private var extended: OpaquePointer?
     private var sheets: [Window] = []
-    private let naturalSize: Size
+    private var naturalSize: Size
     override var window: Window? { self }
     override var cornerRadius: Double { isFullscreen ? 0 : Theme.cornerRadius }
 
@@ -138,6 +138,21 @@ public final class Window: BaseHost {
         rulesChanged()
         wl_surface_commit(surface)
         startAccessibility()
+    }
+
+    /// Gives the content another size, such as for another mode. Where the user
+    /// cannot change the size, this one is the only one then.
+    public func resizeContent(to new: Size) {
+        let whole = Size(new.width, new.height + titleBarHeight)
+        guard !isClosed, whole != naturalSize || whole != size else { return }
+        naturalSize = whole
+        if !isResizable {
+            xdg_toplevel_set_min_size(toplevel, Int32(whole.width), Int32(whole.height))
+            xdg_toplevel_set_max_size(toplevel, Int32(whole.width), Int32(whole.height))
+        }
+        guard isConfigured, !isFullscreen, !isMaximized else { return }
+        pendingSize = whole
+        configured()
     }
 
     /// Closes the window as its close button does.
