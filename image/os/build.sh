@@ -17,7 +17,7 @@ if [ "${1:-}" != package ]; then
   if [ $arch = x86-64 ]; then "$vm/ssh.sh" 'bash larkspur/image/x86-64/build.sh' </dev/null
   else "$vm/build.sh"; "$vm/ssh.sh" 'cd larkspur/server && ~/.cargo/bin/cargo build -q --release' </dev/null; fi
 fi
-"$vm/ssh.sh" "ARCH=$arch bash -s" <<'R'
+"$vm/ssh.sh" "ARCH=$arch UPDATE_ADDRESS=${UPDATE_ADDRESS:-} bash -s" <<'R'
 set -euo pipefail
 export PATH=$PATH:/usr/sbin:/sbin
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends mkosi qemu-system-x86 ovmf qemu-system-arm qemu-efi-aarch64 systemd-repart systemd-boot cryptsetup-bin btrfs-progs \
@@ -40,6 +40,12 @@ mkdir -p $theme $work/config/mkosi.extra/etc/plymouth; cp $pictures/* ~/larkspur
 # Computers whose graphics driver starts later use the picture that the firmware left.
 printf "[Daemon]\nTheme=larkspur\nShowDelay=0\nDeviceTimeout=3\n" >$work/config/mkosi.extra/etc/plymouth/plymouthd.conf
 for part in usr/share/plymouth etc/plymouth; do mkdir -p $work/config/mkosi.images/initrd/mkosi.extra/$part; cp -a $work/config/mkosi.extra/$part/. $work/config/mkosi.images/initrd/mkosi.extra/$part/; done
+# Updates are signed with this key, and every Larkspur knows its other half. The key
+# is not in the project. Who publishes Larkspur needs one that never leaves a safe place.
+key=${UPDATE_KEY:-$HOME/larkspur-keys/update.pem}
+[ -e $key ] || { mkdir -p -m700 $(dirname $key); (umask 077; openssl genpkey -algorithm ed25519 -out $key); }
+openssl pkey -in $key -pubout -out $work/config/mkosi.extra/usr/lib/larkspur/update-key.pem
+printf '{"address": "%s"}\n' "${UPDATE_ADDRESS:-}" >$work/config/mkosi.extra/usr/lib/larkspur/updates.json
 cd $work/config
 version=0.1.$(date -u +%Y%m%d%H%M)
 sudo rm -f $work/out/larkspur*
@@ -47,5 +53,6 @@ sudo rm -f $work/out/larkspur*
 sudo mkosi --force --architecture $ARCH --image-version $version --output-directory $work/out --cache-directory $work/cache --volatile-package-directory $work/packages build >$work/log 2>&1 || { tail -60 $work/log; exit 1; }
 sudo chown -R $(id -u):$(id -g) $work/out
 ln -sf larkspur-$version-$ARCH.raw $work/out/larkspur.raw
+python3 ~/larkspur/image/os/release.py $work/out $ARCH $version $key "${NOTES:-}"
 ls -lh $work/out
 R

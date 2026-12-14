@@ -10,6 +10,8 @@ open class PageView: View {
     /// Smaller than 1 for a page that is too wide.
     public private(set) var scale = 1.0
     public var onLink: (String) -> Void = { _ in }
+    /// What the link that was just followed says, which may be something else than where it leads.
+    public private(set) var linkText = ""
     public var onSelect: () -> Void = {}
     /// More for the menu of the selected text.
     public var extraItems: (Range<Int>) -> [MenuItem] = { _ in [] }
@@ -132,7 +134,7 @@ open class PageView: View {
         case 1:
             drag = .pressed(isInside(event.location) ? page.link(at: p)?.address : nil)
             if !selection.isEmpty { (anchor, caret) = (o, o); drag = .letters; changed() } else { (anchor, caret) = (o, o) }
-            if let l = page.link(at: p)?.address, isInside(event.location) { drag = .pressed(l) }
+            if let l = page.link(at: p), isInside(event.location) { drag = .pressed(l.address); linkText = l.range.map(page.string) ?? "" }
         case 2: let w = word(at: o); (anchor, caret) = (w.lowerBound, w.upperBound); drag = .words(w); changed()
         default: let w = paragraph(at: o); (anchor, caret) = (w.lowerBound, w.upperBound); drag = .paragraphs(w); changed()
         }
@@ -217,7 +219,7 @@ open class PageView: View {
             guard let r = fromPage(s.rect) else { continue }
             var a = Accessibility(s.kind == .picture ? .image : .link, label: s.text)
             if s.kind == .link { a.actions = [.press] }
-            all.append(Said(a, r) { [weak self] in if let l = s.address { self?.onLink(l) } })
+            all.append(Said(a, r) { [weak self] in if let l = s.address { self?.linkText = s.text; self?.onLink(l) } })
         }
         said = all
         for s in all { addSubview(s) }

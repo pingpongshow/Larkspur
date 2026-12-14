@@ -375,6 +375,8 @@ struct Builder {
         trim()
         // One break at the end only ends the line.
         if p.text.count > 1, p.text.last == 10, let r = p.runs.last { p.text.removeLast(); if r.range.count == 1 { p.runs.removeLast() } else { p.runs[p.runs.count - 1].range = r.range.lowerBound..<p.text.count } }
+        // A line with nothing but a break is one empty line, and not two.
+        if p.text == [10] { p.text = [32] }
         p.start = text.count
         text += p.text
         text.append(10)

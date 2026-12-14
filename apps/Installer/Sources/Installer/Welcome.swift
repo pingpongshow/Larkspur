@@ -11,12 +11,12 @@ final class Welcome {
         open()
     }
     private func open() {
-        guard InstallerWindow.current == nil else { return }
+        guard InstallerWindow.current == nil, !isRepairing else { return }
         let screens = Application.shared.screens
         for cover in covers where !screens.contains(where: { $0 === cover.screen }) { cover.close() }
         covers.removeAll(where: \.isClosed)
         for screen in screens where !covers.contains(where: { $0.screen === screen }) {
-            let view = WelcomeView(install: { [unowned self] in install() })
+            let view = WelcomeView(install: { [unowned self] in install() }, password: { [unowned self] in repair(Recovery.shared.password) }, version: { [unowned self] in repair(Recovery.shared.version) })
             // Not the window server's own helper: then only the installer makes sense.
             guard let cover = ScreenCover("Welcome", on: screen, content: view) else { return install() }
             view.cover = cover
@@ -25,6 +25,13 @@ final class Welcome {
             cover.show()
             if covers.count == 1 { view.begin() }
         }
+    }
+    /// The choices come back when it is over.
+    private var isRepairing = false
+    private func repair(_ work: (@escaping () -> Void) -> Void) {
+        covers.forEach { $0.close() }
+        (covers, isRepairing) = ([], true)
+        work { [unowned self] in Application.shared.loop.post { self.isRepairing = false; self.open() } }
     }
     private func install() {
         covers.forEach { $0.close() }
@@ -35,11 +42,16 @@ final class Welcome {
 
 private final class WelcomeView: View {
     weak var cover: ScreenCover?
-    private let flower = Flower(), title = Words("Welcome to Larkspur", size: 34, weight: 700), text = Words("Look around first, or install it right away.", size: 15, weight: 500)
+    private let flower = Flower(), title: Words, text: Words
     private let choices: [Choice], powers: [PowerButton]
 
-    init(install: @escaping () -> Void) {
-        choices = [Choice(.display, "Try Larkspur", "The whole system runs from this USB stick. Nothing on this computer is changed.") { exit(0) },
+    init(install: @escaping () -> Void, password: @escaping () -> Void, version: @escaping () -> Void) {
+        title = Words(Recovery.isOn ? "Larkspur Recovery" : "Welcome to Larkspur", size: 34, weight: 700)
+        text = Words(Recovery.isOn ? "Your files stay as they are, whatever you choose here." : "Look around first, or install it right away.", size: 15, weight: 500)
+        choices = Recovery.isOn ? [Choice(.lock, "Change a Password", "For somebody who can’t log in any more. An encrypted disk needs its recovery key.", password),
+                                   Choice(.restart, "Start Another Version", "Go back to the Larkspur from before the last update, or forward again.", version),
+                                   Choice(.display, "Open the Desktop", "With Disk Utility, Terminal and the browser. It runs in memory, without anything from your disk.") { exit(0) }]
+            : [Choice(.display, "Try Larkspur", "The whole system runs from this USB stick. Nothing on this computer is changed.") { exit(0) },
                    Choice(Symbol(path: "M10 2.8 V9.6 M7 6.8 L10 9.8 L13 6.8 M5 12 H15 A1.5 1.5 0 0 1 16.5 13.5 V15 A1.5 1.5 0 0 1 15 16.5 H5 A1.5 1.5 0 0 1 3.5 15 V13.5 A1.5 1.5 0 0 1 5 12 Z M13.6 14.2 H13.7"), "Install Larkspur", "Put Larkspur on this computer. You choose the disk and confirm before anything is erased.", install)]
         powers = [PowerButton("Restart", .restart) { Machine.restart() }, PowerButton("Shut Down", .power) { Machine.shutDown() }]
         super.init()
@@ -51,12 +63,12 @@ private final class WelcomeView: View {
     /// Return and Tab work at once.
     func begin() { cover?.focus(choices[0]) }
     override func layout() {
-        let middle = bounds.width / 2, w = 264.0, h = 196.0, gap = 24.0
+        let middle = bounds.width / 2, w = choices.count > 2 ? 248.0 : 264.0, h = 196.0, gap = 24.0
         let top = max(30, ((bounds.height - 470) / 2 - 20).rounded())
         flower.frame = Rect(middle - 44, top, 88, 88)
         title.frame = Rect(middle - 320, top + 104, 640, 46)
         text.frame = Rect(middle - 320, top + 152, 640, 24)
-        let left = middle - w - gap / 2, order = Theme.isRightToLeft ? Array(choices.reversed()) : choices
+        let count = Double(choices.count), left = middle - (w * count + gap * (count - 1)) / 2, order = Theme.isRightToLeft ? Array(choices.reversed()) : choices
         for (i, choice) in order.enumerated() { choice.frame = Rect(left + Double(i) * (w + gap), top + 206, w, h) }
         for (i, power) in powers.enumerated() { power.frame = Rect(middle - 88 + Double(i) * 100, bounds.height - 92, 76, 62) }
     }

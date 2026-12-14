@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Mail
+GenericName=Email
+Comment=Read and write email
+Keywords=email;e-mail;inbox;message;imap;letter;
+Exec=@bin@/Mail %U
+Icon=org.larkspur.Mail
+Categories=Network;Office;Email;
+MimeType=x-scheme-handler/mailto;message/rfc822;
+StartupWMClass=Mail
+StartupNotify=true
+Actions=new;
+
+[Desktop Action new]
+Name=New Message
+Exec=@bin@/Mail --new

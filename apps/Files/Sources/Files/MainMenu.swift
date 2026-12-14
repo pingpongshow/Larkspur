@@ -219,6 +219,11 @@ enum MainMenu {
         }
     }
 
+    /// How one file or folder was, if this system keeps that.
+    private static func olderItems(_ paths: [String]) -> [MenuItem] {
+        guard paths.count == 1, paths[0].hasPrefix(NSHomeDirectory() + "/"), FileManager.default.fileExists(atPath: "/.snapshots"), let app = DesktopEntry.find("org.larkspur.Snapshots") else { return [] }
+        return [MenuItem("Older Versions…") { Launcher.open(app, files: paths) }]
+    }
     private static func terminalItems(_ folders: [String]) -> [MenuItem] {
         TerminalApp.program == nil ? [] : [.separator, MenuItem("New Terminal at Folder") { folders.forEach(TerminalApp.open(in:)) }]
     }
@@ -272,7 +277,7 @@ enum MainMenu {
         }
         if browser.folder == nil { items.append(MenuItem("Show in Enclosing Folder") { browser.show(paths) }) }
         items += [.separator, MenuItem("Move to Trash") { Operations.shared.trash(paths, on: window) },
-                  .separator, MenuItem("Get Info") { InfoWindow.show(paths) }]
+                  .separator, MenuItem("Get Info") { InfoWindow.show(paths) }] + olderItems(paths)
         if files.count == 1 { items.append(MenuItem("Rename") { browser.activeView?.focus(); browser.activeView?.beginRenaming() }) }
         if ArchiveWork.program != nil { items.append(MenuItem(compressTitle(files)) { Operations.shared.compress(paths, on: window) }) }
         if files.count == 1, first.isLink, !first.isBroken { items.append(MenuItem("Show Original") { browser.show([original(first)]) }) }

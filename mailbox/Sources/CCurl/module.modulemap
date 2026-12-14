@@ -1,0 +1,6 @@
+module CCurl [system] {
+    header "shim.h"
+    link "curl"
+    link "resolv"
+    export *
+}

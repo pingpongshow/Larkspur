@@ -27,8 +27,9 @@ mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
 install -m755 $server $shell $search $books $lib/bin/
 install -m755 $root/opt/larkspur/bin/{xwayland-satellite,larkspur-pages,larkspur-picture} $lib/bin/
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Player Music Photos Books Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
-install -m755 $(dirname $(app Installer))/larkspur-{install,disk} $lib/bin/
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Player Music Photos Books Mail Snapshots Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
+install -m755 $(dirname $(app Installer))/larkspur-{install,disk,update} $lib/bin/
+install -m755 $(dirname $(app Snapshots))/larkspur-snapshots $lib/bin/
 install -m644 $root/opt/larkspur/lib/{liblarkspur-graphics,libaccesskit}.so.0 $lib/lib/
 # Only the Swift libraries that our programs lead to.
 # By its full name: $root/opt/swift links to /opt, which is this VM's own arm64 copy.
@@ -36,7 +37,7 @@ swift=$root/opt/swift-6.4.3/usr/lib/swift/linux
 needs() { readelf -d "$1" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'; }
 add() { local n; for n in $(needs "$1"); do
   if [ -e $swift/$n ] && [ ! -e $lib/lib/$n ]; then install -m644 $swift/$n $lib/lib/; add $swift/$n; fi; done; }
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Player Music Photos Books Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer larkspur-install larkspur-disk Hello Materials Gallery larkspur-shell larkspur-books; do add $lib/bin/$app; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Player Music Photos Books Mail Snapshots Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer larkspur-install larkspur-disk larkspur-update larkspur-snapshots Hello Materials Gallery larkspur-shell larkspur-books; do add $lib/bin/$app; done
 for f in $lib/bin/*; do $strip $f; patchelf --set-rpath '$ORIGIN/../lib' $f; done
 for f in $lib/lib/*; do patchelf --set-rpath '$ORIGIN' $f; done
 
@@ -46,9 +47,13 @@ install -m755 $login/larkspur-{login-setup,greeter,session,automatic-login} $lib
 install -Dm644 $login/larkspur.service $pkg/usr/lib/systemd/system/larkspur.service
 install -Dm644 $login/plymouth-quit.conf $pkg/usr/lib/systemd/system/plymouth-quit.service.d/larkspur.conf
 install -Dm644 -t $pkg/etc/pam.d $login/pam/*
-for policy in login disk; do install -Dm644 $login/org.larkspur.$policy.policy $pkg/usr/share/polkit-1/actions/org.larkspur.$policy.policy; done
+for policy in login disk update snapshots; do install -Dm644 $login/org.larkspur.$policy.policy $pkg/usr/share/polkit-1/actions/org.larkspur.$policy.policy; done
 # Two names for one program, as the system asks different questions for them.
 ln $lib/bin/larkspur-disk $lib/bin/larkspur-disk-on
+ln $lib/bin/larkspur-update $lib/bin/larkspur-update-look
+ln $lib/bin/larkspur-snapshots $lib/bin/larkspur-snapshots-ask
+ln $lib/bin/larkspur-snapshots $lib/bin/larkspur-snapshots-change
+ln $lib/bin/larkspur-update $lib/bin/larkspur-update-change
 install -Dm644 $src/image/session/larkspur-session.target $pkg/usr/lib/systemd/user/larkspur-session.target
 install -Dm644 $src/image/session/document-portal.conf $pkg/usr/lib/systemd/user/xdg-document-portal.service.d/larkspur.conf
 install -Dm644 $src/image/session/larkspur-portals.conf $pkg/usr/share/xdg-desktop-portal/larkspur-portals.conf
@@ -68,15 +73,16 @@ fill org.larkspur.PrintCenter.desktop $pkg/usr/share/applications/org.larkspur.P
 fill org.larkspur.SystemInformation.desktop $pkg/usr/share/applications/org.larkspur.SystemInformation.desktop
 fill org.larkspur.Dictionary.desktop $pkg/usr/share/applications/org.larkspur.Dictionary.desktop
 fill org.larkspur.Player.desktop $pkg/usr/share/applications/org.larkspur.Player.desktop
+fill org.larkspur.Snapshots.desktop $pkg/usr/share/applications/org.larkspur.Snapshots.desktop
 fill org.larkspur.Photos.desktop $pkg/usr/share/applications/org.larkspur.Photos.desktop
 fill org.larkspur.Books.desktop $pkg/usr/share/applications/org.larkspur.Books.desktop
 fill org.larkspur.Music.desktop $pkg/usr/share/applications/org.larkspur.Music.desktop
-for app in Calendar Reminders Contacts; do
+for app in Calendar Reminders Contacts Mail; do
   fill org.larkspur.$app.desktop $pkg/usr/share/applications/org.larkspur.$app.desktop
   bus=$pkg/usr/share/dbus-1/services/org.larkspur.$app.service user=$pkg/usr/lib/systemd/user/larkspur-app-$app.service
   fill app.bus.service $bus; fill app.user.service $user; sed -i "s|@app@|$app|g" $bus $user
 done
-fill org.larkspur.Books.service $pkg/usr/share/dbus-1/services/org.larkspur.Books.service
+fill org.larkspur.Accounts.service $pkg/usr/share/dbus-1/services/org.larkspur.Accounts.service
 fill larkspur-books.service $pkg/usr/lib/systemd/user/larkspur-books.service
 fill org.larkspur.Clock.desktop $pkg/usr/share/applications/org.larkspur.Clock.desktop
 fill org.larkspur.Clock.service $pkg/usr/share/dbus-1/services/org.larkspur.Clock.service
@@ -115,7 +121,7 @@ install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-books,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Calendar,Reminders,Contacts,Player,Music,Photos,Books,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-books,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Calendar,Reminders,Contacts,Player,Music,Photos,Books,Mail,Snapshots,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,larkspur-update,larkspur-snapshots,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done

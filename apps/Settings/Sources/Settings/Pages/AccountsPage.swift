@@ -27,6 +27,8 @@ final class AccountsPage: Page {
         add(note)
         add("Add an Account", Service.all.map { service in LinkRow(service.name) { [unowned self] in ask(service) } },
             note: "Passwords are kept in your keyring, which is locked with your login password. Google accounts can’t be used yet, as Google does not let other programs in with a password.")
+        add("Mail", [LinkRow("Mail Accounts…") { Bus.session.call("org.larkspur.Mail", "/org/larkspur/Mail", FilesApp.standard, "ActivateAction", [.string("settings"), .array("v", []), FilesApp.platform(nil)], timeout: 15) { _ in } }],
+            note: "Accounts for mail are added and changed in Mail itself.")
         AccountSettings.store.onChange = { [weak self] in self?.refresh() }
         watch(Books.shared.observe { [unowned self] in shown = nil; refresh() })
         every(30) { [unowned self] in shown = nil; refresh() }

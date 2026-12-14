@@ -34,6 +34,7 @@ final class SystemMenu {
     init(_ server: WindowServer) {
         self.server = server
         KeyboardSettings.store.onChange = { [unowned self] in update() }
+        serve()
         for power in Power.allCases where power != .logOut {
             let (name, path, interface) = Self.logind
             Bus.system.call(name, path, interface, "Can" + power.rawValue) { [weak self] result in
@@ -94,6 +95,15 @@ final class SystemMenu {
     }
 
     // MARK: Power
+
+    /// Other programs may ask for a restart, but a person has to say yes to it here.
+    private func serve() {
+        Bus.session.serve("org.larkspur.Shell", "/org/larkspur/Shell") { [unowned self] call in
+            guard call.interface == "org.larkspur.Shell", call.member == "AskToRestart" else { return nil }
+            ask(.restart)
+            return []
+        }
+    }
 
     private func carryOut(_ power: Power) {
         if power == .logOut { return server.endSession() }

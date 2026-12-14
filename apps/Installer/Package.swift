@@ -12,6 +12,7 @@ let package = Package(
         .target(name: "InstallWork"),
         .executableTarget(name: "larkspur-install", dependencies: ["InstallWork"]),
         .executableTarget(name: "larkspur-disk", dependencies: ["InstallWork"]),
+        .executableTarget(name: "larkspur-update", dependencies: ["InstallWork"]),
         .executableTarget(name: "Installer", dependencies: ["InstallWork", "LarkspurKit", "LarkspurSystem"]),
         .testTarget(name: "InstallerTests", dependencies: ["InstallWork"]),
     ],

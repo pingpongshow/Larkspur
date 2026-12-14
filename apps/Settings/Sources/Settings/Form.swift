@@ -88,25 +88,6 @@ final class AppMark: View {
     }
 }
 
-/// A round button with three dots, for what else can be done.
-final class MoreButton: PressControl {
-    private let menuOf: () -> Menu
-    init(_ label: String, _ menu: @escaping () -> Menu) { menuOf = menu; super.init(); accessibilityLabel = label }
-    override func press() { menuOf().open(below: self) }
-    override var ringRadius: Double { 12 }
-    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(24, 24) }
-    override func draw(_ canvas: Canvas) {
-        canvas.fill(bounds, radius: 12, theme.text.opacity(isPressed ? 0.16 : 0.07))
-        canvas.draw(.more, in: bounds, size: 15, weight: 1.6, theme.secondaryText)
-        drawFocusRing(canvas)
-    }
-    override var accessibility: Accessibility? {
-        var out = Accessibility(.button, label: accessibilityLabel)
-        (out.actions, out.opensMenu) = ([.press], true)
-        return out
-    }
-}
-
 extension Page {
     /// Says what went wrong. Nothing did if the user changed their mind.
     func report(_ title: String, _ problem: String?) {

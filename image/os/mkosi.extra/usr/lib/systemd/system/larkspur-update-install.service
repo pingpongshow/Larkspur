@@ -1,0 +1,13 @@
+[Unit]
+Description=Install a newer Larkspur beside this one
+ConditionKernelCommandLine=usrhash
+ConditionKernelCommandLine=!larkspur.live
+# A dialog may have started it, and the computer should not sleep or stop in between.
+Conflicts=larkspur-update-automatic.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-inhibit --what=sleep:shutdown:handle-lid-switch --who=Larkspur "--why=A newer Larkspur is being installed" /usr/lib/larkspur/bin/larkspur-update install
+Nice=5
+IOSchedulingClass=idle
+PrivateTmp=no

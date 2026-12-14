@@ -168,7 +168,7 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Music | Music | The music on the computer, albums and playlists | Built |
 | Photos | Photos | All pictures by date and album, simple corrections | Built |
 | Books | Books | EPUB and PDF books, with bookmarks and notes | Built |
-| Mail | Mail | IMAP accounts, threads, search | Step 13 |
+| Mail | Mail | IMAP accounts, conversations, search, drafts, taking back what was sent | Built |
 | Browser | Safari | Firefox, set up to fit in. Our own browser would cost more than all the rest together | Ships |
 | Snapshots | Time Machine | Go back to how files were, also from a backup disk | Phase 4 |
 | Software Update | Software Update | A page in Settings | Phase 4 |

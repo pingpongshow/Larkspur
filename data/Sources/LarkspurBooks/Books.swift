@@ -144,7 +144,7 @@ public final class Books {
 
     // MARK: The service
 
-    public static let service = "org.larkspur.Books", path = "/org/larkspur/Books"
+    public static let service = "org.larkspur.Accounts", path = "/org/larkspur/Accounts"
     /// Asks the servers for news now.
     public func refresh() { Bus.session.call(Self.service, Self.path, Self.service, "Refresh", timeout: 15) }
 }

@@ -8,3 +8,5 @@ systemctl set-default graphical.target
 systemctl mask systemd-growfs-root.service
 systemctl mask getty@tty1.service apt-daily.timer apt-daily-upgrade.timer e2scrub_all.timer grub-common.service systemd-timesyncd.service
 grep -qa Inter /usr/share/glib-2.0/schemas/gschemas.compiled
+# larkspur-update says whether a new version works, and it looks at the desktop for that.
+systemctl mask systemd-bless-boot.service

@@ -24,6 +24,12 @@ public final class Element {
         for e in elements { if e.name == name { return e }; if let f = e.first(name) { return f } }
         return nil
     }
+    /// Takes out what is meant by `isMeant`, with all that is in it. Returns how many there were.
+    public func prune(_ isMeant: (Element) -> Bool) -> Int {
+        let had = children.count
+        children.removeAll { if case .element(let e) = $0 { isMeant(e) } else { false } }
+        return had - children.count + elements.reduce(0) { $0 + $1.prune(isMeant) }
+    }
     public func all(_ name: String) -> [Element] { elements.flatMap { ($0.name == name ? [$0] : []) + $0.all(name) } }
 }
 public enum Node { case element(Element), text(String) }

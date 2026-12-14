@@ -1,0 +1,13 @@
+[Unit]
+Description=See whether this version of Larkspur works
+ConditionKernelCommandLine=usrhash
+ConditionKernelCommandLine=!larkspur.live
+After=larkspur.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/larkspur/bin/larkspur-update started
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=graphical.target

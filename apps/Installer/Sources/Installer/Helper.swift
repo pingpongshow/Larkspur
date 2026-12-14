@@ -33,6 +33,24 @@ enum Helper {
         }, then: done)
     }
 
+    /// For a Larkspur that is on a disk already.
+    static func repair(_ request: RepairRequest, _ done: @escaping (RepairState) -> Void) {
+        Application.shared.loop.inBackground({ () -> RepairState in
+            var failed = RepairState()
+            failed.trouble = "The program for it could not be started."
+            let process = process(["--repair"]), input = Pipe(), output = Pipe()
+            (process.standardInput, process.standardOutput) = (input, output)
+            do {
+                try process.run()
+                try input.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(request))
+                try input.fileHandleForWriting.close()
+            } catch { return failed }
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return (try? JSONDecoder().decode(RepairState.self, from: data)) ?? failed
+        }, then: done)
+    }
+
     /// `tell` hears everything, and at the end always that it is done or what went wrong.
     static func install(_ order: Order, _ tell: @escaping (News) -> Void) {
         let loop = Application.shared.loop

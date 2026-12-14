@@ -1,0 +1,12 @@
+[Unit]
+Description=Look for a newer Larkspur
+ConditionKernelCommandLine=usrhash
+ConditionKernelCommandLine=!larkspur.live
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/larkspur/bin/larkspur-update check
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes

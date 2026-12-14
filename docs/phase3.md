@@ -461,6 +461,24 @@ Pages are laid out by our own package `pages`, which Mail uses too: HTML and the
 
 Not done: books with copy protection, fonts inside books, reading by scrolling, marks in PDF files (Preview has them), and enlarging PDF pages.
 
+## Mail
+
+![Mail](phase3-mail.png)
+
+`apps/Mail` is for accounts that speak IMAP and SMTP. The library `mailbox` does the work, without a picture of its own: it reads and writes messages, talks to the servers, and keeps everything in a database under `~/.local/share/larkspur/mail`.
+
+- **Adding an account** takes an address and a password. The servers of the large providers are known; for others the domain is asked, then Thunderbird's list (which is told the domain, not the address). Where a provider wants an app password, this is said before one is tried. Passwords are kept in the keyring and only ever go over an encrypted line with a valid certificate.
+- **Conversations** stand together with one's own answers. Folded parts open with a click; what was quoted is hidden until asked for.
+- **Reading is private:** pictures from the net are not fetched until asked for, once or always for that sender. No scripts run. A link that says one address and leads to another is asked about first, and files that could start something are only saved.
+- **Writing:** addresses are completed from Contacts and from mail one has sent. Drafts are kept on the server. A sent message waits ten seconds, in which *Take Back* returns it. One that the server refuses stays in the Outbox with the reason.
+- **Without a network** everything that was fetched can be read, moved, flagged and answered; it reaches the server later, in the same order.
+- **New mail comes at once** (IMAP IDLE), with a notice and a number in the Dock. Mail goes on when its window is closed.
+- **Others:** filters, search in everything (also `from:`, `to:`, `subject:`), folders, junk, undo, unsubscribing, `mailto:` links and `.eml` files, several addresses for one account, a signature.
+
+The tests run against a real server (Dovecot) in the virtual machine: `tests/apps/mail_server.py`.
+
+Not done: writing formatted text, rules, smart folders, encrypted or signed mail, POP3, printing, and moving messages between accounts. Microsoft accounts can't be used, as Microsoft only lets in programs that are registered with it; Google and Apple need an app password. Servers with a certificate of their own making are refused.
+
 ## Weather
 
 ![Weather](phase3-weather-app.png)

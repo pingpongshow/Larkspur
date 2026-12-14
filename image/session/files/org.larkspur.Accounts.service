@@ -1,4 +1,4 @@
 [D-BUS Service]
-Name=org.larkspur.Books
+Name=org.larkspur.Accounts
 Exec=@bin@/larkspur-books
 SystemdService=larkspur-books.service

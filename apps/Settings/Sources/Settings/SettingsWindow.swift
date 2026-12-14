@@ -151,7 +151,7 @@ final class PageList: Control {
     private let none = Label("No Results", font: Font(size: 13), isSecondary: true, alignment: .center)
     private static let groups: [[SettingsApp.Page]] = [
         [.wifi, .bluetooth, .network], [.appearance, .wallpaper, .dock, .displays, .menuBar, .accessibility],
-        [.notifications, .sound], [.keyboard, .mouse, .trackpad], [.lock, .privacy, .users, .accounts, .printers, .dateTime, .language, .search], [.battery, .about],
+        [.notifications, .sound], [.keyboard, .mouse, .trackpad], [.lock, .privacy, .users, .accounts, .printers, .dateTime, .language, .search], [.battery, .update, .about],
     ]
     private var query = ""
 
@@ -245,7 +245,7 @@ enum PageIcon {
 extension SettingsApp.Page {
     var color: Color {
         switch self {
-        case .dateTime, .language, .wifi, .bluetooth, .network, .accessibility, .displays, .privacy, .accounts: Color(hex: 0x2F7BEA)
+        case .dateTime, .language, .wifi, .bluetooth, .network, .accessibility, .displays, .privacy, .accounts, .update: Color(hex: 0x2F7BEA)
         case .appearance, .dock, .lock: Color(hex: 0x4E5260)
         case .wallpaper: Color(hex: 0x2AA5B8)
         case .users, .printers, .search, .menuBar, .keyboard, .mouse, .trackpad, .about: Color(hex: 0x868B96)
@@ -263,6 +263,7 @@ extension SettingsApp.Page {
         case .users: Users.shared.exists
         case .printers: Printers.shared.exists
         case .privacy: DiskEncryption.exists
+        case .update: UpdatePage.exists
         case .battery: Battery.shared.exists || !PowerModes.shared.all.isEmpty
         default: true
         }
@@ -298,6 +299,7 @@ extension SettingsApp.Page {
         case .language: LanguagePage()
         case .search: SearchPage()
         case .battery: BatteryPage()
+        case .update: UpdatePage()
         case .about: AboutPage()
         }
     }

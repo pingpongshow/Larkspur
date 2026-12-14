@@ -129,3 +129,10 @@ private func options(_ width: Double) -> Page.Options { var o = Page.Options(); 
         #expect(p.find("PART 7").count == 1 && p.offset(at: Point(-5, 1)) == 0)
     }
 }
+
+@Test func emptyLinesAreOneLineHigh() {
+    func height(_ html: String) -> Double { var o = Page.Options(); (o.width, o.margin) = (300, 0); return Page(HTMLParser.parse(html), options: o, loader: Page.Loader(picture: { _ in .missing })).height }
+    let one = height("<div>A</div><div>B</div>") / 2
+    #expect(abs(height("<div>A</div><div><br></div><div>B</div>") - 3 * one) < 1)
+    #expect(abs(height("<div>A<br><br>B</div>") - 3 * one) < 1)
+}

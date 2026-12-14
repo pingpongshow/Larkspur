@@ -1,0 +1,12 @@
+# A new version that gets stuck uses up one of its tries and starts again. After
+# the last one the start menu goes back to the version before. Only for versions that
+# have not worked yet: the variable is there as long as tries are counted.
+[Unit]
+Description=Start again after a new version got stuck
+DefaultDependencies=no
+ConditionPathExists=/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sleep 8
+ExecStart=/usr/bin/systemctl --force reboot

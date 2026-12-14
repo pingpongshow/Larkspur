@@ -127,16 +127,6 @@ def browser():
     i.path(plane, "#FFFFFF").path("M74 26 L46 52 L51 67 Z", "#D5E3F6").path("M74 26 L46 52 L48.4 59.2 Z", "#A9C2E4")
     return finish(i)
 
-def mail():
-    i = tile("#FF9F8A", "#E4527A")
-    i.shadow(lambda f: rect(19, 30, 62, 42, 5, f), opacity=.28)
-    i.rect(19, 30, 62, 42, 5, i.gradient("#FFFFFF", "#F2E9F0"))
-    i.line("M21.5 69.5 L42 51 M78.5 69.5 L58 51", "#D9C7D6", 1.8)
-    flap = "M20 32.5 A5 5 0 0 1 24 30 H76 A5 5 0 0 1 80 32.5 L54 55.5 A6 6 0 0 1 46 55.5 Z"
-    i.shadow(lambda f: path(flap, f), blur=1.2, dy=1, opacity=.3)
-    i.path(flap, i.gradient("#FFFFFF", "#FFEDEE"))
-    return finish(i)
-
 def calendar():
     i = tile("#FFFFFF", "#EEF0F5")
     i.cut(rect(*BODY), rect(8, 7, 84, 23, 0, i.gradient("#8C7BF2", "#6853DA")), rect(8, 30, 84, 1, 0, "#000", fill_opacity=.10))
@@ -240,12 +230,37 @@ def books():
     i.path("M67 25.6 V45 L71 41.4 L75 45 V25.2 Z", "#D8394C")
     return finish(i)
 
+def mail():
+    """A letter in its envelope, with a seal."""
+    i = tile("#5BB8F7", "#2A63D8")
+    box = lambda f: rect(17, 29.5, 66, 46, 6.5, f)
+    i.shadow(box, blur=2.4, dy=2.2, opacity=.35)
+    i.cut(box("#000000"), rect(17, 29.5, 66, 46, 0, i.gradient("#FFFFFF", "#DDE7F4")),
+          path("M17 77 L42 52.500 H58 L83 77 Z", "#CFDCEE"),
+          path("M14 27 H86 L55.500 55.500 A8 8 0 0 1 44.500 55.500 Z", "#9DB4D6", fill_opacity=.55),
+          path("M14 25 H86 L55.500 53.500 A8 8 0 0 1 44.500 53.500 Z", i.gradient("#FFFFFF", "#EEF3FA")))
+    i.circle(50, 54.5, 7.2, i.gradient("#F0607A", "#C4304E"))
+    i.path("M50 50.600 L51.100 53.300 L53.900 53.500 L51.800 55.300 L52.500 58.100 L50 56.600 L47.500 58.100 L48.200 55.300 L46.100 53.500 L48.900 53.300 Z", "#FFFFFF", fill_opacity=.9)
+    return finish(i)
+
 def camera():
     i = tile("#8EDDF0", "#2C8FC4")
     body = "M21 41 A6 6 0 0 1 27 35 H35 L39 28.6 A4 4 0 0 1 42.4 27 H57.6 A4 4 0 0 1 61 28.6 L65 35 H73 A6 6 0 0 1 79 41 V64 A6 6 0 0 1 73 70 H27 A6 6 0 0 1 21 64 Z"
     i.shadow(lambda f: path(body, f), opacity=.3).path(body, i.gradient("#FFFFFF", "#DCE8F0"))
     i.circle(50, 51, 14.5, "#27384A").circle(50, 51, 11, i.gradient("#7386E8", "#2B2F6B")).circle(46, 46.6, 3.2, "#FFFFFF", fill_opacity=.75)
     i.circle(71, 42.5, 2.2, "#F2836B")
+    return finish(i)
+
+def snapshots():
+    """A clock whose hand goes back."""
+    i = tile("#7FD6C6", "#1F7F8C")
+    i.shadow(lambda f: rect(23, 23, 54, 54, 27, f), opacity=.32)
+    i.circle(50, 50, 27, i.gradient("#FFFFFF", "#E2F0F2"))
+    for x, y, w, h in ((49, 28, 2, 5), (49, 67, 2, 5), (28, 49, 5, 2), (67, 49, 5, 2)): i.rect(x, y, w, h, 1, "#9DB9C0")
+    i.line("M50 35.5 V50 L60 56", "#22454F", 3.6)
+    i.circle(50, 50, 3, "#22454F")
+    i.line("M24.5 31 A32.5 32.5 0 0 0 19 58", "#FFFFFF", 4.2)
+    i.path("M16.5 33.5 L31 35.500 L27.5 21.500 Z", "#FFFFFF")
     return finish(i)
 
 def monitor():
@@ -590,9 +605,9 @@ def places():
 
 APPS = {
     files: "org.larkspur.Files system-file-manager file-manager", terminal: "org.larkspur.Terminal utilities-terminal", editor: "org.larkspur.TextEditor accessories-text-editor",
-    settings: "org.larkspur.Settings preferences-system preferences-desktop", browser: "web-browser internet-web-browser", mail: "internet-mail", calendar: "org.larkspur.Calendar office-calendar x-office-calendar",
+    settings: "org.larkspur.Settings preferences-system preferences-desktop", browser: "web-browser internet-web-browser", calendar: "org.larkspur.Calendar office-calendar x-office-calendar",
     calendar_page: "org.larkspur.Calendar-page", reminders: "org.larkspur.Reminders",
-    calculator: "org.larkspur.Calculator accessories-calculator", music: "org.larkspur.Music multimedia-audio-player", video: "org.larkspur.Player multimedia-video-player", photos: "org.larkspur.Photos", books: "org.larkspur.Books", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
+    calculator: "org.larkspur.Calculator accessories-calculator", music: "org.larkspur.Music multimedia-audio-player", video: "org.larkspur.Player multimedia-video-player", photos: "org.larkspur.Photos", books: "org.larkspur.Books", mail: "org.larkspur.Mail internet-mail", snapshots: "org.larkspur.Snapshots", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",
     installer: "org.larkspur.Installer", store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
     notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", weather: "org.larkspur.Weather weather-app", dictionary: "org.larkspur.Dictionary accessories-dictionary", fonts: "org.larkspur.Fonts preferences-desktop-font", information: "org.larkspur.SystemInformation hardinfo", disks: "org.larkspur.DiskUtility org.gnome.DiskUtility gnome-disks", logs: "org.larkspur.Logs org.gnome.Logs logview", queue: "org.larkspur.PrintCenter system-config-printer",

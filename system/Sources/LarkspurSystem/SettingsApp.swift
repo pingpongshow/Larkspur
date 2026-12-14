@@ -10,7 +10,7 @@ public enum SettingsApp {
         case appearance, wallpaper, dock, displays, menuBar, accessibility
         case notifications, sound
         case keyboard, mouse, trackpad
-        case lock, privacy, users, accounts, printers, dateTime, language, search, battery, about
+        case lock, privacy, users, accounts, printers, dateTime, language, search, battery, update, about
 
         public var title: String {
             switch self {
@@ -37,6 +37,7 @@ public enum SettingsApp {
             case .language: "Language & Region"
             case .search: "Search"
             case .battery: "Battery"
+            case .update: "Software Update"
             case .about: "About"
             }
         }
@@ -65,6 +66,7 @@ public enum SettingsApp {
             case .language: .globe
             case .search: .search
             case .battery: .bolt
+            case .update: .restart
             case .about: .computer
             }
         }
@@ -94,6 +96,7 @@ public enum SettingsApp {
             case .language: ["Formats", "Country", "Locale", "First Day of the Week"]
             case .search: ["Privacy", "Index", "Excluded Folders"]
             case .battery: ["Energy", "Low Power", "Charging"]
+            case .update: ["Upgrade", "New Version", "Update Larkspur", "Go Back", "Version Before"]
             case .about: ["System Information", "Version", "Memory", "Processor", "Computer Name", "Rename"]
             }
         }

@@ -14,3 +14,5 @@ echo 'polkit.addRule(function(action, subject) { if (subject.user == "live" && s
 echo "LARKSPUR_SHELL=/usr/lib/larkspur/bin/larkspur-live-shell" >/run/larkspur/session.env
 # Locking would lock everybody out.
 echo "LARKSPUR_LIVE=1" >>/run/larkspur/session.env
+# Started from the disk to repair something, and not from a stick to try something.
+if grep -qw larkspur.recovery /proc/cmdline; then echo "LARKSPUR_RECOVERY=1" >>/run/larkspur/session.env; fi

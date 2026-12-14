@@ -7,7 +7,8 @@ root=$1 own=$1/usr/lib/larkspur/system
 # The folders of a fresh system, and what is new in this version. What is there stays.
 version=$(. "$root/usr/lib/os-release"; echo "${IMAGE_ID:-}-${IMAGE_VERSION:-}")
 known=$root/var/lib/larkspur/system-version
-if [ "$(cat "$known" 2>/dev/null || true)" != "$version" ]; then
+isNew=; if [ "$(cat "$known" 2>/dev/null || true)" != "$version" ]; then
+  isNew=1
   cp -a --update=none "$own/root/." "$root/"
   mkdir -p "$root/var/lib/larkspur"
   echo "$version" >"$known"
@@ -17,6 +18,29 @@ fi
 changes=$root/var/lib/larkspur/settings
 mkdir -p "$root/etc" "$changes/changed" "$changes/work"
 mount -t overlay overlay -o "lowerdir=$own/etc,upperdir=$changes/changed,workdir=$changes/work" "$root/etc"
+# The accounts were changed here, when somebody got one, so the file of the system is
+# not looked at any more. What programs of a newer version run as is added to it.
+add() { # add FILE: everybody of the system's FILE who is not in ours
+  local file=$1 name rest line; declare -A names ids
+  [ -e "$changes/changed/$file" ] && [ -e "$own/etc/$file" ] || return 0
+  while IFS= read -r line; do names[${line%%:*}]=1; IFS=: read -r _ _ rest _ <<<"$line"; [ -z "$rest" ] || ids[$rest]=1; done <"$root/etc/$file"
+  while IFS= read -r line; do
+    name=${line%%:*}
+    [ -n "$name" ] && [ -z "${names[$name]:-}" ] || continue
+    # Numbers are given out as programs come, so two versions may use one for different names.
+    if [ "$file" = passwd ] || [ "$file" = group ]; then
+      IFS=: read -r _ _ rest _ <<<"$line"
+      if [ -n "${ids[$rest]:-}" ]; then
+        echo "larkspur-root: $file: $name would have the number of somebody else ($rest)"
+        for ((rest = 999; rest > 100; rest--)); do [ -n "${ids[$rest]:-}" ] || break; done
+        line=$(IFS=: read -r a b _ d <<<"$line"; echo "$a:$b:$rest:$d")
+      fi
+      ids[$rest]=1
+    fi
+    printf '%s\n' "$line" >>"$root/etc/$file"
+  done <"$own/etc/$file"
+}
+if [ -n "$isNew" ]; then for file in group gshadow passwd shadow; do add $file; done; fi
 # Who this computer is. Without it systemd takes this for its first start and
 # turns on every service there is, also those that are off on purpose.
 if [ ! -s "$root/etc/machine-id" ]; then tr -d - </proc/sys/kernel/random/uuid >"$root/etc/machine-id"; fi

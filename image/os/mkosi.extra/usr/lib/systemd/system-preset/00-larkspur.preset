@@ -1,6 +1,9 @@
 # What runs by itself. Packages would turn on everything they bring.
 enable larkspur.service
 enable larkspur-live.service
+enable larkspur-update-automatic.timer
+enable larkspur-update-started.service
+enable larkspur-snapshots.timer
 enable NetworkManager.service
 enable chrony.service
 disable greetd.service
@@ -21,7 +24,7 @@ disable openvpn.service
 disable speech-dispatcherd.service
 disable cups.service
 disable wpa_supplicant.service
-# Updates come as a whole, and we say when.
+# Updates come as a whole, and larkspur-update says when. It also says whether a start was good.
 disable systemd-sysupdate*
 disable apt-daily*
 disable dpkg-db-backup.timer

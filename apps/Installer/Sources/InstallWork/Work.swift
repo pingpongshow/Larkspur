@@ -229,13 +229,20 @@ public final class Work {
         guard let linux = values("linux").first, !values("initrd").isEmpty else { throw Trouble("The USB stick has no system to start.") }
         return Entry(linux: linux, initrds: values("initrd"))
     }
-    static func entryText(_ entry: Entry, hash: String, version: String) -> String {
+    static let usualOptions = "rw rootflags=noatime,compress=zstd:1 quiet splash plymouth.ignore-serial-consoles fbcon=map:9 loglevel=3 systemd.show_status=no systemd.tpm2_wait=false systemd.default_device_timeout_sec=infinity panic=15"
+    /// The same system, but the way it runs from the stick: in memory, without anything from the disk.
+    static let recoveryFile = "larkspur-recovery.conf"
+    static func recoveryText(_ entry: Entry, hash: String, version: String) -> String {
+        entryText(entry, hash: hash, version: version, options: "root=tmpfs rootflags=size=75% larkspur.live larkspur.recovery systemd.swap=no systemd.tpm2_wait=false quiet splash plymouth.ignore-serial-consoles fbcon=map:9 loglevel=3 systemd.show_status=no")
+            .replacingOccurrences(of: "title Larkspur\n", with: "title Larkspur Recovery\n").replacingOccurrences(of: "sort-key larkspur\n", with: "sort-key larkspur-recovery\n")
+    }
+    static func entryText(_ entry: Entry, hash: String, version: String, options: String? = nil) -> String {
         "title Larkspur\nversion \(version)\nsort-key larkspur\nlinux /larkspur/\(version)/vmlinuz\n"
             + entry.initrds.indices.map { "initrd /larkspur/\(version)/initrd-\($0)\n" }.joined()
             // Last, so that it wins: what only this computer knows before its disk is open.
             + "initrd /larkspur/settings.initrd\n"
             // Somebody may come back to the password after lunch.
-            + "options usrhash=\(hash) rw rootflags=noatime,compress=zstd:1 quiet splash plymouth.ignore-serial-consoles fbcon=map:9 loglevel=3 systemd.show_status=no systemd.tpm2_wait=false systemd.default_device_timeout_sec=infinity\n"
+            + "options usrhash=\(hash) \(options ?? usualOptions)\n"
     }
 
     /// A small archive as the kernel reads them (cpio, "newc").
@@ -262,6 +269,7 @@ public final class Work {
         for (n, initrd) in entry.initrds.enumerated() { try fm.copyItem(atPath: stick + initrd, toPath: "\(kernels)/initrd-\(n)") }
         try Self.archive(["etc/vconsole.conf": Data(contentsOf: URL(fileURLWithPath: target + "/etc/vconsole.conf"))]).write(to: URL(fileURLWithPath: start + "/larkspur/settings.initrd"))
         try Self.entryText(entry, hash: hash, version: version).write(toFile: "\(start)/loader/entries/larkspur_\(version).conf", atomically: true, encoding: .utf8)
+        try Self.recoveryText(entry, hash: hash, version: version).write(toFile: "\(start)/loader/entries/\(Self.recoveryFile)", atomically: true, encoding: .utf8)
 
         // The programs that start it belong on the disk's start partition.
         var programs = start, part = boot

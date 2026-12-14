@@ -40,15 +40,16 @@ fill files/org.larkspur.PrintCenter.desktop apps/PrintCenter/.build/release $sha
 fill files/org.larkspur.Weather.desktop apps/Weather/.build/release $share/applications/org.larkspur.Weather.desktop
 fill files/org.larkspur.Player.desktop apps/Player/.build/release $share/applications/org.larkspur.Player.desktop
 fill files/org.larkspur.Photos.desktop apps/Photos/.build/release $share/applications/org.larkspur.Photos.desktop
+fill files/org.larkspur.Snapshots.desktop apps/Snapshots/.build/release $share/applications/org.larkspur.Snapshots.desktop
 fill files/org.larkspur.Books.desktop apps/Books/.build/release $share/applications/org.larkspur.Books.desktop
 fill files/org.larkspur.Music.desktop apps/Music/.build/release $share/applications/org.larkspur.Music.desktop
 # Those that also open something for others, started by the bus if they do not run.
-for app in Calendar Reminders Contacts; do
+for app in Calendar Reminders Contacts Mail; do
   bin=apps/$app/.build/release; fill files/org.larkspur.$app.desktop $bin $share/applications/org.larkspur.$app.desktop
   sed "s|@app@|$app|g" files/app.bus.service >"$filled/bus"; fill "$filled/bus" $bin $share/dbus-1/services/org.larkspur.$app.service
   sed "s|@app@|$app|g" files/app.user.service >"$filled/user"; fill "$filled/user" $bin /usr/local/lib/systemd/user/larkspur-app-$app.service
 done
-fill files/org.larkspur.Books.service data/.build/release $share/dbus-1/services/org.larkspur.Books.service
+fill files/org.larkspur.Accounts.service data/.build/release $share/dbus-1/services/org.larkspur.Accounts.service
 fill files/larkspur-books.service data/.build/release /usr/local/lib/systemd/user/larkspur-books.service
 clock=apps/Clock/.build/release
 fill files/org.larkspur.Clock.desktop $clock $share/applications/org.larkspur.Clock.desktop

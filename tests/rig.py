@@ -67,7 +67,7 @@ def key(*keys, hold=0.012):
 PLAIN = {c.lower(): getattr(e, f"KEY_{c}") for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}
 PLAIN |= {" ": e.KEY_SPACE, ",": e.KEY_COMMA, ".": e.KEY_DOT, "'": e.KEY_APOSTROPHE, "-": e.KEY_MINUS}
 
-SHIFTED = {":": e.KEY_SEMICOLON, "@": e.KEY_2, "+": e.KEY_EQUAL, "(": e.KEY_9, ")": e.KEY_0, "!": e.KEY_1, "#": e.KEY_3}
+SHIFTED = {":": e.KEY_SEMICOLON, "@": e.KEY_2, "+": e.KEY_EQUAL, "(": e.KEY_9, ")": e.KEY_0, "!": e.KEY_1, "#": e.KEY_3, "&": e.KEY_7, "?": e.KEY_SLASH}
 def type_text(text):
     for c in text:
         key(*([SHIFT] if c.isupper() or c in SHIFTED else []), SHIFTED.get(c) or PLAIN[c.lower()])

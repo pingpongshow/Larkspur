@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep how the home folders are now
+ConditionKernelCommandLine=!larkspur.live
+ConditionPathExists=/.snapshots
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/larkspur/bin/larkspur-snapshots hourly
+Nice=10
+IOSchedulingClass=idle

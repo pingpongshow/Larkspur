@@ -10,6 +10,8 @@ echo "== unit tests"
 ./swift.sh shell test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SHELL: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Login test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "LOGIN: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Installer test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "INSTALLER: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Snapshots test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SNAPSHOTS: UNIT TESTS FAILED"; failed=1; }
+./ssh.sh 'bash larkspur/tests/root_test.sh; sudo python3 larkspur/tests/snapshot_test.py larkspur/apps/Snapshots/.build/release/larkspur-snapshots-test' </dev/null | grep -vE "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SNAPSHOTS ON BTRFS: FAILED"; failed=1; }
 ./ssh.sh 'sudo python3 larkspur/tests/disk_test.py larkspur/apps/Installer/.build/release/larkspur-disk' </dev/null | grep -vE "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "KEYS OF A DISK: FAILED"; failed=1; }
 ./swift.sh apps/Preview test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PREVIEW: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Screenshot test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SCREENSHOT: UNIT TESTS FAILED"; failed=1; }
@@ -26,6 +28,8 @@ for reader in pages picture; do ./ssh.sh "python3 larkspur/tests/${reader}_test.
 ./swift.sh apps/Music test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "MUSIC: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Photos test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PHOTOS: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Books test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "BOOKS: UNIT TESTS FAILED"; failed=1; }
+./swift.sh mailbox test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "MAIL LIBRARY: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Mail test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "MAIL: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Weather test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "WEATHER: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Dictionary test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "DICTIONARY: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Fonts test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "FONTS: UNIT TESTS FAILED"; failed=1; }
@@ -113,10 +117,13 @@ run "settings of the whole computer" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" AP
 run "settings of the whole computer, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh settings_system_test settings_system_dark
 run "disk encryption in Settings" SHELL_BAR=1 STATUS=1 APP="sleep 1" ./test.sh settings_disk_test
 run "disk encryption in Settings, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep 1" ./test.sh settings_disk_test settings_disk_dark
+run "software update" SHELL_BAR=1 STATUS=1 LARKSPUR_UPDATE_STATE=/tmp/shell/update/update.json ./test.sh settings_update_test
 run "installer" SHELL_BAR=1 APP="sleep infinity" ./test.sh installer_test
 run "installer, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh installer_test installer_dark
 ./ssh.sh 'bash larkspur/tests/apps/welcome_setup.sh' </dev/null
 run "welcome screen of the USB stick" LARKSPUR_SHELL=/tmp/welcome/start APP="sleep 1" ./test.sh welcome_test
+./ssh.sh 'bash larkspur/tests/apps/welcome_setup.sh recovery' </dev/null
+run "recovery" LARKSPUR_SHELL=/tmp/welcome/start APP="sleep 1" ./test.sh recovery_test
 computer='DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/shell/system-bus LARKSPUR_TEST_PASSWORD=larkspur' login='$HOME/larkspur/apps/Login/.build/release/Login'
 run "lock screen" $computer SHELL_BAR=1 STATUS=1 LARKSPUR_LOCK="$login" APP="$menus" ./test.sh lock_test
 run "lock screen, several screens" $computer SHELL_BAR=1 STATUS=1 LARKSPUR_LOCK="$login" APP="$menus" ./test.sh lock_screens_test
@@ -183,9 +190,12 @@ run "Player, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=
 run "Music" SHELL_BAR=1 APP="sleep infinity" ./test.sh music_test
 run "Photos" SHELL_BAR=1 APP="sleep infinity" ./test.sh photos_test
 run "Books" SHELL_BAR=1 APP="sleep infinity" ./test.sh books_test
+run "Snapshots" SHELL_BAR=1 FILES=1 APP="sleep infinity" ./test.sh snapshots_test
+run "Mail" SHELL_BAR=1 APP="sleep infinity" ./test.sh mail_test
 run "Music, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh music_test music_dark
 run "Photos, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh photos_test photos_dark
 run "Books, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh books_test books_dark
+run "Mail, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh mail_test mail_dark
 run "alerts of the calendar and reminders" SHELL_BAR=1 STATUS=1 APP="sleep infinity" ./test.sh book_alerts_test
 for t in calendar reminders contacts accounts; do run "$t, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh ${t}_test ${t}_dark; done
 run "Print Center, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh print_center_test print_center_dark

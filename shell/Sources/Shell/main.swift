@@ -28,6 +28,8 @@ Notifications.shared.openApp = { id in
     if let entry = DesktopEntry.find(id) { Launcher.open(entry) }
 }
 Notifications.shared.start()
+let updateNotices = UpdateNotices()
+updateNotices.start()
 Authorization.shared.start()
 ScreenReader.shared.start()
 Levels.shared.screen = { app.screens.first { $0.name == server.screen } ?? app.screens.first }

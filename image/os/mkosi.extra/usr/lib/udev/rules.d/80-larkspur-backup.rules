@@ -1,0 +1,6 @@
+# A backup disk is no folder for files: the app Snapshots shows what is on it. When it
+# is plugged in, a backup is made.
+SUBSYSTEM=="block", ENV{ID_PART_ENTRY_NAME}=="larkspur-backup", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="Larkspur\x20Backup", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", ENV{ID_FS_LABEL_ENC}=="Larkspur\x20Backup", ENV{UDISKS_IGNORE}="1"
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_PART_ENTRY_NAME}=="larkspur-backup", TAG+="systemd", ENV{SYSTEMD_WANTS}+="larkspur-snapshots.service"

@@ -22,6 +22,14 @@ DISKS = [
     disk("/dev/test5", 31_000_000_000, "Flash Drive", "usb", parts=[part("/dev/test5p1", 30_900_000_000, "0xc", fs="vfat", label="HOLIDAY", start=1 << 20)]),
     disk("/dev/test3", 62_000_000_000, "Larkspur Stick", "usb", isOurs=True),
 ]
+if sys.argv[1:] == ["--repair"]:
+    # A Larkspur on a disk with two users and two versions; FAKE_REPAIR notes what was asked.
+    r = json.load(sys.stdin); note = os.environ.get("FAKE_REPAIR", "/tmp/welcome/repair"); locked = os.path.exists(note + ".locked"); time.sleep(0.3)
+    open(note, "a").write(json.dumps(r) + "\n")
+    s = dict(isThere=True, isEncrypted=locked, usesChip=False, users=[], owner="sam" if locked else "", versions=["0.1.2", "0.1.1"], current="0.1.2")
+    if locked and r["command"] != "startOther" and r.get("key") not in (None, "right key"): s["trouble"] = "That is not the password of this disk."
+    elif not locked or r.get("key"): s["users"] = [dict(name="sam", fullName="Sam Miller"), dict(name="kim", fullName="Kim")]
+    print(json.dumps(s)); sys.exit(0)
 if sys.argv[1:] == ["--list"]:
     print(json.dumps(DISKS[1:2] if os.environ.get("FAKE_INSTALL_DISKS") else DISKS))
     sys.exit()

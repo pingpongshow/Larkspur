@@ -6,7 +6,7 @@ After=larkspur-session.target
 
 [Service]
 Type=dbus
-BusName=org.larkspur.Books
+BusName=org.larkspur.Accounts
 ExecStart=@bin@/larkspur-books
 Slice=background.slice
 Restart=on-failure

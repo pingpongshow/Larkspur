@@ -1,0 +1,11 @@
+[Unit]
+Description=Look for a newer Larkspur once a day
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1d
+# So that not all computers ask at the same time.
+RandomizedDelaySec=2h
+
+[Install]
+WantedBy=timers.target

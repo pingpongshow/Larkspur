@@ -1,0 +1,16 @@
+// swift-tools-version:6.0
+import PackageDescription
+
+/// Mail: messages, the servers they come from and go to, and where they are kept.
+let package = Package(
+    name: "LarkspurMail",
+    products: [.library(name: "LarkspurMail", targets: ["LarkspurMail"])],
+    dependencies: [.package(name: "LarkspurPages", path: "../pages")],
+    targets: [
+        .systemLibrary(name: "CCurl"),
+        .systemLibrary(name: "CSQLite"),
+        .target(name: "LarkspurMail", dependencies: ["CCurl", "CSQLite", .product(name: "LarkspurPages", package: "LarkspurPages")]),
+        .testTarget(name: "LarkspurMailTests", dependencies: ["LarkspurMail"]),
+    ],
+    swiftLanguageModes: [.v5]
+)

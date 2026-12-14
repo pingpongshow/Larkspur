@@ -118,3 +118,22 @@ public final class FieldMenuButton: PressControl {
         return out
     }
 }
+
+/// A round button with three dots, for what else can be done.
+public final class MoreButton: PressControl {
+    private let menuOf: () -> Menu
+    public init(_ label: String, _ menu: @escaping () -> Menu) { menuOf = menu; super.init(); accessibilityLabel = label }
+    public override func press() { menuOf().open(below: self) }
+    public override var ringRadius: Double { 12 }
+    public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(24, 24) }
+    public override func draw(_ canvas: Canvas) {
+        canvas.fill(bounds, radius: 12, theme.text.opacity(isPressed ? 0.16 : 0.07))
+        canvas.draw(.more, in: bounds, size: 15, weight: 1.6, theme.secondaryText)
+        drawFocusRing(canvas)
+    }
+    public override var accessibility: Accessibility? {
+        var out = Accessibility(.button, label: accessibilityLabel)
+        (out.actions, out.opensMenu) = ([.press], true)
+        return out
+    }
+}

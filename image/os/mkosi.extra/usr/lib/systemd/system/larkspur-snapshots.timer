@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep how the home folders are, every hour
+
+[Timer]
+OnCalendar=hourly
+OnBootSec=5min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
