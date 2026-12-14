@@ -90,9 +90,6 @@ public final class WebSession {
         }
     }
     public func download(_ address: String) { cw_session_download(handle, address) }
-    /// Accepts a certificate that is wrong for this host, until the app ends.
-    func trust(_ host: String, _ certificate: UnsafeMutableRawPointer) { cw_session_trust(handle, host, certificate) }
-
     /// Who was kept from following the user across sites, and on how many.
     public func followers(_ done: @escaping ([(domain: String, sites: Int)]) -> Void) {
         final class List { var all: [(String, Int)] = []; let done: ([(domain: String, sites: Int)]) -> Void; init(_ d: @escaping ([(domain: String, sites: Int)]) -> Void) { done = d } }

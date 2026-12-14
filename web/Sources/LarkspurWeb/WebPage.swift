@@ -165,8 +165,8 @@ public final class WebPage {
             guard let page = page(c) else { return false }
             let address = text(address) ?? "", host = URL(string: address)?.host
             return page.onProblem(Problem(address: address, reason: text(reason) ?? "", code: Int(code), isCertificate: certificate != nil) { [weak page] in
-                guard let page, let certificate, let host else { return }
-                page.session.trust(host, certificate)
+                guard let page, let host else { return }
+                cw_page_trust(page.handle, host)
                 page.load(address)
             })
         }

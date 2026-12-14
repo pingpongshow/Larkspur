@@ -61,8 +61,8 @@ enum MainMenu {
             let recent = History.shared.recent(limit: 12).map { v in MenuItem(String((v.title.isEmpty ? Address.short(v.address) : v.title).prefix(60))) { if let w { w.tab.load(v.address) } else { BrowserWindow.open(v.address) } } }
             return [
                 MenuItem("Show All History", shortcut: Shortcut("y")) { (w ?? BrowserWindow.open()).showSidebar(.history) }, .separator,
-                MenuItem("Back", shortcut: Shortcut("["), isEnabled: w?.tab.page.canMove(-1) ?? false) { w?.move(-1) },
-                MenuItem("Forward", shortcut: Shortcut("]"), isEnabled: w?.tab.page.canMove(1) ?? false) { w?.move(1) },
+                MenuItem("Back", shortcut: Shortcut("["), isEnabled: w?.tab.canMove(-1) ?? false) { w?.move(-1) },
+                MenuItem("Forward", shortcut: Shortcut("]"), isEnabled: w?.tab.canMove(1) ?? false) { w?.move(1) },
                 MenuItem("Reopen Last Closed Tab", shortcut: Shortcut("t", [.command, .shift]), isEnabled: BrowserWindow.canReopen) { BrowserWindow.reopen() }, .separator,
             ] + recent + (recent.isEmpty ? [] : [.separator]) + [MenuItem("Clear History…") { PrivacyReport.askToForget(w) }]
         }

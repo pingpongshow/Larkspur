@@ -75,6 +75,7 @@ open class WebPageView: View, TextInputClient {
     }
     private func isReady(_ damage: Rect?) {
         isNew = true
+        if pinch?.isOver == true { pinch = nil; return setNeedsDisplay() }
         // Never nothing, as WebKit waits to hear that it was drawn.
         if let damage, damage.width > 0, damage.height > 0 { setNeedsDisplay(damage) } else { setNeedsDisplay() }
     }
@@ -84,7 +85,13 @@ open class WebPageView: View, TextInputClient {
         let s = pixelScale, w = Double(shown.sheet.width) / s, h = Double(shown.sheet.height) / s
         // While the window changes its size, the page is behind for a moment.
         if w < bounds.width - 0.5 || h < bounds.height - 0.5 { canvas.fill(bounds, page.color ?? theme.windowBackground) }
-        canvas.draw(shown.sheet, in: Rect(0, 0, w, h))
+        if let pinch {
+            let p = pinch.at, f = pinch.factor
+            canvas.clipped(to: bounds) {
+                canvas.fill(bounds, page.color ?? theme.windowBackground)
+                canvas.draw(shown.sheet, in: Rect(p.x * (1 - f), p.y * (1 - f), w * f, h * f))
+            }
+        } else { canvas.draw(shown.sheet, in: Rect(0, 0, w, h)) }
         if isNew {
             isNew = false
             let buffer = shown.buffer, page = page
@@ -93,6 +100,34 @@ open class WebPageView: View, TextInputClient {
         }
     }
     open override func layout() { resize() }
+
+    // MARK: Two fingers apart
+
+    /// The picture grows with the fingers; the page is laid out anew when they are lifted.
+    private var pinch: (at: Point, factor: Double, isOver: Bool)?
+    /// By how much the page shall be larger. Without this the page gets nothing of it.
+    public var onMagnify: ((Double) -> Void)?
+    open override func magnify(_ event: MagnifyEvent) -> Bool {
+        guard onMagnify != nil, let page else { return false }
+        switch event.phase {
+        case .began: pinch = (event.location, 1, false)
+        case .changed:
+            guard let now = pinch else { return true }
+            pinch = (now.at, min(5 / page.zoom, max(0.3 / page.zoom, event.scale)), false)
+        case .cancelled: pinch = nil
+        case .ended:
+            guard let now = pinch, abs(now.factor - 1) > 0.04 else { pinch = nil; break }
+            pinch?.isOver = true
+            let old = page.zoom, new = old * now.factor
+            onMagnify?(now.factor)
+            // What was between the fingers stays there.
+            page.run("scrollBy(\(now.at.x * (1 / old - 1 / new)), \(now.at.y * (1 / old - 1 / new)))")
+            // Should nothing new come, such as on an empty page.
+            Application.shared.loop.schedule(after: 0.5) { [weak self] in if let self, pinch?.isOver == true { pinch = nil; setNeedsDisplay() } }
+        }
+        setNeedsDisplay()
+        return true
+    }
     open override func themeChanged() { WebEngine.looksChanged(); setNeedsDisplay() }
     private func resize() {
         let new = (Int(bounds.width.rounded()), Int(bounds.height.rounded()), pixelScale)

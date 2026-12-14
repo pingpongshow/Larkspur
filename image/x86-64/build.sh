@@ -76,6 +76,15 @@ echo "== Helper for X11 apps"
 }
 SYSROOT=$root TARGET=$TRIPLE bash $src/server/build-x11-helper.sh
 
+echo "== Engine for web pages"
+# Built in the x86 VM, see image/webkit/collect.sh.
+engine=$(ls -t ~/webkit/larkspur-webkit_*_amd64.deb | head -1)
+if ! cmp -s <(sha256sum <$engine) $root/opt/larkspur/webkit.sum; then
+  sudo cp /etc/resolv.conf $root/etc/resolv.conf; sudo cp $engine $root/tmp/webkit.deb
+  sudo chroot $root sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends --reinstall libsoup-3.0-dev /tmp/webkit.deb && rm /tmp/webkit.deb' >/dev/null
+  sha256sum <$engine | sudo tee $root/opt/larkspur/webkit.sum >/dev/null
+fi
+
 echo "== Readers of documents and pictures"
 SYSROOT=$root TARGET=x86_64-linux-gnu bash $src/services/pages/build.sh
 
@@ -108,6 +117,8 @@ build apps/Snapshots -c release
 # SwiftPM reads what pkg-config would say by itself, and loses this one when it compiles for another computer.
 build apps/Software -c release -Xcc -I$root/usr/lib/x86_64-linux-gnu/glib-2.0/include
 build apps/Weather -c release
+web=$root/usr/lib/larkspur/webkit
+PKG_CONFIG_LIBDIR=$PKG_CONFIG_LIBDIR:$web/lib/pkgconfig build apps/Browser -c release $(for d in $web/include/wpe-webkit-2.0 $web/include/wpe-webkit-2.0/wpe-platform $root/usr/include/{glib-2.0,libsoup-3.0,libmount,blkid} $root/usr/lib/x86_64-linux-gnu/glib-2.0/include; do echo -Xcc -I$d; done) -Xlinker -L$web/lib
 build apps/Dictionary -c release
 build apps/Fonts -c release
 build apps/SystemInformation -c release

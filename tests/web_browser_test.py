@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Our browser: pages, tabs, addresses, finding, reading, groups, downloads, passwords, questions of pages, private windows, what is kept. SHELL_BAR=1."""
-import base64, http.server, json, threading
+import base64, http.server, json, ssl, threading
 from app_rig import *
 from trackpad import Trackpad
 app = App("Browser", "Browser", "/tmp/browser-home"); shutil.rmtree(app.home, ignore_errors=True); H = app.home
@@ -25,6 +25,7 @@ PAGES = {
     "/cookie": "<title>?</title><script>document.title=document.cookie?'Known':'Stranger';document.cookie='k=1;max-age=9999'</script>",
 }
 PAGES["/evil"] = "<title>Evil</title><input name=u autocomplete=username style='position:fixed;left:20px;top:20px'><input name=p type=password style='position:fixed;left:20px;top:60px'><script>addEventListener('keydown',e=>{if(e.key=='F8'){document.title='Going';location='http://127.0.0.1:8199/hang'}});addEventListener('input',()=>{document.title='Got '+document.querySelector('[type=password]').value})</script>"
+PAGES["/wide"] = f"<title></title><h1>Larger</h1><p>{WORDS * 4}</p><script>addEventListener('resize',()=>document.title='Wide '+innerWidth);document.title='Wide '+innerWidth</script>"
 asked = []
 class Site(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -39,6 +40,9 @@ class Site(http.server.BaseHTTPRequestHandler):
         if path == "/search": body = "<title>Results</title>"
         self.send_response(200 if body else 404); self.send_header("Content-Type", "text/html; charset=utf-8"); data = ("<!doctype html>" + (body or "<title>Missing</title>")).encode(); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
 site = http.server.ThreadingHTTPServer(("127.0.0.1", 8199), Site); threading.Thread(target=site.serve_forever, daemon=True).start()
+safe = http.server.ThreadingHTTPServer(("127.0.0.1", 8443), Site); context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", H + "/key.pem", "-out", H + "/cert.pem", "-days", "2", "-subj", "/CN=localhost"], stderr=subprocess.DEVNULL, check=True)
+context.load_cert_chain(H + "/cert.pem", H + "/key.pem"); safe.socket = context.wrap_socket(safe.socket, server_side=True); threading.Thread(target=safe.serve_forever, daemon=True).start()
 S = "localhost:8199"
 
 def titled(t, seconds=8): return wait(lambda: app.title() == t, seconds)
@@ -61,7 +65,8 @@ go(S + "/"); check("a typed address opens", titled("First"), app.title()); shot(
 tap(40, 210); check("a link", titled("Second"), app.title())
 key(CMD, e.KEY_LEFTBRACE); check("back", titled("First")); key(CMD, e.KEY_RIGHTBRACE); check("forward", titled("Second"))
 key(CMD, e.KEY_LEFTBRACE); titled("First"); n = len(asked); key(CMD, e.KEY_R); check("reload asks again", wait(lambda: len(asked) > n))
-go("localhost:8197/x"); check("a page that does not come", wait(lambda: app.has("Try Again")), app.said()); shot("problem"); go(S + "/"); check("and the next one does", titled("First"))
+go("localhost:8197/x"); check("a page that does not come", wait(lambda: app.has("Try Again")), app.said()); shot("problem"); key(CMD, e.KEY_LEFTBRACE); check("the one before is still there", titled("First") and wait(lambda: not app.has("Try Again")), app.title())
+go("https://localhost:8443/login"); check("a site that can't prove who it is", wait(lambda: app.has("Visit Anyway", BUTTON)), app.said()); shot("certificate"); app.press("Go Back"); check("leaves one where one was", titled("First") and not app.has("Visit Anyway"), app.title())
 
 # --- Tabs
 tap(40, 250); check("a link for a new window opens a tab", wait(lambda: tabs() == ["First", "Third"]), tabs()); check("and shows it", titled("Third"))
@@ -100,6 +105,8 @@ check("in the keyring", wait(lambda: secret() == "river42"), secret()); check("a
 go(S + "/login"); titled("Login undefined"); tap(60, 30); check("it is offered", wait(lambda: any(n.get_name() == "ann" for n in app.menu_items()))); shot("fill"); app.pick("ann"); check("and filled in", titled("Login ann 7"), app.title())
 key(e.KEY_ENTER); titled("Inside"); pump(1); check("what is known is not asked again", not app.has("Keep", BUTTON))
 go(S + "/new"); titled("New"); tap(60, 70); check("a strong one for a new account", wait(lambda: any(n.get_name().startswith("Use Strong") for n in app.menu_items()))); [n for n in app.menu_items() if n.get_name().startswith("Use Strong")][0].do_action(0); check("in both fields", titled("New 20 true"), app.title())
+subprocess.run(["secret-tool", "store", "--label=there", "application", "larkspur-browser", "host", "localhost:8443", "user", "there"], input=b"gold")
+go("https://localhost:8443/login"); app.press("Visit Anyway"); check("one can go there", titled("Login undefined"), app.title()); tap(60, 70); pump(1.2); check("but gets no password out", not any(n.get_name() == "there" for n in app.menu_items())); shot("unsafe")
 # A page that begins to open another site is still itself until that one answers.
 subprocess.run(["secret-tool", "store", "--label=bank", "application", "larkspur-browser", "host", "127.0.0.1:8199", "user", "banker"], input=b"gold")
 go(S + "/evil"); titled("Evil"); tap(300, 300); key(e.KEY_F8); titled("Going"); pump(0.6); tap(60, 70); pump(1); check("no password of another site is offered", not any(n.get_name() == "banker" for n in app.menu_items())); shot("evil"); key(e.KEY_ESC); check("and then the other one comes", titled("Missing", 10), app.title())
@@ -117,6 +124,8 @@ go(S + "/file"); check("files can't be read", titled("Could not"), app.title());
 
 # --- Two fingers
 go(S + "/"); titled("First"); go(S + "/second"); titled("Second"); move(*at_page(500, 200)); pad = Trackpad(); pump(0.6); pad.swipe(45, 0, seconds=0.5); check("two fingers go back", titled("First"), app.title()); pad.swipe(-45, 0, seconds=0.5); check("and forward", titled("Second"), app.title()); pad.swipe(6, 0, seconds=0.3); pump(0.8); check("a little is not enough", app.title() == "Second", app.title())
+
+go(S + "/wide"); check("as wide as the window", titled(f"Wide {int(frame()[2])}"), app.title()); wide = int(frame()[2]); move(*at_page(400, 200)); pad.pinch(20, 40, seconds=0.5); check("two fingers apart make it larger", wait(lambda: app.title().startswith("Wide") and int(app.title().split()[1]) < wide * 0.7), app.title()); pump(0.6); shot("larger"); key(CMD, e.KEY_0); check("and Command-0 as it was", titled(f"Wide {wide}"), app.title())
 
 # --- Private windows
 go(S + "/cookie"); titled("Stranger"); go(S + "/cookie"); check("a site knows one again", titled("Known"), app.title()); key(CMD, SHIFT, e.KEY_N); check("a private window", wait(lambda: len(app.frames()) == 2) and wait(lambda: app.has("Private Window")), app.titles()); pump(0.4); go(S + "/cookie"); check("is a stranger", titled("Stranger"), app.title()); shot("private")

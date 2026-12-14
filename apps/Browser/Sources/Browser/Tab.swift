@@ -9,7 +9,7 @@ final class Tab {
     unowned var owner: BrowserWindow
     /// Why there is no page, with what can be done about it.
     private(set) var problem: Problem?
-    struct Problem { var title, message: String, button: String, action: () -> Void, other: (title: String, action: () -> Void)? = nil, isUnsafe = false }
+    struct Problem { var title, message: String, button: String, action: () -> Void, other: (title: String, action: () -> Void)? = nil, isUnsafe = false, isInstead = false }
     /// What was last seen of it, for the overview.
     var picture: Image?
     /// Where it is going, before anything has come.
@@ -189,6 +189,20 @@ final class Tab {
         owner.shownChanged(self)
     }
 
+    /// The page from before is still there, behind what says that the next one did not come.
+    private var isBehind: Bool { problem?.isInstead == true && !page.address.isEmpty && page.address != wanted }
+    func canMove(_ by: Int) -> Bool { by == -1 && isBehind || page.canMove(by) }
+    func move(_ by: Int) {
+        guard by == -1, isBehind else { return page.move(by) }
+        (problem, isAwaited) = (nil, false)
+        owner.changed(self)
+    }
+    /// To the page from before, or the start.
+    private func leave() {
+        if canMove(-1) { return move(-1) }
+        (problem, isAwaited, wanted) = (nil, false, "")
+        owner.changed(self)
+    }
     private func stop(_ new: Problem) { problem = new; leaveReader(); owner.changed(self) }
     private static func reason(_ r: String) -> String {
         switch r {
@@ -208,12 +222,12 @@ final class Tab {
         let name = Address.short(p.address)
         if p.isCertificate {
             return stop(Problem(title: "This connection is not private", message: "“\(name)” could not prove who it is. Somebody may be pretending to be it, to read what you enter, such as passwords or card numbers.\n\(Self.reason(p.reason))",
-                                button: "Go Back", action: { [unowned self] in if page.canMove(-1) { problem = nil; page.move(-1) } else { owner.close(self) } }, other: ("Visit Anyway", p.visitAnyway), isUnsafe: true))
+                                button: "Go Back", action: { [unowned self] in leave() }, other: ("Visit Anyway", p.visitAnyway), isUnsafe: true, isInstead: true))
         }
         var other: (String, () -> Void)?
         // Nobody wrote "https://"; the site may only know the old way.
         if canTryPlain, p.reason != "name", p.reason != "offline", p.address.hasPrefix("https://") { other = ("Try Without Protection", { [unowned self] in load("http://" + p.address.dropFirst(8)) }) }
-        stop(Problem(title: "The page can’t be opened", message: "“\(name)” could not be reached. \(Self.reason(p.reason))", button: "Try Again", action: { [unowned self] in reload() }, other: other))
+        stop(Problem(title: "The page can’t be opened", message: "“\(name)” could not be reached. \(Self.reason(p.reason))", button: "Try Again", action: { [unowned self] in reload() }, other: other, isInstead: true))
     }
 }
 

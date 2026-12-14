@@ -82,6 +82,7 @@ static gboolean on_failed(WebKitWebView *web, WebKitLoadEvent event, const gchar
 }
 static gboolean on_certificate(WebKitWebView *web, const gchar *address, GTlsCertificate *certificate, GTlsCertificateFlags errors, cw_page *p) {
     (void)web;
+    g_set_object(&p->refused, certificate);
     return TELL(p, failed, address, errors & G_TLS_CERTIFICATE_EXPIRED ? "expired" : errors & G_TLS_CERTIFICATE_BAD_IDENTITY ? "identity" : errors & G_TLS_CERTIFICATE_UNKNOWN_CA ? "unknown" : "other", (int)errors, certificate);
 }
 static void read_visit(WebKitNavigationAction *a, cw_visit *v) {
@@ -216,7 +217,8 @@ static cw_page *create(WebKitNetworkSession *session, WebKitWebView *related, cw
         "default-font-family", "Liberation Serif", "serif-font-family", "Liberation Serif", "sans-serif-font-family", "Inter", "monospace-font-family", "JetBrains Mono",
         "enable-developer-extras", TRUE, "enable-media-stream", TRUE, "enable-webrtc", TRUE, "enable-mediasource", TRUE, "enable-smooth-scrolling", TRUE,
         "javascript-can-open-windows-automatically", FALSE, "media-playback-requires-user-gesture", FALSE, NULL);
-    p->web = g_object_new(WEBKIT_TYPE_WEB_VIEW, "display", cw_display(), "settings", s, "user-content-manager", p->content, related ? "related-view" : "network-session", related ? (gpointer)related : (gpointer)session, NULL);
+    p->web = related ? g_object_new(WEBKIT_TYPE_WEB_VIEW, "settings", s, "user-content-manager", p->content, "related-view", related, NULL)
+        : g_object_new(WEBKIT_TYPE_WEB_VIEW, "display", cw_display(), "settings", s, "user-content-manager", p->content, "network-session", session, NULL);
     g_object_ref_sink(p->web);
     g_object_unref(s);
     p->session = webkit_web_view_get_network_session(p->web);
@@ -270,6 +272,7 @@ void cw_page_destroy(cw_page *p) {
     g_object_unref(p->content);
     g_object_unref(p->method);
     g_free(p->address);
+    g_clear_object(&p->refused);
     g_free(p->target);
     g_free(p->typed_around);
     g_free(p);
@@ -294,6 +297,7 @@ void cw_page_list(cw_page *p, bool after, void *context, void (*each)(void *, co
     }
 }
 const char *cw_page_title(cw_page *p) { return webkit_web_view_get_title(p->web); }
+void cw_page_trust(cw_page *p, const char *host) { if (p->refused) webkit_network_session_allow_tls_certificate_for_host(p->session, p->refused, host); }
 const char *cw_page_address(cw_page *p) { return p->address; }
 const char *cw_page_target(cw_page *p) { return p->target; }
 double cw_page_progress(cw_page *p) { return webkit_web_view_get_estimated_load_progress(p->web); }

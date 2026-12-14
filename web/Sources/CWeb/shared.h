@@ -16,6 +16,8 @@ struct cw_page {
     char *target, *typed_around;
     /* Of the page that is seen. WebKit tells the one that is asked for, while the old page still shows. */
     char *address;
+    /* What a site showed that could not prove who it is. */
+    GTlsCertificate *refused;
     cw_typing typing;
     double press_x, press_y, scale;
     /* What was given to be drawn, and what is seen. */

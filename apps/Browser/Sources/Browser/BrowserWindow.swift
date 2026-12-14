@@ -50,6 +50,7 @@ final class BrowserWindow {
         split.setCollapsed(!now.showsSidebar || isPrivate, animated: false)
         toolbar.omitted = Downloads.shared.all.isEmpty ? [downloads] : []
         swipe = Swipe(self)
+        view.onMagnify = { [unowned self] in if tab.reader == nil { zoom($0) } else { tab.shown.zoom *= $0 } }
         view.onSideways = { [unowned self] in swipe.scroll($0) }
 
         side.action = { [unowned self] in toggleSidebar() }
@@ -280,7 +281,7 @@ final class BrowserWindow {
     private func update() {
         let page = tab.page
         window.title = tab.title
-        (back.isEnabled, forward.isEnabled) = (page.canMove(-1), page.canMove(1))
+        (back.isEnabled, forward.isEnabled) = (tab.canMove(-1), tab.canMove(1))
         var state = address.state
         (state.address, state.isLoading, state.progress, state.isBad) = (tab.isEmpty ? "" : tab.address, page.isLoading, page.progress, tab.problem?.isUnsafe == true || page.protection == .bad)
         (state.canRead, state.isReading) = (tab.canRead && tab.problem == nil, tab.reader != nil)
@@ -294,7 +295,7 @@ final class BrowserWindow {
     }
     func forgetTarget() { target.show(nil) }
     func targetChanged(_ tab: Tab) { if tabs.indices.contains(current), tab === self.tab { target.show(tab.shown.target); holder.setNeedsLayout() } }
-    func move(_ by: Int) { if tab.reader != nil, by < 0 { tab.leaveReader() } else { tab.page.move(by) } }
+    func move(_ by: Int) { if tab.reader != nil, by < 0 { tab.leaveReader() } else { tab.move(by) } }
     func fullscreen(_ yes: Bool, _ tab: Tab) {
         guard yes != (fullscreenTab != nil) else { return }
         fullscreenTab = yes ? tab : nil
@@ -434,7 +435,7 @@ final class BrowserWindow {
             }])
         }
         if items.isEmpty {
-            add([MenuItem("Back", symbol: .chevronLeft, isEnabled: tab.page.canMove(-1)) { [unowned self] in move(-1) }, MenuItem("Forward", symbol: .chevronRight, isEnabled: tab.page.canMove(1)) { [unowned self] in move(1) },
+            add([MenuItem("Back", symbol: .chevronLeft, isEnabled: tab.canMove(-1)) { [unowned self] in move(-1) }, MenuItem("Forward", symbol: .chevronRight, isEnabled: tab.page.canMove(1)) { [unowned self] in move(1) },
                  MenuItem("Reload", symbol: .redo) { [unowned tab] in tab.reload() }])
             add([MenuItem("Save Page As…", symbol: .save) { [unowned self] in savePage() }, MenuItem("Show Page Source", symbol: .terminal) { [unowned self] in showSource() }])
         }
@@ -547,7 +548,8 @@ final class BrowserWindow {
 
     private var asked = 0
     func passwords(_ tab: Tab, _ m: Passwords.Message) {
-        guard tab === self.tab, BrowserSettings.now.keepsPasswords, let place = Passwords.place(tab.page.address) else { return }
+        // Nor does a site get any that could not prove who it is, even if it is visited anyway.
+        guard tab === self.tab, BrowserSettings.now.keepsPasswords, tab.page.protection != .bad, let place = Passwords.place(tab.page.address) else { return }
         asked += 1
         let mine = asked, page = tab.page
         switch m.what {

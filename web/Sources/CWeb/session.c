@@ -62,7 +62,6 @@ void cw_session_destroy(cw_session *s) {
     g_free(s);
 }
 void cw_session_download(cw_session *s, const char *address) { g_object_unref(webkit_network_session_download_uri(s->web, address)); }
-void cw_session_trust(cw_session *s, const char *host, void *certificate) { webkit_network_session_allow_tls_certificate_for_host(s->web, certificate, host); }
 
 typedef struct { void *context; void (*each)(void *, const char *, int); } Followers;
 static void on_followers(GObject *session, GAsyncResult *result, gpointer data) {

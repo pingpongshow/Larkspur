@@ -29,7 +29,7 @@ Build a Linux OS whose **window server, UI toolkit, desktop shell and core apps 
 | File manager, Settings, login screen, installer | Debian packages, Flatpak, xdg-desktop-portal |
 | App bundle format and launch service | Darling (later, as an optional component) |
 
-**The rule:** no GNOME, KDE or wlroots-based shell, no theme packs, and no GTK or Qt in anything we ship as part of the desktop. (Firefox brings GTK. One small GTK service stays in the background, for the few requests of apps that we do not answer ourselves yet, such as printing from a container.)
+**The rule:** no GNOME, KDE or wlroots-based shell, no theme packs, and no GTK or Qt in anything we ship as part of the desktop. (One small GTK service stays in the background, for the few requests of apps that we do not answer ourselves yet, such as printing from a container.)
 
 **The quality bar, for every phase:** no shortcuts. Each piece is built properly the first time, tested end to end, and polished before the next one starts. Anything missing is listed openly in the status document, never hidden behind something that looks finished.
 
@@ -169,7 +169,7 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Photos | Photos | All pictures by date and album, simple corrections | Built |
 | Books | Books | EPUB and PDF books, with bookmarks and notes | Built |
 | Mail | Mail | IMAP accounts, conversations, search, drafts, taking back what was sent | Built |
-| Browser | Safari | Our own, on the WebKit engine (see below). Firefox ships until ours is good enough, and can be installed after that | To do |
+| Browser | Safari | Our own, on the WebKit engine (see below). Firefox can be installed from Software | Done, see `docs/browser.md` |
 | Software | App Store | Apps from Flathub: find, install, update, remove, and see what each may reach | Built |
 | Snapshots | Time Machine | Go back to how files were, also from a backup disk | Built |
 | Software Update | Software Update | A page in Settings | Built |
@@ -190,7 +190,7 @@ An office suite is LibreOffice, from Flathub through the app Software, and not i
 ### The browser
 
 Decided on 2026-12-14: our own browser, on LarkspurKit, with WebKit for the pages. That is the engine of Safari. Only the engine
-is ready-made; windows, tabs, menus and everything else are ours. It replaces the idea of a restyled Firefox. **To do.**
+is ready-made; windows, tabs, menus and everything else are ours. It replaces Firefox. **Done in its first version**, see [docs/browser.md](docs/browser.md).
 
 | Part | Goal |
 |---|---|
@@ -204,13 +204,13 @@ is ready-made; windows, tabs, menus and everything else are ours. It replaces th
 
 Steps:
 
-1. **A small test:** one window with real websites. It measures scrolling, films, typing and use of the graphics chip, also on the mini PC. *If it fails, the choice of engine is opened again.*
-2. **WebKit for both processors,** built by us from its released source. WPE is the variant without GTK. Debian 13 has an old one (2.48.3, while the GTK variant gets security updates), so we can't use theirs.
-3. **The browser itself,** then its tests and an audit of its own.
-4. **Updates:** every security release of WebKit has to be built, tested and shipped within days, for as long as Larkspur exists. This is the lasting cost of the decision.
+1. **Done. A small test:** one window with real websites. It measures scrolling, films, typing and use of the graphics chip, also on the mini PC. *If it fails, the choice of engine is opened again.*
+2. **Done. WebKit for both processors,** built by us from its released source. WPE is the variant without GTK. Debian 13 has an old one (2.48.3, while the GTK variant gets security updates), so we can't use theirs.
+3. **Done. The browser itself,** its tests and an audit of its own.
+4. **Lasting. Updates:** every security release of WebKit has to be built, tested and shipped within days, for as long as Larkspur exists. This is the lasting cost of the decision.
 
 Known limits: few or no extensions at first, and films with copy protection (Netflix and others) will probably not play. Firefox
-remains for both. As everywhere, no icons, pictures or names of Apple's.
+can be installed from Software for both. Printing a page is still missing. As everywhere, no icons, pictures or names of Apple's.
 
 ## 7. Legal boundaries
 
@@ -412,6 +412,7 @@ OS/
 | 2026-12-14 | Kernel, Mesa and firmware from Debian backports | New laptops need them; the rest of Debian stays as it is |
 | 2026-12-14 | The computer sleeps by itself on battery, not on mains | Saves the battery; a computer at a desk stays reachable |
 | 2026-12-14 | A declarative layer of the kit comes after 1.0 | None of our apps needs it, and it is for apps of others |
+| 2026-12-14 | Our own browser on WebKit instead of Firefox | Your decision; looks and works like the other apps, with the engine of Safari. The cost: we build its security updates |
 
 **Why not use pearOS or a theme?** They put a Mac look on an existing desktop and are ready today. Larkspur is worth the effort only for what a theme cannot change: how windows, menus, shortcuts and motion behave, one set of controls in every app of ours, and updates that can always be undone.
 

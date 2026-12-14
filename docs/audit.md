@@ -32,6 +32,23 @@ This was done by those who build the system. It does not replace the outside rev
 - **No keys, passwords or personal details** are in the source.
 - **Rust libraries** were compared with the public list of faults (`cargo audit`, 2026-12-14). What remains is a note that `zbus_names`, `zvariant` and `cgmath` are no longer maintained under these names. None has a known fault that we use.
 
+## The browser: found and fixed
+
+Looked at on 2026-12-14, with the attacks played in `tests/web_browser_test.py`. How it is protected is described in [browser.md](browser.md).
+
+| Found | Why it matters | Now |
+|---|---|---|
+| While a typed address loads, the old page still shows, but WebKit already gives the new address | The old page could have been offered the passwords of the next site | Passwords and questions go by the page that shows |
+| After "Visit Anyway" the browser used a certificate that was no longer there | It crashed, or worse | It is kept |
+| Saved passwords were offered to a site that could not prove who it is | Exactly then somebody may be pretending | They are not |
+| Data of a picture was released twice on each page | Crashes by chance | Once |
+| A page could open the menu with names by itself | Confusing, and near to a wrong press | Only after the user did something |
+| Names with line breaks could have looked like other entries of the keyring | A site could hide or fake lines in the list of passwords | Such are not kept |
+| A window closed while its address was edited ended the browser | All tabs gone | Fixed |
+| "Go Back" from a page that did not come went one page too far | | It shows the page from before |
+| Windows that a page fills itself showed the start page | | They show what the page wrote |
+| The proposals below the address field were invisible to screen readers | | They are read |
+
 ## System and interface: found and fixed
 
 | Found | Now |
@@ -58,6 +75,8 @@ This was done by those who build the system. It does not replace the outside rev
 | Two devices for sound had the same name | Named by their socket, displays by their own name |
 | An app left a crash report when the session ended before it could connect | It ends with a message |
 | The computer did not know its own name in the network | `libnss-myhostname` |
+| Once the sound server had been gone, apps stayed silent until they were started again. The shell tried to reach it twice as often each time | They begin anew, and there is one try at a time |
+| Terminal asked whether to close a window whose shell was just starting | It asks only if something was typed |
 | Asking Settings for a page that does not exist opened a second window | The one that is open comes forward |
 
 ## On the mini PC
@@ -83,6 +102,8 @@ All pass now, each after its correction; the complete run was not repeated as a 
 ## Open
 
 - **Apps outside of containers can do all the user can.** They reach files, camera and microphone without being asked, and the settings of the displays. This is so on every Linux desktop. Apps from Flathub are contained.
+- **Security updates of WebKit** have to be built by us, for as long as there is this browser.
+- **The question for the keyring's password** comes in a window of GTK, not ours. It only appears after an automatic login or a changed password.
 - **Films and music are decoded inside Player, Music and Photos**, not apart. Only what the user opens gets there.
 - **No firewall in Settings.** Nothing listens except for finding printers and other computers.
 - **Whoever can open the computer's case** is kept out only by encrypting the disk, which is a choice.

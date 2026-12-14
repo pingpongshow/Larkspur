@@ -24,6 +24,9 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends 
   erofs-utils dosfstools mtools uidmap bubblewrap patchelf zstd reprepro binutils-x86-64-linux-gnu dpkg-dev >/dev/null
 work=~/$ARCH/os; mkdir -p $work/packages $work/out $work/cache
 bash ~/larkspur/image/usb/package.sh $work/packages $ARCH
+# The engine of the browser, see image/webkit.
+case $ARCH in x86-64) debian=amd64 ;; *) debian=arm64 ;; esac
+rm -f $work/packages/larkspur-webkit_*; cp $(ls -t ~/webkit/larkspur-webkit_*_$debian.deb | head -1) $work/packages/
 # Plymouth wants a program that makes start systems. mkosi makes ours.
 fake=$(mktemp -d); mkdir -p $fake/DEBIAN; chmod 755 $fake
 printf "Package: larkspur-no-initramfs\nVersion: 1\nArchitecture: all\nSection: misc\nPriority: optional\nProvides: dracut, initramfs-tools\nMaintainer: Larkspur <larkspur@localhost>\nDescription: Larkspur builds its start system elsewhere\n" >$fake/DEBIAN/control

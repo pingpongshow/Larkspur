@@ -57,8 +57,6 @@ const char *cw_download_address(cw_download *);
 void cw_session_followers(cw_session *, void *context, void (*)(void *, const char *domain, int sites));
 /* Everything since so many seconds ago, or all of it. */
 void cw_session_forget(cw_session *, double seconds, bool cookies, bool cache, void *context, void (*)(void *));
-/* A certificate that is wrong but wanted. */
-void cw_session_trust(cw_session *, const char *host, void *certificate);
 
 /* Rules for what is not to be loaded, in WebKit's own form. They are compiled once, into `folder`. */
 typedef struct cw_rules cw_rules;
@@ -161,6 +159,8 @@ void cw_page_list(cw_page *, bool after, void *context, void (*)(void *, const c
 /* Good until the next call for the same page. */
 const char *cw_page_title(cw_page *);
 const char *cw_page_address(cw_page *);
+/* Goes on with what was refused last, until the browser ends. */
+void cw_page_trust(cw_page *, const char *host);
 /* What is under the mouse, if it is a link. */
 const char *cw_page_target(cw_page *);
 double cw_page_progress(cw_page *);
