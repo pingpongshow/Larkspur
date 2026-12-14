@@ -491,7 +491,7 @@ APPS = {
     calculator: "org.larkspur.Calculator accessories-calculator", music: "multimedia-audio-player", video: "multimedia-video-player", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",
     installer: "org.larkspur.Installer", store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
-    notes: "accessories-notes", clock: "preferences-system-time accessories-clock", maps: "maps", contacts: "x-office-address-book office-address-book"}
+    notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", maps: "maps", contacts: "x-office-address-book office-address-book"}
 
 TYPES = {
     "text-x-generic text-plain": paper(lines()), "x-office-document application-msword application-rtf": paper(document),

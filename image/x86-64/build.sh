@@ -93,6 +93,7 @@ build apps/Preview -c release
 build apps/Screenshot -c release
 build apps/Settings -c release
 build apps/ActivityMonitor -c release
+build apps/Calculator -c release
 build apps/Installer -c release
 build apps/Login -c release
 build shell -c release

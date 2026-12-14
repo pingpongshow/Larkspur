@@ -1,0 +1,15 @@
+# Rings for alarms and timers, also without a window. It ends by itself when
+# there is nothing to wait for.
+[Unit]
+Description=Larkspur Clock
+PartOf=larkspur-session.target
+After=larkspur-session.target
+
+[Service]
+Type=dbus
+BusName=org.larkspur.Clock
+ExecStart=@bin@/Clock --background
+Slice=app.slice
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=3

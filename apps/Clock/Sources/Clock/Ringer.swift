@@ -1,0 +1,108 @@
+import Foundation
+@_spi(Shell) import LarkspurKit
+import LarkspurSystem
+
+/// Waits for alarms and timers, and rings. It goes on without a window.
+final class Ringer {
+    static let shared = Ringer()
+    static let id = "org.larkspur.Clock"
+    private static let notices = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications"), snooze = 9 * 60.0
+    /// Nobody is there: it stops after a quarter of an hour. What was due longer ago than `late` does not ring.
+    private static let patience = 15 * 60.0, late = 10 * 60.0
+
+    private struct Ringing { var notice: Int?, alarm: String?, sound: String, began = EventLoop.now, isDone = false }
+    private var ringing: [Ringing] = []
+    private var wake: WakeUp!, sounding: EventLoop.Timer?, playing: String?
+    private var watching: [Bus.Subscription] = []
+    var isBusy: Bool { !ringing.isEmpty || ClockSettings.now.isArmed }
+    var onChange: () -> Void = {}
+
+    private init() {
+        wake = WakeUp { [unowned self] in check() }
+        let (name, path) = Self.notices
+        watching = [
+            Bus.session.subscribe(name, path, name, "ActionInvoked") { [unowned self] m in
+                guard let id = m.arguments.first?.int, let i = ringing.firstIndex(where: { $0.notice == id }) else { return }
+                end(i, snoozes: m.arguments.dropFirst().first?.string == "snooze")
+            },
+            Bus.session.subscribe(name, path, name, "NotificationClosed") { [unowned self] m in
+                if let id = m.arguments.first?.int, let i = ringing.firstIndex(where: { $0.notice == id }) { end(i, snoozes: false) }
+            },
+        ]
+    }
+
+    /// Rings for what is due, and waits for the next.
+    func check() {
+        let now = Date(), calendar = RegionSettings.store.settings.calendar, settings = ClockSettings.now
+        let alarms = settings.alarms.compactMap { alarm in alarm.due(now, calendar).map { (alarm, $0) } }
+        let timers = settings.timers.filter { $0.ends.map { $0 <= now } ?? false }
+        if !alarms.isEmpty || !timers.isEmpty {
+            ClockSettings.store.change { s in
+                for i in s.alarms.indices where alarms.contains(where: { $0.0.id == s.alarms[i].id }) { s.alarms[i].rang(now) }
+                s.timers.removeAll { timer in timers.contains { $0.id == timer.id } }
+            }
+            let format = RegionSettings.format("jmm")
+            for (alarm, due) in alarms {
+                let name = alarm.label.isEmpty ? "Alarm" : alarm.label
+                ring(name, format.string(from: due), isLate: now.timeIntervalSince(due) > Self.late, alarm: alarm, sound: alarm.sound)
+            }
+            for timer in timers {
+                ring(timer.label.isEmpty ? "Timer" : timer.label, "Time is up: " + Span.words(timer.seconds), isLate: now.timeIntervalSince(timer.ends!) > Self.late, alarm: nil, sound: settings.timerSound)
+            }
+        }
+        let later = ClockSettings.now
+        wake.set((later.alarms.compactMap { $0.next(after: now, calendar) } + later.timers.compactMap(\.ends)).min())
+        onChange()
+    }
+
+    private func ring(_ title: String, _ text: String, isLate: Bool, alarm: Alarm?, sound: String) {
+        let style = NotificationSettings.store.settings.style(of: Self.id)
+        var actions = ["stop", "Stop"]
+        if alarm?.canSnooze == true { actions = ["snooze", "Snooze"] + actions }
+        let hints: [BusValue] = [.entry(.string("desktop-entry"), .variant(.string(Self.id))), .entry(.string("urgency"), .variant(.byte(isLate ? 1 : 2))),
+                                 .entry(.string("suppress-sound"), .variant(.bool(true)))]
+        let body = isLate ? text + ", while the computer was off or asleep" : text
+        // Without a banner there would be nothing to stop it with.
+        let rings = !isLate && style == .banner
+        var new = Ringing(notice: nil, alarm: alarm?.id, sound: sound)
+        new.isDone = !rings
+        let key = new.began
+        if rings { ringing.append(new); playSound() }
+        Bus.session.call(Self.notices.0, Self.notices.1, Self.notices.0, "Notify",
+                         [.string("Clock"), .uint32(0), .string(Self.id), .string(title), .string(body), .array("s", rings ? actions.map(BusValue.string) : []), .array("{sv}", hints), .int32(rings ? 0 : -1)]) { [self] result in
+            guard let i = ringing.firstIndex(where: { $0.began == key && $0.notice == nil }) else { return }
+            if case .success(let values) = result, let id = values.first?.int { ringing[i].notice = id }
+        }
+    }
+    private func end(_ i: Int, snoozes: Bool) {
+        let one = ringing.remove(at: i)
+        if snoozes, let id = one.alarm {
+            ClockSettings.store.change { s in if let i = s.alarms.firstIndex(where: { $0.id == id }) { s.alarms[i].snoozed = Date().addingTimeInterval(Self.snooze) } }
+        }
+        playSound()
+        check()
+    }
+
+    /// The sound of what rang last, again and again.
+    private func playSound() {
+        for i in ringing.indices where EventLoop.now - ringing[i].began > Self.patience { ringing[i].isDone = true }
+        let now = ringing.last { !$0.isDone }
+        guard let now else {
+            if playing != nil { Sound.stopRinging() }
+            (playing, sounding) = (nil, { sounding?.cancel(); return nil }())
+            // What is left only waits in the notifications.
+            ringing.removeAll { $0.isDone && $0.notice == nil }
+            return
+        }
+        if playing == now.sound { return }
+        sounding?.cancel()
+        playing = now.sound
+        Sound.ring(now.sound)
+        sounding = Application.shared.loop.schedule(after: now.sound.isEmpty ? 5 : 2, every: now.sound.isEmpty ? 5 : 2) { [unowned self] in
+            let before = playing
+            playing = nil
+            playSound()
+            if playing == nil, before != nil { Sound.stopRinging() }
+        }
+    }
+}

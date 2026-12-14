@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.larkspur.Clock
+Exec=@bin@/Clock --background
+SystemdService=larkspur-clock.service

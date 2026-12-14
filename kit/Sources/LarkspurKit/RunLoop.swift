@@ -95,3 +95,22 @@ import Foundation
         }
     }
 }
+
+/// Runs something at a time of day. Other timers stand still while the computer
+/// sleeps, and know nothing of a clock that is set; this one does not.
+@_spi(Shell) public final class WakeUp {
+    private let fd: Int32, action: () -> Void
+    /// `action` also runs when the clock was set. Look at the time again then.
+    public init(_ action: @escaping () -> Void) {
+        (self.action, fd) = (action, cwl_wake_open())
+        guard fd >= 0 else { return }
+        Application.shared.loop.whenReadable(fd) { [weak self] in self?.fired() }
+    }
+    deinit { if fd >= 0 { Application.shared.loop.stopReading(fd); close(fd) } }
+    public func set(_ date: Date?) { if fd >= 0 { cwl_wake_set(fd, date.map { max($0.timeIntervalSince1970, 1) } ?? 0) } }
+    private func fired() {
+        var count: UInt64 = 0
+        _ = read(fd, &count, 8)
+        action()
+    }
+}

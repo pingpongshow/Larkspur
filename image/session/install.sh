@@ -31,6 +31,10 @@ fill files/org.larkspur.Preview.desktop apps/Preview/.build/release $share/appli
 fill files/org.larkspur.Screenshot.desktop apps/Screenshot/.build/release $share/applications/org.larkspur.Screenshot.desktop
 fill files/org.larkspur.ActivityMonitor.desktop apps/ActivityMonitor/.build/release $share/applications/org.larkspur.ActivityMonitor.desktop
 fill files/org.larkspur.Calculator.desktop apps/Calculator/.build/release $share/applications/org.larkspur.Calculator.desktop
+clock=apps/Clock/.build/release
+fill files/org.larkspur.Clock.desktop $clock $share/applications/org.larkspur.Clock.desktop
+fill files/org.larkspur.Clock.service $clock $share/dbus-1/services/org.larkspur.Clock.service
+fill files/larkspur-clock.service $clock /usr/local/lib/systemd/user/larkspur-clock.service
 # For apps that are one folder. Who may administer the computer may put them there.
 for folder in /Applications /Applications/Utilities; do [ -d $folder ] || sudo install -d -m2775 -g sudo $folder; done
 # What other programs start when they need a terminal.

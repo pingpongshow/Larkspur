@@ -10,19 +10,24 @@ public final class Toolbar: View {
     /// The last of all. It gives way before the buttons do.
     public let search: SearchField?
     private let more: ToolbarButton
+    /// In the middle of the window, in place of the title.
+    public let center: View?
+    /// Buttons at the end that have nothing to do now, and are not shown.
+    public var omitted: [View] = [] { didSet { setNeedsLayout() } }
     /// Small windows do without the title, so that the buttons fit.
     public var showsTitle = true { didSet { setNeedsLayout() } }
     /// Where the title may go, found while placing the items.
     private(set) var titleArea = Rect(0, 0, 0, 0)
     private static let spacing = 4.0
 
-    public init(leading: [View] = [], trailing: [View] = [], search: SearchField? = nil) {
-        self.leading = leading; self.trailing = trailing; self.search = search
+    public init(leading: [View] = [], trailing: [View] = [], center: View? = nil, search: SearchField? = nil) {
+        self.leading = leading; self.trailing = trailing; self.center = center; self.search = search
+        showsTitle = center == nil
         more = ToolbarButton(.more, "More") {}
         super.init()
-        for view in leading + trailing + [more] + [search].compactMap({ $0 }) { addSubview(view) }
-        more.menuOnPress = {
-            Menu(trailing.compactMap { $0 as? ToolbarButton }.filter(\.isHidden).map { button in
+        for view in leading + [center].compactMap({ $0 }) + trailing + [more] + [search].compactMap({ $0 }) { addSubview(view) }
+        more.menuOnPress = { [unowned self] in
+            Menu(trailing.compactMap { $0 as? ToolbarButton }.filter { button in button.isHidden && !omitted.contains { $0 === button } }.map { button in
                 MenuItem(button.label, symbol: button.symbol, isEnabled: button.isEnabled, state: button.isOn ? .on : .off) { button.press() }
             })
         }
@@ -32,6 +37,8 @@ public final class Toolbar: View {
     /// `buttons` is where the window's buttons end, `sidebar` the part of the
     /// bar that lies over a sidebar.
     func place(width: Double, height: Double, buttons: Double, sidebar: Double) {
+        let trailing = trailing.filter { view in !omitted.contains { $0 === view } }
+        for view in omitted { view.isHidden = true }
         let start = max(buttons, Theme.isRightToLeft ? 0 : sidebar + 10)
         frame = Rect(0, 0, width, height)
         let rtl = Theme.isRightToLeft
@@ -45,7 +52,8 @@ public final class Toolbar: View {
             put(view, x, size)
             x += size.width + Self.spacing
         }
-        let sizes = trailing.map { $0.naturalSize() }, minimumTitle = search?.isInUse == true || !showsTitle ? 0 : 80.0
+        let middle = center?.naturalSize().width ?? 0
+        let sizes = trailing.map { $0.naturalSize() }, minimumTitle = center != nil ? middle + 16 : search?.isInUse == true || !showsTitle ? 0 : 80.0
         var room = width - x - (rtl ? start : 10) - minimumTitle
         var total = sizes.reduce(0) { $0 + $1.width + Self.spacing }, shown = trailing.count
         var last = rtl ? start : 10
@@ -64,6 +72,11 @@ public final class Toolbar: View {
         more.isHidden = !overflows
         var end = width - last - total
         titleArea = Rect(rtl ? width - end : x + 6, 0, showsTitle ? max(0, end - x - 12) : 0, height)
+        if let center {
+            // In the middle if there is room on both sides.
+            let free = end - x - 16
+            put(center, max(x + 8, min(((width - middle) / 2).rounded(), end - 8 - middle)), Size(min(middle, free), 28))
+        }
         for i in 0..<shown { put(trailing[i], end, sizes[i]); end += sizes[i].width + Self.spacing }
         if overflows { put(more, end, Size(32, 28)) }
     }

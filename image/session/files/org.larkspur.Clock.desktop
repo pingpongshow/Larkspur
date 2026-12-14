@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+GenericName=Clock
+Comment=World clock, alarms, stopwatch and timers
+Keywords=time;alarm;timer;stopwatch;countdown;world;wake;
+Exec=@bin@/Clock
+Icon=org.larkspur.Clock
+Categories=Utility;Clock;
+StartupWMClass=Clock
+StartupNotify=true
+Actions=alarms;stopwatch;timers;
+
+[Desktop Action alarms]
+Name=Alarms
+Exec=@bin@/Clock alarms
+
+[Desktop Action stopwatch]
+Name=Stopwatch
+Exec=@bin@/Clock stopwatch
+
+[Desktop Action timers]
+Name=Timers
+Exec=@bin@/Clock timers

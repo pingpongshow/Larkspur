@@ -337,6 +337,21 @@ Not done: graphics chips and graphs in the Dock icon. Network numbers count TCP 
 
 Not done: graphs and sums with letters in them.
 
+## Clock
+
+![Clock](phase3-clock.png)
+
+`apps/Clock` has a world clock, alarms, a stopwatch and timers (⌘1 to ⌘4).
+
+- **World Clock** knows some 500 cities by name and country. Each clock is light by day and dark by night.
+- **Alarms** ring once or on chosen days, with a label and a sound. Snooze is nine minutes. An alarm rings in Focus too.
+- **Stopwatch** marks the fastest and the slowest lap, and goes on when the window is closed.
+- **Timers** run next to each other. Lengths that were used before start with one click.
+- Alarms and timers ring **without a window**. A small service waits for them, also after logging in again, and ends when there is nothing to wait for.
+- It waits for a time of day, so it is right after sleep, a new time zone or a clock that was set. What was missed is told, without ringing.
+
+Not done: an alarm does not wake a sleeping computer, and on the lock screen it can be heard but not stopped. There is no map of the world.
+
 ## Applications
 
 ![The folder Applications](phase3-applications.png)

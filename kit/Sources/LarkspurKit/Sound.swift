@@ -56,6 +56,15 @@ public struct Sound: Sendable {
     @_spi(Shell) public static func preview(_ file: String, volume: Double) {
         SoundPlayer.shared.play(isAlert: true, isPreview: true) { _ in (["media.filename": file], volume) }
     }
+    /// For alarms: plays until `stopRinging`, whatever the user chose for effects.
+    /// `alert` is the name of one of the alerts, else it is the theme's alarm.
+    @_spi(Shell) public static func ring(_ alert: String = "") {
+        SoundPlayer.shared.play(isRinging: true) { _ in
+            let file = SoundSettings.alerts.first { $0.name == alert }?.file
+            return (file.map { ["media.filename": $0] } ?? ["event.id": "alarm-clock-elapsed"], 1)
+        }
+    }
+    @_spi(Shell) public static func stopRinging() { SoundPlayer.shared.stopRinging() }
     /// Plays it whatever the user chose for effects.
     @_spi(Shell) public func playAlways() { SoundPlayer.shared.play { _ in (["event.id": self.event], 1) } }
 }
@@ -68,7 +77,7 @@ private final class SoundPlayer: @unchecked Sendable { // Only its queue touches
     private var library: Library??
     private var settings = SoundSettings(), read: Date?
     private var lastAlert: DispatchTime?
-    private static let alertID: UInt32 = 1
+    private static let alertID: UInt32 = 1, ringID: UInt32 = 2
 
     private struct Library {
         typealias Play = @convention(c) (OpaquePointer, UInt32, OpaquePointer, UnsafeRawPointer?, UnsafeRawPointer?) -> Int32
@@ -113,7 +122,7 @@ private final class SoundPlayer: @unchecked Sendable { // Only its queue touches
         settings = FileManager.default.contents(atPath: file).flatMap { try? JSONDecoder().decode(SoundSettings.self, from: $0) } ?? SoundSettings()
     }
 
-    func play(isAlert: Bool = false, isPreview: Bool = false, _ choose: @escaping @Sendable (SoundSettings) -> (values: [String: String], volume: Double)?) {
+    func play(isAlert: Bool = false, isPreview: Bool = false, isRinging: Bool = false, _ choose: @escaping @Sendable (SoundSettings) -> (values: [String: String], volume: Double)?) {
         queue.async { [self] in
             refresh()
             guard let (values, volume) = choose(settings) else { return }
@@ -124,12 +133,19 @@ private final class SoundPlayer: @unchecked Sendable { // Only its queue touches
             }
             if library == nil { library = .some(Library()) }
             guard case .some(.some(let library)) = library else { return }
-            var all = ["media.role": "event", "canberra.cache-control": "volatile", "canberra.enable": "1"].merging(values) { $1 }
+            var all = ["media.role": isRinging ? "alarm" : "event", "canberra.cache-control": "volatile", "canberra.enable": "1"].merging(values) { $1 }
             // In dB, so that it changes evenly as one hears it. Always given, as
             // the sound system would otherwise take the one of the last sound.
             all["canberra.volume"] = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), 40 * log10(min(max(volume, 0.001), 1)))
             if isAlert { _ = library.cancel(library.context, Self.alertID) }
-            library.with(all) { _ = library.play(library.context, isAlert ? Self.alertID : 0, $0, nil, nil) }
+            if isRinging { _ = library.cancel(library.context, Self.ringID) }
+            library.with(all) { _ = library.play(library.context, isRinging ? Self.ringID : isAlert ? Self.alertID : 0, $0, nil, nil) }
+        }
+    }
+    func stopRinging() {
+        queue.async { [self] in
+            guard case .some(.some(let library)) = library else { return }
+            _ = library.cancel(library.context, Self.ringID)
         }
     }
 }

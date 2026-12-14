@@ -14,7 +14,9 @@ public enum AppService {
 
     /// If the app runs already, that one takes over and this one ends. `handle`
     /// gets this request and later ones, each with the right to come to the front.
-    public static func start(_ id: String, _ request: Request, _ handle: @escaping (Request, _ token: String?) -> Void) {
+    /// With `starts`, the app may be one that the bus starts as a service, which
+    /// then takes over. Use `serve` there.
+    public static func start(_ id: String, _ request: Request, starts: Bool = false, _ handle: @escaping (Request, _ token: String?) -> Void) {
         let app = Application.shared, path = "/" + id.replacingOccurrences(of: ".", with: "/"), token = ProcessInfo.processInfo.environment["XDG_ACTIVATION_TOKEN"]
         let platform = FilesApp.platform(token)
         let (member, arguments): (String, [BusValue]) = switch request {
@@ -25,15 +27,19 @@ public enum AppService {
         // The answer may come before there is a window.
         let stays = app.staysWithoutWindows
         app.staysWithoutWindows = true
-        Bus.session.call(id, path, FilesApp.standard, member, arguments, starts: false) { result in
+        Bus.session.call(id, path, FilesApp.standard, member, arguments, timeout: starts ? 15 : 3, starts: starts) { result in
             if case .success = result { return app.quit() }
-            Bus.session.serve(id, path) { call in
-                guard call.interface == FilesApp.standard, let request = read(call.member, call.arguments) else { return nil }
-                handle(request, call.arguments.last?.dictionary["activation-token"]?.string)
-                return []
-            }
+            serve(id, handle)
             handle(request, token)
             app.staysWithoutWindows = stays
+        }
+    }
+    /// For the one that the bus started: the request comes next.
+    public static func serve(_ id: String, _ handle: @escaping (Request, _ token: String?) -> Void) {
+        Bus.session.serve(id, "/" + id.replacingOccurrences(of: ".", with: "/")) { call in
+            guard call.interface == FilesApp.standard, let request = read(call.member, call.arguments) else { return nil }
+            handle(request, call.arguments.last?.dictionary["activation-token"]?.string)
+            return []
         }
     }
     static func read(_ member: String, _ arguments: [BusValue]) -> Request? {

@@ -25,6 +25,10 @@
 int cwl_shared_memory(size_t size);
 // A pipe whose ends close on exec. Returns 0 on success.
 int cwl_pipe(int fds[2]);
+// A timer of the computer's clock. It is readable when the time comes, and when
+// somebody sets the clock. `seconds` since 1970; 0 for never.
+int cwl_wake_open(void);
+void cwl_wake_set(int fd, double seconds);
 // A file that becomes readable when a process ends, or -1.
 int cwl_process_watch(int pid);
 
