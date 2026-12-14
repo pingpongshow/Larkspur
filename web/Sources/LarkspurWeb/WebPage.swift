@@ -138,6 +138,8 @@ public final class WebPage {
     }
     /// Runs in every page from now on. With `message`, it can call `onMessage` by that name.
     public func add(script: String, message: String? = nil, atStart: Bool = false) { cw_page_add_script(handle, script, message, atStart) }
+    /// Within the page, which can see and change it. Only for what a page expects to be there.
+    public func add(ownScript: String) { cw_page_add_own_script(handle, ownScript) }
     public func add(style: String) { cw_page_add_style(handle, style) }
     public var runsScripts = true { didSet { cw_page_set_javascript(handle, runsScripts) } }
     public func use(_ new: WebRules?) {

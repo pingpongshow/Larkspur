@@ -6,7 +6,7 @@
 set -euo pipefail
 VERSION=2.54.5
 # Goes up with each change of ours to the same version.
-REVISION=2
+REVISION=3
 SHA256=f9b8bad19d2873a5a433b2d69877319ad1d910cb10fce7d35e2ae8ac42f6f77c
 PREFIX=/usr/lib/larkspur/webkit
 JOBS=${JOBS:-7} patches=$(cd "$(dirname "$0")" && pwd)/patches

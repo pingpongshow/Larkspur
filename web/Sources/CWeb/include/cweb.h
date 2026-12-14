@@ -207,6 +207,8 @@ void cw_page_inspect(cw_page *);
 void cw_page_run(cw_page *, const char *script, void *context, void (*)(void *, const char *json));
 /* At each page from now on. Messages come back with window.webkit.messageHandlers.NAME. */
 void cw_page_add_script(cw_page *, const char *script, const char *message, bool at_start);
+/* Within the page itself, before any script of its own. The page can see and change it. */
+void cw_page_add_own_script(cw_page *p, const char *script);
 void cw_page_add_style(cw_page *, const char *css);
 void cw_page_add_rules(cw_page *, cw_rules *);
 void cw_page_remove_rules(cw_page *);

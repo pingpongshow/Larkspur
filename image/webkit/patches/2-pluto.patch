@@ -1,0 +1,13 @@
+--- a/Source/WebCore/platform/glib/UserAgentQuirks.cpp	2026-12-14 20:45:40.146356353 +0000
++++ b/Source/WebCore/platform/glib/UserAgentQuirks.cpp	2026-12-14 20:45:55.458668681 +0000
+@@ -121,6 +121,10 @@
+         return true;
+ #endif
+ 
++    // Larkspur: gives Safari a stream that only Safari can play. Others get one that works here.
++    if (baseDomain == "pluto.tv"_s)
++        return true;
++
+     // GeForceNow currently requires a Firefox UA because its keyboard-lock implementation matches
+     // with ours.
+     if (domain == "play.geforcenow.com"_s)

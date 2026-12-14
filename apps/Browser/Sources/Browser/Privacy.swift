@@ -39,7 +39,7 @@ enum Privacy {
 
 /// What the user decided for one site.
 struct SiteSettings: Codable, Equatable {
-    var zoom: Double?, blocks: Bool?, reader: Bool?, keepsPassword: Bool?
+    var zoom: Double?, blocks: Bool?, reader: Bool?, keepsPassword: Bool?, knowsProtection: Bool?
     var allowed: [String: Bool] = [:]
     var isPlain: Bool { self == SiteSettings() }
 }

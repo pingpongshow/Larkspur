@@ -46,10 +46,30 @@ WebKit has security releases every few weeks. They must be built, tested and shi
 3. `test-all.sh` runs the tests of `web` and `apps/Browser`; look at some real sites.
 4. Build and publish the images.
 
+## Streaming services
+
+Tried on 2026-12-14 without any account, on the mini PC and in the VMs. "Plays" means that the picture moved or sound ran.
+
+| Service | Result |
+| --- | --- |
+| YouTube, Twitch, Kick, TED, Internet Archive, Dailymotion | Plays |
+| Tubi, Plex and Pluto TV (live TV), CBS News, Al Jazeera, DW | Plays. Pluto needed an entry in the engine's list of sites (`image/webkit/patches/2-pluto.patch`), as it sends Safari a stream only Safari can play |
+| Bandcamp; Apple Music and Deezer (samples) | Plays |
+| Netflix, Prime Video | The site and its trailers play. Films are protected |
+| Spotify, Disney+, Hulu, HBO Max, Apple TV, Peacock, Paramount+, Crunchyroll, ESPN | The site opens. More can't be seen without an account. Films and songs are protected, so they won't play |
+| ABC News live | Doesn't play, with any name the browser gives itself. Probably protected, which is not proven |
+| Vimeo, SoundCloud, BBC Sounds, Roku, France 24, NASA+, PBS | Not tried to the end: they wanted a proof of being human, an account, consent to their terms or to cookies, or showed no film |
+
+The engine has no copy protection at all. Widevine (Google), PlayReady (Microsoft) and FairPlay (Apple) are only given to makers who sign a contract. `Protection.swift` answers pages with a proper "not supported", so players that can do without it go on.
+
+A name server that filters advertisements can stop services that live on them. Plex did not play behind one, and did without it.
+
+To find out why a page doesn't work, start the browser with `LARKSPUR_WEB_CONSOLE=1`. What the page reports then goes to its output.
+
 ## Limits
 
 - No extensions.
-- Films with copy protection (Netflix and others) don't play. They need a licensed part. Firefox from Software can play them.
+- Films with copy protection (Netflix and others) don't play. They need a licensed part. The browser says so once for each service and offers another browser. See below.
 - Pages can't be printed yet. This variant of WebKit has no way to do so.
 - With two fingers the whole page is laid out larger. It is not a magnifying glass over a part of it.
 - Films inside web pages that lie on the computer itself don't play.

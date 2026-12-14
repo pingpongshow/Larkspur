@@ -120,11 +120,14 @@ final class Tab {
         page.onCredentials = { [unowned self] host, realm, again, answer in owner.askWhoYouAre(host, realm, again, answer) }
         page.onNotification = { [unowned self] title, text in owner.notify(self, title, text) }
         page.onMessage = { [unowned self] name, text in
+            if name == Protection.message { return owner.protected(self) }
             // A string within JSON, as what comes is one.
             guard name == Passwords.message, let inner = try? JSONDecoder().decode(String.self, from: Data(text.utf8)), let m = try? JSONDecoder().decode(Passwords.Message.self, from: Data(inner.utf8)) else { return }
             owner.passwords(self, m)
         }
         page.add(script: Passwords.watch, message: Passwords.message)
+        page.add(ownScript: Protection.answer)
+        page.add(script: Protection.watch, message: Protection.message, atStart: true)
         if BrowserSettings.now.blocks { Privacy.whenReady { [weak self] in self?.chooseRules() } }
     }
     private func chooseRules() { page.use(BrowserSettings.now.blocks && AllSites.of(address).blocks != false ? Privacy.compiled : nil) }

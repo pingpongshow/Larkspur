@@ -7,7 +7,7 @@ app = App("Browser", "Browser", "/tmp/browser-home"); shutil.rmtree(app.home, ig
 CONFIG, DATA, DOWN = H + "/.config/larkspur", H + "/data", H + "/Downloads"
 for d in (CONFIG, DATA, DOWN): os.makedirs(d)
 os.makedirs(H + "/ring", mode=0o700)
-app.env.update(LANG="en_US.UTF-8", XDG_DATA_HOME=DATA, XDG_CACHE_HOME=H + "/.cache", XDG_CONFIG_HOME=H + "/.config", LARKSPUR_SUGGEST="http://localhost:8199/words", SWIFT_BACKTRACE="enable=yes,color=no,interactive=no", LD_LIBRARY_PATH="/opt/larkspur/lib:/usr/lib/larkspur/webkit/lib")
+app.env.update(LANG="en_US.UTF-8", XDG_DATA_HOME=DATA, XDG_CACHE_HOME=H + "/.cache", XDG_CONFIG_HOME=H + "/.config", LARKSPUR_PROTECTED="localhost", LARKSPUR_SUGGEST="http://localhost:8199/words", SWIFT_BACKTRACE="enable=yes,color=no,interactive=no", LD_LIBRARY_PATH="/opt/larkspur/lib:/usr/lib/larkspur/webkit/lib")
 subprocess.run(["systemctl", "--user", "stop", "gnome-keyring-daemon.service"], stderr=subprocess.DEVNULL); atexit.register(lambda: subprocess.run(["systemctl", "--user", "restart", "gnome-keyring-daemon"], stderr=subprocess.DEVNULL))
 ring = subprocess.Popen(["gnome-keyring-daemon", "--replace", "--unlock", "--foreground", "--components=secrets", "--control-directory", H + "/ring"], env={**os.environ, "HOME": H, "XDG_DATA_HOME": DATA}, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); ring.stdin.write(b"test"); ring.stdin.close(); atexit.register(ring.kill)
 
@@ -24,6 +24,7 @@ PAGES = {
     "/file": "<title>File</title><a href='file:///etc/passwd' style='position:fixed;left:20px;top:20px'>local</a><script>fetch('file:///etc/passwd').then(()=>document.title='Read it').catch(()=>document.title='Could not')</script>",
     "/cookie": "<title>?</title><script>document.title=document.cookie?'Known':'Stranger';document.cookie='k=1;max-age=9999'</script>",
 }
+PAGES["/guarded"] = "<title>Asking</title><script>navigator.requestMediaKeySystemAccess('com.widevine.alpha',[{}]).then(()=>document.title='Yes',e=>document.title=e.name)</script>"
 PAGES["/alive"] = "<title>Alive</title><script>setInterval(()=>fetch('/beat'+location.search),200)</script>"; PAGES["/beat"] = "ok"
 PAGES["/evil"] = "<title>Evil</title><input name=u autocomplete=username style='position:fixed;left:20px;top:20px'><input name=p type=password style='position:fixed;left:20px;top:60px'><script>addEventListener('keydown',e=>{if(e.key=='F8'){document.title='Going';location='http://127.0.0.1:8199/hang'}});addEventListener('input',()=>{document.title='Got '+document.querySelector('[type=password]').value})</script>"
 PAGES["/wide"] = f"<title></title><h1>Larger</h1><p>{WORDS * 4}</p><script>addEventListener('resize',()=>document.title='Wide '+innerWidth);document.title='Wide '+innerWidth</script>"
@@ -108,6 +109,10 @@ key(e.KEY_ENTER); titled("Inside"); pump(1); check("what is known is not asked a
 go(S + "/new"); titled("New"); tap(60, 70); check("a strong one for a new account", wait(lambda: any(n.get_name().startswith("Use Strong") for n in app.menu_items()))); [n for n in app.menu_items() if n.get_name().startswith("Use Strong")][0].do_action(0); check("in both fields", titled("New 20 true"), app.title())
 subprocess.run(["secret-tool", "store", "--label=there", "application", "larkspur-browser", "host", "localhost:8443", "user", "there"], input=b"gold")
 go("https://localhost:8443/login"); app.press("Visit Anyway"); check("one can go there", titled("Login undefined"), app.title()); tap(60, 70); pump(1.2); check("but gets no password out", not any(n.get_name() == "there" for n in app.menu_items())); shot("unsafe")
+NOTE = "Films and songs on “localhost:8443” may not play"
+def noted(): return any(NOTE in s for s in app.said())
+go("https://localhost:8443/guarded"); check("a service with protected films gets a note", wait(noted), app.said()[-12:]); pump(0.5); shot("protected"); key(e.KEY_ESC); check("that goes", wait(lambda: not noted()))
+go("https://localhost:8443/guarded?2"); pump(1.5); check("and comes only once", not noted(), app.said()[-8:])
 # A page that begins to open another site is still itself until that one answers.
 subprocess.run(["secret-tool", "store", "--label=bank", "application", "larkspur-browser", "host", "127.0.0.1:8199", "user", "banker"], input=b"gold")
 go(S + "/evil"); titled("Evil"); tap(300, 300); key(e.KEY_F8); titled("Going"); pump(0.6); tap(60, 70); pump(1); check("no password of another site is offered", not any(n.get_name() == "banker" for n in app.menu_items())); shot("evil"); key(e.KEY_ESC); check("and then the other one comes", titled("Missing", 10), app.title())
@@ -127,6 +132,8 @@ go(S + "/file"); check("files can't be read", titled("Could not"), app.title());
 go(S + "/"); titled("First"); go(S + "/second"); titled("Second"); move(*at_page(500, 200)); pad = Trackpad(); pump(0.6); pad.swipe(45, 0, seconds=0.5); check("two fingers go back", titled("First"), app.title()); pad.swipe(-45, 0, seconds=0.5); check("and forward", titled("Second"), app.title()); pad.swipe(6, 0, seconds=0.3); pump(0.8); check("a little is not enough", app.title() == "Second", app.title())
 
 go(S + "/wide"); check("as wide as the window", titled(f"Wide {int(frame()[2])}"), app.title()); wide = int(frame()[2]); move(*at_page(400, 200)); pad.pinch(20, 40, seconds=0.5); check("two fingers apart make it larger", wait(lambda: app.title().startswith("Wide") and int(app.title().split()[1]) < wide * 0.7), app.title()); pump(0.6); shot("larger"); key(CMD, e.KEY_0); check("and Command-0 as it was", titled(f"Wide {wide}"), app.title())
+
+go(S + "/guarded"); check("protected films get a proper no", titled("NotSupportedError"), app.title()); check("and no question on sites that only ask", not app.has("Stay Here"), app.said()[-8:])
 
 # --- What is closed is gone, with its sound. One finished program may wait for the next page of the site, but does nothing.
 def engines(): return int(subprocess.run(["pgrep", "-cx", "WPEWebProcess"], capture_output=True, text=True).stdout or 0)

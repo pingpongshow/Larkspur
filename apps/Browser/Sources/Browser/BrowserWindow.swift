@@ -369,13 +369,13 @@ final class BrowserWindow {
         ] + (page.usesCamera || page.usesMicrophone ? [MenuItem("Stop Camera and Microphone", symbol: .camera) { page.stopCapture() }] : []))
     }
     private func shareMenu() -> Menu {
-        let here = tab.address, title = tab.title, isPage = !tab.isEmpty, has = Bookmarks.shared.has(here)
+        let here = tab.address, title = tab.title, isPage = !tab.isEmpty, has = Bookmarks.shared.has(here), others = Protection.others
         return Menu([
             MenuItem("Copy Link", symbol: .link, isEnabled: isPage) { Clipboard.shared.copy(here) },
             MenuItem("Send by Mail", symbol: .store, isEnabled: isPage) { Launcher.openFiles(["mailto:?" + Address.fill("subject=%@", title) + "&" + Address.fill("body=%@", here)]) }, .separator,
             MenuItem(has ? "Is in Bookmarks" : "Add Bookmark…", symbol: .bookmark, isEnabled: isPage && !has) { [unowned self] in addBookmark() },
             MenuItem("Add to Reading List", symbol: .eye, isEnabled: isPage && !Bookmarks.shared.isLater(here)) { [unowned self] in readLater() },
-        ])
+        ] + (isPage && !others.isEmpty ? [.separator, MenuItem("Open In", symbol: .globe, submenu: Menu(others.map { app in MenuItem(app.name) { Self.open(here, in: app) } }))] : []))
     }
     func zoom(_ by: Double?) {
         let new = by.map { min(5, max(0.3, tab.page.zoom * $0)) } ?? 1
@@ -525,6 +525,21 @@ final class BrowserWindow {
         guard ["mailto", "tel", "sms", "magnet", "webcal", "xmpp", "irc", "ircs", "matrix", "zoommtg", "msteams", "slack", "spotify", "steam"].contains(scheme) else { return }
         if scheme == "mailto" { return Launcher.openFiles([address]) }
         Alert("Do you want to open this link in another app?", message: String(address.prefix(200))).button("Open") { Launcher.openFiles([address]) }.button("Cancel", role: .cancel).show(on: window)
+    }
+    /// A player only says that something went wrong. This says what, once for each service.
+    func protected(_ tab: Tab) {
+        let here = tab.page.address, name = Address.short(here)
+        guard tab === self.tab, Protection.isService(here), AllSites.of(here).knowsProtection != true, Self.told.insert(name).inserted else { return }
+        if !session.isPrivate { AllSites.change(here) { $0.knowsProtection = true } }
+        let other = Protection.isElsewhere ? Protection.others.first : nil
+        let more = !Protection.isElsewhere ? "There is no browser for this kind of computer that can play them." : other.map { "\($0.name) may be able to play them." } ?? "Firefox may be able to play them. It is in Software."
+        let alert = Alert("Films and songs on “\(name)” may not play", message: "They are copy-protected, and this browser can’t open that. Trailers and everything unprotected play as usual.\n\(more)")
+        if let other { alert.button("Open in \(other.name)") { Self.open(here, in: other) } } else if Protection.isElsewhere { alert.button("Show in Software") { Launcher.openFiles(["appstream:org.mozilla.firefox"]) } }
+        alert.button(Protection.isElsewhere ? "Stay Here" : "OK", role: .cancel).show(on: window)
+    }
+    private static var told: Set<String> = []
+    private static func open(_ address: String, in app: DesktopEntry) {
+        FileApps.open([address], with: app) { title, message in Alert(title, message: message, style: .warning).show(on: front?.window) }
     }
     func askForFiles(_ many: Bool, _ types: [String], _ answer: @escaping ([String]) -> Void) {
         let endings = types.filter { $0.hasPrefix(".") }.map { String($0.dropFirst()).lowercased() }

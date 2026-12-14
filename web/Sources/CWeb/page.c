@@ -217,6 +217,8 @@ static cw_page *create(WebKitNetworkSession *session, WebKitWebView *related, cw
         "default-font-family", "Liberation Serif", "serif-font-family", "Liberation Serif", "sans-serif-font-family", "Inter", "monospace-font-family", "JetBrains Mono",
         "enable-developer-extras", TRUE, "enable-media-stream", TRUE, "enable-webrtc", TRUE, "enable-mediasource", TRUE, "enable-smooth-scrolling", TRUE,
         "javascript-can-open-windows-automatically", FALSE, "media-playback-requires-user-gesture", FALSE, NULL);
+    // For finding out why a page does not work.
+    if (g_getenv("LARKSPUR_WEB_CONSOLE")) webkit_settings_set_enable_write_console_messages_to_stdout(s, TRUE);
     p->web = related ? g_object_new(WEBKIT_TYPE_WEB_VIEW, "settings", s, "user-content-manager", p->content, "related-view", related, NULL)
         : g_object_new(WEBKIT_TYPE_WEB_VIEW, "display", cw_display(), "settings", s, "user-content-manager", p->content, "network-session", session, NULL);
     // It is ours already. One more reference, and neither it nor its sound would ever end.
@@ -477,6 +479,11 @@ void cw_page_run(cw_page *p, const char *script, void *context, void (*then)(voi
 void cw_page_add_script(cw_page *p, const char *script, const char *message, bool at_start) {
     if (message) webkit_user_content_manager_register_script_message_handler(p->content, message, kWorld);
     WebKitUserScript *s = webkit_user_script_new_for_world(script, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, at_start ? WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START : WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_END, kWorld, NULL, NULL);
+    webkit_user_content_manager_add_script(p->content, s);
+    webkit_user_script_unref(s);
+}
+void cw_page_add_own_script(cw_page *p, const char *script) {
+    WebKitUserScript *s = webkit_user_script_new(script, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
     webkit_user_content_manager_add_script(p->content, s);
     webkit_user_script_unref(s);
 }

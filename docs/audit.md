@@ -39,6 +39,7 @@ Looked at on 2026-12-14, with the attacks played in `tests/web_browser_test.py`.
 | Found | Why it matters | Now |
 |---|---|---|
 | While a typed address loads, the old page still shows, but WebKit already gives the new address | The old page could have been offered the passwords of the next site | Passwords and questions go by the page that shows |
+| A closed tab lived on: one reference too many kept every page, and the View menu kept the last one until the next key | Films went on to sound without a window, and each closed tab kept 300 to 500 MB | Pages end with their tab or window. The test listens whether closed pages still do anything |
 | After "Visit Anyway" the browser used a certificate that was no longer there | It crashed, or worse | It is kept |
 | Saved passwords were offered to a site that could not prove who it is | Exactly then somebody may be pretending | They are not |
 | Data of a picture was released twice on each page | Crashes by chance | Once |
