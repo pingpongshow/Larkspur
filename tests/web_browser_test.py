@@ -7,8 +7,7 @@ app = App("Browser", "Browser", "/tmp/browser-home"); shutil.rmtree(app.home, ig
 CONFIG, DATA, DOWN = H + "/.config/larkspur", H + "/data", H + "/Downloads"
 for d in (CONFIG, DATA, DOWN): os.makedirs(d)
 os.makedirs(H + "/ring", mode=0o700)
-app.env.update(LANG="en_US.UTF-8", XDG_DATA_HOME=DATA, XDG_CACHE_HOME=H + "/.cache", XDG_CONFIG_HOME=H + "/.config", LARKSPUR_SUGGEST=H + "/words.json", SWIFT_BACKTRACE="enable=yes,color=no,interactive=no", LD_LIBRARY_PATH="/opt/larkspur/lib:/usr/lib/larkspur/webkit/lib")
-json.dump(["x", ["page turner", "page of cups"]], open(H + "/words.json", "w"))
+app.env.update(LANG="en_US.UTF-8", XDG_DATA_HOME=DATA, XDG_CACHE_HOME=H + "/.cache", XDG_CONFIG_HOME=H + "/.config", LARKSPUR_SUGGEST="http://localhost:8199/words", SWIFT_BACKTRACE="enable=yes,color=no,interactive=no", LD_LIBRARY_PATH="/opt/larkspur/lib:/usr/lib/larkspur/webkit/lib")
 subprocess.run(["systemctl", "--user", "stop", "gnome-keyring-daemon.service"], stderr=subprocess.DEVNULL); atexit.register(lambda: subprocess.run(["systemctl", "--user", "restart", "gnome-keyring-daemon"], stderr=subprocess.DEVNULL))
 ring = subprocess.Popen(["gnome-keyring-daemon", "--replace", "--unlock", "--foreground", "--components=secrets", "--control-directory", H + "/ring"], env={**os.environ, "HOME": H, "XDG_DATA_HOME": DATA}, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); ring.stdin.write(b"test"); ring.stdin.close(); atexit.register(ring.kill)
 
@@ -21,10 +20,11 @@ PAGES = {
     "/login": "<title>Login</title><form action=/in method=post><input name=u autocomplete=username style='position:fixed;left:20px;top:20px'><input name=p type=password style='position:fixed;left:20px;top:60px'><button>In</button></form><script>addEventListener('input',()=>{document.title='Login '+document.forms[0].u.value+' '+document.forms[0].p.value.length});document.title='Login '+(typeof larkspurFill)</script>",
     "/in": "<title>Inside</title><h1>Inside</h1>",
     "/new": "<title>New</title><form action=/in method=post><input name=u style='position:fixed;left:20px;top:20px'><input id=p type=password autocomplete=new-password style='position:fixed;left:20px;top:60px'><input id=q type=password style='position:fixed;left:20px;top:100px'></form><script>addEventListener('input',()=>{const a=p.value;document.title='New '+a.length+' '+(a===q.value)})</script>",
-    "/ask": "<title>Ask</title><script>addEventListener('keydown',e=>{if(e.key=='a')alert('Boo');if(e.key=='c')document.title='Answer '+confirm('Sure?');if(e.key=='p')document.title='Answer '+prompt('Name?','Ada');if(e.key=='g')navigator.geolocation.getCurrentPosition(()=>document.title='Place yes',()=>document.title='Place no');if(e.key=='o'){open('/second')};if(e.key=='f')document.documentElement.requestFullscreen()});document.addEventListener('fullscreenchange',()=>document.title=document.fullscreenElement?'Full':'Not full');setTimeout(()=>{open('/third')},300)</script>",
+    "/ask": "<title>Ask</title><script>addEventListener('keydown',e=>{if(e.key=='a')alert('Boo');if(e.key=='c')document.title='Answer '+confirm('Sure?');if(e.key=='p')document.title='Answer '+prompt('Name?','Ada');if(e.key=='g')navigator.geolocation.getCurrentPosition(()=>document.title='Place yes',()=>document.title='Place no');if(e.key=='o'){open('/second')};if(e.key=='w'){const w=open('');w.document.write('<title>Written</title><h1>Written here</h1>')};if(e.key=='f')document.documentElement.requestFullscreen()});document.addEventListener('fullscreenchange',()=>document.title=document.fullscreenElement?'Full':'Not full');setTimeout(()=>{open('/third')},300)</script>",
     "/file": "<title>File</title><a href='file:///etc/passwd' style='position:fixed;left:20px;top:20px'>local</a><script>fetch('file:///etc/passwd').then(()=>document.title='Read it').catch(()=>document.title='Could not')</script>",
     "/cookie": "<title>?</title><script>document.title=document.cookie?'Known':'Stranger';document.cookie='k=1;max-age=9999'</script>",
 }
+PAGES["/evil"] = "<title>Evil</title><input name=u autocomplete=username style='position:fixed;left:20px;top:20px'><input name=p type=password style='position:fixed;left:20px;top:60px'><script>addEventListener('keydown',e=>{if(e.key=='F8'){document.title='Going';location='http://127.0.0.1:8199/hang'}});addEventListener('input',()=>{document.title='Got '+document.querySelector('[type=password]').value})</script>"
 asked = []
 class Site(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -34,6 +34,8 @@ class Site(http.server.BaseHTTPRequestHandler):
         if path == "/data.bin": self.send_response(200); self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Disposition", 'attachment; filename="../../.evil name.bin"'); self.send_header("Content-Length", "100000"); self.end_headers(); self.wfile.write(b"x" * 100000); return
         if path == "/secret" and self.headers.get("Authorization") != "Basic " + base64.b64encode(b"ann:pw").decode(): self.send_response(401); self.send_header("WWW-Authenticate", 'Basic realm="Club"'); self.send_header("Content-Length", "0"); self.end_headers(); return
         body = PAGES.get(path, "<title>Secret</title>" if path == "/secret" else None)
+        if path == "/hang": time.sleep(7)
+        if path.startswith("/words"): self.send_response(200); self.end_headers(); self.wfile.write(json.dumps(["x", ["page turner", "page of cups"]]).encode()); return
         if path == "/search": body = "<title>Results</title>"
         self.send_response(200 if body else 404); self.send_header("Content-Type", "text/html; charset=utf-8"); data = ("<!doctype html>" + (body or "<title>Missing</title>")).encode(); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
 site = http.server.ThreadingHTTPServer(("127.0.0.1", 8199), Site); threading.Thread(target=site.serve_forever, daemon=True).start()
@@ -70,7 +72,7 @@ key(CMD, SHIFT, e.KEY_BACKSLASH); check("all tabs at once", wait(lambda: app.has
 key(CMD, e.KEY_W); key(CMD, e.KEY_W); check("one tab is left without a row", wait(lambda: not tabs()) and len(app.frames()) == 1, tabs())
 
 # --- Addresses
-key(CMD, e.KEY_T); pump(0.3); type_text("page"); check("words of the search engine", wait(lambda: app.has("Suggestions"))); pump(0.6); shot("suggestions"); key(e.KEY_ESC); key(CMD, e.KEY_W); pump(0.3)
+key(CMD, e.KEY_T); pump(0.3); type_text("page"); check("words of the search engine", wait(lambda: app.has("page turner")), app.said()); pump(0.6); shot("suggestions"); key(e.KEY_ESC); key(CMD, e.KEY_W); pump(0.3)
 key(CMD, e.KEY_T); pump(0.3); type_text("localhost"); pump(0.5); n = len(asked); key(e.KEY_ENTER); check("a known site is completed", wait(lambda: "/" in asked[n:]), asked[n:]); key(CMD, e.KEY_W); pump(0.4)
 
 # --- Finding
@@ -98,6 +100,10 @@ check("in the keyring", wait(lambda: secret() == "river42"), secret()); check("a
 go(S + "/login"); titled("Login undefined"); tap(60, 30); check("it is offered", wait(lambda: any(n.get_name() == "ann" for n in app.menu_items()))); shot("fill"); app.pick("ann"); check("and filled in", titled("Login ann 7"), app.title())
 key(e.KEY_ENTER); titled("Inside"); pump(1); check("what is known is not asked again", not app.has("Keep", BUTTON))
 go(S + "/new"); titled("New"); tap(60, 70); check("a strong one for a new account", wait(lambda: any(n.get_name().startswith("Use Strong") for n in app.menu_items()))); [n for n in app.menu_items() if n.get_name().startswith("Use Strong")][0].do_action(0); check("in both fields", titled("New 20 true"), app.title())
+# A page that begins to open another site is still itself until that one answers.
+subprocess.run(["secret-tool", "store", "--label=bank", "application", "larkspur-browser", "host", "127.0.0.1:8199", "user", "banker"], input=b"gold")
+go(S + "/evil"); titled("Evil"); tap(300, 300); key(e.KEY_F8); titled("Going"); pump(0.6); tap(60, 70); pump(1); check("no password of another site is offered", not any(n.get_name() == "banker" for n in app.menu_items())); shot("evil"); key(e.KEY_ESC); check("and then the other one comes", titled("Missing", 10), app.title())
+go(S + "/evil"); titled("Evil"); go("127.0.0.1:8199/hang"); pump(0.5); tap(60, 70); pump(1.2); check("nor while one waits for what one typed", not any(n.get_name() == "banker" for n in app.menu_items())); shot("evil2"); key(e.KEY_ESC); check("until it is there", titled("Missing", 10), app.title()); go(S + "/second"); titled("Second")
 go(S + "/secret"); check("a site asks who one is", wait(lambda: app.has("Sign In", BUTTON)), app.said()); type_text("ann"); key(e.KEY_TAB); type_text("pw"); key(e.KEY_ENTER); check("and lets one in", titled("Secret"), app.title())
 
 # --- What pages want
@@ -106,6 +112,7 @@ key(e.KEY_C); wait(lambda: app.has("Sure?")); key(e.KEY_ESC); check("no", titled
 key(e.KEY_G); check("a place is asked for", wait(lambda: app.has("Don’t Allow", BUTTON)), app.said()); shot("permission"); app.press("Don’t Allow"); check("and not given", titled("Place no"), app.title()); key(e.KEY_C); wait(lambda: app.has("Sure?")); key(e.KEY_ENTER); titled("Answer true"); key(e.KEY_G); check("which is remembered", titled("Place no"), app.title())
 size = frame()[2:4]; key(e.KEY_F); check("a page fills the screen", wait(lambda: frame()[2] > size[0]), frame()); check("and knows it", titled("Full"), app.title()); pump(0.5); shot("full"); key(e.KEY_ESC); check("until Escape", wait(lambda: frame()[2:4] == size), frame()); check("and knows that", titled("Not full"), app.title())
 key(e.KEY_O); check("a window one asked for is a tab", wait(lambda: len(tabs()) == 2), tabs()); key(CMD, e.KEY_W); pump(0.4)
+key(e.KEY_W); check("one that the page writes itself", titled("Written") and not app.has("Often Visited"), app.title()); pump(0.4); shot("written"); key(CMD, e.KEY_W); pump(0.4)
 go(S + "/file"); check("files can't be read", titled("Could not"), app.title()); tap(40, 30); pump(1); check("nor opened", app.title() == "Could not", app.title())
 
 # --- Two fingers
@@ -121,6 +128,6 @@ for page, word in (("Passwords", S), ("Privacy", "Block followers"), ("Websites"
 key(CMD, e.KEY_W); pump(0.4); json.dump({**stored("browser.json"), "opens": "tabs"}, open(CONFIG + "/browser.json", "w")); pump(0.8); go(S + "/second"); titled("Second"); key(CMD, e.KEY_T); pump(0.3); type_text(S + "/fourth"); key(e.KEY_ENTER); titled("Fourth"); pump(1.6)
 for _ in range(3): key(CMD, e.KEY_N); pump(0.5); type_text("ab"); key(CMD, e.KEY_W); pump(0.3)
 key(CMD, e.KEY_Q); check("it ends", wait(lambda: not app.frames())); pump(1); app.launch(); check("the tabs come back", wait(lambda: tabs() == ["Second", "Fourth"], 12) and titled("Fourth"), tabs())
-app.launch(S + "/third"); check("links of other apps open here", titled("Third"), app.title()); key(CMD, e.KEY_Q); wait(lambda: not app.frames())
+app.launch(S + "/third"); check("links of other apps open here", titled("Third"), app.title()); app.launch("--private-window"); check("and a private window from the Dock", wait(lambda: app.has("Private Window")), app.titles()); n = len(app.frames()); app.launch("--new-window"); check("or a new one", wait(lambda: len(app.frames()) == n + 1), app.titles()); key(CMD, e.KEY_Q); wait(lambda: not app.frames())
 check("nothing crashed", not app.crashed(), app.crashed()[:3])
 finish()

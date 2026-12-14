@@ -35,10 +35,14 @@ public enum Keyring {
         let words = ["search", "--all", "--unlock", "application", "larkspur-browser"] + (host.map { ["host", $0] } ?? [])
         return ask(words).map { logins(in: $0.said, $0.more) } ?? []
     }
-    public static func keep(_ login: Login) -> Bool {
-        run(["store", "--label=\(login.host) (\(login.user))", "application", "larkspur-browser", "host", login.host, "user", login.user], login.password) != nil
+    /// The program answers in lines, and takes what begins with dashes for an option of its own.
+    static func canKeep(_ login: Login) -> Bool {
+        [login.host, login.user, login.password].allSatisfy { !$0.unicodeScalars.contains { $0.properties.generalCategory == .control } } && login.password.utf8.count < 4096 && login.user.utf8.count < 1024
     }
-    public static func forget(_ login: Login) { _ = run(["clear", "application", "larkspur-browser", "host", login.host, "user", login.user]) }
+    public static func keep(_ login: Login) -> Bool {
+        canKeep(login) && run(["store", "--label=\(login.host) (\(login.user))", "--", "application", "larkspur-browser", "host", login.host, "user", login.user], login.password) != nil
+    }
+    public static func forget(_ login: Login) { _ = run(["clear", "--", "application", "larkspur-browser", "host", login.host, "user", login.user]) }
     /// The program says what is secret in one place and what is not in another, in the same order.
     static func logins(in said: String, _ more: String) -> [Login] {
         func values(_ text: String, _ name: String) -> [String] { text.split(separator: "\n", omittingEmptySubsequences: false).filter { $0.hasPrefix(name + " = ") }.map { String($0.dropFirst(name.count + 3)) } }

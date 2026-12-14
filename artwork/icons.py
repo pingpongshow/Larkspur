@@ -605,7 +605,7 @@ def places():
 
 APPS = {
     files: "org.larkspur.Files system-file-manager file-manager", terminal: "org.larkspur.Terminal utilities-terminal", editor: "org.larkspur.TextEditor accessories-text-editor",
-    settings: "org.larkspur.Settings preferences-system preferences-desktop", browser: "web-browser internet-web-browser", calendar: "org.larkspur.Calendar office-calendar x-office-calendar",
+    settings: "org.larkspur.Settings preferences-system preferences-desktop", browser: "org.larkspur.Browser web-browser internet-web-browser", calendar: "org.larkspur.Calendar office-calendar x-office-calendar",
     calendar_page: "org.larkspur.Calendar-page", reminders: "org.larkspur.Reminders",
     calculator: "org.larkspur.Calculator accessories-calculator", music: "org.larkspur.Music multimedia-audio-player", video: "org.larkspur.Player multimedia-video-player", photos: "org.larkspur.Photos", books: "org.larkspur.Books", mail: "org.larkspur.Mail internet-mail", snapshots: "org.larkspur.Snapshots", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",

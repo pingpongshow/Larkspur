@@ -17,7 +17,9 @@ Bookmarks.shared.onChange.append(BrowserWindow.shelfChanged)
 Bookmarks.shared.onProblem = { Alert("Bookmarks can’t be saved.", message: $0, style: .warning).show(on: BrowserWindow.front?.window) }
 TabGroups.shared.onChange = BrowserWindow.shelfChanged
 let wanted = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("--") }.map { FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0).standardizedFileURL.path : $0 }
-AppService.start("org.larkspur.Browser", wanted.isEmpty ? .activate : .action("open", wanted)) { request, token in
+// What the menu of the Dock asks for.
+let asks = CommandLine.arguments.contains("--private-window") ? "private" : CommandLine.arguments.contains("--new-window") ? "window" : nil
+AppService.start("org.larkspur.Browser", !wanted.isEmpty ? .action("open", wanted) : asks.map { .action($0, []) } ?? .activate) { request, token in
     let isFirst = BrowserWindow.all.isEmpty
     if isFirst, BrowserSettings.now.opens == "tabs", !hasRestored { _ = BrowserWindow.restore(token: token) }
     hasRestored = true
@@ -27,6 +29,8 @@ AppService.start("org.larkspur.Browser", wanted.isEmpty ? .activate : .action("o
         for one in all.prefix(20) {
             if let w = BrowserWindow.all.first(where: { $0.window.isMain && !$0.session.isPrivate }) ?? BrowserWindow.all.first(where: { !$0.session.isPrivate }) { w.showOverview(false); w.add(address: one); w.window.activate(token: token) } else { BrowserWindow.open(one, token: token) }
         }
+    case .action("window", _): if !isFirst || BrowserWindow.all.isEmpty { BrowserWindow.open(token: token) }
+    case .action("private", _): BrowserWindow.open(isPrivate: true, token: token)
     default: if let w = BrowserWindow.front ?? BrowserWindow.all.first { w.window.activate(token: token) } else { BrowserWindow.open(token: token) }
     }
 }

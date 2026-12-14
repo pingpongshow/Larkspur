@@ -53,7 +53,7 @@ struct Suggestion: Equatable {
 final class SuggestionList: View {
     private(set) var all: [Suggestion] = [], chosen: Int?
     var onChoose: (Suggestion) -> Void = { _ in }
-    private var pressed = false
+    private var told: [Told] = []
     static let row = 34.0, edge = 6.0
 
     func show(_ new: [Suggestion]) {
@@ -61,6 +61,10 @@ final class SuggestionList: View {
         all = new
         chosen = kept.flatMap { new.firstIndex(of: $0) }
         isHidden = new.isEmpty
+        // The list is drawn at once. These say the same to a screen reader.
+        while told.count > new.count { told.removeLast().removeFromSuperview() }
+        while told.count < new.count { let one = Told(self, told.count); told.append(one); addSubview(one) }
+        setNeedsLayout()
         setNeedsDisplay()
         window?.accessibilityNeedsUpdate()
     }
@@ -72,6 +76,19 @@ final class SuggestionList: View {
         setNeedsDisplay()
         window?.accessibilityNeedsUpdate()
         return chosen.map { all[$0] }
+    }
+    override func layout() { for one in told { one.frame = rect(one.index) } }
+    private final class Told: View {
+        unowned let list: SuggestionList
+        let index: Int
+        init(_ list: SuggestionList, _ index: Int) { (self.list, self.index) = (list, index); super.init() }
+        override var accessibility: Accessibility? {
+            guard list.all.indices.contains(index) else { return nil }
+            var a = Accessibility(.listItem, label: list.all[index].title, value: list.all[index].detail)
+            (a.actions, a.isSelected) = ([.press], list.chosen == index)
+            return a
+        }
+        override func accessibilityPress() { if list.all.indices.contains(index) { list.onChoose(list.all[index]) } }
     }
     override func naturalSize(forWidth width: Double?) -> Size { Size(width ?? 400, Double(all.count) * Self.row + 2 * Self.edge) }
     private func rect(_ i: Int) -> Rect { Rect(Self.edge, Self.edge + Double(i) * Self.row, bounds.width - 2 * Self.edge, Self.row) }

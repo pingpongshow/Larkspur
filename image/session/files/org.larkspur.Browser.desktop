@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=Browser
+GenericName=Web Browser
+Comment=Look at web pages
+Keywords=web;internet;www;page;site;search;bookmarks;tabs;private;
+Exec=@bin@/Browser %U
+Icon=org.larkspur.Browser
+Categories=Network;WebBrowser;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;
+Actions=new-window;new-private-window;
+StartupWMClass=Browser
+StartupNotify=true
+
+[Desktop Action new-window]
+Name=New Window
+Exec=@bin@/Browser --new-window
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Exec=@bin@/Browser --private-window

@@ -40,6 +40,8 @@ fill files/org.larkspur.Logs.desktop apps/Logs/.build/release $share/application
 fill files/org.larkspur.PrintCenter.desktop apps/PrintCenter/.build/release $share/applications/org.larkspur.PrintCenter.desktop
 fill files/org.larkspur.Weather.desktop apps/Weather/.build/release $share/applications/org.larkspur.Weather.desktop
 fill files/org.larkspur.Player.desktop apps/Player/.build/release $share/applications/org.larkspur.Player.desktop
+# Only where the engine for it was built, see image/webkit/build.sh.
+[ ! -e ../../apps/Browser/.build/release/Browser ] || fill files/org.larkspur.Browser.desktop apps/Browser/.build/release $share/applications/org.larkspur.Browser.desktop
 fill files/org.larkspur.Photos.desktop apps/Photos/.build/release $share/applications/org.larkspur.Photos.desktop
 fill files/org.larkspur.Snapshots.desktop apps/Snapshots/.build/release $share/applications/org.larkspur.Snapshots.desktop
 fill files/org.larkspur.Software.desktop apps/Software/.build/release $share/applications/org.larkspur.Software.desktop

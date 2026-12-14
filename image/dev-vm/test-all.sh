@@ -198,6 +198,12 @@ run "Photos" SHELL_BAR=1 APP="sleep infinity" ./test.sh photos_test
 run "Books" SHELL_BAR=1 APP="sleep infinity" ./test.sh books_test
 run "Software" SHELL_BAR=1 APP="sleep infinity" ./test.sh software_test
 run "Snapshots" SHELL_BAR=1 FILES=1 APP="sleep infinity" ./test.sh snapshots_test
+# Where the engine for it was built, see image/webkit/build.sh.
+./ssh.sh "[ -d /usr/lib/larkspur/webkit ]" </dev/null && {
+  ./swift.sh web test | grep -E "Test run|✘|error:"; ./swift.sh apps/Browser test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "BROWSER: UNIT TESTS FAILED"; failed=1; }
+  run "Browser" SHELL_BAR=1 APP="sleep infinity" ./test.sh web_browser_test
+  run "Browser, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh web_browser_test browser_dark
+}
 run "Mail" SHELL_BAR=1 APP="sleep infinity" ./test.sh mail_test
 run "Music, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh music_test music_dark
 run "Photos, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh photos_test photos_dark

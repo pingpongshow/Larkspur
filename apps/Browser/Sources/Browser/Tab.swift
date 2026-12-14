@@ -14,6 +14,8 @@ final class Tab {
     var picture: Image?
     /// Where it is going, before anything has come.
     private(set) var wanted = ""
+    /// Another page opened it, and may write into it without any address.
+    private let isByPage: Bool
     private var isTyped = false, canTryPlain = false, kept: TabGroups.Saved?
 
     /// The text of the page alone, if that is shown.
@@ -21,7 +23,8 @@ final class Tab {
     private(set) var article: Reader.Article?, canRead = false
 
     init(_ owner: BrowserWindow, _ page: WebPage? = nil) {
-        (self.owner, self.page) = (owner, page ?? WebPage(owner.session))
+        (self.owner, self.page, isByPage) = (owner, page ?? WebPage(owner.session), page != nil)
+        if isByPage { wanted = "about:blank" }
         connect()
     }
     /// One from before. It is loaded when it is first looked at.
@@ -37,7 +40,9 @@ final class Tab {
     }
     var saved: TabGroups.Saved { kept ?? TabGroups.Saved(address: isEmpty ? "" : address, title: title, state: isEmpty ? nil : page.state) }
 
-    var address: String { problem != nil || page.address.isEmpty ? wanted : page.address }
+    /// What somebody asked for, until it shows. Who is asked, or gets a password, is always `page.address`.
+    private var isAwaited = false
+    var address: String { problem != nil || isAwaited || page.address.isEmpty ? wanted : page.address }
     var title: String {
         if let kept, !kept.title.isEmpty { return kept.title }
         let title = page.title
@@ -45,7 +50,7 @@ final class Tab {
         let name = Address.short(address)
         return name.isEmpty ? "New Tab" : name
     }
-    var isEmpty: Bool { address.isEmpty || address == "about:blank" }
+    var isEmpty: Bool { !isByPage && (address.isEmpty || address == "about:blank") }
     /// What is on the screen: the page, or its text.
     var shown: WebPage { reader ?? page }
 
@@ -57,7 +62,7 @@ final class Tab {
         }
     }
     func load(_ address: String) {
-        (wanted, problem, kept) = (address, nil, nil)
+        (wanted, problem, kept, isAwaited) = (address, nil, nil, true)
         leaveReader()
         page.load(address)
         owner.changed(self)
@@ -133,13 +138,14 @@ final class Tab {
             canRead = false
             chooseRules()
         case .shows:
-            (problem, canTryPlain) = (nil, false)
+            (problem, canTryPlain, isAwaited) = (nil, false, false)
             if owner.tab === self { owner.forgetTarget() }
             let zoom = AllSites.of(page.address).zoom ?? 1
             if abs(page.zoom - zoom) > 0.001 { page.zoom = zoom }
             if !owner.session.isPrivate { History.shared.add(page.address, title: page.title, typed: isTyped) }
             isTyped = false
         case .ends:
+            isAwaited = false
             page.run(Reader.test) { [weak self] answer in
                 guard let self else { return }
                 canRead = answer == "true"

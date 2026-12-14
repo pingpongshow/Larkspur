@@ -50,15 +50,26 @@ void cw_answer_credentials(cw_question *q, const char *user, const char *passwor
 
 /* ---- What a page tells ---- */
 
+static bool same_site(const char *a, const char *b) {
+    GUri *x = a ? g_uri_parse(a, G_URI_FLAGS_NONE, NULL) : NULL, *y = b ? g_uri_parse(b, G_URI_FLAGS_NONE, NULL) : NULL;
+    const bool same = x && y && !g_strcmp0(g_uri_get_scheme(x), g_uri_get_scheme(y)) && !g_strcmp0(g_uri_get_host(x), g_uri_get_host(y)) && g_uri_get_port(x) == g_uri_get_port(y);
+    if (x) g_uri_unref(x);
+    if (y) g_uri_unref(y);
+    return same;
+}
+static void take_address(cw_page *p) { g_free(p->address); p->address = g_strdup(webkit_web_view_get_uri(p->web)); }
 static void on_notify(GObject *web, GParamSpec *spec, cw_page *p) {
     (void)web;
     static const struct { const char *name; cw_news news; } all[] = {
         {"title", CW_TITLE}, {"uri", CW_ADDRESS}, {"estimated-load-progress", CW_PROGRESS}, {"is-loading", CW_LOADING}, {"is-playing-audio", CW_SOUND}, {"is-muted", CW_SOUND},
         {"theme-color", CW_COLOR}, {"page-icons", CW_ICON}, {"camera-capture-state", CW_CAPTURE}, {"microphone-capture-state", CW_CAPTURE}, {"display-capture-state", CW_CAPTURE}};
+    // Pages change their own address without loading anything, but only within their site.
+    if (!strcmp(spec->name, "uri") && same_site(p->address, webkit_web_view_get_uri(p->web))) take_address(p);
     for (size_t i = 0; i < G_N_ELEMENTS(all); i++) if (!strcmp(spec->name, all[i].name)) TELL(p, news, all[i].news);
 }
 static void on_load(WebKitWebView *web, WebKitLoadEvent event, cw_page *p) {
     (void)web;
+    if (event == WEBKIT_LOAD_COMMITTED) take_address(p);
     TELL(p, load, event == WEBKIT_LOAD_STARTED ? CW_LOAD_STARTS : event == WEBKIT_LOAD_REDIRECTED ? CW_LOAD_MOVES : event == WEBKIT_LOAD_COMMITTED ? CW_LOAD_SHOWS : CW_LOAD_ENDS);
 }
 static gboolean on_failed(WebKitWebView *web, WebKitLoadEvent event, const gchar *address, GError *error, cw_page *p) {
@@ -258,6 +269,7 @@ void cw_page_destroy(cw_page *p) {
     g_object_unref(p->web);
     g_object_unref(p->content);
     g_object_unref(p->method);
+    g_free(p->address);
     g_free(p->target);
     g_free(p->typed_around);
     g_free(p);
@@ -282,7 +294,7 @@ void cw_page_list(cw_page *p, bool after, void *context, void (*each)(void *, co
     }
 }
 const char *cw_page_title(cw_page *p) { return webkit_web_view_get_title(p->web); }
-const char *cw_page_address(cw_page *p) { return webkit_web_view_get_uri(p->web); }
+const char *cw_page_address(cw_page *p) { return p->address; }
 const char *cw_page_target(cw_page *p) { return p->target; }
 double cw_page_progress(cw_page *p) { return webkit_web_view_get_estimated_load_progress(p->web); }
 bool cw_page_is_loading(cw_page *p) { return webkit_web_view_is_loading(p->web); }

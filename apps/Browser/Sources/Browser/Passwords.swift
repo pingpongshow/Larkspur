@@ -30,7 +30,8 @@ enum Passwords {
         const r = e.getBoundingClientRect(), all = p.secret ? secrets(p.secret.form) : [];
         tell({what: 'field', x: r.x, y: r.y, width: r.width, height: r.height, isEmpty: !e.value, isNew: !!p.secret && (p.secret.autocomplete === 'new-password' || all.length > 1) && e.type === 'password'});
       };
-      addEventListener('focusin', e => ask(e.target), true);
+      // Only after the user did something: no menu opens because a page wants it.
+      addEventListener('focusin', e => { if (navigator.userActivation.isActive) ask(e.target); }, true);
       addEventListener('click', e => { if (document.activeElement === e.target) ask(e.target); }, true);
       addEventListener('focusout', e => { if (pair(e.target)) tell({what: 'left'}); }, true);
       let sent = '';

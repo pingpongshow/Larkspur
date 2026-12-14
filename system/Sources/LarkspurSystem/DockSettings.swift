@@ -66,7 +66,7 @@ public struct DockSettings: Codable, Equatable {
         var out = DockSettings()
         let groups = [["org.larkspur.Files", "org.gnome.Nautilus", "org.kde.dolphin", "thunar"],
                       // Only there while the system runs from its USB stick.
-                      ["org.larkspur.Installer"], ["firefox", "firefox-esr", "org.mozilla.firefox", "chromium", "google-chrome"],
+                      ["org.larkspur.Installer"], ["org.larkspur.Browser", "firefox", "firefox-esr", "org.mozilla.firefox", "chromium", "google-chrome"],
                       ["thunderbird", "org.gnome.Geary"],
                       ["org.larkspur.TextEditor", "org.gnome.TextEditor", "org.kde.kate"], ["org.larkspur.Terminal", "foot", "org.gnome.Console", "org.gnome.Terminal", "xterm"], ["org.larkspur.Settings"]]
         out.apps = groups.compactMap { $0.first { DesktopEntry.find($0) != nil } }

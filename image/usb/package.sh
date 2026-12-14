@@ -27,7 +27,7 @@ mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
 install -m755 $server $shell $search $books $lib/bin/
 install -m755 $root/opt/larkspur/bin/{xwayland-satellite,larkspur-pages,larkspur-picture} $lib/bin/
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Player Music Photos Books Mail Snapshots Software Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Browser Player Music Photos Books Mail Snapshots Software Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
 install -m755 $(dirname $(app Installer))/larkspur-{install,disk,update} $lib/bin/
 install -m755 $(dirname $(app Snapshots))/larkspur-snapshots $lib/bin/
 install -m755 $(dirname $(app Software))/larkspur-apps $lib/bin/
@@ -38,7 +38,7 @@ swift=$root/opt/swift-6.4.3/usr/lib/swift/linux
 needs() { readelf -d "$1" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'; }
 add() { local n; for n in $(needs "$1"); do
   if [ -e $swift/$n ] && [ ! -e $lib/lib/$n ]; then install -m644 $swift/$n $lib/lib/; add $swift/$n; fi; done; }
-for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Player Music Photos Books Mail Snapshots Software Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer larkspur-install larkspur-disk larkspur-update larkspur-snapshots larkspur-apps Hello Materials Gallery larkspur-shell larkspur-books; do add $lib/bin/$app; done
+for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Browser Player Music Photos Books Mail Snapshots Software Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer larkspur-install larkspur-disk larkspur-update larkspur-snapshots larkspur-apps Hello Materials Gallery larkspur-shell larkspur-books; do add $lib/bin/$app; done
 for f in $lib/bin/*; do $strip $f; patchelf --set-rpath '$ORIGIN/../lib' $f; done
 for f in $lib/lib/*; do patchelf --set-rpath '$ORIGIN' $f; done
 
@@ -75,6 +75,7 @@ fill org.larkspur.Logs.desktop $pkg/usr/share/applications/org.larkspur.Logs.des
 fill org.larkspur.PrintCenter.desktop $pkg/usr/share/applications/org.larkspur.PrintCenter.desktop
 fill org.larkspur.SystemInformation.desktop $pkg/usr/share/applications/org.larkspur.SystemInformation.desktop
 fill org.larkspur.Dictionary.desktop $pkg/usr/share/applications/org.larkspur.Dictionary.desktop
+fill org.larkspur.Browser.desktop $pkg/usr/share/applications/org.larkspur.Browser.desktop
 fill org.larkspur.Player.desktop $pkg/usr/share/applications/org.larkspur.Player.desktop
 fill org.larkspur.Snapshots.desktop $pkg/usr/share/applications/org.larkspur.Snapshots.desktop
 fill org.larkspur.Photos.desktop $pkg/usr/share/applications/org.larkspur.Photos.desktop
@@ -126,7 +127,7 @@ install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-books,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Calendar,Reminders,Contacts,Player,Music,Photos,Books,Mail,Snapshots,Software,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,larkspur-update,larkspur-snapshots,larkspur-apps,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-books,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Calendar,Reminders,Contacts,Browser,Player,Music,Photos,Books,Mail,Snapshots,Software,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,larkspur-update,larkspur-snapshots,larkspur-apps,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done
@@ -162,6 +163,7 @@ cat >$pkg/DEBIAN/postinst <<'C'
 set -e
 [ "$1" = configure ] || exit 0
 update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/lib/larkspur/bin/Terminal 90
+update-alternatives --install /usr/bin/x-www-browser x-www-browser /usr/lib/larkspur/bin/Browser 90
 # For apps that are one folder. Who may administer the computer may put them there.
 # They are the user's, so they stay when this package goes.
 for folder in /Applications /Applications/Utilities; do [ -d $folder ] || install -d -m2775 -g sudo $folder; done
@@ -169,7 +171,7 @@ C
 cat >$pkg/DEBIAN/prerm <<'C'
 #!/bin/sh
 set -e
-[ "$1" = upgrade ] || update-alternatives --remove x-terminal-emulator /usr/lib/larkspur/bin/Terminal
+[ "$1" = upgrade ] || { update-alternatives --remove x-terminal-emulator /usr/lib/larkspur/bin/Terminal; update-alternatives --remove x-www-browser /usr/lib/larkspur/bin/Browser; }
 C
 chmod 755 $pkg/DEBIAN/{postinst,prerm}
 rm -f $out/larkspur_*.deb
