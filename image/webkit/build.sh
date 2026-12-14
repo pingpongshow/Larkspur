@@ -52,6 +52,8 @@ cat >package/DEBIAN/control <<C
 Package: larkspur-webkit
 Version: $VERSION-$REVISION
 Architecture: $arch
+Section: web
+Priority: optional
 Maintainer: Larkspur <root@localhost>
 Depends: $depends, bubblewrap, xdg-dbus-proxy, gstreamer1.0-plugins-base, gstreamer1.0-gl, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-libav, libnice10, gstreamer1.0-nice
 Description: Engine that shows web pages, for Larkspur's browser
