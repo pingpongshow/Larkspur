@@ -1,4 +1,5 @@
 import CGraphics
+import Foundation
 
 public struct Font: Equatable, Sendable {
     public var size: Double
@@ -42,8 +43,8 @@ public enum TextAlignment: Sendable {
 /// Shaping is the costly part, so keep a layout while its inputs stay the same.
 public final class TextLayout {
     let handle: OpaquePointer
-    public let width, height, baseline: Double
-    public let lineCount: Int
+    public private(set) var width, height, baseline: Double
+    public private(set) var lineCount: Int
     public let isTruncated: Bool
 
     public convenience init(_ string: String, font: Font, color: Color, alignment: TextAlignment = .leading,
@@ -68,6 +69,52 @@ public final class TextLayout {
         let m = mg_text_get_metrics(handle)
         width = Double(m.width); height = Double(m.height); baseline = Double(m.baseline)
         lineCount = Int(m.lines); isTruncated = m.truncated
+    }
+
+    /// A part of a text in several styles.
+    public struct Run: Equatable {
+        public var range: Range<Int>, font: Font, color: Color
+        public var isItalic = false, isUnderlined = false, isStruck = false
+        public var background: Color?
+        /// Above the line, or below it if it is negative.
+        public var raise = 0.0, spacing = 0.0
+        /// Compared with the size of the font; 0 for what the font wants.
+        public var lineHeight = 0.0
+        /// Room for something else, in place of one character. `below` is how much of it is below the line.
+        public var box: (size: Size, below: Double)? { get { hasBox ? (boxSize, boxBelow) : nil } set { hasBox = newValue != nil; boxSize = newValue?.size ?? Size(0, 0); boxBelow = newValue?.below ?? 0 } }
+        private var hasBox = false, boxSize = Size(0, 0), boxBelow = 0.0
+        public init(_ range: Range<Int>, _ font: Font, _ color: Color) { (self.range, self.font, self.color) = (range, font, color) }
+    }
+    public struct Line { public var range: Range<Int>, top, height, baseline, left, width: Double }
+
+    /// Text in several styles, which follow each other without gaps.
+    /// A font's family can be several, with commas between them.
+    public init(_ text: [UInt16], _ runs: [Run], alignment: TextAlignment = .leading, isJustified: Bool = false, isRightToLeft: Bool = false, isRight: Bool = false, wraps: Bool = true, maxWidth: Double) {
+        let names = runs.map { strdup($0.font.family) }
+        defer { names.forEach { free($0) } }
+        let all = zip(runs, names).map { r, name in
+            mg_text_run(start: r.range.lowerBound, end: r.range.upperBound, families: name, size: Float(r.font.size), weight: Int32(r.font.weight), italic: r.isItalic, underline: r.isUnderlined, strike: r.isStruck,
+                        color: r.color.c, background: (r.background ?? Color(0, 0, 0, 0)).c, raise: Float(r.raise), spacing: Float(r.spacing), line_height: Float(r.lineHeight),
+                        is_box: r.box != nil, box_width: Float(r.box?.size.width ?? 0), box_height: Float(r.box?.size.height ?? 0), box_below: Float(r.box?.below ?? 0))
+        }
+        var style = mg_paragraph_style(align: isRight ? MG_ALIGN_RIGHT : alignment.inText, justified: isJustified, rtl: isRightToLeft, no_wrap: !wraps)
+        handle = mg_text_create_runs(text, text.count, all, all.count, &style, Float(maxWidth))
+        let m = mg_text_get_metrics(handle)
+        width = Double(m.width); height = Double(m.height); baseline = Double(m.baseline)
+        lineCount = Int(m.lines); isTruncated = false
+    }
+    /// Breaks its lines again for another width.
+    public func setWidth(_ w: Double) {
+        mg_text_set_width(handle, Float(w))
+        let m = mg_text_get_metrics(handle)
+        (width, height, baseline, lineCount) = (Double(m.width), Double(m.height), Double(m.baseline), Int(m.lines))
+    }
+    /// How wide it is in one line, and how narrow it can get without breaking a word.
+    public var widths: (longest: Double, narrowest: Double) { var a: Float = 0, b: Float = 0; mg_text_widths(handle, &a, &b); return (Double(a), Double(b)) }
+    public var lines: [Line] {
+        var out = [mg_text_line](repeating: mg_text_line(), count: lineCount + 1)
+        let count = min(mg_text_lines(handle, &out, out.count), out.count)
+        return out.prefix(count).map { Line(range: $0.start..<max($0.start, $0.end), top: Double($0.top), height: Double($0.height), baseline: Double($0.baseline), left: Double($0.left), width: Double($0.width)) }
     }
 
     deinit { mg_text_destroy(handle) }

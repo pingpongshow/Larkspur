@@ -1,5 +1,7 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import class LarkspurPages.PageReader
+import class LarkspurPages.PageText
 import LarkspurSystem
 
 /// A window with one document, or with several pictures.

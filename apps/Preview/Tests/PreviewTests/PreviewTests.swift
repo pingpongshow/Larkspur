@@ -1,4 +1,5 @@
 import Foundation
+import class LarkspurPages.PageText
 import LarkspurKit
 import Testing
 @testable import Preview

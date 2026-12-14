@@ -3,10 +3,10 @@ import PackageDescription
 
 let package = Package(
     name: "Preview",
-    dependencies: [.package(name: "LarkspurKit", path: "../../kit"), .package(name: "LarkspurSystem", path: "../../system")],
+    dependencies: [.package(name: "LarkspurKit", path: "../../kit"), .package(name: "LarkspurSystem", path: "../../system"), .package(name: "LarkspurPages", path: "../../pages")],
     targets: [
-        .executableTarget(name: "Preview", dependencies: ["LarkspurKit", "LarkspurSystem"]),
-        .testTarget(name: "PreviewTests", dependencies: ["Preview"]),
+        .executableTarget(name: "Preview", dependencies: ["LarkspurKit", "LarkspurSystem", "LarkspurPages"]),
+        .testTarget(name: "PreviewTests", dependencies: ["Preview", "LarkspurPages"]),
     ],
     swiftLanguageModes: [.v5]
 )

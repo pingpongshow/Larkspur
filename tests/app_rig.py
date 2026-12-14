@@ -32,6 +32,7 @@ class App:
     def nodes(self, name=None, kinds=None, inside=None): return [n for w in ([inside] if inside else self.tops()) for n in everything(w) if (name is None or n.get_name() == name) and (kinds is None or role(n) in kinds)]
     @steady
     def has(self, *a): return bool(self.nodes(*a))
+    @steady
     def said(self): return [n.get_name() for n in self.nodes() if n.get_name()]
     def press(self, name, kinds=BUTTON):
         if not wait(lambda: self.nodes(name, kinds)): return check(f"there is a button {name}", False, self.said())

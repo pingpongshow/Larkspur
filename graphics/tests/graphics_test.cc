@@ -260,6 +260,32 @@ int main() {
         planes.planes[1] = nullptr;
         CHECK(!mg_frame_create(&planes, nullptr, nullptr));
     }
+    // Text in several styles, with a picture in it.
+    {
+        const std::u16string s = u"Plain bold \uFFFC and more words that need a second line";
+        const mg_color black{0, 0, 0, 1}, none{0, 0, 0, 0};
+        mg_text_run runs[4] = {{0, 6, "Noto Serif,Inter", 16, 400, true, false, false, black, none, 0, 0, 1.5f, false, 0, 0, 0},
+                               {6, 11, "Inter", 16, 700, false, true, false, black, none, 0, 0, 1.5f, false, 0, 0, 0},
+                               {11, 12, "Inter", 16, 400, false, false, false, black, none, 0, 0, 1.5f, true, 60, 80, 10},
+                               {12, s.size(), "Inter", 16, 400, false, false, false, black, none, 0, 0, 1.5f, false, 0, 0, 0}};
+        mg_paragraph_style style{MG_ALIGN_LEFT, false, false, false};
+        mg_text *t = mg_text_create_runs(u16(s), s.size(), runs, 4, &style, 300);
+        mg_text_line lines[4];
+        CHECK(mg_text_lines(t, lines, 4) == 2 && lines[0].start == 0 && lines[1].end == s.size() && lines[0].end == lines[1].start);
+        CHECK(lines[0].height > 79 && lines[0].height < 100 && std::abs(lines[1].height - 24) < 1.5f);
+        mg_rect box;
+        CHECK(mg_text_range_rects(t, 11, 12, &box, 1) == 1 && std::abs(box.width - 60) < 1 && box.x > 60 && box.x < 120);
+        float longest, narrowest;
+        mg_text_widths(t, &longest, &narrowest);
+        CHECK(longest > 350 && narrowest >= 59 && narrowest < 80);
+        mg_text_set_width(t, 1000);
+        CHECK(mg_text_lines(t, lines, 4) == 1);
+        mg_text_destroy(t);
+        mg_text *empty = mg_text_create_runs(u16(s), 0, runs, 0, &style, 300);
+        mg_text_widths(empty, &longest, &narrowest);
+        CHECK(longest == 0);
+        mg_text_destroy(empty);
+    }
     std::printf(failures ? "%d FAILED\n" : "graphics: all passed\n", failures);
     return failures != 0;
 }

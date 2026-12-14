@@ -40,6 +40,7 @@ fill files/org.larkspur.PrintCenter.desktop apps/PrintCenter/.build/release $sha
 fill files/org.larkspur.Weather.desktop apps/Weather/.build/release $share/applications/org.larkspur.Weather.desktop
 fill files/org.larkspur.Player.desktop apps/Player/.build/release $share/applications/org.larkspur.Player.desktop
 fill files/org.larkspur.Photos.desktop apps/Photos/.build/release $share/applications/org.larkspur.Photos.desktop
+fill files/org.larkspur.Books.desktop apps/Books/.build/release $share/applications/org.larkspur.Books.desktop
 fill files/org.larkspur.Music.desktop apps/Music/.build/release $share/applications/org.larkspur.Music.desktop
 # Those that also open something for others, started by the bus if they do not run.
 for app in Calendar Reminders Contacts; do

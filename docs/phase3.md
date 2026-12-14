@@ -444,6 +444,23 @@ Not done: lyrics, an equalizer, reading CDs, radio stations and any store.
 
 Not done: faces, a map, finding doubles, changing the date, raw files, and corrections of only a part.
 
+## Books
+
+![Books](phase3-books.png)
+
+`apps/Books` keeps EPUB books and PDF files. The shelf is the folder Books in Documents, with other folders if wanted; a book that is opened from elsewhere stays where it is.
+
+- **The shelf** shows covers, with how much was read. Books that were begun or finished have their own places, and collections are filled by dragging.
+- **Reading:** pages are turned with the arrow keys, by swiping or with a click at the side. Wide windows show two pages. The place is kept for each book.
+- **Appearance:** white, sepia, grey or night, or as the rest of the screen; the size, the font, the space between lines. The place in the text stays when the size changes.
+- **Bookmarks, marks in four colours, and notes** stand at the side, and follow a file that is moved. Notes can be exported as text.
+- **The search** goes through the whole book.
+- **Links** in a book lead there and back again. An address on the net is shown before it is opened. Nothing in a book can load anything from the net, and no scripts run.
+
+Pages are laid out by our own package `pages`, which Mail uses too: HTML and the part of CSS that books and mail use, with tables, floats and pages. It is written in Swift and has no web engine in it.
+
+Not done: books with copy protection, fonts inside books, reading by scrolling, marks in PDF files (Preview has them), and enlarging PDF pages.
+
 ## Weather
 
 ![Weather](phase3-weather-app.png)

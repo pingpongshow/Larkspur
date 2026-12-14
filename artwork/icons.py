@@ -226,6 +226,20 @@ def photos():
           path(f"M{x} {y + 25} L{x + 10} {y + 12} L{x + 17} {y + 21} L{x + 22.5} {y + 15} L{x + 31} {y + 25} V{y + 31} H{x} Z", "#2B2A5E"), path(f"M{x + 10} {y + 12} L{x + 13.6} {y + 16.600} L{x + 10.6} {y + 16} L{x + 7} {y + 15.900} Z", "#FFFFFF"))
     return finish(i)
 
+def books():
+    """An open book with a ribbon."""
+    i = tile("#FFB25A", "#EE6B2F")
+    left = "M50 33 C42 26.5 31 24.5 18.5 25.5 V67.5 C31 66.5 42 68.5 50 75 Z"
+    right = "M50 33 C58 26.5 69 24.5 81.5 25.5 V67.5 C69 66.5 58 68.5 50 75 Z"
+    i.shadow(lambda f: path(left, f) + path(right, f), blur=2.2, dy=2, opacity=.35)
+    i.path(left, i.gradient("#FFFFFF", "#E9E2D8", angle=0)).path(right, i.gradient("#E4DCD0", "#FFFFFF", angle=0))
+    for k in range(4):
+        y = 35.5 + k * 7
+        i.path(f"M25 {y} C32 {y - .3} 38 {y + 1.2} 43.5 {y + 4}", "none", stroke="#C9BFB0", stroke_width=2, stroke_linecap="round")
+        if k < 3: i.path(f"M75 {y} C68 {y - .3} 62 {y + 1.2} 56.5 {y + 4}", "none", stroke="#C9BFB0", stroke_width=2, stroke_linecap="round")
+    i.path("M67 25.6 V45 L71 41.4 L75 45 V25.2 Z", "#D8394C")
+    return finish(i)
+
 def camera():
     i = tile("#8EDDF0", "#2C8FC4")
     body = "M21 41 A6 6 0 0 1 27 35 H35 L39 28.6 A4 4 0 0 1 42.4 27 H57.6 A4 4 0 0 1 61 28.6 L65 35 H73 A6 6 0 0 1 79 41 V64 A6 6 0 0 1 73 70 H27 A6 6 0 0 1 21 64 Z"
@@ -578,7 +592,7 @@ APPS = {
     files: "org.larkspur.Files system-file-manager file-manager", terminal: "org.larkspur.Terminal utilities-terminal", editor: "org.larkspur.TextEditor accessories-text-editor",
     settings: "org.larkspur.Settings preferences-system preferences-desktop", browser: "web-browser internet-web-browser", mail: "internet-mail", calendar: "org.larkspur.Calendar office-calendar x-office-calendar",
     calendar_page: "org.larkspur.Calendar-page", reminders: "org.larkspur.Reminders",
-    calculator: "org.larkspur.Calculator accessories-calculator", music: "org.larkspur.Music multimedia-audio-player", video: "org.larkspur.Player multimedia-video-player", photos: "org.larkspur.Photos", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
+    calculator: "org.larkspur.Calculator accessories-calculator", music: "org.larkspur.Music multimedia-audio-player", video: "org.larkspur.Player multimedia-video-player", photos: "org.larkspur.Photos", books: "org.larkspur.Books", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",
     installer: "org.larkspur.Installer", store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
     notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", weather: "org.larkspur.Weather weather-app", dictionary: "org.larkspur.Dictionary accessories-dictionary", fonts: "org.larkspur.Fonts preferences-desktop-font", information: "org.larkspur.SystemInformation hardinfo", disks: "org.larkspur.DiskUtility org.gnome.DiskUtility gnome-disks", logs: "org.larkspur.Logs org.gnome.Logs logview", queue: "org.larkspur.PrintCenter system-config-printer",

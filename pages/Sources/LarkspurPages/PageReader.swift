@@ -4,8 +4,8 @@ import LarkspurSystem
 
 /// Talks to the program that reads a PDF document. It does one thing after the
 /// other, the most urgent first. If it ends, a new one takes over.
-final class PageReader {
-    enum Failure: Error, Equatable {
+public final class PageReader {
+    public enum Failure: Error, Equatable {
         /// What the program said, such as `password`.
         case said(String)
         /// The document brought it down, or took too long.
@@ -24,11 +24,11 @@ final class PageReader {
     /// What changed the document, to do it again in a new program.
     private var changes: [[String]] = []
 
-    init(_ file: String) { self.file = file }
+    public init(_ file: String) { self.file = file }
     deinit { try? input?.close(); process?.terminate() }
 
     /// `make` turns the answer into something, not on the main thread.
-    func ask<T>(_ words: [String], urgency: Int = 0, isWanted: @escaping () -> Bool = { true }, _ make: @escaping (Data) -> T?, _ done: @escaping (Result<T, Failure>) -> Void) {
+    public func ask<T>(_ words: [String], urgency: Int = 0, isWanted: @escaping () -> Bool = { true }, _ make: @escaping (Data) -> T?, _ done: @escaping (Result<T, Failure>) -> Void) {
         let loop = Application.shared.loop
         jobs.append(Job(words: words, urgency: urgency, isWanted: isWanted, run: { answer in
             let made: Result<T, Failure> = answer.flatMap { data in make(data).map { .success($0) } ?? .failure(.said("answer")) }

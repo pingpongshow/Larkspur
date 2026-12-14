@@ -130,6 +130,14 @@ public enum PictureFile {
         return access(beside, X_OK) == 0 ? beside : "/opt/larkspur/bin/" + name
     }
 
+    /// One that is in memory, such as out of a book or a message.
+    public static func read(_ data: Data, fitting width: Int = 32767, _ height: Int = 32767) -> Result<Found, Failure> {
+        let file = cf_memory_file()
+        guard file >= 0 else { return .failure(.unreadable) }
+        defer { close(file) }
+        guard (try? FileHandle(fileDescriptor: file, closeOnDealloc: false).write(contentsOf: data)) != nil else { return .failure(.unreadable) }
+        return read("/proc/\(getpid())/fd/\(file)", fitting: width, height)
+    }
     /// Waits for the result; not for the main thread. Made smaller to fit into
     /// `size`, if that is needed.
     public static func read(_ path: String, fitting width: Int = 32767, _ height: Int = 32767) -> Result<Found, Failure> {

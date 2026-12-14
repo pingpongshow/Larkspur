@@ -195,6 +195,46 @@ typedef struct {
  * its first strong character. */
 MG_API mg_text *mg_text_create(const uint16_t *utf16, size_t length, const mg_text_style *,
                                size_t underline_start, size_t underline_end, float max_width);
+
+/* ---- Text in several styles ---- */
+typedef struct {
+    size_t start, end;    /* Which part of the text, in UTF-16 units. Runs follow each other without gaps. */
+    const char *families; /* Names with commas between them; the first that has a character draws it. */
+    float size;
+    int32_t weight;
+    bool italic, underline, strike;
+    mg_color color;
+    mg_color background;  /* None if its alpha is 0. */
+    float raise;          /* Above the line, for superscripts; negative for subscripts. */
+    float spacing;        /* Between letters. */
+    float line_height;    /* Compared with the size of the font; 0 for what the font wants. */
+    /* Room for something else in place of the text, which is one character then.
+     * `box_below` is how much of it is below the line of the letters. */
+    bool is_box;
+    float box_width, box_height, box_below;
+} mg_text_run;
+
+typedef struct {
+    mg_align align;
+    bool justified;       /* Both sides are straight, but for the last line. */
+    bool rtl;
+    bool no_wrap;
+} mg_paragraph_style;
+
+typedef struct {
+    size_t start, end;
+    float top, height, baseline, left, width;
+} mg_text_line;
+
+MG_API mg_text *mg_text_create_runs(const uint16_t *utf16, size_t length, const mg_text_run *, size_t count,
+                                    const mg_paragraph_style *, float max_width);
+/* Breaks its lines again for another width. */
+MG_API void mg_text_set_width(mg_text *, float max_width);
+/* How wide it is in one line, and how narrow it can get without breaking a word. */
+MG_API void mg_text_widths(const mg_text *, float *longest, float *narrowest);
+/* Returns how many lines there are; writes at most `capacity`. */
+MG_API size_t mg_text_lines(const mg_text *, mg_text_line *out, size_t capacity);
+
 MG_API void mg_text_destroy(mg_text *);
 MG_API mg_text_metrics mg_text_get_metrics(const mg_text *);
 MG_API void mg_text_draw(mg_text *, mg_canvas *, float x, float y);

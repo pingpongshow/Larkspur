@@ -124,7 +124,10 @@ public struct TextEditor: Sendable {
 
     public func word(at offset: Int) -> Range<Int> {
         let p = paragraph(at: offset)
-        let units = Array(string(in: p).utf16)
+        return Self.word(at: offset, of: p, in: Array(string(in: p).utf16))
+    }
+    /// The word at a place in a paragraph, whose letters are `units`.
+    public static func word(at offset: Int, of p: Range<Int>, in units: [UInt16]) -> Range<Int> {
         guard !units.isEmpty else { return p }
         var (start, end) = (0, 0)
         mg_word_at(units, units.count, offset - p.lowerBound, &start, &end)

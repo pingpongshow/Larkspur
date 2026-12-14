@@ -1,5 +1,7 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import class LarkspurPages.PageReader
+import class LarkspurPages.PageText
 import LarkspurSystem
 
 /// Pages of a PDF file. What is marked in them, how they are turned and in which

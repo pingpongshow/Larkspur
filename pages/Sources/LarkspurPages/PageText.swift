@@ -2,14 +2,14 @@ import Foundation
 import LarkspurKit
 
 /// The text of a page, and where each of its characters is.
-final class PageText: @unchecked Sendable { // It never changes, but for what is found out once.
-    let characters: [Unicode.Scalar]
+public final class PageText: @unchecked Sendable { // It never changes, but for what is found out once.
+    public let characters: [Unicode.Scalar]
     /// On the page as it is in the file.
-    let boxes: [Rect]
+    public let boxes: [Rect]
     /// Without the characters that end them.
-    let lines: [Range<Int>]
+    public let lines: [Range<Int>]
 
-    init(_ text: String, _ places: [Rect]) {
+    public init(_ text: String, _ places: [Rect]) {
         let all = Array(text.unicodeScalars), count = min(all.count, places.count)
         characters = Array(all.prefix(count))
         boxes = Array(places.prefix(count))
@@ -22,12 +22,12 @@ final class PageText: @unchecked Sendable { // It never changes, but for what is
         self.lines = lines
     }
     private struct Answer: Decodable { var text: String, boxes: [[Double]] }
-    convenience init?(json: Data) {
+    public convenience init?(json: Data) {
         guard let answer = try? JSONDecoder().decode(Answer.self, from: json) else { return nil }
         self.init(answer.text, answer.boxes.map { $0.count == 4 ? Rect($0[0], $0[1], $0[2] - $0[0], $0[3] - $0[1]) : Rect(0, 0, 0, 0) })
     }
 
-    func string(_ range: Range<Int>) -> String {
+    public func string(_ range: Range<Int>) -> String {
         var out = String.UnicodeScalarView()
         out.append(contentsOf: characters[range.clamped(to: 0..<characters.count)])
         return String(out)
@@ -36,10 +36,10 @@ final class PageText: @unchecked Sendable { // It never changes, but for what is
     private func box(_ line: Range<Int>) -> Rect { line.reduce(Rect(0, 0, 0, 0)) { $0.union(boxes[$1]) } }
 
     /// The character under a point.
-    func character(at p: Point) -> Int? { boxes.indices.first { !boxes[$0].isEmpty && boxes[$0].insetBy(-0.5, -1).contains(p) && characters[$0] != "\n" } }
+    public func character(at p: Point) -> Int? { boxes.indices.first { !boxes[$0].isEmpty && boxes[$0].insetBy(-0.5, -1).contains(p) && characters[$0] != "\n" } }
     /// Where a selection would begin or end that the mouse makes here. With a
     /// limit only if there is text that near.
-    func place(near p: Point, within limit: Double = .infinity) -> Int? {
+    public func place(near p: Point, within limit: Double = .infinity) -> Int? {
         typealias Found = (distance: Double, line: Range<Int>, box: Rect)
         // The nearest one beside the point, above or below it, and of all.
         var beside: Found?, over: Found?, any: Found?
@@ -56,7 +56,7 @@ final class PageText: @unchecked Sendable { // It never changes, but for what is
         for i in best.line where p.x < boxes[i].x + boxes[i].width / 2 { return i }
         return best.line.upperBound
     }
-    func word(at i: Int) -> Range<Int> {
+    public func word(at i: Int) -> Range<Int> {
         guard let line = line(at: i), !line.isEmpty else { return i..<i }
         func isPart(_ c: Unicode.Scalar) -> Bool { CharacterSet.alphanumerics.contains(c) || c == "'" || c == "’" || c == "_" || c == "\u{ad}" }
         let at = min(i, line.upperBound - 1)
@@ -66,10 +66,10 @@ final class PageText: @unchecked Sendable { // It never changes, but for what is
         while to < line.upperBound, isPart(characters[to]) { to += 1 }
         return from..<to
     }
-    func line(around i: Int) -> Range<Int> { line(at: i) ?? i..<i }
+    public func line(around i: Int) -> Range<Int> { line(at: i) ?? i..<i }
 
     /// One box for each line of a range, or more if there are gaps.
-    func rects(_ range: Range<Int>) -> [Rect] {
+    public func rects(_ range: Range<Int>) -> [Rect] {
         lines.flatMap { line -> [Rect] in
             let part = line.clamped(to: range)
             var out: [Rect] = []
@@ -109,8 +109,8 @@ final class PageText: @unchecked Sendable { // It never changes, but for what is
         }
         return (letters, from)
     }
-    static func pattern(_ text: String) -> [UInt32] { fold(Array(text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars)).0 }
-    func find(_ pattern: [UInt32]) -> [Range<Int>] {
+    public static func pattern(_ text: String) -> [UInt32] { fold(Array(text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars)).0 }
+    public func find(_ pattern: [UInt32]) -> [Range<Int>] {
         let (letters, from) = folded
         guard let first = pattern.first, letters.count >= pattern.count else { return [] }
         var out: [Range<Int>] = [], i = 0
@@ -123,7 +123,7 @@ final class PageText: @unchecked Sendable { // It never changes, but for what is
         return out
     }
     /// The words around a place, in one line.
-    func surroundings(_ range: Range<Int>) -> String {
+    public func surroundings(_ range: Range<Int>) -> String {
         // Little of what is before, so that the words that were found can be seen.
         var start = range.lowerBound, words = 0
         while start > 0, range.lowerBound - start < 14 {
@@ -138,7 +138,7 @@ final class PageText: @unchecked Sendable { // It never changes, but for what is
 /// Turning boxes with the page they are on.
 extension Rect {
     /// `size` is that of the page before.
-    func turned(_ quarters: Int, on size: Size) -> Rect {
+    public func turned(_ quarters: Int, on size: Size) -> Rect {
         switch ((quarters % 4) + 4) % 4 {
         case 1: Rect(size.height - y - height, x, height, width)
         case 2: Rect(size.width - x - width, size.height - y - height, width, height)
@@ -147,5 +147,5 @@ extension Rect {
         }
     }
 }
-extension Size { func turned(_ quarters: Int) -> Size { quarters % 2 == 0 ? self : Size(height, width) } }
-extension Point { func turned(_ quarters: Int, on size: Size) -> Point { let r = Rect(x, y, 0, 0).turned(quarters, on: size); return Point(r.x, r.y) } }
+extension Size { public func turned(_ quarters: Int) -> Size { quarters % 2 == 0 ? self : Size(height, width) } }
+extension Point { public func turned(_ quarters: Int, on size: Size) -> Point { let r = Rect(x, y, 0, 0).turned(quarters, on: size); return Point(r.x, r.y) } }

@@ -205,6 +205,7 @@ final class AccessibilityBridge {
             case .textField: ACCESSKIT_ROLE_TEXT_INPUT
             case .secureField: ACCESSKIT_ROLE_PASSWORD_INPUT
             case .image: ACCESSKIT_ROLE_IMAGE
+            case .link: ACCESSKIT_ROLE_LINK
             case .scrollArea: ACCESSKIT_ROLE_SCROLL_VIEW
         }
         let n = accesskit_node_new(UInt8(role.rawValue))

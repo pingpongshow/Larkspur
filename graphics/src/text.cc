@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <memory>
 
@@ -34,6 +35,7 @@ struct mg_text {
     size_t length; // UTF-16
     bool rtl;      // Paragraph direction
     bool ends_with_newline;
+    bool no_wrap;
 };
 
 sk_sp<SkFontMgr> font_manager() {
@@ -198,7 +200,90 @@ mg_text *mg_text_create(const uint16_t *utf16, size_t length, const mg_text_styl
     add(underline_end, length, text);
     auto built = builder->Build();
     built->layout(max_width);
-    return new mg_text{std::move(built), length, rtl, length > 0 && chars[length - 1] == u'\n'};
+    return new mg_text{std::move(built), length, rtl, length > 0 && chars[length - 1] == u'\n', false};
+}
+
+mg_text *mg_text_create_runs(const uint16_t *utf16, size_t length, const mg_text_run *runs, size_t count,
+                             const mg_paragraph_style *style, float max_width) {
+    const auto *chars = reinterpret_cast<const char16_t *>(utf16);
+    const auto look_of = [&](const mg_text_run &r) {
+        tl::TextStyle t;
+        std::vector<SkString> families;
+        for (const char *at = r.families; at && *at;) {
+            const char *end = std::strchr(at, ',');
+            const size_t n = end ? static_cast<size_t>(end - at) : std::strlen(at);
+            if (n > 0) families.emplace_back(at, n);
+            at += n + (end ? 1 : 0);
+        }
+        if (families.empty()) families.emplace_back("Inter");
+        t.setFontFamilies(std::move(families));
+        t.setFontSize(r.size);
+        t.setFontStyle(SkFontStyle(r.weight, SkFontStyle::kNormal_Width, r.italic ? SkFontStyle::kItalic_Slant : SkFontStyle::kUpright_Slant));
+        t.setForegroundPaint(text_paint(r.color));
+        if (r.background.a > 0) t.setBackgroundPaint(text_paint(r.background));
+        if (r.underline || r.strike) {
+            t.setDecoration(static_cast<tl::TextDecoration>((r.underline ? tl::TextDecoration::kUnderline : 0) | (r.strike ? tl::TextDecoration::kLineThrough : 0)));
+            t.setDecorationMode(tl::TextDecorationMode::kGaps);
+            t.setDecorationColor(to_sk(r.color).toSkColor());
+        }
+        if (r.raise != 0) t.setBaselineShift(-r.raise);
+        if (r.spacing != 0) t.setLetterSpacing(r.spacing);
+        if (r.line_height > 0) t.setHeight(r.line_height), t.setHeightOverride(true), t.setHalfLeading(true);
+        t.setFontHinting(SkFontHinting::kNone);
+        t.setSubpixel(true);
+        return t;
+    };
+    tl::ParagraphStyle paragraph;
+    if (count > 0) paragraph.setTextStyle(look_of(runs[0]));
+    paragraph.turnHintingOff();
+    paragraph.setApplyRoundingHack(false);
+    paragraph.setTextDirection(style->rtl ? tl::TextDirection::kRtl : tl::TextDirection::kLtr);
+    paragraph.setTextAlign(style->justified                     ? tl::TextAlign::kJustify
+                           : style->align == MG_ALIGN_CENTER   ? tl::TextAlign::kCenter
+                           : style->align == MG_ALIGN_TRAILING ? tl::TextAlign::kEnd
+                           : style->align == MG_ALIGN_LEFT     ? tl::TextAlign::kLeft
+                           : style->align == MG_ALIGN_RIGHT    ? tl::TextAlign::kRight
+                                                               : tl::TextAlign::kStart);
+    auto builder = tl::ParagraphBuilder::make(paragraph, fonts(), unicode());
+    for (size_t i = 0; i < count; i++) {
+        const auto &r = runs[i];
+        const size_t start = std::min(r.start, length), end = std::min(std::max(r.end, start), length);
+        builder->pushStyle(look_of(r));
+        if (r.is_box) {
+            // Its baseline is where the letters stand.
+            builder->addPlaceholder(tl::PlaceholderStyle(std::max(r.box_width, 0.f), std::max(r.box_height, 0.f), tl::PlaceholderAlignment::kBaseline,
+                                                         tl::TextBaseline::kAlphabetic, r.box_height - r.box_below));
+        } else {
+            builder->addText(std::u16string(chars + start, end - start));
+        }
+        builder->pop();
+    }
+    auto built = builder->Build();
+    auto *made = new mg_text{std::move(built), length, style->rtl, length > 0 && chars[length - 1] == u'\n', style->no_wrap};
+    mg_text_set_width(made, max_width);
+    return made;
+}
+void mg_text_set_width(mg_text *t, float max_width) {
+    if (t->no_wrap) {
+        // As wide as it needs to be, and not wider, so that it can still be in the middle.
+        t->paragraph->layout(1e6f);
+        max_width = std::max(max_width, std::ceil(t->paragraph->getMaxIntrinsicWidth()) + 1);
+    }
+    t->paragraph->layout(max_width);
+}
+void mg_text_widths(const mg_text *t, float *longest, float *narrowest) {
+    *longest = t->length == 0 ? 0 : t->paragraph->getMaxIntrinsicWidth();
+    *narrowest = t->length == 0 ? 0 : t->paragraph->getMinIntrinsicWidth();
+}
+size_t mg_text_lines(const mg_text *t, mg_text_line *out, size_t capacity) {
+    std::vector<tl::LineMetrics> lines;
+    t->paragraph->getLineMetrics(lines);
+    for (size_t i = 0; i < std::min(capacity, lines.size()); i++) {
+        const auto &l = lines[i];
+        out[i] = {l.fStartIndex, std::min(l.fEndIncludingNewline, t->length), static_cast<float>(l.fBaseline - l.fAscent), static_cast<float>(l.fHeight),
+                  static_cast<float>(l.fBaseline), static_cast<float>(l.fLeft), static_cast<float>(l.fWidth)};
+    }
+    return lines.size();
 }
 
 void mg_text_destroy(mg_text *t) { delete t; }

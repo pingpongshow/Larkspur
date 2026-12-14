@@ -102,6 +102,7 @@ build apps/Contacts -c release
 build apps/Player -c release
 build apps/Music -c release
 build apps/Photos -c release
+build apps/Books -c release
 build apps/Weather -c release
 build apps/Dictionary -c release
 build apps/Fonts -c release

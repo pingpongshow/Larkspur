@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Books
+GenericName=Book Reader
+Comment=Read EPUB books and PDF files, with bookmarks and notes
+Keywords=epub;ebook;read;library;novel;notes;
+Exec=@bin@/Books %F
+Icon=org.larkspur.Books
+Categories=Office;Viewer;Literature;
+MimeType=application/epub+zip;application/pdf;
+StartupWMClass=Books
+StartupNotify=true
