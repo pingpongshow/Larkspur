@@ -73,3 +73,7 @@ Software Update. It offers:
 Who can start recovery can change a password if the disk is not encrypted. That is
 so on every computer whose disk is not encrypted, as the disk could also be read
 in another one; Settings says what encryption is for.
+
+## Tests
+
+`image/os/test-update.sh` does all of it in an emulated PC with Secure Boot and two drives: it installs Larkspur, refuses updates that are unsigned, older or damaged, installs one whose kernel stops and one that fails later, sees the old version come back after three tries each, then installs a good one, takes a snapshot and an encrypted backup, starts recovery, changes a password there, and goes back to the older version. First done on 2026-12-14 with the arm64 image. The "updates" there are the same system with a higher number, so what is tested is how an update arrives and starts, not a change of the system itself.

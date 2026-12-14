@@ -21,7 +21,7 @@ public final class Trash {
 
     /// Disks that are plugged in have a trash of their own.
     public var folders: [String] {
-        let mounts = (try? String(contentsOfFile: "/proc/self/mounts", encoding: .utf8)) ?? ""
+        let mounts = SafeFile.whole("/proc/self/mounts") ?? ""
         let disks = mounts.split(separator: "\n").compactMap { line -> String? in
             let parts = line.split(separator: " ")
             guard parts.count > 1 else { return nil }

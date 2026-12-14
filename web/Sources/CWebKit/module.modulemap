@@ -1,0 +1,4 @@
+module CWebKit [system] {
+    header "webkit.h"
+    export *
+}

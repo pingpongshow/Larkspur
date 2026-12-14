@@ -105,7 +105,8 @@ build apps/Photos -c release
 build apps/Books -c release
 build apps/Mail -c release
 build apps/Snapshots -c release
-build apps/Software -c release
+# SwiftPM reads what pkg-config would say by itself, and loses this one when it compiles for another computer.
+build apps/Software -c release -Xcc -I$root/usr/lib/x86_64-linux-gnu/glib-2.0/include
 build apps/Weather -c release
 build apps/Dictionary -c release
 build apps/Fonts -c release

@@ -117,12 +117,14 @@ public final class FilmStills: @unchecked Sendable {
 
 extension FilmPicture {
     convenience init?(_ f: cm_frame) {
+        let owner = f.owner
+        let shared = f.is_shared ? [f.shared.0, f.shared.1].map { Shared(file: $0.fd, format: $0.format, offset: $0.offset, pitch: $0.pitch, modifier: $0.modifier) } : []
+        self.init(Self.planes(f), shared: shared, load: f.is_shared ? { var here = f; return cm_frame_load(owner, &here) ? Self.planes(here) : nil } : nil) { cm_frame_release(owner) }
+    }
+    private static func planes(_ f: cm_frame) -> Planes {
         var planes: [(UnsafePointer<UInt8>, stride: Int)] = []
         for (p, s) in [(f.planes.0, f.strides.0), (f.planes.1, f.strides.1), (f.planes.2, f.strides.2)] { if let p { planes.append((p, s)) } }
-        let owner = f.owner
-        self.init(.init(planes, width: Int(f.width), height: Int(f.height), downX: Int(f.down_x), downY: Int(f.down_y), matrix: Int(f.matrix), isFullRange: f.is_full_range, turns: Int(f.turns))) {
-            cm_frame_release(owner)
-        }
+        return .init(planes, width: Int(f.width), height: Int(f.height), downX: Int(f.down_x), downY: Int(f.down_y), matrix: Int(f.matrix), isFullRange: f.is_full_range, turns: Int(f.turns))
     }
 }
 

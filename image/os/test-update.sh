@@ -29,7 +29,7 @@ check "there are a system and recovery" "$(run 'mount -o ro /dev/disk/by-partlab
 
 # Updates that must not be taken, two that do not start, and a good one.
 "$vm/ssh.sh" "ARCH=$ARCH python3 ~/larkspur/tests/make_updates.py" </dev/null || exit 1
-"$vm/ssh.sh" "cd ~/$ARCH/os/updates && (setsid python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 & echo \$! >../updates.pid)" </dev/null
+"$vm/ssh.sh" "cd ~/$ARCH/os/updates && (nohup python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 & echo \$! >../updates.pid)" </dev/null
 from() { run "mkdir -p /etc/larkspur; printf '{\"address\": \"http://10.0.2.2:8123/$1\"}' >/etc/larkspur/updates.json"; }
 from unsigned; run "LARKSPUR_UPDATE_HTTP=1 $tool check"; check "an update without our signature is refused" "$(field problem)" "The update is not signed by Larkspur, so it was not used."
 from old; run "LARKSPUR_UPDATE_HTTP=1 $tool check"; check "an older one is no update" "$(field kind) $(field problem)" "current "

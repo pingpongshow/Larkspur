@@ -66,6 +66,15 @@ import Foundation
         return timer
     }
 
+    /// Another loop that lives in this one, such as that of GLib. `prepare` says which files
+    /// it waits for and for how many milliseconds at most, or -1; `run` gets what became of them.
+    public struct Guest {
+        public var prepare: () -> (files: [pollfd], wait: Int32), run: ([pollfd]) -> Void
+        public init(prepare: @escaping () -> (files: [pollfd], wait: Int32), run: @escaping ([pollfd]) -> Void) { (self.prepare, self.run) = (prepare, run) }
+    }
+    public var guest: Guest?
+    private var guestFiles: [pollfd]?
+
     public func whenReadable(_ fd: Int32, _ action: @escaping () -> Void) { readers[fd] = action }
     public func stopReading(_ fd: Int32) { readers[fd] = nil }
 
@@ -73,16 +82,24 @@ import Foundation
     /// Returns the poll events seen on `display`.
     func wait(display: Int32, events: Int16) -> Int16 {
         timers.removeAll { !$0.isValid }
-        let timeout = timers.map(\.deadline).min().map { max(0, ($0 - Self.now) * 1000).rounded(.up) }
+        var timeout = timers.map(\.deadline).min().map { max(0, ($0 - Self.now) * 1000).rounded(.up) }
         let files = Array(readers.keys)
         var polls = [pollfd(fd: display, events: events, revents: 0)]
             + files.map { pollfd(fd: $0, events: Int16(POLLIN), revents: 0) }
+        let own = polls.count
+        if let (more, wait) = guest?.prepare() {
+            polls += more
+            if wait >= 0 { timeout = min(timeout ?? .infinity, Double(wait)) }
+        }
+        // It runs with the timers, when nobody is in the middle of reading from the window server.
+        defer { if guest != nil { guestFiles = Array(polls[own...]) } }
         if poll(&polls, nfds_t(polls.count), timeout.map { Int32(min($0, 1e6)) } ?? -1) < 0 { return 0 }
-        for p in polls.dropFirst() where p.revents != 0 { readers[p.fd]?() }
+        for p in polls[1..<own] where p.revents != 0 { readers[p.fd]?() }
         return polls[0].revents
     }
 
     func runTimers() {
+        if let files = guestFiles { guestFiles = nil; guest?.run(files) }
         let now = Self.now
         for timer in timers where timer.isValid && timer.deadline <= now {
             if let interval = timer.interval {

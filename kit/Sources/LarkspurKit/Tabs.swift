@@ -40,8 +40,15 @@ public final class SegmentedControl: Control {
         return Size(Double(titles.count) * (widest + 28) + 4, 28)
     }
     private func frame(_ i: Double) -> Rect {
-        let width = (bounds.width - 4) / Double(titles.count)
-        return Rect(2 + width * (Theme.isRightToLeft ? Double(titles.count - 1) - i : i), 2, width, bounds.height - 4)
+        let first = min(max(0, Int(i.rounded(.down))), titles.count - 1), next = min(first + 1, titles.count - 1), part = i - Double(first), all = widths
+        func start(_ k: Int) -> Double { all[..<k].reduce(0, +) }
+        let width = all[first] + (all[next] - all[first]) * part, x = start(first) + (next == first ? all[first] : start(next) - start(first)) * part
+        return Rect(Theme.isRightToLeft ? bounds.width - 2 - x - width : 2 + x, 2, width, bounds.height - 4)
+    }
+    /// All as wide as each other, unless a title needs more than its share.
+    private var widths: [Double] {
+        let room = bounds.width - 4, share = room / Double(titles.count), wanted = segments.map { $0.width + 12 }, rest = room - wanted.reduce(0, +)
+        return rest < 0 || wanted.allSatisfy { $0 <= share } ? titles.map { _ in share } : wanted.map { $0 + rest / Double(titles.count) }
     }
     public override func layout() { for (i, segment) in segments.enumerated() { segment.frame = snapped(frame(Double(i))) } }
 
@@ -86,6 +93,7 @@ public final class SegmentedControl: Control {
         private let title: String, index: Int
         private unowned let control: SegmentedControl
         private var cache = CachedText()
+        fileprivate private(set) lazy var width = TextLayout(title, font: Self.font, color: theme.text).width.rounded(.up)
         init(_ title: String, _ index: Int, _ control: SegmentedControl) { self.title = title; self.index = index; self.control = control }
         override var accessibility: Accessibility? {
             var element = Accessibility(control.areTabs ? .tab : .radioButton, label: title)

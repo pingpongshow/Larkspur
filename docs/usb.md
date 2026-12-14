@@ -12,9 +12,13 @@ or change the PC's own drives. It is for testing, not for daily use.
 | Log in | `image/usb/connect.sh ssh` |
 | See and use its screen | `image/usb/connect.sh screen` |
 | Run tests on it | `image/usb/test.sh session_test material_test` |
+| Run a whole new image in its memory | `image/usb/memory.sh` |
 
 `HOST=192.168.1.20` in front of a command names the PC by address.
 
+- **`memory.sh`** sends the image from `image/os/build.sh x86-64` to a PC that runs from the stick and changes over
+  to it. No drive is written to, and a restart brings back the stick. It needs about 8 GB of memory. The kernel
+  stays that of the stick, so a new kernel has to be tried another way.
 - **Getting in:** only the key in `image/dev-vm/.local` opens it. The remote
   desktop listens inside the PC only and travels through SSH.
 - **Kept on the stick:** Wi-Fi networks, logs, its identity and the remote
@@ -36,11 +40,9 @@ cable. `session_test` and `material_test` passed completely.
 | Drawing a frame while dragging over blur | 0.9 ms | 1.8 ms | 2.2 ms |
 | Time between frames, same drag (ideal 16.7) | 16.7 ms | 17.1 ms | 17.2 ms |
 
+Both open points of that day are settled (2026-12-14): the long frames were those in which the test itself
+took a picture of the screen. Without that, the longest takes 5.5 ms. More in [audit.md](audit.md).
+
 Open:
-- One frame near the start of an app animation, zoom and minimise takes about
-  50 ms to draw. Cause not yet known.
-- Plain dragging and resizing show longer gaps between frames (95% within 50
-  and 83 ms) although drawing is fast. These may be pauses in the test's own
-  movement, or the app answering late. Not yet examined.
 - Starting without a monitor and Apple's Screen Sharing are untried. For Wi-Fi, sound and sleep see
   [phase1.md](phase1.md).

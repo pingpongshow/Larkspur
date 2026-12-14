@@ -33,7 +33,7 @@ Build a Linux OS whose **window server, UI toolkit, desktop shell and core apps 
 
 **The quality bar, for every phase:** no shortcuts. Each piece is built properly the first time, tested end to end, and polished before the next one starts. Anything missing is listed openly in the status document, never hidden behind something that looks finished.
 
-**Non-goals for 1.0:** a custom kernel, our own web browser, phone or tablet support, iCloud or App Store access.
+**Non-goals for 1.0:** a custom kernel, our own web engine, phone or tablet support, iCloud or App Store access.
 
 ## 3. Architecture
 
@@ -169,7 +169,7 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Photos | Photos | All pictures by date and album, simple corrections | Built |
 | Books | Books | EPUB and PDF books, with bookmarks and notes | Built |
 | Mail | Mail | IMAP accounts, conversations, search, drafts, taking back what was sent | Built |
-| Browser | Safari | Firefox, set up to fit in. Our own browser would cost more than all the rest together | Ships |
+| Browser | Safari | Our own, on the WebKit engine (see below). Firefox ships until ours is good enough, and can be installed after that | To do |
 | Software | App Store | Apps from Flathub: find, install, update, remove, and see what each may reach | Built |
 | Snapshots | Time Machine | Go back to how files were, also from a backup disk | Built |
 | Software Update | Software Update | A page in Settings | Built |
@@ -186,6 +186,31 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Logs | Console | What the system and the apps have reported | Built |
 
 An office suite is LibreOffice, from Flathub through the app Software, and not installed at first.
+
+### The browser
+
+Decided on 2026-12-14: our own browser, on LarkspurKit, with WebKit for the pages. That is the engine of Safari. Only the engine
+is ready-made; windows, tabs, menus and everything else are ours. It replaces the idea of a restyled Firefox. **To do.**
+
+| Part | Goal |
+|---|---|
+| Toolbar | One row: sidebar, back and forward, a rounded address field in the middle, then share, new tab and tab overview |
+| Address field | Shows only the name of the site until it is clicked, then the whole address, selected. Suggestions from bookmarks, history and the search engine. Reader and page settings are inside of it |
+| Tabs | A row below the toolbar, all of the same width, gone while there is only one. The close button is on the left and shows under the mouse. All tabs as small pictures in an overview |
+| Sidebar | Bookmarks, reading list, history and groups of tabs, as in our other apps |
+| Start page | Favorites, often visited, reading list and what was kept from following you. No advertising |
+| Behavior | Safari's shortcuts and menus, two fingers to go back and forward, pinch to zoom, find in the page, downloads in the toolbar, private windows |
+| Safety | Each site in a process of its own, locked in; camera, microphone and place only after a question; followers across sites blocked; passwords only in the system's keychain |
+
+Steps:
+
+1. **A small test:** one window with real websites. It measures scrolling, films, typing and use of the graphics chip, also on the mini PC. *If it fails, the choice of engine is opened again.*
+2. **WebKit for both processors,** built by us from its released source. WPE is the variant without GTK. Debian 13 has an old one (2.48.3, while the GTK variant gets security updates), so we can't use theirs.
+3. **The browser itself,** then its tests and an audit of its own.
+4. **Updates:** every security release of WebKit has to be built, tested and shipped within days, for as long as Larkspur exists. This is the lasting cost of the decision.
+
+Known limits: few or no extensions at first, and films with copy protection (Netflix and others) will probably not play. Firefox
+remains for both. As everywhere, no icons, pictures or names of Apple's.
 
 ## 7. Legal boundaries
 

@@ -40,7 +40,7 @@ public struct PointerSettings: Codable, Equatable {
 
     /// What is plugged in, as the kernel lists it.
     public static var devices: (hasMouse: Bool, hasTrackpad: Bool) {
-        let text = (try? String(contentsOfFile: "/proc/bus/input/devices", encoding: .utf8)) ?? ""
+        let text = SafeFile.whole("/proc/bus/input/devices") ?? ""
         var found = (false, false)
         for device in text.components(separatedBy: "\n\n") {
             func bits(_ key: String) -> [UInt64] {

@@ -69,6 +69,7 @@ final class Disks {
             guard let block = faces[prefix + "Block"]?.dictionary, let system = faces[prefix + "Filesystem"]?.dictionary else { return nil }
             let drivePath = block["Drive"]?.string ?? "", drive = objects[drivePath]?.dictionary[prefix + "Drive"]?.dictionary ?? [:]
             guard block["HintIgnore"]?.bool != true, block["HintSystem"]?.bool != true || image(of: path, objects) != nil else { return nil }
+            if let part = faces[prefix + "Partition"]?.dictionary, DiskTree.isForSystem(type: part["Type"]?.string ?? "", format: block["IdType"]?.string ?? "") { return nil }
             let mounts = (system["MountPoints"]?.plain.items ?? []).map { bytes($0) }
             let label = [block["HintName"]?.string, block["IdLabel"]?.string].compactMap { $0 }.first { !$0.isEmpty }
             let size = Int64(block["Size"]?.int ?? 0)

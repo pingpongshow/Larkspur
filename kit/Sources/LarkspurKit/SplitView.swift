@@ -13,6 +13,8 @@ public final class SplitView: View {
     /// size or with a double click on the line.
     public var canCollapse: Bool
     public private(set) var isCollapsed = false
+    /// Only the main view for now, such as while it fills the screen.
+    public var isBare = false { didSet { if isBare != oldValue { setNeedsLayout(); setNeedsDisplay() } } }
     public var onChange: () -> Void = {}
     /// The size of the side view while it is open.
     public private(set) var length: Double
@@ -67,7 +69,7 @@ public final class SplitView: View {
     private var isInside: Bool { sequence(first: superview, next: { $0?.superview }).prefix { $0 != nil }.contains { $0 is SplitView } }
 
     public override func layout() {
-        let full = fitted(length).rounded(), shown = (full * max(0, min(1, open.value))).rounded()
+        let full = fitted(length).rounded(), shown = isBare ? 0 : (full * max(0, min(1, open.value))).rounded()
         sideClip.isHidden = shown <= 0
         func place(_ at: Double, _ length: Double) -> Rect { isRow ? Rect(at, 0, length, bounds.height) : Rect(0, at, bounds.width, length) }
         // The side view slides out as a whole instead of being squeezed.
@@ -77,7 +79,7 @@ public final class SplitView: View {
         main.frame = isFirst ? place(shown, whole - shown) : place(0, whole - shown)
         let line = isFirst ? shown : whole - shown
         divider.frame = place(line - Divider.reach / 2, Divider.reach)
-        divider.isHidden = isCollapsed && !canCollapse
+        divider.isHidden = isBare || isCollapsed && !canCollapse
         // Another split in the main part is not at the window's edge.
         if window?.isFullHeight == true, edge == .leading, !isInside { window?.setSidebarWidth(shown) }
     }

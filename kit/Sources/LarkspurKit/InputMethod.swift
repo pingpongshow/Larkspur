@@ -28,6 +28,8 @@ final class InputMethod {
         restart()
     }
 
+    /// It is another kind of text now, or there is none any more.
+    func kindChanged(_ view: TextInputClient) { if client === view { restart() } }
     private func restart() {
         guard surfaceEntered else { return }
         if isEnabled {
@@ -35,7 +37,7 @@ final class InputMethod {
             sendCommit()
             isEnabled = false
         }
-        guard let client else { return }
+        guard let client, client.takesText else { return }
         zwp_text_input_v3_enable(handle)
         let (hint, purpose) = client.isSecureEntry
             ? (ZWP_TEXT_INPUT_V3_CONTENT_HINT_HIDDEN_TEXT.rawValue | ZWP_TEXT_INPUT_V3_CONTENT_HINT_SENSITIVE_DATA.rawValue,

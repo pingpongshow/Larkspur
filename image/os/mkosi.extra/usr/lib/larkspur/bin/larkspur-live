@@ -5,6 +5,11 @@ set -euo pipefail
 id live >/dev/null 2>&1 || useradd --create-home --user-group --shell /bin/bash --comment "Larkspur" --groups sudo,lpadmin,netdev live
 install -d -o live -g live ~live/.local ~live/.local/share ~live/.local/share/applications
 install -o live -g live -m644 -t ~live/.local/share/applications /usr/lib/larkspur/live/*.desktop
+# A keyring that is open without a password, as there is none here; apps would ask for one otherwise.
+install -d -o live -g live -m700 ~live/.local/share/keyrings
+printf '[keyring]\ndisplay-name=Login\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' >~live/.local/share/keyrings/login.keyring
+printf login >~live/.local/share/keyrings/default
+chown live:live ~live/.local/share/keyrings/*; chmod 600 ~live/.local/share/keyrings/*
 mkdir -p /etc/larkspur /run/larkspur /etc/polkit-1/rules.d
 echo live >/etc/larkspur/automatic-login
 # Nobody has a password here, so nobody can be asked for one.
@@ -12,7 +17,8 @@ echo "live ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/larkspur-live; chmod 440 /et
 echo 'polkit.addRule(function(action, subject) { if (subject.user == "live" && subject.local && subject.active) return polkit.Result.YES; });' >/etc/polkit-1/rules.d/10-larkspur-live.rules
 # The welcome screen comes first, with the choice to try or to install.
 echo "LARKSPUR_SHELL=/usr/lib/larkspur/bin/larkspur-live-shell" >/run/larkspur/session.env
-# Locking would lock everybody out.
-echo "LARKSPUR_LIVE=1" >>/run/larkspur/session.env
+# It does not go to sleep, and without a program for it nobody can lock the screen, nor does
+# that happen by itself: without a password that would lock everybody out.
+printf 'LARKSPUR_LIVE=1\nLARKSPUR_LOCK=\n' >>/run/larkspur/session.env
 # Started from the disk to repair something, and not from a stick to try something.
 if grep -qw larkspur.recovery /proc/cmdline; then echo "LARKSPUR_RECOVERY=1" >>/run/larkspur/session.env; fi

@@ -4,6 +4,21 @@ import Glibc
 
 /// Saving that loses nothing.
 public enum SafeFile {
+    /// All of a file that the kernel writes while it is read. Those come in pieces and say that they are empty,
+    /// and Foundation stops after the first piece.
+    public static func whole(_ path: String) -> String? {
+        let file = open(path, O_RDONLY | O_CLOEXEC)
+        guard file >= 0 else { return nil }
+        defer { close(file) }
+        var out: [UInt8] = [], piece = [UInt8](repeating: 0, count: 1 << 16)
+        while true {
+            let count = read(file, &piece, piece.count)
+            if count < 0, errno == EINTR { continue }
+            guard count >= 0 else { return nil }
+            guard count > 0 else { return String(decoding: out, as: UTF8.self) }
+            out += piece[..<count]
+        }
+    }
     public struct Problem: Error {
         public var title: String, message: String
         public init(title: String, message: String) { (self.title, self.message) = (title, message) }

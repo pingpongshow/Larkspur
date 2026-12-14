@@ -177,7 +177,7 @@ public final class Menu {
     @_spi(Shell) public static func closeAll() { MenuSession.current?.close() }
 
     /// Opens over a view, so that an item's title lies on the view's own.
-    func open(over view: View, item: Int, textAt x: Double, onClose: @escaping () -> Void) {
+    @_spi(Shell) public func open(over view: View, item: Int, textAt x: Double, onClose: @escaping () -> Void) {
         let origin = view.convertToWindow(Point(0, 0)), r = view.bounds.offsetBy(origin.x, origin.y)
         hasStandardSymbols = false
         refresh()

@@ -113,7 +113,9 @@ public final class Application {
         // Writing to an app that closed its end must not kill this one.
         signal(SIGPIPE, SIG_IGN)
         guard let display = wl_display_connect(nil) else {
-            fatalError("No window server found. Is WAYLAND_DISPLAY set?")
+            // Nothing is wrong with the app, so this is no crash.
+            FileHandle.standardError.write(Data("There is no window server to show this on. Is WAYLAND_DISPLAY set?\n".utf8))
+            exit(69)
         }
         self.display = display
         let registry = wl_display_get_registry(display)
@@ -416,6 +418,11 @@ public final class Application {
         if pressed { Popover.closeAll(above: pointerHost) }
         if pressed, isRight || isLeft && keyboard.modifiers == .control, !(pointerHost is MenuPopup) {
             pointerHost?.contextClick(at: pointerLocation, keyboard.modifiers)
+            return
+        }
+        // Linux counts them from the middle one on; a mouse may call those at its side either way.
+        if let other: View.OtherButton = [0x112: .middle, 0x113: .back, 0x116: .back, 0x114: .forward, 0x115: .forward][button] {
+            pointerHost?.otherButton(other, pressed: pressed, at: pointerLocation, keyboard.modifiers)
             return
         }
         guard isLeft || isRight && pointerHost is MenuPopup else { return }

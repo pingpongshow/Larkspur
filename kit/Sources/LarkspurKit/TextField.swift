@@ -31,6 +31,14 @@ public final class TextField: EditableText {
     }
 
     public override var isSecureEntry: Bool { isSecure }
+    /// Adds what the user may mean after what was written, selected, so that the next key replaces it.
+    public func propose(_ rest: String) {
+        let end = editor.length
+        guard !rest.isEmpty, editor.marked == nil, !editor.hasSelection, editor.caret == end else { return }
+        editor.replaceAll(with: editor.text + clean(rest))
+        editor.select(anchor: editor.length, caret: end)
+        contentChanged(notify: false)
+    }
     public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 160, 28) }
 
     // MARK: Layout

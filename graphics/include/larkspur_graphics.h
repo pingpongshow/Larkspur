@@ -130,7 +130,14 @@ MG_API void mg_canvas_draw_image(mg_canvas *, const mg_image *, mg_rect, float r
 /* One picture of a film as decoders give them: light in the first plane, colour
  * in the next two, or in the second one alone with both parts of it in turn. */
 typedef struct mg_frame mg_frame;
+/* A plane that lies on the graphics chip already, as the kernel hands it around. */
 typedef struct {
+    int32_t fd;
+    uint32_t format, offset, pitch;
+    uint64_t modifier;
+} mg_shared_plane;
+typedef struct mg_frame_planes mg_frame_planes;
+struct mg_frame_planes {
     const uint8_t *planes[3];
     size_t strides[3];
     int32_t width, height;
@@ -141,15 +148,41 @@ typedef struct {
     bool is_full_range;
     /* Quarter turns clockwise before it is seen. */
     int32_t turns;
-} mg_frame_planes;
+    /* Instead of `planes`, light and colour on the graphics chip. `load` then fetches
+     * them into memory, for where they cannot be used: it sets `planes` and what
+     * belongs to them, and may take its time. */
+    bool is_shared;
+    mg_shared_plane shared[2];
+    bool (*load)(void *owner, mg_frame_planes *);
+};
+/* Whether frames on the graphics chip can be drawn from there. Not any more once it
+ * did not work. */
+MG_API bool mg_frames_can_be_shared(void);
 /* The planes have to stay until `release` is called. NULL if this cannot be one,
  * and then nothing is released. */
 MG_API mg_frame *mg_frame_create(const mg_frame_planes *, void (*release)(void *), void *owner);
 /* Only where it was drawn. */
 MG_API void mg_frame_destroy(mg_frame *);
 /* Its colours as BGRA, not turned. */
-MG_API void mg_frame_read(const mg_frame *, uint32_t *pixels);
+MG_API void mg_frame_read(mg_frame *, uint32_t *pixels);
 MG_API void mg_canvas_draw_frame(mg_canvas *, mg_frame *, mg_rect, float radius);
+
+/* ---- Sheets ---- */
+
+/* A picture that another program draws, and changes without telling: it only knows
+ * where it is. Use it on one thread, with the same graphics context in use. */
+typedef struct mg_sheet mg_sheet;
+/* `format` as the kernel calls it, XR24 or AR24. The files have to stay open as long
+ * as it exists. Without planes it gets its pixels from mg_sheet_set_pixels. */
+MG_API mg_sheet *mg_sheet_create(int32_t width, int32_t height, uint32_t format, const mg_shared_plane *planes, int32_t count);
+MG_API void mg_sheet_destroy(mg_sheet *);
+/* Copies premultiplied BGRA pixels. */
+MG_API void mg_sheet_set_pixels(mg_sheet *, const void *pixels, size_t stride);
+/* Draws a part of it, given in its pixels. False if that is not possible here. */
+MG_API bool mg_canvas_draw_sheet(mg_canvas *, mg_sheet *, mg_rect from, mg_rect to, float opacity);
+/* What a sheet can be made of here, as pairs, and the file of the graphics chip. */
+MG_API int32_t mg_sheet_formats(uint32_t *formats, uint64_t *modifiers, int32_t most);
+MG_API const char *mg_sheet_device(void);
 
 /* ---- Text ---- */
 

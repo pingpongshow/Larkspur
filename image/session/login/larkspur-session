@@ -2,6 +2,14 @@
 # One person's session, after they logged in. It ends when the window server does.
 bin=/usr/lib/larkspur/bin
 cd "$HOME" || cd /
+# A new home gets the usual folders, once. Who throws one away does not get it back. Other
+# programs, such as browsers, find them in the list too.
+list=${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs
+if [ ! -e "$list" ] && mkdir -p "${list%/*}" 2>/dev/null; then
+  for pair in DESKTOP=Desktop DOCUMENTS=Documents DOWNLOAD=Downloads MUSIC=Music PICTURES=Pictures VIDEOS=Videos PUBLICSHARE=Public; do
+    mkdir -p "$HOME/${pair#*=}" && echo "XDG_${pair%%=*}_DIR=\"\$HOME/${pair#*=}\""
+  done >"$list"
+fi
 export LARKSPUR_SHELL=$bin/larkspur-shell LARKSPUR_LOCK=$bin/Login LARKSPUR_SCREENSHOT=$bin/Screenshot LARKSPUR_DESKTOP="$bin/Files --desktop"
 # NAME=VALUE in each line, as systemd has them. The first file is for a special
 # system, the second for tests.

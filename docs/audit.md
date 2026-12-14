@@ -16,6 +16,10 @@ This was done by those who build the system. It does not replace the outside rev
 | "Allow" was the button that Return presses in questions about camera and microphone | Such a question may come up while somebody types | No key says yes; the question has to be answered on purpose |
 | Remote login (`sshd`), once turned on, would have taken passwords | With a security chip a password may have six characters, as the chip counts the guesses. The network has no such limit | It takes keys only, and never the administrator |
 | The kernel showed its addresses and messages to everybody, and followed hints from the network to send elsewhere | Help for other attacks | `sysctl.d/60-larkspur.conf` |
+| Six programs of Debian had an administrator's rights without need (`ntfs-3g`, `chage`, `gpasswd`, `ssh-keysign` and others) | A fault in one of them would have made anybody the administrator | Taken from them. Building the image stops if any program outside of a fixed list has such rights |
+| The services that find printers and other computers, join Wi-Fi and print were hardly confined | They read what comes from the network | Confined by systemd: none reaches home folders or the settings of the kernel. The first two can also change nothing of the system and use few system calls; for printing, whose drivers need more, that is left open. Joining WPA2 and WPA3 networks, finding services and printing were tried under it |
+| Services for containers (podman, `systemd-nsresourced`, `systemd-mountfsd`) started by themselves | Nobody asked for them | Off |
+| Files and pipes of others in shared folders could be opened by an administrator's program by mistake | Help for other attacks | `fs.protected_fifos`, `fs.protected_regular` |
 
 ## Security: looked at and found right
 
@@ -38,10 +42,33 @@ This was done by those who build the system. It does not replace the outside rev
 | An hourly backup or an update could be cut off by sleep | They keep the computer awake, but not against the user's own "Sleep" |
 | The login screen no longer compiled after a change in the kit | Renamed; all packages are now compiled together before each milestone |
 | Two closures in one declaration of stored properties got mixed up by the Swift compiler (6.4.3) | Declared apart everywhere |
+| The image lacked `sfdisk` and `bootctl`: no update could have been installed, and recovery could not have started an older version. It also lacked the tools for ext4 disks | Added. `image/os/tools.sh` lists every program of others that ours start, and the test of the image looks for each |
+| The kernel from backports could not be installed beside Debian's `linux-base` | That comes from backports, too |
 | After displays went dark other than by the usual timer, the password was asked up to 15 seconds late | Asked on time |
 | British and American spelling side by side ("Favourites" in Mail, "Favorites" in Files) | American everywhere |
 | Two keyboard layouts given by the surroundings were ignored | They count before those of the computer |
 | A title of a window, a grid and some deep layouts could crash or hang an app | Fixed, with unit tests |
+
+| **A system started from a stick locked itself after ten minutes, and there is no password that opens it.** It could have happened in the middle of installing | A system to try cannot be locked, and "Lock Screen" is not offered there |
+| Films were copied from the graphics chip into memory and back for each picture | The picture is drawn from where it is. On the mini PC a 4K film with 60 pictures a second needs 16 % of one core instead of 111 %, one with 10 bits 7 % instead of 112 %. Where a driver cannot do this, the old way remains |
+| The view of a film was woken by the decoder only, and could stand still if that was fast. While the controls were hidden it drew 100 times a second for 24 pictures | It wakes up when the next picture is due, and draws only then |
+| System Information showed one processor core, as a file of the kernel was read only in part | Read to its end, there and in two more places |
+| Files showed the partitions that only the system needs as disks | Left out |
+| A new user had no Desktop, Documents, Downloads and so on | Made at the first login |
+| Two devices for sound had the same name | Named by their socket, displays by their own name |
+| An app left a crash report when the session ended before it could connect | It ends with a message |
+| The computer did not know its own name in the network | `libnss-myhostname` |
+| Asking Settings for a page that does not exist opened a second window | The one that is open comes forward |
+
+## On the mini PC
+
+Looked at on 2026-12-14 on a mini PC (Ryzen 5 3500U, 3440x1440 at 100 Hz), first with the new programs on the stick, then with the whole new image in its memory (`image/usb/memory.sh`, see [usb.md](usb.md)). The PC's own drive was not touched.
+
+- All 25 apps open; a picture of each was looked at.
+- Windows, scrolling, blur, controls and text: the automatic tests pass. The overview, the search, menus, the app switcher and the Dock's zoom run at 100 pictures a second; drawing one took 5.5 ms at most, usually 0.5 to 2.
+- At rest the processor is idle 99.9 % of the time; about 1.2 GB of memory are in use.
+- Network cable, finding Wi-Fi networks, sound devices, Bluetooth and Firefox work. Joining Wi-Fi was tried with pretended radios in the same PC.
+- No service has failed. No account without a password; remote login takes keys only.
 
 ## Interface: how it was looked at
 

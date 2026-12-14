@@ -78,10 +78,13 @@ private final class SoundPlayer: @unchecked Sendable { // Only its queue touches
     private var settings = SoundSettings(), read: Date?
     private var lastAlert: DispatchTime?
     private static let alertID: UInt32 = 1, ringID: UInt32 = 2
+    /// Wrong values, no such sound, and sounds that are off: trying again changes nothing.
+    private static let final: Set<Int32> = [-2, -9, -16]
 
     private struct Library {
         typealias Play = @convention(c) (OpaquePointer, UInt32, OpaquePointer, UnsafeRawPointer?, UnsafeRawPointer?) -> Int32
         let context: OpaquePointer, play: Play
+        let end: @convention(c) (OpaquePointer) -> Int32
         let cancel: @convention(c) (OpaquePointer, UInt32) -> Int32
         let create: @convention(c) (UnsafeMutablePointer<OpaquePointer?>) -> Int32
         let destroy: @convention(c) (OpaquePointer) -> Int32
@@ -91,6 +94,7 @@ private final class SoundPlayer: @unchecked Sendable { // Only its queue touches
             guard let handle = dlopen("libcanberra.so.0", RTLD_NOW | RTLD_LOCAL) else { return nil }
             func find<T>(_ name: String, _: T.Type) -> T? { dlsym(handle, name).map { unsafeBitCast($0, to: T.self) } }
             guard let begin = find("ca_context_create", (@convention(c) (UnsafeMutablePointer<OpaquePointer?>) -> Int32).self),
+                  let end = find("ca_context_destroy", (@convention(c) (OpaquePointer) -> Int32).self),
                   let change = find("ca_context_change_props_full", (@convention(c) (OpaquePointer, OpaquePointer) -> Int32).self),
                   let play = find("ca_context_play_full", Play.self),
                   let cancel = find("ca_context_cancel", (@convention(c) (OpaquePointer, UInt32) -> Int32).self),
@@ -100,7 +104,7 @@ private final class SoundPlayer: @unchecked Sendable { // Only its queue touches
             else { return nil }
             var context: OpaquePointer?
             guard begin(&context) == 0, let context else { return nil }
-            (self.context, self.play, self.cancel, self.create, self.destroy, self.set) = (context, play, cancel, create, destroy, set)
+            (self.context, self.play, self.end, self.cancel, self.create, self.destroy, self.set) = (context, play, end, cancel, create, destroy, set)
             with(["application.name": ProcessInfo.processInfo.processName, "canberra.xdg-theme.name": "Larkspur"]) { _ = change(context, $0) }
         }
         func with(_ values: [String: String], _ body: (OpaquePointer) -> Void) {
@@ -139,7 +143,15 @@ private final class SoundPlayer: @unchecked Sendable { // Only its queue touches
             all["canberra.volume"] = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), 40 * log10(min(max(volume, 0.001), 1)))
             if isAlert { _ = library.cancel(library.context, Self.alertID) }
             if isRinging { _ = library.cancel(library.context, Self.ringID) }
-            library.with(all) { _ = library.play(library.context, isRinging ? Self.ringID : isAlert ? Self.alertID : 0, $0, nil, nil) }
+            let id = isRinging ? Self.ringID : isAlert ? Self.alertID : 0
+            var result: Int32 = 0
+            library.with(all) { result = library.play(library.context, id, $0, nil, nil) }
+            guard result != 0, !Self.final.contains(result) else { return }
+            // After the sound server was gone it never connects again by itself.
+            _ = library.end(library.context)
+            self.library = .some(Library())
+            guard case .some(.some(let next)) = self.library else { self.library = nil; return }
+            next.with(all) { _ = next.play(next.context, id, $0, nil, nil) }
         }
     }
     func stopRinging() {

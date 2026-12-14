@@ -54,4 +54,9 @@ h = heard(empty); check("emptying the trash", LOUD(h), h)
 write(effects=False); h = heard(empty); check("but not without effects", SILENT(h), h); check("Linux apps know it too", subprocess.run(["gsettings", "get", "org.gnome.desktop.sound", "event-sounds"], capture_output=True, text=True).stdout.strip() == "false")
 write(effects=True); time.sleep(0.5); check("and that they are on again", subprocess.run(["gsettings", "get", "org.gnome.desktop.sound", "event-sounds"], capture_output=True, text=True).stdout.strip() == "true")
 check("without sound, nothing hangs", (subprocess.run(["systemctl", "--user", "stop", "pipewire-pulse.socket", "pipewire-pulse", "pipewire.socket", "pipewire", "wireplumber"]), bell(), time.sleep(0.5), wait(lambda: settings_node("Alert volume")))[-1])
+# It tries again every two seconds. That must not become more and more work.
+def work():
+    pid = subprocess.run(["pgrep", "-xn", "larkspur-shell"], capture_output=True, text=True).stdout.strip(); f = open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split(); return (int(f[11]) + int(f[12])) / 100
+time.sleep(20); before = work(); time.sleep(10); used = work() - before; check("nor does looking for it cost more and more", used < 1, used)
+subprocess.run(["systemctl", "--user", "start", "pipewire.socket", "pipewire-pulse.socket", "pipewire", "pipewire-pulse", "wireplumber"]); time.sleep(4); h = heard(bell); check("and it sounds again once there is one", LOUD(h), h)
 finish()

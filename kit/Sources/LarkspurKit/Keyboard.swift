@@ -114,7 +114,7 @@ final class Keyboard {
         }
         // Control keys produce ASCII control codes, which are never text.
         if characters.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }) { characters = "" }
-        return KeyEvent(key: name(symbol, key), modifiers: modifiers, characters: characters, isRepeat: isRepeat)
+        return KeyEvent(key: name(symbol, key), modifiers: modifiers, characters: characters, isRepeat: isRepeat, code: key, symbol: symbol)
     }
 
     private func string(_ read: (UnsafeMutablePointer<CChar>?, Int) -> Int32) -> String {

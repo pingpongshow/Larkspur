@@ -90,9 +90,13 @@ public final class MediaPlayer {
         return i < 0 ? nil : Int(i)
     }
 
-    func takePicture() -> FilmPicture? {
-        var f = cm_frame(), next = 0.0
-        return cm_player_take(handle, &f, &next) ? FilmPicture(f) : nil
+    /// The picture that is due, if it is another, and in how many seconds the next one
+    /// is. That is unknown while there is none: `onNews` tells when it has come.
+    func takePicture() -> (FilmPicture?, next: Double?) {
+        var f = cm_frame(), next = -1.0
+        cm_share_frames(FilmPicture.canBeShared)
+        let has = cm_player_take(handle, &f, &next)
+        return (has ? FilmPicture(f) : nil, next < 0 ? nil : next)
     }
     var text: String {
         var bytes = [CChar](repeating: 0, count: 2048)
@@ -117,21 +121,25 @@ open class FilmView: View {
         self.player = player
         super.init()
         clipsToBounds = true
-        player.onNews = { [weak self] in self?.look(); self?.setNeedsDisplay(Rect(0, 0, 1, 1)) }
+        player.onNews = { [weak self] in self?.look() }
         accessibilityLabel = "Film"
     }
     /// Without a picture, such as after another file was opened.
     public func clear() { picture = nil; words = ""; setNeedsDisplay() }
     public var hasPicture: Bool { picture != nil }
 
+    /// What wakes it for the next picture. The decoder is silent once it has enough of them.
+    private var alarm: EventLoop.Timer?
+    deinit { alarm?.cancel() }
+
     private func look() {
-        if let new = player.takePicture() { picture = new; setNeedsDisplay() }
+        let (new, next) = player.takePicture()
+        if let new { picture = new; setNeedsDisplay() }
+        alarm?.cancel()
+        // Not much later in any case, as a text may be due between two pictures.
+        alarm = player.isPlaying ? Application.shared.loop.schedule(after: min(max(next ?? 0.1, 0.002), 0.1)) { [weak self] in self?.look() } : nil
         let now = player.text
         if now != words { words = now; layout_ = nil; setNeedsDisplay(); accessibilityChanged() }
-    }
-    open override func animate(by dt: Double) -> Bool {
-        look()
-        return player.isPlaying
     }
     /// Where the film is in the view.
     public var filmArea: Rect {

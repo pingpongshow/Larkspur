@@ -224,8 +224,11 @@ void cm_source::decode() {
     double until = 0, last = -1, dropped_at = 0;
     int broken = 0;
     const auto give = [&](Frame f, double time) {
-        if (!converter.convert(f)) return;
-        cm_frame out = describe(std::move(f), turns, time);
+        cm_frame out;
+        if (!describe_shared(f, turns, time, &out)) {
+            if (!converter.convert(f)) return;
+            out = describe(std::move(f), turns, time);
+        }
         for (;;) {
             {
                 std::lock_guard l(m);

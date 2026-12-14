@@ -10,3 +10,16 @@ systemctl mask getty@tty1.service apt-daily.timer apt-daily-upgrade.timer e2scru
 grep -qa Inter /usr/share/glib-2.0/schemas/gschemas.compiled
 # larkspur-update says whether a new version works, and it looks at the desktop for that.
 systemctl mask systemd-bless-boot.service
+# Packages turn these on themselves, whatever the presets say.
+for what in --system --global; do
+  systemctl $what disable podman.socket podman.service podman-auto-update.timer podman-restart.service podman-clean-transient.service 2>/dev/null || true
+done
+systemctl mask systemd-nsresourced.socket systemd-mountfsd.socket
+# Programs that run with the rights of root whoever starts them, for what nobody does here: drives
+# are mounted by udisks, and people changed in Settings. Those that stay: passwd, chsh, su, sudo,
+# pkexec, mount, umount, fusermount3, and two that containers need.
+for file in /usr/bin/{ntfs-3g,chage,chfn,expiry,gpasswd} /usr/lib/openssh/ssh-keysign; do
+  [ ! -e "$file" ] || chmod u-s,g-s "$(readlink -f "$file")"
+done
+left=$(find /usr -xdev -perm -4000 -type f -printf '%f\n' | sort | paste -sd' ')
+[ "$left" = "chsh dbus-daemon-launch-helper fusermount3 mount newgidmap newuidmap passwd pkexec polkit-agent-helper-1 su sudo umount" ] || { echo "Somebody else has the rights of root: $left"; exit 1; }

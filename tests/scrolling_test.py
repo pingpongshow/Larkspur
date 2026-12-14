@@ -17,7 +17,7 @@ def still(name, timeout=5):
     while time.time() < end:
         now = len(log())
         if now == last: return True
-        last = now; time.sleep(0.15)
+        last = now; time.sleep(0.3)
     return False
 def turn(clicks, pause=0.15, code=e.REL_WHEEL):
     """Positive moves on through the content: natural scrolling, so a click away."""

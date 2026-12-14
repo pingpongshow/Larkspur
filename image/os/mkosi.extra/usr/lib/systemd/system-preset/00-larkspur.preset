@@ -37,3 +37,4 @@ disable systemd-confext*
 disable systemd-mountfsd.socket
 disable systemd-nsresourced.socket
 disable machines.target
+disable podman*

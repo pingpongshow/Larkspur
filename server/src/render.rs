@@ -159,7 +159,9 @@ impl Scene {
             Uniform::new("pixels", [64.0f32; 2]),
         ];
 
-        for format in [Fourcc::Argb8888, Fourcc::Abgr8888, picture_format] {
+        // Windows that nothing shines through have shaders of their own.
+        let solid: GlesTexture = renderer.create_buffer(Fourcc::Xbgr8888, (1, 1).into())?;
+        for format in [Fourcc::Argb8888, Fourcc::Abgr8888, Fourcc::Xbgr8888, picture_format] {
             let mut canvas: GlesTexture = renderer.create_buffer(format, (size.w, size.h).into())?;
             let mut target = renderer.bind(&mut canvas)?;
             let mut frame = renderer.render(&mut target, size, Transform::Normal)?;
@@ -169,9 +171,11 @@ impl Scene {
                 material.draw(&mut frame, material.src(), all, &[all], opaque)?;
                 let programs = [(None, &[][..]), (Some(&self.minify), &shrink[..]), (Some(&self.rounded), &cut[..]), (Some(&self.warp), &bend[..])];
                 for (program, uniforms) in programs {
-                    frame.render_texture_from_to(
-                        &texture, src, all, &[all], opaque, Transform::Normal, 1.0, program, uniforms,
-                    )?;
+                    for texture in [&texture, &solid] {
+                        frame.render_texture_from_to(
+                            texture, src, all, &[all], opaque, Transform::Normal, 1.0, program, uniforms,
+                        )?;
+                    }
                 }
             }
             let _ = frame.finish()?;
@@ -252,12 +256,16 @@ impl Larkspur {
         self.needs_redraw |= self.animating;
         self.spread_redraw();
         self.screens[i].needs_redraw = self.animating;
+        // Saving a picture for a test takes longer than drawing, and only tests do it.
+        let is_photo = self.screenshot.as_ref().is_some_and(|(id, _)| *id == self.screens[i].id);
         let drawn = self.render(i);
         let on_display = matches!(self.screens[i].target, Target::Display { .. });
         match drawn {
             Ok(true) if on_display => {
                 self.screens[i].frame_pending = true;
-                self.stats.drawn(started.elapsed());
+                if !is_photo {
+                    self.stats.drawn(started.elapsed());
+                }
             }
             // Nothing visible changed, or there is no display, so no vblank will
             // arrive. Apps still expect to hear when to draw; pace it the same.

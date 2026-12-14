@@ -70,7 +70,7 @@ open class View {
     open func themeChanged() {}
 
     /// Leaves out this view and everything in it.
-    public var isHidden = false {
+    open var isHidden = false {
         didSet {
             guard isHidden != oldValue else { return }
             if isHidden { host?.viewWillDisappear(self) }
@@ -131,6 +131,21 @@ open class View {
 
     /// The menu for a click with the right button, or with two fingers.
     open func menu(for event: MouseEvent) -> Menu? { nil }
+
+    /// The same click for a view that has to find out first what is there, and then
+    /// opens a menu itself. Return false to be asked for one.
+    open func contextPressed(_ event: MouseEvent) -> Bool { false }
+    /// The middle button, or those at the side of a mouse.
+    public enum OtherButton: Sendable { case middle, back, forward }
+    /// Return false to leave it to the parent view.
+    open func otherButton(_ button: OtherButton, pressed: Bool, _ event: MouseEvent) -> Bool { false }
+
+    /// For a view with several places for text: the caret has moved, or with `isOther` it is
+    /// in another one, perhaps for a password, or in none.
+    @_spi(Shell) public func textInputMoved(isOther: Bool) {
+        guard isFocused, let client = self as? TextInputClient else { return }
+        if isOther { Application.shared.inputMethod?.kindChanged(client) } else { Application.shared.inputMethod?.update() }
+    }
 
     // MARK: Files dropped on it
 

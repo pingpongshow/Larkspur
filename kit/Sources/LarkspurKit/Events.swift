@@ -27,6 +27,10 @@ public struct KeyEvent: Sendable {
     /// What the key types, after dead keys and composition; empty for none.
     public let characters: String
     public let isRepeat: Bool
+    /// The key itself and what it means, as X11 numbers them. For programs that bring
+    /// their own idea of a keyboard, such as a web page.
+    @_spi(Shell) public var code: UInt32 = 0
+    @_spi(Shell) public var symbol: UInt32 = 0
 }
 
 public struct MouseEvent: Sendable {
@@ -87,4 +91,7 @@ public protocol TextInputClient: View {
     var isSecureEntry: Bool { get }
     /// Where to show candidates, in the view's coordinates.
     var caretRect: Rect { get }
+    /// False while the view has the keyboard, but nothing in it where text could go.
+    var takesText: Bool { get }
 }
+extension TextInputClient { public var takesText: Bool { true } }

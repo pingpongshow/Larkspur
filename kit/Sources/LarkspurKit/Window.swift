@@ -56,6 +56,9 @@ public final class Window: BaseHost {
     public var document: (url: URL?, isEdited: Bool) = (nil, false) { didSet { rulesChanged(); if document.isEdited != oldValue.isEdited { titleBar.documentChanged() } } }
     public private(set) var isMaximized = false
     public private(set) var isFullscreen = false
+    /// The bar with the toolbar is also there in full screen, for windows that can't be used without it.
+    public var keepsToolbar = false { didSet { if keepsToolbar != oldValue, isFullscreen { rulesChanged(); needsLayout = true; invalidate(Rect(size: size)) } } }
+    private var hidesBar: Bool { isFullscreen && !keepsToolbar }
 
     /// The user can change its size.
     public let isResizable: Bool
@@ -267,7 +270,7 @@ public final class Window: BaseHost {
     /// Takes effect with the next commit.
     private func rulesChanged() {
         guard let extended else { return }
-        var height = isFullscreen ? 0 : titleBarHeight
+        var height = hidesBar ? 0 : titleBarHeight
         titleBar.frame = Rect(0, height - titleBarHeight, size.width, titleBarHeight)
         titleBar.layout()
         let region = wl_compositor_create_region(Application.shared.compositor)
@@ -342,14 +345,14 @@ public final class Window: BaseHost {
 
     override var accessibilityTitle: String { title }
     override func updateAccessibility() {
-        titleBar.isAccessibilityHidden = isFullscreen
+        titleBar.isAccessibilityHidden = hidesBar
         super.updateAccessibility()
     }
 
     // MARK: Drawing
 
     override func placeViews() {
-        let bar = isFullscreen ? 0 : titleBarHeight
+        let bar = hidesBar ? 0 : titleBarHeight
         titleBar.frame = Rect(0, bar - titleBarHeight, size.width, titleBarHeight)
         shade.frame = Rect(size: size)
         content.frame = isFullHeight ? Rect(size: size) : Rect(0, bar, size.width, size.height - bar)

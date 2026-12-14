@@ -2,6 +2,8 @@
 [Unit]
 Description=Larkspur Calendars and Contacts
 PartOf=larkspur-session.target
+# Nobody is logged in any more.
+ConditionEnvironment=WAYLAND_DISPLAY
 After=larkspur-session.target
 
 [Service]

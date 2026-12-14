@@ -34,7 +34,7 @@ final class Session {
         scroller = ScrollView(view)
         view.attach(to: scroller)
         view.isRunning = false
-        view.onInput = { [unowned self] in flush(); lookSoon() }
+        view.onInput = { [unowned self] in wasUsed = true; flush(); lookSoon() }
         settingsChanged()
     }
     deinit { stop() }
@@ -191,10 +191,13 @@ final class Session {
             return fits((group, session))
         }
     }
+    private var wasUsed = false
     /// Those that closing the window would end, without the shell itself.
     var work: [String] {
         guard isRunning else { return [] }
         if !job.command.isEmpty { return [Self.name(of: engine.process) ?? job.command[0]] }
+        // What runs before one typed anything belongs to the start of the shell.
+        guard wasUsed else { return [] }
         let shell = engine.process
         return Self.processes { $0.session == shell }.filter { $0 != shell }.compactMap { Self.name(of: $0) }
     }

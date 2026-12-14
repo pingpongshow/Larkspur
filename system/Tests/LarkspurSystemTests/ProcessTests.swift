@@ -3,6 +3,13 @@ import Testing
 @testable import LarkspurSystem
 
 @Suite struct ProcessTests {
+    /// The kernel gives this one in thousands of pieces.
+    @Test func filesOfTheKernelAreReadToTheEnd() throws {
+        let text = try #require(SafeFile.whole("/proc/kallsyms"))
+        #expect(text.utf8.count > 1_000_000 && text.hasSuffix("\n"))
+        #expect(SafeFile.whole("/proc/nothing") == nil)
+        #expect(SafeFile.whole("/proc") == nil)
+    }
     private func parse(_ line: String) -> RunningProcess? { Array(line.utf8).withUnsafeBufferPointer { RunningProcess.parse(stat: $0, page: 4096) } }
     private static let line = "812 (Web (x) y) S 700 812 812 0 -1 4194304 9000 0 12 0 350 150 0 0 20 0 31 0 98765 2400000000 5000 18446744073709551615 1 1 0"
 

@@ -1,0 +1,27 @@
+#pragma once
+#include "include/cweb.h"
+#include <wpe/webkit.h>
+#include <wpe/wpe-platform.h>
+
+/* The display that WebKit is told of; pages are views on it. */
+WPEDisplay *cw_display(void);
+struct cw_page {
+    WebKitWebView *web;
+    WPEView *view;
+    WPEToplevel *window;
+    WebKitNetworkSession *session;
+    WebKitUserContentManager *content;
+    WebKitInputMethodContext *method;
+    cw_page_events tell;
+    char *target, *typed_around;
+    cw_typing typing;
+    double press_x, press_y, scale;
+    /* What was given to be drawn, and what is seen. */
+    WPEBuffer *pending, *shown;
+    bool is_fullscreen;
+    /* How large the page asked its window to be. */
+    int wanted_width, wanted_height;
+};
+void cw_view_set_page(WPEView *, cw_page *);
+WebKitInputMethodContext *cw_method_new(cw_page *);
+void cw_method_leave(WebKitInputMethodContext *);

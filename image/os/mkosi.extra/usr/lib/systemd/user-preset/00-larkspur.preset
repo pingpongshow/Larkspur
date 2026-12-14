@@ -1,3 +1,8 @@
 disable filter-chain.service
 disable keyboxd.socket
 disable dirmngr.socket
+# Containers work without a service that takes orders for them.
+disable podman.socket
+disable podman-auto-update.timer
+disable podman-restart.service
+disable podman-clean-transient.service

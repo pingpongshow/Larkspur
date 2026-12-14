@@ -53,6 +53,21 @@ static const char *kind_of(pa_proplist *p, const char *port, uint32_t port_type)
     return "speaker";
 }
 
+// What somebody would call it. Drivers name the chip, such as "Raven/Raven2 HDMI/DP Audio
+// Controller Digital Stereo (HDMI 2)", which nobody has ever seen. Of what is built in, the
+// socket says more, and of a display its own name. Devices with a plug have a name of their own.
+static const char *title_of(pa_proplist *p, bool input, const char *name, const char *description, const char *port, const char *port_title, uint32_t port_type) {
+    const char *form = pa_proplist_gets(p, PA_PROP_DEVICE_FORM_FACTOR), *nick = pa_proplist_gets(p, "node.nick");
+    const char *usual = description && *description ? description : nick && *nick ? nick : name;
+    bool inside = (form && !strcmp(form, "internal")) || strstr(name, "put.pci-") || strstr(name, "put.platform-");
+    if (!inside) return usual;
+    if (port_type == PA_DEVICE_PORT_TYPE_HDMI || (port && strstr(port, "hdmi")))
+        return nick && *nick && !strstr(nick, "HDMI") && !strstr(nick, "Generic") ? nick : port_title && *port_title ? port_title : "Display";
+    if (port_title && *port_title) return port_title;
+    if (strstr(name, "analog")) return input ? "Microphone" : "Speakers";
+    return usual;
+}
+
 static void add(list *l, bool input, uint32_t index, const char *name, const char *description, pa_proplist *p,
                 const pa_cvolume *volume, bool muted, const char *port, const char *port_title, uint32_t port_type) {
     if (l->next_count == MOST) return;
@@ -61,10 +76,9 @@ static void add(list *l, bool input, uint32_t index, const char *name, const cha
     memset(d, 0, sizeof *d);
     d->index = index;
     copy(d->name, sizeof d->name, name);
-    const char *form = pa_proplist_gets(p, PA_PROP_DEVICE_FORM_FACTOR), *nick = pa_proplist_gets(p, "node.nick");
-    // "Built-in Audio Analog Stereo" says less than what is plugged in there.
-    if (form && !strcmp(form, "internal") && port_title && *port_title) copy(d->title, sizeof d->title, port_title);
-    else copy(d->title, sizeof d->title, description && *description ? description : nick ? nick : name);
+    const char *title = title_of(p, input, name, description, port, port_title, port_type);
+    for (ca_device *other = l->next; other < d; other++) if (!strcmp(other->title, title) && description && *description) { title = description; break; }
+    copy(d->title, sizeof d->title, title);
     copy(d->kind, sizeof d->kind, input && !port_type ? "microphone" : kind_of(p, port, port_type));
     d->volume = (double)pa_cvolume_max(volume) / PA_VOLUME_NORM;
     d->muted = muted;
@@ -139,9 +153,12 @@ static void event(pa_context *c, pa_subscription_event_type_t type, uint32_t ind
     }
 }
 
+static pa_time_event *next_try;
+
 static void again(pa_mainloop_api *api, pa_time_event *e, const struct timeval *t, void *data) {
     (void)t; (void)data;
     api->time_free(e);
+    next_try = NULL;
     connect_context();
 }
 
@@ -155,11 +172,14 @@ static void retry(void) {
     for (int i = 0; i < 2; i++) { lists[i].count = 0; lists[i].reading = lists[i].again = false; }
     recording = 0;
     tell();
+    // A failure may be told twice, by what connecting returns and by the state. With two tries
+    // for each one, there would be twice as many every time.
+    if (next_try) return;
     struct timeval when;
     pa_gettimeofday(&when);
     pa_timeval_add(&when, 2 * PA_USEC_PER_SEC);
     pa_mainloop_api *api = pa_threaded_mainloop_get_api(loop);
-    api->time_new(api, &when, again, NULL);
+    next_try = api->time_new(api, &when, again, NULL);
 }
 
 static void state(pa_context *c, void *data) {

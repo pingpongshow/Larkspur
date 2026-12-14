@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <memory>
@@ -15,6 +16,7 @@ extern "C" {
 #include <libavutil/channel_layout.h>
 #include <libavutil/display.h>
 #include <libavutil/hwcontext.h>
+#include <libavutil/hwcontext_drm.h>
 #include <libavutil/opt.h>
 #include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
@@ -64,3 +66,5 @@ public:
 int quarter_turns(const AVStream *);
 /* The frame goes into it. */
 cm_frame describe(Frame, int turns, double time);
+/* The same for one that stays on the graphics chip, if it can. Else the frame is as before. */
+bool describe_shared(Frame &, int turns, double time, cm_frame *);

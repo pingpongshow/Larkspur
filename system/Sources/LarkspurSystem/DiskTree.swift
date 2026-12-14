@@ -95,6 +95,11 @@ public final class DiskTree {
     private static let systemTypes: Set = ["c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "21686148-6449-6e6f-744e-656564454649", "bc13c2ff-59e6-4262-a352-b275fd6f7172",
                                            "8484680c-9521-48c6-9c11-b0720656f69e", "77ff5f63-e7b6-4633-acf4-1565b864c0e6", "b0e01050-ee5f-4390-949a-9101b17104e9", "6e11a4e7-fbca-4ded-b9e9-e1a512bb664e"]
 
+    /// Parts that hold nothing of a person: what starts a computer, and systems that come as a picture.
+    public static func isForSystem(type: String, format: String) -> Bool {
+        systemTypes.contains(type.lowercased()) || ["0xef", "de94bba4-06d1-4d40-a16a-bfd50179d6ac", "e3c9e316-0b5c-4db8-817d-f92df00215ae"].contains(type.lowercased()) || ["erofs", "squashfs"].contains(format)
+    }
+
     public static func read(_ objects: [String: BusValue]) -> [DiskNode] {
         let blocks = objects.filter { $0.value.dictionary[prefix + "Block"] != nil }.mapValues(\.dictionary)
         func drive(_ path: String) -> [String: BusValue] { objects[path]?.dictionary[prefix + "Drive"]?.dictionary ?? [:] }

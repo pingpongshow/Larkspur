@@ -57,7 +57,11 @@ Codec open_decoder(const AVStream *stream, bool hardware) {
         if (hardware && int64_t(c->width) * c->height > 1280 * 720 && avcodec_get_hw_config(codec, 0)) {
             for (int i = 0; const AVCodecHWConfig *config = avcodec_get_hw_config(codec, i); i++) {
                 if (config->device_type != AV_HWDEVICE_TYPE_VAAPI || !(config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) continue;
-                if (av_hwdevice_ctx_create(&c->hw_device_ctx, AV_HWDEVICE_TYPE_VAAPI, nullptr, nullptr, 0) >= 0) c->get_format = choose;
+                if (av_hwdevice_ctx_create(&c->hw_device_ctx, AV_HWDEVICE_TYPE_VAAPI, nullptr, nullptr, 0) >= 0) {
+                    c->get_format = choose;
+                    // Those that wait for their moment, the one that is seen, and those still being drawn.
+                    c->extra_hw_frames = 10;
+                }
                 break;
             }
         }
@@ -117,18 +121,72 @@ int quarter_turns(const AVStream *stream) {
     return std::isfinite(angle) ? ((int(std::lround(angle / 90)) % 4) + 4) % 4 : 0;
 }
 
-cm_frame describe(Frame frame, int turns, double time) {
-    AVFrame *f = frame.release();
-    const AVPixFmtDescriptor *about = av_pix_fmt_desc_get(AVPixelFormat(f->format));
+/* What a picture that is handed out needs to live. */
+struct Held {
+    Frame frame;
+    Frame on_chip;
+};
+static std::atomic<bool> shares = false;
+void cm_share_frames(bool may) { shares = may; }
+
+static cm_frame describe_as(const AVFrame *f, AVPixelFormat format, int turns, double time) {
+    const AVPixFmtDescriptor *about = av_pix_fmt_desc_get(format);
     const int matrix = f->colorspace == AVCOL_SPC_BT2020_NCL || f->colorspace == AVCOL_SPC_BT2020_CL ? 2020 : f->colorspace == AVCOL_SPC_BT709 ? 709 :
                        f->colorspace == AVCOL_SPC_UNSPECIFIED && f->height > 576 ? 709 : 601;
     cm_frame out{};
-    for (int i = 0; i < 3 && f->data[i]; i++) out.planes[i] = f->data[i], out.strides[i] = size_t(f->linesize[i]);
     out.width = f->width, out.height = f->height, out.down_x = 1 << about->log2_chroma_w, out.down_y = 1 << about->log2_chroma_h;
-    out.matrix = matrix, out.is_full_range = f->color_range == AVCOL_RANGE_JPEG, out.turns = turns, out.time = time, out.owner = f;
+    out.matrix = matrix, out.is_full_range = f->color_range == AVCOL_RANGE_JPEG, out.turns = turns, out.time = time;
     return out;
 }
-void cm_frame_release(void *owner) { auto *f = static_cast<AVFrame *>(owner); av_frame_free(&f); }
+static void set_planes(const AVFrame *f, cm_frame &out) {
+    for (int i = 0; i < 3; i++) out.planes[i] = f->data[i], out.strides[i] = f->data[i] ? size_t(f->linesize[i]) : 0;
+}
+
+cm_frame describe(Frame frame, int turns, double time) {
+    cm_frame out = describe_as(frame.get(), AVPixelFormat(frame->format), turns, time);
+    set_planes(frame.get(), out);
+    out.owner = new Held{std::move(frame), nullptr};
+    return out;
+}
+
+bool describe_shared(Frame &frame, int turns, double time, cm_frame *out) {
+    if (!shares || !frame->hw_frames_ctx || frame->format != AV_PIX_FMT_VAAPI) return false;
+    const AVPixelFormat format = reinterpret_cast<const AVHWFramesContext *>(frame->hw_frames_ctx->data)->sw_format;
+    if (format != AV_PIX_FMT_NV12 && format != AV_PIX_FMT_P010) return false;
+    Frame map(av_frame_alloc());
+    map->format = AV_PIX_FMT_DRM_PRIME;
+    // This also waits until it is decoded.
+    if (av_hwframe_map(map.get(), frame.get(), AV_HWFRAME_MAP_READ) < 0) return false;
+    const auto *all = reinterpret_cast<const AVDRMFrameDescriptor *>(map->data[0]);
+    if (all->nb_layers != 2) return false;
+    *out = describe_as(frame.get(), format, turns, time);
+    for (int i = 0; i < 2; i++) {
+        const AVDRMLayerDescriptor &layer = all->layers[i];
+        // More than one is a compressed picture with its notes, which not every chip reads again.
+        if (layer.nb_planes != 1) return false;
+        const AVDRMPlaneDescriptor &plane = layer.planes[0];
+        out->shared[i] = {all->objects[plane.object_index].fd, layer.format, uint32_t(plane.offset), uint32_t(plane.pitch), all->objects[plane.object_index].format_modifier};
+    }
+    out->is_shared = true;
+    out->owner = new Held{std::move(map), std::move(frame)};
+    return true;
+}
+
+bool cm_frame_load(void *owner, cm_frame *out) {
+    auto *held = static_cast<Held *>(owner);
+    if (!held->on_chip) return false;
+    Frame here(av_frame_clone(held->on_chip.get()));
+    Converter converter;
+    if (!here || !converter.convert(here)) return false;
+    const int turns = out->turns;
+    const double time = out->time;
+    *out = describe_as(here.get(), AVPixelFormat(here->format), turns, time);
+    set_planes(here.get(), *out);
+    out->owner = owner;
+    held->frame = std::move(here);
+    return true;
+}
+void cm_frame_release(void *owner) { delete static_cast<Held *>(owner); }
 
 /* ---- Single pictures ---- */
 

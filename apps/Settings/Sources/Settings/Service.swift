@@ -32,8 +32,8 @@ enum Service {
             switch call.member {
             case "Activate", "Open": SettingsWindow.open(nil, token: token)
             case "ActivateAction":
-                guard let page = call.arguments.first?.string.flatMap(SettingsApp.Page.init) else { return nil }
-                SettingsWindow.open(page, token: token)
+                // A page that there is not shows the window as it is. Refusing would open a second one.
+                SettingsWindow.open(call.arguments.first?.string.flatMap(SettingsApp.Page.init), token: token)
             default: return nil
             }
             app.staysWithoutWindows = false

@@ -337,6 +337,7 @@ public class SurfaceHost {
     func contextClick(at p: Point, _ modifiers: Modifiers) {
         var menu: Menu?
         let view = offer(at: p) { view, _ in
+            if view.contextPressed(event(view, p, modifiers, 1)) { return true }
             menu = view.menu(for: event(view, p, modifiers, 1))
             return menu != nil
         }
@@ -361,6 +362,13 @@ public class SurfaceHost {
         for view in new where !old.contains(where: { $0 === view }) { view.mouseInside(true) }
     }
 
+    func otherButton(_ button: View.OtherButton, pressed isDown: Bool, at p: Point, _ modifiers: Modifiers) {
+        var next = root.hitTest(p)
+        while let view = next {
+            if view.otherButton(button, pressed: isDown, event(view, p, modifiers, 1)) { return }
+            next = view.superview
+        }
+    }
     func pointerButton(pressed isDown: Bool, at p: Point, _ modifiers: Modifiers, clickCount: Int) {
         if isDown {
             haltScrolling()

@@ -95,7 +95,7 @@ public final class ToolbarButton: PressControl {
     /// Draws something else instead, such as a colour to choose, in the colour for symbols.
     public var picture: ((Canvas, Rect, Color) -> Void)? { didSet { setNeedsDisplay() } }
     /// Read by screen readers, and shown when the button moves into a menu.
-    public let label: String
+    public var label: String { didSet { if label != oldValue { window?.accessibilityNeedsUpdate() } } }
     /// For buttons that stay on, such as a view that is showing.
     public var isOn = false { didSet { setNeedsDisplay() } }
     public var action: () -> Void

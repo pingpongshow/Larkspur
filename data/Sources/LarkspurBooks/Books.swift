@@ -166,27 +166,6 @@ public struct AccountSettings: Codable, Equatable {
     }
 }
 
-/// The keyring of the user, which opens with the login.
-public enum Keyring {
-    private static func run(_ words: [String], _ input: String? = nil) -> String? {
-        guard let program = Launcher.find("secret-tool") else { return nil }
-        let process = Process(), output = Pipe(), feed = Pipe()
-        process.executableURL = URL(fileURLWithPath: program)
-        process.arguments = words
-        (process.standardOutput, process.standardError, process.standardInput) = (output, FileHandle.nullDevice, feed)
-        guard (try? process.run()) != nil else { return nil }
-        if let input { try? feed.fileHandleForWriting.write(contentsOf: Data(input.utf8)) }
-        try? feed.fileHandleForWriting.close()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return process.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
-    }
-    /// Each of these waits: not for the main thread.
-    public static func password(of account: String) -> String? { run(["lookup", "application", "larkspur", "account", account]) }
-    public static func keep(_ password: String, of account: String, name: String) -> Bool { run(["store", "--label=\(name)", "application", "larkspur", "account", account], password) != nil }
-    public static func forget(_ account: String) { _ = run(["clear", "application", "larkspur", "account", account]) }
-}
-
 public enum Accounts {
     /// Looks whether the name and the password are right and what there is, and
     /// keeps the account then.

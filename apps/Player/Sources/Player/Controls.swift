@@ -171,9 +171,13 @@ final class Stage: View {
     override var accessibility: Accessibility? { Accessibility(.group, label: "Film") }
 
     override func animate(by dt: Double) -> Bool {
-        let time = owner.player.position
-        if bar.line.slidingTo == nil { bar.line.position = time }
-        trim?.position = time
+        // While nobody sees them, only the film is drawn, as often as it has pictures.
+        let areSeen = shown.target > 0 || !shown.isSettled || trim != nil
+        if areSeen {
+            let time = owner.player.position
+            if bar.line.slidingTo == nil { bar.line.position = time }
+            trim?.position = time
+        }
         var isMoving = false
         if !shown.isSettled {
             shown.advance(by: dt)
@@ -181,7 +185,7 @@ final class Stage: View {
             isMoving = true
         }
         if !glimpsed.isSettled { glimpsed.advance(by: dt); glimpse.opacity = glimpsed.value; isMoving = true }
-        return isMoving || owner.player.isPlaying
+        return isMoving || areSeen && owner.player.isPlaying
     }
 }
 

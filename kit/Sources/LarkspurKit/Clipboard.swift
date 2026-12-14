@@ -66,6 +66,46 @@ public final class Clipboard {
         wl_data_device_set_selection(device, new.handle, Application.shared.lastSerial)
     }
 
+    // MARK: Anything else, for web pages
+
+    /// Copies the same thing in several forms.
+    @_spi(Shell) public func copy(_ content: [(type: String, data: Data)]) {
+        let text = content.first { $0.type.hasPrefix("text/plain") }?.data
+        offer(content.filter { !Self.types.contains($0.type) } + (text.map { t in Self.types.map { ($0, t) } } ?? []))
+        ownText = text.map { String(decoding: $0, as: UTF8.self) }
+        ownPicture = content.first { $0.type == "image/png" }?.data
+    }
+    /// The forms of what can be pasted.
+    @_spi(Shell) public var contentTypes: [String] {
+        if let source { return source.content.keys.filter { $0 != mark }.sorted() }
+        return offer.flatMap { offerTypes[$0] }?.sorted() ?? []
+    }
+    /// Something else is there to be pasted.
+    @_spi(Shell) public var onChange: () -> Void = {}
+    /// Whether this app copied it.
+    @_spi(Shell) public var isOwn: Bool { source != nil }
+    /// Waits for it, but not for long. Better is one of the others, which don't wait.
+    @_spi(Shell) public func wait(for type: String, within seconds: Double = 1) -> Data? {
+        if let source { return source.content[type] }
+        var pipe: [Int32] = [0, 0]
+        guard let offer, offerTypes[offer]?.contains(type) == true, cwl_pipe(&pipe) == 0 else { return nil }
+        wl_data_offer_receive(offer, type, pipe[1])
+        wl_display_flush(Application.shared.display)
+        close(pipe[1])
+        defer { close(pipe[0]) }
+        var data = Data(), chunk = [UInt8](repeating: 0, count: 65536)
+        let end = EventLoop.now + seconds
+        while data.count <= Self.limit {
+            var file = pollfd(fd: pipe[0], events: Int16(POLLIN), revents: 0)
+            let left = Int32(((end - EventLoop.now) * 1000).rounded(.up))
+            guard left > 0, poll(&file, 1, left) > 0 else { return nil }
+            let n = read(pipe[0], &chunk, chunk.count)
+            if n == 0 { return data }
+            if n > 0 { data.append(contentsOf: chunk[..<n]) } else if errno != EINTR, errno != EAGAIN { return nil }
+        }
+        return nil
+    }
+
     /// Whether there is something to paste as text.
     public var hasText: Bool {
         if source != nil { return ownText != nil }
@@ -168,6 +208,7 @@ public final class Clipboard {
             if shared.source != nil, offer.flatMap({ shared.offerTypes[$0] })?.contains(shared.mark) != true {
                 (shared.source, shared.ownText, shared.ownFiles, shared.ownPicture) = (nil, nil, nil, nil)
             }
+            shared.onChange()
         }
         l.enter = { _, _, serial, surface, x, y, offer in
             guard let offer, let types = shared.offerTypes.removeValue(forKey: offer) else { return }

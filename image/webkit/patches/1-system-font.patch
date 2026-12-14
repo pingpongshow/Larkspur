@@ -1,0 +1,17 @@
+Controls and "system-ui" use the font of the system. Only the name of it came in, and nobody
+took the family and the size out of it.
+--- a/Source/WebKit/UIProcess/glib/SystemSettingsManagerProxy.cpp
++++ b/Source/WebKit/UIProcess/glib/SystemSettingsManagerProxy.cpp
+@@ -121,6 +121,12 @@
+ void SystemSettingsManagerProxy::updateFontProperties(const String& fontName, WebCore::SystemSettingsState& changedState)
+ {
+     changedState.fontName = fontName;
++    auto space = fontName.reverseFind(' ');
++    if (space == notFound || !space)
++        return;
++    changedState.fontFamily = fontName.left(space);
++    if (auto points = fontName.substring(space + 1).toFloat(); points > 0)
++        changedState.fontSize = points * 96 / 72;
+ }
+ #endif
+ 

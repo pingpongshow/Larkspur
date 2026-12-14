@@ -1,0 +1,240 @@
+import Foundation
+@_spi(Shell) import LarkspurKit
+import LarkspurSystem
+import LarkspurWeb
+
+/// One page of a window with its history.
+final class Tab {
+    let page: WebPage
+    unowned var owner: BrowserWindow
+    /// Why there is no page, with what can be done about it.
+    private(set) var problem: Problem?
+    struct Problem { var title, message: String, button: String, action: () -> Void, other: (title: String, action: () -> Void)? = nil, isUnsafe = false }
+    /// What was last seen of it, for the overview.
+    var picture: Image?
+    /// Where it is going, before anything has come.
+    private(set) var wanted = ""
+    private var isTyped = false, canTryPlain = false, kept: TabGroups.Saved?
+
+    /// The text of the page alone, if that is shown.
+    private(set) var reader: WebPage?
+    private(set) var article: Reader.Article?, canRead = false
+
+    init(_ owner: BrowserWindow, _ page: WebPage? = nil) {
+        (self.owner, self.page) = (owner, page ?? WebPage(owner.session))
+        connect()
+    }
+    /// One from before. It is loaded when it is first looked at.
+    convenience init(_ owner: BrowserWindow, _ saved: TabGroups.Saved) {
+        self.init(owner)
+        (kept, wanted) = (saved, saved.address)
+    }
+    func wake() {
+        guard let saved = kept else { return }
+        kept = nil
+        if let state = saved.state, page.restore(state) { return }
+        if !saved.address.isEmpty { load(saved.address) }
+    }
+    var saved: TabGroups.Saved { kept ?? TabGroups.Saved(address: isEmpty ? "" : address, title: title, state: isEmpty ? nil : page.state) }
+
+    var address: String { problem != nil || page.address.isEmpty ? wanted : page.address }
+    var title: String {
+        if let kept, !kept.title.isEmpty { return kept.title }
+        let title = page.title
+        if problem == nil, !title.isEmpty { return title }
+        let name = Address.short(address)
+        return name.isEmpty ? "New Tab" : name
+    }
+    var isEmpty: Bool { address.isEmpty || address == "about:blank" }
+    /// What is on the screen: the page, or its text.
+    var shown: WebPage { reader ?? page }
+
+    func go(_ text: String) {
+        switch Address.meaning(of: text) {
+        case .nothing: return
+        case .address(let a): canTryPlain = a.hasPrefix("https://") && !text.contains("://"); isTyped = true; load(a)
+        case .search(let words): load(Address.fill(Address.engine(BrowserSettings.now.engine).search, words))
+        }
+    }
+    func load(_ address: String) {
+        (wanted, problem, kept) = (address, nil, nil)
+        leaveReader()
+        page.load(address)
+        owner.changed(self)
+    }
+    func reload(all: Bool = false) { if problem != nil || page.address.isEmpty { load(address) } else { page.reload(all: all) } }
+    func takePicture() {
+        guard !isEmpty, problem == nil else { picture = nil; return }
+        shown.snapshot { [weak self] image in if let self, let image { picture = image; owner.pictureChanged() } }
+    }
+
+    private func connect() {
+        page.onNews = { [unowned self] news in
+            switch news {
+            case .icon: if let icon = page.icon, !owner.session.isPrivate { SiteIcons.keep(icon, page.address) }
+            case .target: return owner.targetChanged(self)
+            case .title: if !owner.session.isPrivate { History.shared.name(page.address, page.title) }
+            default: break
+            }
+            owner.changed(self)
+        }
+        page.onLoad = { [unowned self] load in loaded(load) }
+        page.onProblem = { [unowned self] p in show(p); return true }
+        page.onCrash = { [unowned self] memory in
+            stop(Problem(title: "This page stopped working", message: memory ? "It needed more memory than there is." : "Other pages are not affected.", button: "Reload", action: { [unowned self] in reload() }))
+        }
+        page.onVisit = { [unowned self] visit in
+            guard !visit.isFile else { return visit.canShow ? .use : .download }
+            // A page from the web must not open what is on this computer, nor other programs unasked.
+            if let scheme = URLComponents(string: visit.address)?.scheme?.lowercased(), !["http", "https", "about", "blob", "data"].contains(scheme) {
+                if scheme == "file" { return page.address.isEmpty || page.address.hasPrefix("file:") ? .use : .ignore }
+                if visit.isByUser { owner.askToOpen(visit.address, scheme) }
+                return .ignore
+            }
+            if visit.isByUser, visit.button == 2 || visit.button == 1 && visit.modifiers.contains(.command) {
+                owner.add(address: visit.address, selected: visit.modifiers.contains(.shift), after: self)
+                return .ignore
+            }
+            return .use
+        }
+        page.onOpen = { [unowned self] visit, make in
+            // What opens by itself is what nobody asked for.
+            guard visit.isByUser else { return nil }
+            let new = make(page)
+            owner.insert(Tab(owner, new), selected: !visit.modifiers.contains(.command), after: self)
+            return new
+        }
+        // Not in the middle of what it is doing.
+        page.onClose = { [weak self] in Application.shared.loop.post { [weak self] in if let self { owner.close(self) } } }
+        page.onFullscreen = { [unowned self] in owner.fullscreen($0, self) }
+        page.onMenu = { [unowned self] in owner.openMenu(at: $0, of: self, in: page) }
+        page.onFound = { [unowned self] in owner.found($0, self) }
+        page.onDialog = { [unowned self] kind, text, proposed, answer in owner.ask(self, kind, text, proposed, answer) }
+        page.onPermission = { [unowned self] what, answer in owner.ask(self, what, answer) }
+        page.onFiles = { [unowned self] many, types, answer in owner.askForFiles(many, types, answer) }
+        page.onCredentials = { [unowned self] host, realm, again, answer in owner.askWhoYouAre(host, realm, again, answer) }
+        page.onNotification = { [unowned self] title, text in owner.notify(self, title, text) }
+        page.onMessage = { [unowned self] name, text in
+            // A string within JSON, as what comes is one.
+            guard name == Passwords.message, let inner = try? JSONDecoder().decode(String.self, from: Data(text.utf8)), let m = try? JSONDecoder().decode(Passwords.Message.self, from: Data(inner.utf8)) else { return }
+            owner.passwords(self, m)
+        }
+        page.add(script: Passwords.watch, message: Passwords.message)
+        if BrowserSettings.now.blocks { Privacy.whenReady { [weak self] in self?.chooseRules() } }
+    }
+    private func chooseRules() { page.use(BrowserSettings.now.blocks && AllSites.of(address).blocks != false ? Privacy.compiled : nil) }
+    func blocksChanged() { chooseRules(); reload() }
+
+    private func loaded(_ load: WebPage.Load) {
+        switch load {
+        case .starts:
+            problem = nil
+            leaveReader()
+            canRead = false
+            chooseRules()
+        case .shows:
+            (problem, canTryPlain) = (nil, false)
+            if owner.tab === self { owner.forgetTarget() }
+            let zoom = AllSites.of(page.address).zoom ?? 1
+            if abs(page.zoom - zoom) > 0.001 { page.zoom = zoom }
+            if !owner.session.isPrivate { History.shared.add(page.address, title: page.title, typed: isTyped) }
+            isTyped = false
+        case .ends:
+            page.run(Reader.test) { [weak self] answer in
+                guard let self else { return }
+                canRead = answer == "true"
+                owner.changed(self)
+                if canRead, AllSites.of(page.address).reader == true, reader == nil { read() }
+            }
+            takePicture()
+            owner.keep()
+        case .moves: break
+        }
+        owner.changed(self)
+    }
+
+    // MARK: Reading
+
+    func read() {
+        guard reader == nil else { return leaveReader() }
+        page.run(Reader.take) { [weak self] answer in
+            guard let self, let answer, let found = try? JSONDecoder().decode(Reader.Article.self, from: Data(answer.utf8)), !found.text.isEmpty else { return }
+            let new = WebPage(page.session)
+            new.runsScripts = false
+            let outer = self
+            new.onVisit = { [unowned outer, unowned new] visit in
+                // The text itself, and nothing else in here.
+                if !visit.isByUser { return new.address.isEmpty || visit.address == new.address || visit.address == outer.page.address ? .use : .ignore }
+                if visit.button == 2 || visit.modifiers.contains(.command) { outer.owner.add(address: visit.address, selected: false, after: outer) } else { Application.shared.loop.post { [weak outer] in outer?.load(visit.address) } }
+                return .ignore
+            }
+            new.onMenu = { [unowned outer, unowned new] in outer.owner.openMenu(at: $0, of: outer, in: new) }
+            new.onFound = { [unowned outer] in outer.owner.found($0, outer) }
+            new.onNews = { [unowned outer] in if $0 == .target { outer.owner.targetChanged(outer) } }
+            (article, reader) = (found, new)
+            showArticle()
+            owner.shownChanged(self)
+        }
+    }
+    func showArticle() { if let reader, let article { reader.show(html: Reader.html(article, BrowserSettings.now.reader, from: page.address, isDark: Theme.appearance == .dark), for: page.address) } }
+    func leaveReader() {
+        guard reader != nil else { return }
+        (reader, article) = (nil, nil)
+        owner.shownChanged(self)
+    }
+
+    private func stop(_ new: Problem) { problem = new; leaveReader(); owner.changed(self) }
+    private static func reason(_ r: String) -> String {
+        switch r {
+        case "name": "There is no site with this name, or this computer is not connected."
+        case "refused": "It does not answer at this address."
+        case "slow": "It took too long to answer."
+        case "offline": "This computer is not connected."
+        case "expired": "Its proof has expired."
+        case "identity": "Its proof belongs to another site."
+        case "unknown": "Its proof was made by somebody unknown."
+        case "other": "Its proof is not valid."
+        default: r
+        }
+    }
+    private func show(_ p: WebPage.Problem) {
+        wanted = p.address
+        let name = Address.short(p.address)
+        if p.isCertificate {
+            return stop(Problem(title: "This connection is not private", message: "“\(name)” could not prove who it is. Somebody may be pretending to be it, to read what you enter, such as passwords or card numbers.\n\(Self.reason(p.reason))",
+                                button: "Go Back", action: { [unowned self] in if page.canMove(-1) { problem = nil; page.move(-1) } else { owner.close(self) } }, other: ("Visit Anyway", p.visitAnyway), isUnsafe: true))
+        }
+        var other: (String, () -> Void)?
+        // Nobody wrote "https://"; the site may only know the old way.
+        if canTryPlain, p.reason != "name", p.reason != "offline", p.address.hasPrefix("https://") { other = ("Try Without Protection", { [unowned self] in load("http://" + p.address.dropFirst(8)) }) }
+        stop(Problem(title: "The page can’t be opened", message: "“\(name)” could not be reached. \(Self.reason(p.reason))", button: "Try Again", action: { [unowned self] in reload() }, other: other))
+    }
+}
+
+/// In the place of a page that did not come.
+final class ProblemView: View {
+    private var stack: Stack?, shown = ("", "")
+    func show(_ new: Tab.Problem) {
+        guard shown != (new.title, new.message) || stack == nil else { return }
+        shown = (new.title, new.message)
+        stack?.removeFromSuperview()
+        var buttons: [View] = [Button(new.button, action: new.action)]
+        if let other = new.other { buttons.insert(Button(other.title, action: other.action), at: 0) }
+        let all = Stack(.vertical, spacing: 12, alignment: .center, [
+            Label(new.title, font: Font(size: 22, weight: 600), alignment: .center, maxLines: 0),
+            Label(new.message, font: Font(size: 13), isSecondary: true, alignment: .center, maxLines: 0),
+            Stack(.horizontal, spacing: 8, buttons),
+        ])
+        stack = all
+        addSubview(all)
+        setNeedsLayout(); setNeedsDisplay()
+        window?.accessibilityNeedsUpdate()
+    }
+    func forget() { stack?.removeFromSuperview(); stack = nil }
+    override func layout() {
+        guard let stack else { return }
+        let w = min(460, bounds.width - 40), h = stack.naturalSize(forWidth: w).height
+        stack.frame = Rect(((bounds.width - w) / 2).rounded(), max(20, (bounds.height - h) * 0.4).rounded(), w, h)
+    }
+    override func draw(_ canvas: Canvas) { canvas.fill(bounds, theme.windowBackground) }
+}

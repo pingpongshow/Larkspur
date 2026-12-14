@@ -11,7 +11,7 @@ struct Inspector: Sendable {
     // MARK: Reading
 
     func read(_ path: String) -> String? {
-        guard let text = try? String(contentsOfFile: root + path, encoding: .utf8) else { return nil }
+        guard let text = SafeFile.whole(root + path) else { return nil }
         let trimmed = text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\0")))
         return trimmed.isEmpty ? nil : trimmed
     }

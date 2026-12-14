@@ -56,6 +56,12 @@ void cm_source_set_gain(cm_source *, double decibels);
 
 /* ---- Pictures of a film ---- */
 
+/* A plane that stays on the graphics chip, as the kernel hands it around. */
+typedef struct {
+    int32_t fd;
+    uint32_t format, offset, pitch;
+    uint64_t modifier;
+} cm_shared_plane;
 typedef struct {
     const uint8_t *planes[3];
     size_t strides[3];
@@ -66,8 +72,15 @@ typedef struct {
     double time;
     /* To be given to cm_frame_release, on any thread. */
     void *owner;
+    /* Then there are no `planes` yet, and the light and the colour are here. */
+    bool is_shared;
+    cm_shared_plane shared[2];
 } cm_frame;
 void cm_frame_release(void *owner);
+/* Fetches a shared one into memory, and sets `planes` and what belongs to them. It waits. */
+bool cm_frame_load(void *owner, cm_frame *);
+/* Whether pictures that the chip decoded may stay there. Not unless somebody says so. */
+void cm_share_frames(bool);
 
 /* Single pictures, for small previews. This one waits: use it on another thread. */
 typedef struct cm_stills cm_stills;

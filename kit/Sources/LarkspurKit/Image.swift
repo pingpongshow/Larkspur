@@ -105,7 +105,17 @@ extension Canvas {
 /// in the others. The graphics chip turns it into colours while it is drawn.
 public final class FilmPicture {
     let handle: OpaquePointer
-    private final class Owner { let release: () -> Void; init(_ release: @escaping () -> Void) { self.release = release } }
+    private final class Owner {
+        let release: () -> Void, load: (() -> Planes?)?
+        init(_ release: @escaping () -> Void, _ load: (() -> Planes?)?) { (self.release, self.load) = (release, load) }
+    }
+    /// A plane that lies on the graphics chip already, as the kernel hands it around.
+    public struct Shared {
+        public var file: Int32, format: UInt32, offset: UInt32, pitch: UInt32, modifier: UInt64
+        public init(file: Int32, format: UInt32, offset: UInt32, pitch: UInt32, modifier: UInt64) { (self.file, self.format, self.offset, self.pitch, self.modifier) = (file, format, offset, pitch, modifier) }
+    }
+    /// Whether those can be drawn from there. Not any more once it did not work.
+    public static var canBeShared: Bool { mg_frames_can_be_shared() }
 
     public struct Planes {
         public var planes: [(UnsafePointer<UInt8>, stride: Int)]
@@ -116,16 +126,32 @@ public final class FilmPicture {
             (self.planes, self.width, self.height, self.downX, self.downY, self.matrix, self.isFullRange, self.turns) = (planes, width, height, downX, downY, matrix, isFullRange, turns)
         }
     }
-    /// The planes have to stay until `release` is called. Use it, and let go of
-    /// it, only on the main thread.
-    public init?(_ p: Planes, release: @escaping () -> Void) {
-        var c = mg_frame_planes()
-        guard (2...3).contains(p.planes.count) else { release(); return nil }
+    private static func fill(_ c: inout mg_frame_planes, _ p: Planes) {
         (c.planes.0, c.planes.1, c.planes.2) = (p.planes[0].0, p.planes[1].0, p.planes.count > 2 ? p.planes[2].0 : nil)
         (c.strides.0, c.strides.1, c.strides.2) = (p.planes[0].stride, p.planes[1].stride, p.planes.count > 2 ? p.planes[2].stride : 0)
         (c.width, c.height, c.down_x, c.down_y) = (Int32(p.width), Int32(p.height), Int32(p.downX), Int32(p.downY))
         (c.matrix, c.is_full_range, c.turns) = (Int32(p.matrix), p.isFullRange, Int32(p.turns))
-        let owner = Unmanaged.passRetained(Owner(release)).toOpaque()
+    }
+    /// The planes have to stay until `release` is called. Use it, and let go of
+    /// it, only on the main thread. Those that are `shared`, light and colour, are drawn
+    /// from where they are; `load` fetches them into memory where that cannot be.
+    public init?(_ p: Planes, shared: [Shared] = [], load: (() -> Planes?)? = nil, release: @escaping () -> Void) {
+        var c = mg_frame_planes()
+        if shared.count == 2, load != nil {
+            (c.width, c.height, c.down_x, c.down_y) = (Int32(p.width), Int32(p.height), Int32(p.downX), Int32(p.downY))
+            (c.matrix, c.is_full_range, c.turns) = (Int32(p.matrix), p.isFullRange, Int32(p.turns))
+            let all = shared.map { mg_shared_plane(fd: $0.file, format: $0.format, offset: $0.offset, pitch: $0.pitch, modifier: $0.modifier) }
+            (c.is_shared, c.shared) = (true, (all[0], all[1]))
+            c.load = { owner, out in
+                guard let planes = Unmanaged<Owner>.fromOpaque(owner!).takeUnretainedValue().load?(), (2...3).contains(planes.planes.count) else { return false }
+                FilmPicture.fill(&out!.pointee, planes)
+                return true
+            }
+        } else {
+            guard (2...3).contains(p.planes.count) else { release(); return nil }
+            Self.fill(&c, p)
+        }
+        let owner = Unmanaged.passRetained(Owner(release, load)).toOpaque()
         guard let handle = mg_frame_create(&c, { let o = Unmanaged<Owner>.fromOpaque($0!).takeRetainedValue(); o.release() }, owner) else {
             Unmanaged<Owner>.fromOpaque(owner).release(); release(); return nil
         }
@@ -150,4 +176,46 @@ public final class Shape {
         self.handle = handle
     }
     deinit { mg_path_destroy(handle) }
+}
+
+/// A picture that another program draws on the graphics chip, again and again, such as a web
+/// page. It changes there without telling. Only for the main thread.
+@_spi(Shell) public final class Sheet {
+    fileprivate let handle: OpaquePointer
+    public let width, height: Int
+
+    /// `format` as the kernel calls it. The files have to stay open as long as this exists.
+    public init?(width: Int, height: Int, format: UInt32, planes: [FilmPicture.Shared]) {
+        let all = planes.map { mg_shared_plane(fd: $0.file, format: $0.format, offset: $0.offset, pitch: $0.pitch, modifier: $0.modifier) }
+        guard !all.isEmpty, let handle = mg_sheet_create(Int32(width), Int32(height), format, all, Int32(all.count)) else { return nil }
+        (self.handle, self.width, self.height) = (handle, width, height)
+    }
+    /// One that gets its pixels from `set`.
+    public init?(width: Int, height: Int) {
+        guard let handle = mg_sheet_create(Int32(width), Int32(height), 0, nil, 0) else { return nil }
+        (self.handle, self.width, self.height) = (handle, width, height)
+    }
+    deinit { mg_sheet_destroy(handle) }
+    /// Copies premultiplied BGRA pixels.
+    public func set(_ pixels: UnsafeRawPointer, stride: Int) { mg_sheet_set_pixels(handle, pixels, stride) }
+
+    /// What can be drawn here: the kernel's names for how pixels look and are arranged.
+    /// Empty without a graphics chip.
+    public static var formats: [(format: UInt32, modifier: UInt64)] {
+        guard Application.shared.gpu != nil else { return [] }
+        var formats = [UInt32](repeating: 0, count: 256), modifiers = [UInt64](repeating: 0, count: 256)
+        let count = Int(mg_sheet_formats(&formats, &modifiers, 256))
+        return (0..<count).map { (formats[$0], modifiers[$0]) }
+    }
+    /// The file of the graphics chip that draws the windows of this app.
+    public static var device: String? { Application.shared.gpu == nil ? nil : mg_sheet_device().map { String(cString: $0) } }
+}
+
+extension Canvas {
+    /// Draws a part of it, given in its pixels. False if that is not possible on this canvas.
+    @_spi(Shell) @discardableResult
+    public func draw(_ sheet: Sheet, part: Rect? = nil, in rect: Rect, opacity: Double = 1) -> Bool {
+        let part = part ?? Rect(0, 0, Double(sheet.width), Double(sheet.height))
+        return mg_canvas_draw_sheet(handle, sheet.handle, part.c, rect.c, Float(opacity))
+    }
 }
