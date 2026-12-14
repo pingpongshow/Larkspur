@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <!-- Who knows what opens the disk can do everything with it anyway. Somebody who
+       forgot the password, and opened it with the recovery key, has no other way. -->
+  <action id="org.larkspur.disk.change">
+    <description>Change the keys of the encrypted disk</description>
+    <message>Authentication is required to change the keys of the encrypted disk.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/larkspur/bin/larkspur-disk</annotate>
+  </action>
+  <action id="org.larkspur.disk.turn-on">
+    <description>Encrypt the disk</description>
+    <message>Authentication is required to encrypt the disk.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/larkspur/bin/larkspur-disk-on</annotate>
+  </action>
+</policyconfig>

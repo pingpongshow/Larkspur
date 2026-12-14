@@ -1,0 +1,84 @@
+#!/bin/bash
+# Opens the encrypted disk: with the password, which goes through the security
+# chip if there is one; with the recovery key, typed into the same field; or with
+# a recovery USB drive, at any time. The start picture (plymouth/larkspur.script)
+# knows what to show for each of the words that are asked with.
+#   larkspur-unlock VOLUME DEVICE
+set -u
+volume=$1 disk=$2 key=/run/larkspur-typed place=/run/larkspur-drive
+facts=$(cryptsetup luksDump --dump-json-metadata "$disk") || exit 1
+id=$(cryptsetup luksUUID "$disk")
+has() { [[ $facts == *"\"$1\""* ]]; }
+open() { cryptsetup open --allow-discards --key-file="$1" "${@:2}" "$disk" "$volume" 2>/dev/null; }
+# The system tells the user later, if it was not the password.
+opened() { echo "$1" >/run/larkspur-opened-with; rm -f $key; exit 0; }
+
+# Each volume is looked at once. Only a disk that has such a drive looks at all.
+declare -A seen
+look() {
+  has larkspur-drive || return
+  local part name facts
+  for part in /sys/class/block/*/partition; do
+    name=${part%/partition}; name=${name##*/}
+    [[ -n ${seen[$name]:-} ]] && continue
+    facts=$(udevadm info --query=property --name="/dev/$name" 2>/dev/null) || continue
+    [[ $facts == *ID_PART_ENTRY_NUMBER=* ]] || continue
+    seen[$name]=1
+    [[ $facts == *ID_BUS=usb* || $facts == *ID_USB_DRIVER=* ]] || continue
+    [[ $facts =~ ID_FS_TYPE=(vfat|exfat) ]] || continue
+    mkdir -p $place; mount -o ro,nosuid,nodev,noexec "/dev/$name" $place 2>/dev/null || continue
+    file="$place/Larkspur Recovery/$id.key"
+    if [[ -f $file ]] && open "$file" --keyfile-size=64; then umount $place; return 0; fi
+    umount $place
+  done
+  return 1
+}
+# Plugged out and in again counts as a new one.
+forget() { local name; for name in "${!seen[@]}"; do [[ -e /sys/class/block/$name ]] || unset "seen[$name]"; done; }
+
+try() {
+  local typed=$1 plain said
+  plain=${typed,,}; plain=${plain//[ -]/}
+  if [[ $plain =~ ^[cbdefghijklnrtuv]{64}$ ]]; then
+    # People type it without the dashes, too.
+    (umask 077; printf %s "$plain" | fold -w8 | paste -sd- | tr -d '\n' >$key)
+    open $key && opened recovery-key
+    rm -f $key; question=wrong-key; return
+  fi
+  if has systemd-tpm2; then
+    # Its driver may take a moment.
+    for ((n = 0; n < 50; n++)); do [[ -e /dev/tpmrm0 ]] && break; sleep 0.1; done
+    if [[ ! -e /dev/tpmrm0 ]]; then question=no-chip; return; fi
+    said=$(PIN=$typed systemd-cryptsetup attach "$volume" "$disk" - luks,discard,headless=1,tries=1,token-timeout=5,tpm2-device=auto 2>&1) && opened password
+    echo "$said" >&2
+    case ${said,,} in
+    *lockout*) question=locked ;;
+    *"incorrect pin"*|*"bad pin"*|*"wrong pin"*|*"pin is incorrect"*|*"pin incorrect"*) question=wrong ;;
+    *) question=no-chip ;;
+    esac
+  else
+    (umask 077; printf %s "$typed" >$key)
+    open $key && opened password
+    rm -f $key; question=wrong
+  fi
+}
+
+# Nobody wants it encrypted, so the key lies next to it.
+if [[ $facts =~ \"larkspur-key\":\"([A-Za-z0-9+/=]+)\" ]]; then
+  (umask 077; printf %s "${BASH_REMATCH[1]}" >$key); open $key && opened open
+  rm -f $key
+fi
+question=password
+# A moment for a drive that is in already, so that nobody is asked for nothing.
+if has larkspur-drive; then udevadm settle --timeout=3; look && opened recovery-drive; fi
+answer=$(mktemp /run/larkspur-answer.XXXXXX)
+while true; do
+  systemd-ask-password --timeout=0 --id=larkspur:disk --icon=drive-harddisk "$question" >"$answer" &
+  asking=$!
+  while kill -0 $asking 2>/dev/null; do
+    forget
+    if look; then kill $asking; rm -f "$answer"; opened recovery-drive; fi
+    sleep 0.4
+  done
+  if wait $asking; then IFS= read -r typed <"$answer" || true; : >"$answer"; try "$typed"; typed=; else sleep 1; fi
+done

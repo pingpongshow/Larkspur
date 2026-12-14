@@ -1,0 +1,15 @@
+[Unit]
+Description=Put the parts of the system together
+DefaultDependencies=no
+AssertPathExists=/etc/initrd-release
+RequiresMountsFor=/sysroot /sysroot/usr
+After=sysroot.mount sysroot-usr.mount
+Before=initrd-fs.target initrd-parse-etc.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+StandardError=journal+console
+ExecStart=/usr/lib/larkspur/larkspur-root /sysroot

@@ -55,6 +55,7 @@ mod x11;
 
 use calloop::{
     signals::{Signal, Signals},
+    timer::{TimeoutAction, Timer},
     EventLoop,
 };
 use smithay::reexports::wayland_server::Display;
@@ -125,6 +126,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::thread::spawn(move || child.wait());
     }
 
+    let timer = Timer::from_duration(render::OPENING);
+    event_loop.handle().insert_source(timer, |_, _, _: &mut Larkspur| TimeoutAction::Drop)?;
     event_loop.run(None, &mut state, |state| {
         state.space.refresh();
         state.forget_dead_windows();

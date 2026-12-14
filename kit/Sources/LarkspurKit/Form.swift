@@ -126,6 +126,50 @@ public final class Row: View {
     }
 }
 
+/// A row whose whole width can be pressed, with an arrow at its end.
+public final class LinkRow: PressControl {
+    private let row: Row, action: () -> Void
+    public var value: String { get { text.text } set { if text.text != newValue { text.text = newValue; row.setNeedsLayout() } } }
+    private let text: Label
+    public init(_ title: String, value: String = "", _ action: @escaping () -> Void) {
+        text = Label(value, font: Font(size: 13), isSecondary: true)
+        row = Row(title, text, Arrow())
+        self.action = action
+        super.init()
+        addSubview(row)
+        row.isAccessibilityHidden = true
+    }
+    private final class Arrow: View {
+        override func naturalSize(forWidth width: Double? = nil) -> Size { Size(12, 16) }
+        override func draw(_ canvas: Canvas) { canvas.draw(.forward, in: bounds, size: 13, weight: 1.6, theme.secondaryText) }
+    }
+    public override func press() { action() }
+    public override func naturalSize(forWidth width: Double? = nil) -> Size { row.naturalSize(forWidth: width) }
+    public override func layout() { row.frame = bounds }
+    public override var ringRect: Rect { bounds.insetBy(2) }
+    public override func draw(_ canvas: Canvas) {
+        if isPressed { canvas.fill(bounds.insetBy(3), radius: 7, theme.text.opacity(0.07)) }
+        drawFocusRing(canvas)
+    }
+    public override var accessibility: Accessibility? {
+        var out = Accessibility(.button, label: row.title)
+        out.description = value.isEmpty ? nil : value
+        out.actions = [.press]
+        return out
+    }
+}
+
+/// Anything else on a card, with some room around it.
+public final class Inset: View {
+    private let inner: View, insets: Insets
+    public init(_ inner: View, _ insets: Insets = Insets(12)) { (self.inner, self.insets) = (inner, insets); super.init(); addSubview(inner) }
+    public override func naturalSize(forWidth width: Double? = nil) -> Size {
+        let size = inner.naturalSize(forWidth: width.map { $0 - insets.left - insets.right })
+        return Size(width ?? size.width + insets.left + insets.right, size.height + insets.top + insets.bottom)
+    }
+    public override func layout() { inner.frame = Rect(insets.left, insets.top, bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom) }
+}
+
 /// A slider between two words.
 public func ends(_ slider: Slider, _ low: String, _ high: String) -> EndedSlider { EndedSlider(slider, low, high) }
 public final class EndedSlider: View {

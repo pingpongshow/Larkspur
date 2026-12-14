@@ -1,0 +1,16 @@
+#!/bin/bash
+# Only when the system runs from a USB stick: somebody to log in as. All of this
+# is in memory, and nothing of it reaches a system that gets installed.
+set -euo pipefail
+id live >/dev/null 2>&1 || useradd --create-home --user-group --shell /bin/bash --comment "Larkspur" --groups sudo,lpadmin,netdev live
+install -d -o live -g live ~live/.local ~live/.local/share ~live/.local/share/applications
+install -o live -g live -m644 -t ~live/.local/share/applications /usr/lib/larkspur/live/*.desktop
+mkdir -p /etc/larkspur /run/larkspur /etc/polkit-1/rules.d
+echo live >/etc/larkspur/automatic-login
+# Nobody has a password here, so nobody can be asked for one.
+echo "live ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/larkspur-live; chmod 440 /etc/sudoers.d/larkspur-live
+echo 'polkit.addRule(function(action, subject) { if (subject.user == "live" && subject.local && subject.active) return polkit.Result.YES; });' >/etc/polkit-1/rules.d/10-larkspur-live.rules
+# The welcome screen comes first, with the choice to try or to install.
+echo "LARKSPUR_SHELL=/usr/lib/larkspur/bin/larkspur-live-shell" >/run/larkspur/session.env
+# Locking would lock everybody out.
+echo "LARKSPUR_LIVE=1" >>/run/larkspur/session.env

@@ -207,6 +207,15 @@ def monitor():
             i.rect(x, y, 12, 6.8, 2.6, color if on else "#FFFFFF", fill_opacity=1 if on else .13)
     return finish(i)
 
+def installer():
+    i = tile("#8E7BF0", "#4B35B8")
+    # The flower comes down to a drive.
+    i.shadow(lambda f: rect(22, 58, 56, 20, 6, f), blur=1.8, opacity=.32).rect(22, 58, 56, 20, 6, i.gradient("#FFFFFF", "#D8D6F2"))
+    i.circle(69, 68, 2.6, "#6BD8A4").rect(30, 66.6, 22, 2.8, 1.4, "#A9A2DA")
+    i.add(at(50, 31, 1.45, petals(5, "M0 -2.4C-3.6 -4.6 -3.9 -9 0 -11.2C3.9 -9 3.6 -4.6 0 -2.4Z", "#FFFFFF")))
+    i.line("M50 45 V52 M45.4 49 L50 53.6 L54.6 49", "#FFFFFF", 2.8)
+    return finish(i)
+
 def store():
     i = tile("#7FE0B5", "#1F9E86")
     bag = "M27 39 H73 L77 69 A6 6 0 0 1 71 76 H29 A6 6 0 0 1 23 69 Z"
@@ -481,7 +490,7 @@ APPS = {
     settings: "org.larkspur.Settings preferences-system preferences-desktop", browser: "web-browser internet-web-browser", mail: "internet-mail", calendar: "office-calendar x-office-calendar",
     calculator: "accessories-calculator", music: "multimedia-audio-player", video: "multimedia-video-player", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",
-    store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
+    installer: "org.larkspur.Installer", store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
     notes: "accessories-notes", clock: "preferences-system-time accessories-clock", maps: "maps", contacts: "x-office-address-book office-address-book"}
 
 TYPES = {

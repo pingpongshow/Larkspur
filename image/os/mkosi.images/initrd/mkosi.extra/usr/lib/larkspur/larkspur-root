@@ -1,0 +1,22 @@
+#!/bin/bash
+# Only /usr comes as a whole with the system. This gives it the folders around
+# it. Also run by the installer, for a system that does not run yet.
+#   larkspur-root FOLDER
+set -euo pipefail
+root=$1 own=$1/usr/lib/larkspur/system
+# The folders of a fresh system, and what is new in this version. What is there stays.
+version=$(. "$root/usr/lib/os-release"; echo "${IMAGE_ID:-}-${IMAGE_VERSION:-}")
+known=$root/var/lib/larkspur/system-version
+if [ "$(cat "$known" 2>/dev/null || true)" != "$version" ]; then
+  cp -a --update=none "$own/root/." "$root/"
+  mkdir -p "$root/var/lib/larkspur"
+  echo "$version" >"$known"
+fi
+# Settings: those of the system, and over them what was changed here. So those
+# that nobody touched are renewed with the system.
+changes=$root/var/lib/larkspur/settings
+mkdir -p "$root/etc" "$changes/changed" "$changes/work"
+mount -t overlay overlay -o "lowerdir=$own/etc,upperdir=$changes/changed,workdir=$changes/work" "$root/etc"
+# Who this computer is. Without it systemd takes this for its first start and
+# turns on every service there is, also those that are off on purpose.
+if [ ! -s "$root/etc/machine-id" ]; then tr -d - </proc/sys/kernel/random/uuid >"$root/etc/machine-id"; fi

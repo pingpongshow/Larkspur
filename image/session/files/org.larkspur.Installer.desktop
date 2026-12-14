@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install Larkspur
+Comment=Put Larkspur on a disk of this computer
+Keywords=install;setup;disk;
+Exec=@bin@/Installer
+Icon=org.larkspur.Installer
+Categories=System;
+StartupWMClass=Installer
+StartupNotify=true

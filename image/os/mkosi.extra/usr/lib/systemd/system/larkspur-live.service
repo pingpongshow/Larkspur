@@ -1,0 +1,13 @@
+[Unit]
+Description=Prepare the desktop of a USB stick
+ConditionKernelCommandLine=larkspur.live
+Before=larkspur.service
+After=systemd-sysusers.service local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/larkspur/bin/larkspur-live
+
+[Install]
+WantedBy=graphical.target

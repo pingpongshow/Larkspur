@@ -162,14 +162,20 @@ public final class RadioGroup: View {
     private static let spacing = 6.0
 
     public init(_ titles: [String], selected: Int? = 0, onChange: @escaping (Int) -> Void = { _ in }) {
-        self.selected = selected; self.onChange = onChange
+        self.onChange = onChange
         super.init()
-        for (i, title) in titles.enumerated() {
-            let button = RadioButton(title, i, self)
-            button.isOn = i == selected
-            buttons.append(button)
-            addSubview(button)
+        setTitles(titles, selected: selected)
+    }
+    /// Other choices. `onChange` is not called.
+    public func setTitles(_ titles: [String], selected: Int?) {
+        if titles != buttons.map(\.title) {
+            buttons.forEach { $0.removeFromSuperview() }
+            buttons = titles.enumerated().map { RadioButton($1, $0, self) }
+            for button in buttons { button.isEnabled = isEnabled; addSubview(button) }
+            setNeedsLayout()
         }
+        self.selected = selected
+        for (i, button) in buttons.enumerated() { button.isOn = i == selected }
     }
     fileprivate func choose(_ i: Int) {
         guard i != selected else { return }

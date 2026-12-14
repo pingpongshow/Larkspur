@@ -88,6 +88,9 @@ final class UsersPage: Page {
         }
     }
     private func askForPassword(_ user: Users.User, _ problem: String = "") {
+        // The same password opens the disk, and the disk has to be opened to change it.
+        let disk = DiskEncryption.shared, isOfDisk = disk.state?.isEncrypted == true && disk.state?.user == user.login
+        if isOfDisk { return DiskQuestions(owner.window).askForPassword { [weak self] in self?.refresh() } }
         let first = TextField(placeholder: "New password", isSecure: true), second = TextField(placeholder: "Once more", isSecure: true)
         (first.accessibilityLabel, second.accessibilityLabel) = ("New Password", "Repeat Password")
         let alert = Alert(user.isMe ? "Choose a new password." : "Choose a new password for “\(user.title)”.", message: problem)

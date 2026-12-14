@@ -240,7 +240,12 @@ impl Wallpaper {
         let side = self.old.as_ref().map_or(0, |old| 1 - old.side);
         self.changes += 1;
         self.shown = Some(Layer { side, commit: CommitCounter::from(self.changes), texture, size });
-        self.fade = 0.0;
+        // The first one is there at once.
+        self.fade = if self.old.is_some() { 0.0 } else { 1.0 };
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.shown.is_none()
     }
 
     /// The next picture of a film. Returns false if nothing shows yet.

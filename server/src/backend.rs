@@ -41,6 +41,8 @@ pub struct Backend {
     gbm: GbmDevice<DrmDeviceFd>,
     pub session: LibSeatSession,
     pub gpu_dev_id: u64,
+    /// The screens are still as another program left them.
+    is_untouched: bool,
 }
 
 pub fn init(event_loop: &mut EventLoop<Larkspur>) -> Result<Backend, Box<dyn std::error::Error>> {
@@ -53,7 +55,8 @@ pub fn init(event_loop: &mut EventLoop<Larkspur>) -> Result<Backend, Box<dyn std
         OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
     )?;
     let fd = DrmDeviceFd::new(DeviceFd::from(fd));
-    let (drm, drm_notifier) = DrmDevice::new(fd.clone(), true)?;
+    // What the screens show stays until we have a picture; see `open`.
+    let (drm, drm_notifier) = DrmDevice::new(fd.clone(), false)?;
     let gbm = GbmDevice::new(fd)?;
 
     // SAFETY: the GBM device outlives the display, which keeps its own clone.
@@ -106,7 +109,7 @@ pub fn init(event_loop: &mut EventLoop<Larkspur>) -> Result<Backend, Box<dyn std
         }
     })?;
 
-    Ok(Backend { renderer, egl, reset_status, drm, gbm, session, gpu_dev_id })
+    Ok(Backend { renderer, egl, reset_status, drm, gbm, session, gpu_dev_id, is_untouched: true })
 }
 
 /// Asks the driver to say when the GPU was reset. Without that, some end the
@@ -210,7 +213,9 @@ impl Backend {
     pub fn pipelines(&self, connector: &connector::Info) -> Vec<crtc::Handle> {
         let Ok(resources) = self.drm.resource_handles() else { return Vec::new() };
         let encoders = connector.encoders().iter().filter_map(|e| self.drm.get_encoder(*e).ok());
-        let mut found = Vec::new();
+        // The one in use comes first, so that the picture can stay.
+        let in_use = connector.current_encoder().and_then(|e| self.drm.get_encoder(e).ok()?.crtc());
+        let mut found: Vec<_> = in_use.into_iter().collect();
         for crtc in encoders.flat_map(|e| resources.filter_crtcs(e.possible_crtcs())) {
             if !found.contains(&crtc) {
                 found.push(crtc);
@@ -222,6 +227,18 @@ impl Backend {
     /// Switches a screen on, in the best mode that works.
     /// `first` is what the user wants.
     pub fn open(&mut self, connector: &connector::Info, crtc: crtc::Handle, first: Option<Mode>) -> Result<(Surface, Mode), Box<dyn std::error::Error>> {
+        if !std::mem::take(&mut self.is_untouched) {
+            return self.open_with(connector, crtc, first);
+        }
+        self.open_with(connector, crtc, first).or_else(|err| {
+            // What another program left may be in the way.
+            tracing::info!("switching all screens off first: {err}");
+            self.drm.reset_state()?;
+            self.open_with(connector, crtc, first)
+        })
+    }
+
+    fn open_with(&mut self, connector: &connector::Info, crtc: crtc::Handle, first: Option<Mode>) -> Result<(Surface, Mode), Box<dyn std::error::Error>> {
         let formats = self.renderer.egl_context().dmabuf_render_formats().clone();
         let mut last = "it has no modes".into();
         // A cable or the GPU may be too slow for what the screen can do.

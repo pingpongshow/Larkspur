@@ -94,7 +94,7 @@ Render with OpenGL ES first. It works on the widest range of hardware and in vir
 - `mkosi` builds a signed, read-only `/usr`. `systemd-sysupdate` installs updates to a second slot and falls back to the old one if a boot fails.
 - `/home` on Btrfs, with hourly snapshots powering a Time Machine-style feature.
 - Kernel and Mesa come from Debian backports, so new hardware works without moving the whole base.
-- Secure Boot and disk encryption (LUKS2 with TPM) are offered in the installer.
+- Secure Boot works. Disk encryption (LUKS2) is a choice in the installer, off unless the user turns it on, and can be turned on or off later in Settings. With a security chip (TPM) the password may be short, without one it has to be longer. There is always a written recovery key, and a recovery USB drive if the user wants one.
 - Users install apps as bundles or Flatpaks. Developers get containers (Distrobox) for `apt`.
 - The visible folders are Mac-like (`/Applications`, `~/Library`). The underlying Linux layout remains so that Linux software works.
 
@@ -290,7 +290,7 @@ Work through these in order; each one is needed by the next.
 6. **Login and lock screen,** where a crash must never reveal the desktop.
 7. **Terminal, text editor, Preview, Screenshot, Activity Monitor.**
 8. **App bundles and launch service:** drag to install, open-with, file types. The folders Applications and Utilities, with our own apps in them, in Files and in the Go menu.
-9. **Installer** with disk encryption.
+9. **Live USB and installer:** one stick starts the complete system and installs it. A welcome screen of our own offers *Try Larkspur* (the full desktop, without touching the drives, with the installer in the Dock) and *Install Larkspur*, with disk encryption as a choice, off at first. Then encrypting and decrypting an installed system from Settings.
 10. **Standard apps, small ones:** Calculator, Clock, Weather, Dictionary, Fonts; Disk Utility, Print Center, System Information, Logs. Section 6 has the whole list.
 11. **Standard apps, the user's data:** Calendar, Reminders, Contacts, with one service that keeps and syncs it, and accounts in Settings.
 12. **Standard apps, media:** Player, Music, Photos, Books.

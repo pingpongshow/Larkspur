@@ -2,13 +2,15 @@
 # is how Larkspur uses it.
 [Unit]
 Description=Larkspur login and desktop
-After=systemd-user-sessions.service systemd-logind.service plymouth-quit-wait.service dbus.socket accounts-daemon.service getty@tty1.service
+After=systemd-user-sessions.service systemd-logind.service plymouth-start.service dbus.socket accounts-daemon.service getty@tty1.service
 Wants=dbus.socket systemd-logind.service accounts-daemon.service
 Conflicts=getty@tty1.service greetd.service
 StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
+# Leaves its picture on the screen until we have one; see plymouth-quit.service.
+ExecStartPre=-/usr/bin/plymouth deactivate
 ExecStartPre=/usr/lib/larkspur/bin/larkspur-login-setup
 ExecStart=/usr/sbin/greetd --config /run/larkspur-login/greetd.toml
 RuntimeDirectory=larkspur-login

@@ -540,6 +540,10 @@ impl Larkspur {
             let screen = find(self, &identity).unwrap_or(0);
             let to = at - origin.to_f64() + self.area(screen).loc.to_f64();
             self.pointer_moved(to, self.start_time.elapsed().as_millis() as u32);
+        } else if !self.screens.is_empty() {
+            let area = self.area(0).to_f64();
+            let middle = area.loc + Point::from((area.size.w / 2.0, area.size.h / 2.0));
+            self.pointer_moved(middle, self.start_time.elapsed().as_millis() as u32);
         }
         self.refit_zoomed();
         self.pointer_stale = true;

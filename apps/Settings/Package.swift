@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Settings",
-    dependencies: [.package(name: "LarkspurKit", path: "../../kit"), .package(name: "LarkspurSystem", path: "../../system")],
-    targets: [.executableTarget(name: "Settings", dependencies: ["LarkspurKit", "LarkspurSystem"])],
+    dependencies: [.package(name: "LarkspurKit", path: "../../kit"), .package(name: "LarkspurSystem", path: "../../system"), .package(name: "Installer", path: "../Installer")],
+    targets: [.executableTarget(name: "Settings", dependencies: ["LarkspurKit", "LarkspurSystem", .product(name: "InstallWork", package: "Installer")])],
     swiftLanguageModes: [.v5]
 )

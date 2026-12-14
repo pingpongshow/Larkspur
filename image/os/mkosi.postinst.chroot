@@ -1,0 +1,10 @@
+#!/bin/bash
+# Runs inside the new system, after its packages are installed.
+set -euo pipefail
+# What starts by itself is in usr/lib/systemd/system-preset. Every computer makes its own keys.
+rm -f /etc/ssh/ssh_host_*
+systemctl set-default graphical.target
+# The installer gives the volume its size, and leaves a little free on purpose.
+systemctl mask systemd-growfs-root.service
+systemctl mask getty@tty1.service apt-daily.timer apt-daily-upgrade.timer e2scrub_all.timer grub-common.service systemd-timesyncd.service
+grep -qa Inter /usr/share/glib-2.0/schemas/gschemas.compiled

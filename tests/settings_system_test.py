@@ -50,7 +50,7 @@ option("Robin Fields", "Make Standard User"); check("the last administrator stay
 option("Kim Meadow", "Make Administrator"); answer(); check("another one", wait(lambda: "kind 1" in said()), said()[-3:])
 option("Kim Meadow", "Change Name…"); key(CMD, e.KEY_A); type_text("Kim Hill"); key(e.KEY_ENTER); answer(); check("another name", wait(lambda: "Kim Hill" in texts()), said()[-3:])
 do("Add User…"); settle(); time.sleep(0.4); type_text("Anna Berg"); pump(0.2); shot("11-add"); key(e.KEY_TAB); key(e.KEY_TAB); type_text("short"); key(e.KEY_TAB); type_text("short"); key(e.KEY_ENTER)
-check("a short password is not enough", wait(lambda: any("at least 8" in t for t in texts() + [n.get_description() or "" for n in all_nodes()]))); settle(); time.sleep(0.4); shot("12-short")
+check("a short password is not enough", wait(lambda: any("at least 6" in t for t in texts() + [n.get_description() or "" for n in all_nodes()]))); settle(); time.sleep(0.4); shot("12-short")
 key(e.KEY_TAB); key(e.KEY_TAB); type_text("eight words"); key(e.KEY_TAB); type_text("eight words"); key(e.KEY_ENTER); answer(); check("a new user", wait(lambda: "new anna Anna Berg 0" in said()), said()[-4:]); check("only the hash is sent", wait(lambda: "hash $y$" in said()), said()[-4:])
 check("is in the list", wait(lambda: "Anna Berg" in texts())); option("Anna Berg", "Delete User…"); time.sleep(0.3); shot("13-delete"); do("Delete, and Keep the Files"); answer(); check("and gone again", wait(lambda: "delete 1500 False" in said() and "Anna Berg" not in texts()), said()[-3:])
 

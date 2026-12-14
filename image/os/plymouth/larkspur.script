@@ -1,0 +1,96 @@
+# Drawn by artwork/boot.py. All places are in points; large screens have two pixels each.
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+width = Window.GetWidth(); height = Window.GetHeight();
+scale = 1; suffix = "";
+if (height >= 1600) { scale = 2; suffix = "@2"; }
+left = Window.GetX(); top = Window.GetY();
+
+fun picture(name) { return Image(name + suffix + ".png"); }
+# A sprite in the middle of the screen, at a height from its top.
+fun put(image, y, z) {
+  local.sprite = Sprite(image);
+  sprite.SetPosition(Math.Int(left + (width - image.GetWidth()) / 2), Math.Int(top + y - image.GetHeight() / 2), z);
+  return sprite;
+}
+
+logo = put(picture("logo"), height * 0.44, 10);
+for (n = 0; n < 12; n++) wait_images[n] = picture("wait-" + n);
+waiting = put(wait_images[0], height * 0.80, 12);
+waiting.SetOpacity(0);
+
+bullets[0] = 0; asking = 0; times = 0; frame = 0; shake = 0;
+foot = top + height - 94 * scale;   # The middle of the field, as on the lock screen.
+
+fun prepare() {
+  # As on the desktop: it fills the screen, and nothing is distorted.
+  global.full = Image("background.png");
+  local.factor = width / full.GetWidth();
+  if (height / full.GetHeight() > factor) factor = height / full.GetHeight();
+  full = full.Scale(Math.Int(full.GetWidth() * factor + 0.5), Math.Int(full.GetHeight() * factor + 0.5));
+  global.background = put(full, height / 2, 0);
+  global.badge = put(picture("badge"), foot - 98 * scale - top, 10);
+  global.title = put(picture("title"), foot - 34 * scale - top, 10);
+  global.field_image = picture("field");
+  global.field = put(field_image, foot - top, 10);
+  global.hint = put(picture("hint"), foot - top, 11);
+  # What went wrong, by the word that larkspur-unlock asks with.
+  global.words[0] = "wrong"; global.words[1] = "wrong-key"; global.words[2] = "locked"; global.words[3] = "no-chip";
+  for (n = 0; n < 4; n++) {
+    global.notes[n] = put(picture("say-" + words[n]), foot + 34 * scale - top, 11);
+    notes[n].SetOpacity(0);
+  }
+  global.caps = Sprite(picture("caps"));
+  caps.SetPosition(Math.Int(left + width / 2 + 88 * scale), Math.Int(foot - 9 * scale), 12);
+  for (n = 0; n < 18; n++) {
+    global.bullets[n] = Sprite(picture("bullet"));
+    bullets[n].SetPosition(Math.Int(left + width / 2 + (n * 10.5 - 100) * scale), Math.Int(foot - 5 * scale), 12);
+  }
+  set_bullets(0);
+  global.ready = 1;
+}
+fun show(opacity) {
+  background.SetOpacity(opacity); badge.SetOpacity(opacity); title.SetOpacity(opacity); field.SetOpacity(opacity);
+}
+fun set_bullets(count) {
+  for (n = 0; n < 18; n++) {
+    if (n < count) bullets[n].SetOpacity(1); else bullets[n].SetOpacity(0);
+  }
+}
+
+fun on_password(prompt, count) {
+  if (!ready) prepare();
+  if (!asking) {
+    global.asking = 1; global.times = times + 1;
+    logo.SetOpacity(0); waiting.SetOpacity(0); show(1);
+    if (prompt != "password") global.shake = 24;
+  }
+  for (n = 0; n < 4; n++) { if (prompt == words[n] && count == 0) notes[n].SetOpacity(1); else notes[n].SetOpacity(0); }
+  if (count == 0) hint.SetOpacity(1); else hint.SetOpacity(0);
+  if (Plymouth.GetCapslockState()) caps.SetOpacity(1); else caps.SetOpacity(0);
+  set_bullets(count);
+}
+Plymouth.SetDisplayPasswordFunction(on_password);
+
+fun on_normal() {
+  if (!asking) return;
+  # The password is being tried. The picture stays until the desktop comes.
+  global.asking = 0; global.frame = 0;
+  set_bullets(0); hint.SetOpacity(0); for (n = 0; n < 4; n++) notes[n].SetOpacity(0); caps.SetOpacity(0); field.SetOpacity(0); title.SetOpacity(0);
+  waiting.SetPosition(Math.Int(left + (width - wait_images[0].GetWidth()) / 2), Math.Int(foot - wait_images[0].GetHeight() / 2), 12);
+}
+Plymouth.SetDisplayNormalFunction(on_normal);
+
+fun on_refresh() {
+  global.frame = frame + 1;
+  if (shake > 0) {
+    global.shake = shake - 1;
+    field.SetX(Math.Int(left + (width - field_image.GetWidth()) / 2 + Math.Sin(shake * 1.05) * shake * 0.45 * scale));
+  }
+  # Only what takes a while needs to show that something goes on.
+  if (!asking && frame > 100 || !asking && times > 0) {
+    waiting.SetOpacity(1);
+    waiting.SetImage(wait_images[Math.Int(frame / 4) % 12]);
+  }
+}
+Plymouth.SetRefreshFunction(on_refresh);

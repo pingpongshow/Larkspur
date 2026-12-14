@@ -95,7 +95,7 @@ public final class ComputerName: SystemService {
         }
     }
     /// Only letters, digits and hyphens: "Anna's Büro" is "annas-buero" or close to it.
-    static func networkName(for name: String) -> String {
+    public static func networkName(for name: String) -> String {
         let plain = (name.applyingTransform(.toLatin, reverse: false) ?? name).folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX")).lowercased()
         var out = ""
         for c in plain.replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "’", with: "").unicodeScalars {
@@ -124,8 +124,20 @@ public final class SystemLanguage: SystemService {
             guard parts.count == 2, parts[1] == "UTF-8", let name = parts.first.map(String.init), name.contains("_"), !name.contains("@") else { return nil }
             return name.hasSuffix(".UTF-8") ? name : name + ".UTF-8"
         }
-        return Array(Set(found)).sorted { title($0).localizedStandardCompare(title($1)) == .orderedAscending }
+        return Array(Set(found.isEmpty ? installed : found)).sorted { title($0).localizedStandardCompare(title($1)) == .orderedAscending }
     }()
+    /// Where there is no list, all languages may be there already.
+    private static var installed: [String] {
+        let process = Process(), pipe = Pipe()
+        (process.executableURL, process.arguments, process.standardOutput, process.standardError) = (URL(fileURLWithPath: "/usr/bin/locale"), ["-a"], pipe, FileHandle.nullDevice)
+        guard (try? process.run()) != nil else { return [] }
+        let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        return read(text)
+    }
+    static func read(_ text: String) -> [String] {
+        text.split(separator: "\n").filter { $0.hasSuffix(".utf8") && $0.contains("_") && !$0.contains("@") }.map { $0.dropLast(5) + ".UTF-8" }
+    }
     /// In the language itself, so that whoever needs it can read it: "Deutsch (Deutschland)".
     public static func title(_ name: String) -> String {
         let id = name.split(separator: ".").first.map(String.init) ?? name

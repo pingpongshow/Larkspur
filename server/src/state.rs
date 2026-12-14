@@ -60,7 +60,7 @@ use crate::{
     backend::Backend,
     debug::Stats,
     remote::{self, Capture},
-    render::Scene,
+    render::{self, Scene},
     screen_reader::ScreenReader,
     screens::Screens,
     spring::{Spring, SpringRect},
@@ -75,6 +75,11 @@ pub struct Larkspur {
     pub scene: Scene,
     /// The GPU does not work at the moment.
     pub graphics_lost: bool,
+    /// Until the first picture is complete, or this moment. What was on the
+    /// screens before us stays until then, instead of a black one.
+    pub opening: Option<Instant>,
+    /// A display has had a picture of ours.
+    pub has_shown: bool,
     /// Something changed that any screen may show.
     pub needs_redraw: bool,
     /// The last frame was part of an animation.
@@ -229,6 +234,8 @@ impl Larkspur {
         Ok(Self {
             scene: Scene::new(&mut backend.renderer)?,
             graphics_lost: false,
+            has_shown: false,
+            opening: Some(Instant::now() + render::OPENING),
             screens: Screens::default(),
             backend,
             needs_redraw: true,

@@ -1,0 +1,36 @@
+# What runs by itself. Packages would turn on everything they bring.
+enable larkspur.service
+enable larkspur-live.service
+enable NetworkManager.service
+enable chrony.service
+disable greetd.service
+disable getty@.service
+# Nobody gets in from the network before the user turns that on.
+disable ssh.service
+disable ssh.socket
+disable sshd-keygen.service
+disable rsync.service
+# NetworkManager does this, and nothing waits for it.
+disable systemd-networkd*
+disable systemd-network-generator.service
+disable NetworkManager-wait-online.service
+disable chrony-wait.service
+disable chronyd-restricted.service
+disable openvpn.service
+# These start when somebody asks for them.
+disable speech-dispatcherd.service
+disable cups.service
+disable wpa_supplicant.service
+# Updates come as a whole, and we say when.
+disable systemd-sysupdate*
+disable apt-daily*
+disable dpkg-db-backup.timer
+disable man-db.timer
+disable e2scrub*
+disable grub-common.service
+disable systemd-pcrlock*
+disable systemd-sysext*
+disable systemd-confext*
+disable systemd-mountfsd.socket
+disable systemd-nsresourced.socket
+disable machines.target

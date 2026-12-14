@@ -201,10 +201,16 @@ impl Scene {
     }
 }
 
+/// How long the first picture may take.
+pub const OPENING: Duration = Duration::from_secs(10);
+
 impl Larkspur {
     /// Draws every screen that needs it and is done with its last frame.
     pub fn render_if_needed(&mut self) {
         if !self.backend.drm.is_active() || self.graphics_lost {
+            return;
+        }
+        if self.is_opening() {
             return;
         }
         self.spread_redraw();
@@ -216,6 +222,16 @@ impl Larkspur {
                 self.draw_screen(i);
             }
         }
+    }
+
+    fn is_opening(&mut self) -> bool {
+        let Some(end) = self.opening else { return false };
+        let is_ready = self.screens.iter().all(|screen| !screen.wallpaper.is_empty());
+        if !is_ready && Instant::now() < end {
+            return true;
+        }
+        self.opening = None;
+        false
     }
 
     /// Any screen may show what has changed.
@@ -699,6 +715,12 @@ impl Larkspur {
     pub fn frame_shown(&mut self, pipeline: crtc::Handle) {
         let uses = |s: &Screen| matches!(&s.target, Target::Display { crtc, .. } if *crtc == pipeline);
         let Some(i) = self.screens.iter().position(uses) else { return };
+        if !std::mem::replace(&mut self.has_shown, true) {
+            // The picture from starting up can go now.
+            if let Some(folder) = std::env::var_os("XDG_RUNTIME_DIR") {
+                let _ = std::fs::write(std::path::Path::new(&folder).join("larkspur-shown"), "");
+            }
+        }
         let screen = &mut self.screens[i];
         if let Target::Display { surface, .. } = &mut screen.target {
             if let Err(err) = surface.frame_submitted() {

@@ -9,6 +9,8 @@ echo "== unit tests"
 ./swift.sh system test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SYSTEM: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh shell test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SHELL: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Login test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "LOGIN: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Installer test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "INSTALLER: UNIT TESTS FAILED"; failed=1; }
+./ssh.sh 'sudo python3 larkspur/tests/disk_test.py larkspur/apps/Installer/.build/release/larkspur-disk' </dev/null | grep -vE "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "KEYS OF A DISK: FAILED"; failed=1; }
 ./swift.sh apps/Preview test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PREVIEW: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Screenshot test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "SCREENSHOT: UNIT TESTS FAILED"; failed=1; }
 for reader in pages picture; do ./ssh.sh "python3 larkspur/tests/${reader}_test.py" </dev/null | grep -vE "^PASS" ; [ "${PIPESTATUS[0]}" = 0 ] || { echo "READER OF ${reader}: FAILED"; failed=1; }; done
@@ -90,6 +92,12 @@ run "settings, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LAR
 system='XDG_SESSION_ID=7 LARKSPUR_PASSWORD_HELPER=$HOME/larkspur/tests/apps/fake_password_helper.py'
 run "settings of the whole computer" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" APP="$menus" ./test.sh settings_system_test
 run "settings of the whole computer, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh settings_system_test settings_system_dark
+run "disk encryption in Settings" SHELL_BAR=1 STATUS=1 APP="sleep 1" ./test.sh settings_disk_test
+run "disk encryption in Settings, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep 1" ./test.sh settings_disk_test settings_disk_dark
+run "installer" SHELL_BAR=1 APP="sleep infinity" ./test.sh installer_test
+run "installer, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh installer_test installer_dark
+./ssh.sh 'bash larkspur/tests/apps/welcome_setup.sh' </dev/null
+run "welcome screen of the USB stick" LARKSPUR_SHELL=/tmp/welcome/start APP="sleep 1" ./test.sh welcome_test
 computer='DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/shell/system-bus LARKSPUR_TEST_PASSWORD=larkspur' login='$HOME/larkspur/apps/Login/.build/release/Login'
 run "lock screen" $computer SHELL_BAR=1 STATUS=1 LARKSPUR_LOCK="$login" APP="$menus" ./test.sh lock_test
 run "lock screen, several screens" $computer SHELL_BAR=1 STATUS=1 LARKSPUR_LOCK="$login" APP="$menus" ./test.sh lock_screens_test

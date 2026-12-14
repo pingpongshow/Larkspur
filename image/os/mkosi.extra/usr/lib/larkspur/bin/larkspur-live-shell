@@ -1,0 +1,10 @@
+#!/bin/sh
+# What the system on the stick starts with: the choice to try Larkspur or to
+# install it. The menu bar and the Dock come when somebody wants to try it, and
+# also if the welcome screen should fail.
+bin=/usr/lib/larkspur/bin; chosen=${XDG_RUNTIME_DIR:-/tmp}/larkspur-welcomed
+if [ ! -e "$chosen" ]; then
+  "${LARKSPUR_WELCOME:-$bin/Installer}" --welcome
+  : >"$chosen"
+fi
+exec "${LARKSPUR_REAL_SHELL:-$bin/larkspur-shell}"

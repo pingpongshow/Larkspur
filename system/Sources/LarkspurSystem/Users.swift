@@ -111,7 +111,7 @@ public final class Users {
         let isRight = (1...32).contains(login.utf8.count) && login.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95 } && login.first!.isLetter
         return isRight ? nil : "An account name starts with a small letter and has only small letters, digits, - and _."
     }
-    public static let shortestPassword = 8
+    public static let shortestPassword = 6
 }
 
 /// Whoever is logged in without a password when the computer starts. The login

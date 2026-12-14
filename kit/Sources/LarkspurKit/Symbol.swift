@@ -46,6 +46,7 @@ public struct Symbol: Equatable, Sendable {
     public static let bluetooth = Symbol(path: "M6 6.4 L14 13.6 L10 17 V3 L14 6.4 L6 13.6")
     public static let wiFi = Symbol(path: "M2.6 8 A10.6 10.6 0 0 1 17.4 8 M5.2 10.8 A6.9 6.9 0 0 1 14.8 10.8 M7.8 13.4 A3.2 3.2 0 0 1 12.2 13.4 M10 15.9 H10.1")
     public static let wired = Symbol(path: "M7.4 3.5 H12.6 V7.5 H7.4 Z M10 7.5 V10 M4.6 12.5 V10 H15.4 V12.5 M2.2 12.5 H7 V16.5 H2.2 Z M13 12.5 H17.8 V16.5 H13 Z")
+    public static let hand = Symbol(path: "M6.6 11.4 V5.6 A1.15 1.15 0 0 1 8.9 5.6 V9.6 M8.9 9.4 V4.2 A1.15 1.15 0 0 1 11.2 4.2 V9.4 M11.2 9.6 V5.2 A1.15 1.15 0 0 1 13.5 5.2 V10 M13.5 9.8 V7.2 A1.1 1.1 0 0 1 15.7 7.2 V12 C15.7 15.4 13.8 17.2 11 17.2 C8.6 17.2 7.4 16.2 6.2 14.2 L4 10.9 C3.5 10.1 4.7 9.1 5.5 9.9 L6.6 11.4")
     public static let lock = Symbol(path: "M5 9 H15 V16.5 H5 Z M7 9 V6.5 A3 3 0 0 1 13 6.5 V9")
     public static let bell = Symbol(path: "M5 13.8 V9 A5 5 0 0 1 15 9 V13.8 L16.4 15 H3.6 Z M8.4 17.2 H11.6")
     public static let controls = Symbol(path: "M6 4 H14 A2.6 2.6 0 0 1 14 9.2 H6 A2.6 2.6 0 0 1 6 4 Z M6 10.8 H14 A2.6 2.6 0 0 1 14 16 H6 A2.6 2.6 0 0 1 6 10.8 Z M14 6.6 H14.1 M6 13.4 H6.1")
