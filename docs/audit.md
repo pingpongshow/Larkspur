@@ -77,6 +77,7 @@ Looked at on 2026-12-14, with the attacks played in `tests/web_browser_test.py`.
 | The computer did not know its own name in the network | `libnss-myhostname` |
 | Once the sound server had been gone, apps stayed silent until they were started again. The shell tried to reach it twice as often each time | They begin anew, and there is one try at a time |
 | Terminal asked whether to close a window whose shell was just starting | It asks only if something was typed |
+| The keyring asked for its password in a window of GTK, after an automatic login or a changed password | The question is ours now, and what is typed goes to the keyring encrypted |
 | Asking Settings for a page that does not exist opened a second window | The one that is open comes forward |
 
 ## On the mini PC
@@ -103,7 +104,6 @@ All pass now, each after its correction; the complete run was not repeated as a 
 
 - **Apps outside of containers can do all the user can.** They reach files, camera and microphone without being asked, and the settings of the displays. This is so on every Linux desktop. Apps from Flathub are contained.
 - **Security updates of WebKit** have to be built by us, for as long as there is this browser.
-- **The question for the keyring's password** comes in a window of GTK, not ours. It only appears after an automatic login or a changed password.
 - **Films and music are decoded inside Player, Music and Photos**, not apart. Only what the user opens gets there.
 - **No firewall in Settings.** Nothing listens except for finding printers and other computers.
 - **Whoever can open the computer's case** is kept out only by encrypting the disk, which is a choice.

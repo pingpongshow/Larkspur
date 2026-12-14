@@ -33,6 +33,7 @@ updateNotices.start()
 SharePortal.shared.start(server)
 if let session = ProcessInfo.processInfo.environment["LARKSPUR_SESSION"] { app.loop.schedule(after: 1.5) { LoginItems.open(session: session) } }
 Authorization.shared.start()
+KeyringQuestions.shared.start()
 ScreenReader.shared.start()
 Levels.shared.screen = { app.screens.first { $0.name == server.screen } ?? app.screens.first }
 server.onMediaKey = { Levels.shared.key($0, pressed: $1, fine: $2) }
