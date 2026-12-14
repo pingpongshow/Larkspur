@@ -1,6 +1,6 @@
 # The installed system and its installer
 
-Status: built, 2026-12-14. Updates into system B are still to come.
+Status: built, 2026-12-14. Updates and recovery are described in [updates.md](updates.md).
 Opening the disk with a security chip was tested with the x86-64 build in an emulated PC
 (`image/os/test-unlock.sh x86-64 chip`): a short password, the stop after too many
 guesses, both ways of recovery, and a computer whose chip was replaced.

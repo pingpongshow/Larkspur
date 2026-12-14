@@ -84,7 +84,7 @@ Render with OpenGL ES first. It works on the widest range of hardware and in vir
 ### 3.2 LarkspurKit
 
 - **Core model:** application, window, view, layer, responder chain, menu, document, target/action. Familiar to Mac developers, with our own names and code.
-- **Two levels:** an AppKit-shaped imperative core, with a declarative layer on top for most app code.
+- **Two levels:** an AppKit-shaped imperative core, which all our apps use. A declarative layer on top, for apps of others, comes after 1.0.
 - **Drawing:** Skia on the GPU, with a software fallback. Swift reaches it through our own small C library, `larkspur-graphics`, so Skia can be updated or replaced in one place. **Text:** HarfBuzz and ICU, with fractional glyph positions and no hinting, which gives Mac-like text.
 - **Built in from the first control:** accessibility (AT-SPI), keyboard navigation, input methods, right-to-left text, dark mode and display scaling. These are very costly to add later.
 - **Known limit:** Swift on Linux has no Objective-C runtime integration. Pure Swift code can port well. Mac code built on `@objc` and `#selector` will need changes.
@@ -93,7 +93,7 @@ Render with OpenGL ES first. It works on the widest range of hardware and in vir
 
 - `mkosi` builds a signed, read-only `/usr`. `systemd-sysupdate` installs updates to a second slot and falls back to the old one if a boot fails.
 - `/home` on Btrfs, with hourly snapshots powering a Time Machine-style feature.
-- Kernel and Mesa come from Debian backports, so new hardware works without moving the whole base.
+- Kernel, Mesa and firmware come from Debian backports, so new hardware works without moving the whole base.
 - Secure Boot works. Disk encryption (LUKS2) is a choice in the installer, off unless the user turns it on, and can be turned on or off later in Settings. With a security chip (TPM) the password may be short, without one it has to be longer. There is always a written recovery key, and a recovery USB drive if the user wants one.
 - Users install apps as bundles or Flatpaks. Developers get containers (Distrobox) for `apt`.
 - The visible folders are Mac-like (`/Applications`, `~/Library`). The underlying Linux layout remains so that Linux software works.
@@ -170,8 +170,9 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Books | Books | EPUB and PDF books, with bookmarks and notes | Built |
 | Mail | Mail | IMAP accounts, conversations, search, drafts, taking back what was sent | Built |
 | Browser | Safari | Firefox, set up to fit in. Our own browser would cost more than all the rest together | Ships |
-| Snapshots | Time Machine | Go back to how files were, also from a backup disk | Phase 4 |
-| Software Update | Software Update | A page in Settings | Phase 4 |
+| Software | App Store | Apps from Flathub: find, install, update, remove, and see what each may reach | Built |
+| Snapshots | Time Machine | Go back to how files were, also from a backup disk | Built |
+| Software Update | Software Update | A page in Settings | Built |
 
 **In Utilities**
 
@@ -184,7 +185,7 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | System Information | System Information | Everything about the hardware and the system | Built |
 | Logs | Console | What the system and the apps have reported | Built |
 
-An office suite is LibreOffice, from the store of Flatpak apps, and not installed at first.
+An office suite is LibreOffice, from Flathub through the app Software, and not installed at first.
 
 ## 7. Legal boundaries
 

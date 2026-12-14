@@ -119,6 +119,7 @@ run "settings of the whole computer" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" AP
 run "settings of the whole computer, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh settings_system_test settings_system_dark
 run "disk encryption in Settings" SHELL_BAR=1 STATUS=1 APP="sleep 1" ./test.sh settings_disk_test
 run "disk encryption in Settings, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep 1" ./test.sh settings_disk_test settings_disk_dark
+run "login items in Settings" SHELL_BAR=1 STATUS=1 APP="sleep 1" ./test.sh settings_login_items_test
 run "camera and microphone in Settings" SHELL_BAR=1 STATUS=1 APP="sleep 1" ./test.sh settings_privacy_test
 run "software update" SHELL_BAR=1 STATUS=1 LARKSPUR_UPDATE_STATE=/tmp/shell/update/update.json ./test.sh settings_update_test
 run "installer" SHELL_BAR=1 APP="sleep infinity" ./test.sh installer_test

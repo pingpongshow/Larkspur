@@ -34,6 +34,7 @@ enum Order {
     Hold,
     LetSleep,
     Locked(bool),
+    Sleep,
 }
 
 pub struct Logind {
@@ -45,6 +46,11 @@ pub struct Logind {
 impl Logind {
     pub fn may_sleep(&self) {
         let _ = self.orders.send(Order::LetSleep);
+    }
+
+    /// Nobody has been there for long. It stays awake if something plays or works.
+    pub fn sleep(&self) {
+        let _ = self.orders.send(Order::Sleep);
     }
 
     /// For others who want to know.
@@ -96,6 +102,16 @@ pub fn start(handle: &LoopHandle<'static, Larkspur>) -> Option<Logind> {
             match order {
                 Order::Hold => held = held.or_else(hold),
                 Order::LetSleep => held = None,
+                Order::Sleep => {
+                    let blocked: String = manager.get_property("BlockInhibited").unwrap_or_default();
+                    if blocked.split(':').any(|what| what == "idle" || what == "sleep") || sounds() {
+                        tracing::debug!("it stays awake: {blocked}");
+                        continue;
+                    }
+                    if let Err(err) = manager.call::<_, _, ()>("Suspend", &(false,)) {
+                        tracing::warn!("the computer does not sleep: {err}");
+                    }
+                }
                 Order::Locked(is_locked) => {
                     let proxy = session.as_ref().and_then(|path| Proxy::new(&connection, NAME, path.clone(), SESSION).ok());
                     if let Some(Err(err)) = proxy.map(|proxy| proxy.call::<_, _, ()>("SetLockedHint", &(is_locked,))) {
@@ -106,6 +122,41 @@ pub fn start(handle: &LoopHandle<'static, Larkspur>) -> Option<Logind> {
         }
     });
     Some(Logind { orders, keeps_awake })
+}
+
+/// Whether any app plays or records, also through headphones without a wire.
+fn sounds() -> bool {
+    match std::process::Command::new("pw-dump").arg("--no-colors").stderr(std::process::Stdio::null()).output() {
+        Ok(out) => is_running(&out.stdout),
+        Err(err) => {
+            tracing::warn!("nobody says whether something plays: {err}");
+            false
+        }
+    }
+}
+
+fn is_running(dump: &[u8]) -> bool {
+    let Ok(serde_json::Value::Array(all)) = serde_json::from_slice(dump) else { return false };
+    all.iter().any(|object| {
+        let info = &object["info"];
+        let class = info["props"]["media.class"].as_str().unwrap_or_default();
+        info["state"] == "running" && matches!(class, "Stream/Output/Audio" | "Stream/Input/Audio")
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_running;
+
+    #[test]
+    fn only_what_runs_keeps_it_awake() {
+        let node = |class: &str, state: &str| format!(r#"[{{"id":1}},{{"info":{{"state":"{state}","props":{{"media.class":"{class}"}}}}}}]"#);
+        assert!(is_running(node("Stream/Output/Audio", "running").as_bytes()));
+        assert!(is_running(node("Stream/Input/Audio", "running").as_bytes()));
+        assert!(!is_running(node("Stream/Output/Audio", "idle").as_bytes()));
+        assert!(!is_running(node("Audio/Sink", "running").as_bytes()));
+        assert!(!is_running(b"nothing"));
+    }
 }
 
 fn own_session(connection: &Connection, manager: &Proxy) -> Option<OwnedObjectPath> {

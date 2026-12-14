@@ -22,6 +22,10 @@ What an app has to ask for, who asks, and where the limits are.
 
 It also ends when the app goes away, the window is closed, or the screen is unplugged.
 
+## Apps that go on without a window, or open at login
+
+The shell also answers `org.freedesktop.impl.portal.Background`: an app in a container may ask to open at login, and then appears in Settings › Login Items, where it can be turned off. Any app can be added there, or from its menu in the Dock (*Options › Open at Login*). The list is the folder `~/.config/autostart` that all Linux apps know.
+
 ## Limits
 
 - **Apps that are not in a container can reach the camera, the microphone and the user's files without asking.** That is how Linux works for programs of the same user, and a switch that only pretended to stop them would be worse than none. Settings says so. The microphone always has its sign in the menu bar, whoever uses it.

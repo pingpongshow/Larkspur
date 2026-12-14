@@ -86,6 +86,12 @@ mdbg.send("idle 70"); check("then they go dark", wait(lambda: lock()["dark"] == 
 mdbg.send("idle 70"); wait(lambda: lock()["dark"] == "true", 4); check("later it locks by itself", wait(locked, 6), lock()); time.sleep(0.5); move(300, 300); check("and shows the lock screen first", wait(lambda: lock()["dark"] == "false") and desktop_seen() == 0 and ready(), lock()); calm(); shot("10-woken"); check("the password opens it", unlock(), lock())
 settings(displayOff=0, displayOffOnBattery=0, askAfter=-1); mdbg.send("idle 80000"); time.sleep(1.2); check("never means never", lock()["dark"] == "false", lock())
 
+# --- It sleeps by itself, unless something works
+settings(displayOff=1, displayOffOnBattery=1, askAfter=5, sleep=3, sleepOnBattery=3); fake("log.clear()"); fake("login.Set('org.freedesktop.login1.Manager', 'BlockInhibited', 'sleep:shutdown')")
+mdbg.send("idle 100"); wait(lambda: lock()["dark"] == "true", 4); time.sleep(1.5); check("dark, it stays awake until it is time", "suspend" not in said(), said()); mdbg.send("idle 200"); time.sleep(2.5); check("not while something works", "suspend" not in said(), said())
+type_text("a"); wait(lambda: lock()["dark"] == "false"); fake("login.Set('org.freedesktop.login1.Manager', 'BlockInhibited', '')"); (unlock() if locked() else calm()); mdbg.send("idle 200"); check("it sleeps when nothing does", wait(lambda: "suspend" in said(), 8), said()); time.sleep(2); check("and is told so once", said().count("suspend") == 1, said())
+type_text("a"); wait(lambda: lock()["dark"] == "false"); (unlock() if locked() else calm())
+
 # --- The computer sleeps
 settings(displayOff=10, displayOffOnBattery=4, askAfter=5)
 fake("log.clear()"); fake("login.PrepareForSleep(True)"); check("sleep waits until it is locked", wait(lambda: "let" in said()) and locked() and lock()["cover"] == "1.00", (said(), lock())); check("the desktop is gone by then", desktop_seen() == 0, None)

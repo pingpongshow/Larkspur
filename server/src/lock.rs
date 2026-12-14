@@ -48,11 +48,15 @@ struct Choice {
     display_off_on_battery: f64,
     /// Seconds in the dark until the password is needed; less than 0 for never.
     ask_after: f64,
+    /// Minutes without any input until the computer sleeps, once displays are
+    /// dark; 0 for never.
+    sleep: f64,
+    sleep_on_battery: f64,
 }
 
 impl Default for Choice {
     fn default() -> Self {
-        Self { display_off: 10.0, display_off_on_battery: 4.0, ask_after: 5.0 }
+        Self { display_off: 10.0, display_off_on_battery: 4.0, ask_after: 5.0, sleep: 0.0, sleep_on_battery: 15.0 }
     }
 }
 
@@ -61,6 +65,11 @@ impl Choice {
     fn patience(&self, on_battery: bool) -> Option<Duration> {
         let minutes = if on_battery { self.display_off_on_battery } else { self.display_off };
         (minutes > 0.0).then(|| Duration::from_secs_f64((minutes * 60.0).clamp(5.0, 86_400.0)))
+    }
+
+    fn sleep_after(&self, on_battery: bool) -> Option<Duration> {
+        let minutes = if on_battery { self.sleep_on_battery } else { self.sleep };
+        (minutes > 0.0).then(|| Duration::from_secs_f64((minutes * 60.0).clamp(60.0, 86_400.0)))
     }
 
     fn ask_after(&self) -> Option<Duration> {
@@ -89,6 +98,8 @@ pub struct Lock {
     pub shade: Id,
     pub is_dark: bool,
     dark_since: Option<Instant>,
+    /// When the computer was last asked to sleep by itself.
+    tried_to_sleep: Option<Instant>,
     /// What must not go dark, such as a video.
     inhibitors: Vec<WlSurface>,
     pub notifier: IdleNotifierState<Larkspur>,
@@ -117,6 +128,7 @@ impl Lock {
             shade: Id::new(),
             is_dark: false,
             dark_since: None,
+            tried_to_sleep: None,
             inhibitors: Vec::new(),
             notifier: IdleNotifierState::new(dh, handle.clone()),
             logind: logind::start(handle),
@@ -378,6 +390,7 @@ impl Larkspur {
             if !self.lock.is_locked && self.lock.choice.ask_after().is_some_and(|wait| since.elapsed() >= wait) {
                 self.lock();
             }
+            self.consider_sleep();
             return SOON;
         }
         let Some(patience) = self.lock.choice.patience(on_battery()) else { return LATER };
@@ -392,6 +405,23 @@ impl Larkspur {
         }
         self.rest();
         SOON
+    }
+
+    /// Long after displays went dark. What plays or works is asked each time.
+    fn consider_sleep(&mut self) {
+        // Without a disk to come back to, and perhaps in the middle of installing.
+        if std::env::var_os("LARKSPUR_LIVE").is_some() || self.lock.tried_to_sleep.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) {
+            return;
+        }
+        let Some(patience) = self.lock.choice.sleep_after(on_battery()) else { return };
+        let is_watched = self.last_capture.is_some_and(|at| at.elapsed() < Duration::from_secs(60));
+        if self.lock.last_input.elapsed() < patience || is_watched {
+            return;
+        }
+        self.lock.tried_to_sleep = Some(Instant::now());
+        if let Some(logind) = &self.lock.logind {
+            logind.sleep();
+        }
     }
 
     /// Whether a window that can be seen asks for it. Behind the lock screen none can.
@@ -436,6 +466,7 @@ impl Larkspur {
     /// the key or click only turns them on.
     pub fn somebody_is_there(&mut self) -> bool {
         self.lock.last_input = Instant::now();
+        self.lock.tried_to_sleep = None;
         let seat = self.seat.clone();
         self.lock.notifier.notify_activity(&seat);
         if self.lock.dark_since.take().is_none() {

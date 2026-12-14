@@ -5,6 +5,6 @@ ConditionPathExists=/.snapshots
 
 [Service]
 Type=oneshot
-ExecStart=/usr/lib/larkspur/bin/larkspur-snapshots hourly
+ExecStart=/usr/bin/systemd-inhibit --what=idle --who=Larkspur "--why=The files are being backed up" /usr/lib/larkspur/bin/larkspur-snapshots hourly
 Nice=10
 IOSchedulingClass=idle

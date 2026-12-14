@@ -8,7 +8,7 @@ import Foundation
 final class SharePortal {
     static let shared = SharePortal()
     private static let portal = "org.freedesktop.impl.portal.desktop.larkspur", path = "/org/freedesktop/portal/desktop"
-    private static let cast = "org.freedesktop.impl.portal.ScreenCast", access = "org.freedesktop.impl.portal.Access", tool = "org.larkspur.Sharing", toolPath = "/org/larkspur/Sharing"
+    private static let cast = "org.freedesktop.impl.portal.ScreenCast", access = "org.freedesktop.impl.portal.Access", background = "org.freedesktop.impl.portal.Background", tool = "org.larkspur.Sharing", toolPath = "/org/larkspur/Sharing"
     private final class Session {
         let handle: String, app: String
         var kinds: UInt32 = 1, showsPointer = false, id: UInt32 = 0, reply: Bus.Reply?, isOn = false
@@ -18,7 +18,10 @@ final class SharePortal {
     /// Has the window server start the program that can see the screen.
     private var share: () -> Void = {}
 
+    private weak var server: WindowServer?
+
     func start(_ server: WindowServer) {
+        self.server = server
         share = { [unowned server] in server.share() }
         Bus.session.offer(Self.path) { [unowned self] in handle($0, $1) }
         Bus.session.offer(Self.toolPath) { [unowned self] in fromTool($0, $1) }
@@ -34,7 +37,7 @@ final class SharePortal {
         switch (call.interface, call.member) {
         case ("org.freedesktop.DBus.Properties", "Get"), ("org.freedesktop.DBus.Properties", "GetAll"):
             let all: [String: BusValue]
-            switch a.first?.string { case Self.cast: all = ["AvailableSourceTypes": .uint32(3), "AvailableCursorModes": .uint32(3), "version": .uint32(3)]; case Self.access: all = ["version": .uint32(1)]; default: return false }
+            switch a.first?.string { case Self.cast: all = ["AvailableSourceTypes": .uint32(3), "AvailableCursorModes": .uint32(3), "version": .uint32(3)]; case Self.access, Self.background: all = ["version": .uint32(1)]; default: return false }
             if call.member == "GetAll" { reply.answer([.array("{sv}", all.map { .entry(.string($0), .variant($1)) })]) }
             else if a.count > 1, let value = all[a[1].string ?? ""] { reply.answer([.variant(value)]) } else { return false }
         case (Self.cast, "CreateSession"):
@@ -62,6 +65,19 @@ final class SharePortal {
             // The program may be missing, or the screen is locked.
             let id = last
             Application.shared.loop.schedule(after: 20) { [weak self] in if self?.waiting.contains(id) == true { self?.refuse(id) } }
+        case (Self.background, "GetAppState"):
+            // 0 for one without a window, 1 for one that has some, 2 for the one in front.
+            reply.answer([.array("{sv}", (server?.apps ?? []).filter { !$0.id.isEmpty }.map { .entry(.string($0.id), .variant(.uint32($0 === server?.front ? 2 : $0.windows > 0 ? 1 : 0))) })])
+        case (Self.background, "NotifyBackground"):
+            // The Dock shows what runs, and quits it. Nobody has to be asked about that.
+            reply.answer([.uint32(0), .array("{sv}", [.entry(.string("result"), .variant(.uint32(2)))])])
+        case (Self.background, "EnableAutostart"):
+            guard a.count == 4, let id = a[0].string, let isOn = a[1].bool else { return false }
+            var command: String?
+            let words = a[2].items.compactMap(\.string)
+            if !words.isEmpty { command = words.map { $0.range(of: "^[A-Za-z0-9_./=:@-]+$", options: .regularExpression) != nil ? $0 : "\"" + $0.replacingOccurrences(of: "([\"`$\\\\])", with: "\\\\$1", options: .regularExpression) + "\"" }.joined(separator: " ") }
+            if isOn, let entry = DesktopEntry.find(id) { LoginItems.add(entry, command: command) } else { LoginItems.remove(id) }
+            reply.answer([.bool(LoginItems.contains(id))])
         case (Self.access, "AccessDialog"):
             guard a.count == 7 else { return false }
             ask(a, reply)

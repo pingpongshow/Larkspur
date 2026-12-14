@@ -10,7 +10,7 @@ public enum SettingsApp {
         case appearance, wallpaper, dock, displays, menuBar, accessibility
         case notifications, sound
         case keyboard, mouse, trackpad
-        case lock, privacy, users, accounts, printers, dateTime, language, search, battery, update, about
+        case lock, privacy, users, accounts, printers, login, dateTime, language, search, battery, update, about
 
         public var title: String {
             switch self {
@@ -33,6 +33,7 @@ public enum SettingsApp {
             case .users: "Users"
             case .accounts: "Internet Accounts"
             case .printers: "Printers"
+            case .login: "Login Items"
             case .dateTime: "Date & Time"
             case .language: "Language & Region"
             case .search: "Search"
@@ -62,6 +63,7 @@ public enum SettingsApp {
             case .users: .people
             case .accounts: .cloud
             case .printers: .printer
+            case .login: .list
             case .dateTime: .calendar
             case .language: .globe
             case .search: .search
@@ -88,14 +90,15 @@ public enum SettingsApp {
             case .mouse: ["Pointer", "Scroll Direction", "Tracking Speed", "Left-Handed"]
             case .trackpad: ["Tap to Click", "Scroll Direction", "Gestures", "Tracking Speed"]
             case .lock: ["Password", "Turn Displays Off", "Screen Saver", "Require Password", "Sleep", "Security"]
-            case .privacy: ["Encryption", "Encrypt Disk", "Recovery Key", "Recovery Drive", "FileVault", "BitLocker", "Password"]
+            case .privacy: ["Camera", "Microphone", "Permissions", "Encryption", "Encrypt Disk", "Recovery Key", "Recovery Drive", "FileVault", "BitLocker", "Password"]
             case .users: ["Accounts", "Password", "Administrator", "People", "Family"]
             case .accounts: ["Calendar", "Contacts", "Reminders", "CalDAV", "CardDAV", "Nextcloud", "iCloud", "Fastmail", "Sync"]
             case .printers: ["Print", "Printing", "Scanner", "Paper"]
+            case .login: ["Open at Login", "Startup", "Autostart", "Start Automatically"]
             case .dateTime: ["Clock", "Time Zone", "24-Hour Time", "Seconds"]
             case .language: ["Formats", "Country", "Locale", "First Day of the Week"]
             case .search: ["Privacy", "Index", "Excluded Folders"]
-            case .battery: ["Energy", "Low Power", "Charging"]
+            case .battery: ["Energy", "Sleep", "Low Power", "Charging"]
             case .update: ["Upgrade", "New Version", "Update Larkspur", "Go Back", "Version Before"]
             case .about: ["System Information", "Version", "Memory", "Processor", "Computer Name", "Rename"]
             }

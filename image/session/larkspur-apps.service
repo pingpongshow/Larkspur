@@ -3,6 +3,6 @@ Description=Keep apps from Flathub up to date
 
 [Service]
 Type=oneshot
-ExecStart=/usr/lib/larkspur/bin/Software --automatic
+ExecStart=/usr/bin/systemd-inhibit --what=idle --who=Software "--why=Apps are being updated" /usr/lib/larkspur/bin/Software --automatic
 Nice=15
 IOSchedulingClass=idle
