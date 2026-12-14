@@ -428,6 +428,22 @@ Not done: surround sound, subtitles that are pictures (Blu-ray, DVD), and HDR fi
 
 Not done: lyrics, an equalizer, reading CDs, radio stations and any store.
 
+## Photos
+
+![Photos](phase3-photos.png)
+
+`apps/Photos` shows what is in the folder Pictures, and in other folders that are added in its settings. Files stay where they are.
+
+- **The library** is in order of time, by years, months or days. The time comes from the camera, also in HEIC, AVIF, PNG and films, or else from the file's name.
+- **One photo** fills the window. Swiping or the arrow keys lead to the next one, pinching or a double click enlarges it up to its own pixels. Films play in place.
+- **Corrections:** light, contrast, highlights, shadows, colour, warmth and tint, nine filters, turning, straightening and cutting, with undo. *Improve by Itself* looks at the photo and chooses. They can be copied to other photos.
+- **The original is kept**, so everything can be changed again later or taken back. Corrections always start from it, so nothing gets worse each time. A JPEG that is only turned keeps every pixel. What can't be written, such as HEIC, becomes a JPEG, and comes back with the original.
+- **Albums** are filled by dragging; a heart makes a favourite. Both follow files that are moved or renamed.
+- **The search** knows names, albums, cameras, days, months and years.
+- **Import** from a folder or a camera leaves out what is there already. **Slideshow** (⇧⌘F) fills the screen.
+
+Not done: faces, a map, finding doubles, changing the date, raw files, and corrections of only a part.
+
 ## Weather
 
 ![Weather](phase3-weather-app.png)

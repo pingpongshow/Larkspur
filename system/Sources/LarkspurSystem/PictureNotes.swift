@@ -59,13 +59,67 @@ public enum PictureNotes {
         d.insert(contentsOf: piece(table.bytes), at: at)
         return Data(d)
     }
+    /// The notes of a camera in any kind of picture.
+    private static func table(in file: Data) -> Table? {
+        let head = [UInt8](file.prefix(1 << 18))
+        if let range = notes(head) { return Table(Array(head[(range.lowerBound + 10)..<range.upperBound])) }
+        guard !(head.count > 2 && head[0] == 0xff && head[1] == 0xd8) else { return nil }
+        // The others have them in a box of their own, which can be anywhere.
+        func found(_ mark: [UInt8], in area: Range<Data.Index>, skipping: Int) -> Table? {
+            var from = area.lowerBound
+            for _ in 0..<8 {
+                guard let at = file.range(of: Data(mark), in: from..<area.upperBound) else { return nil }
+                for start in [at.lowerBound + skipping, at.lowerBound + skipping + 4, at.lowerBound + skipping + 10] where start + 14 < file.endIndex {
+                    if let t = Table([UInt8](file[start..<min(file.endIndex, start + 1 << 18)])), t.entry(0x8769) != nil || t.entry(0x10f) != nil || t.entry(0x132) != nil { return t }
+                }
+                from = at.upperBound
+            }
+            return nil
+        }
+        let all = file.startIndex..<file.endIndex
+        if head.starts(with: [0x89, 0x50, 0x4e, 0x47]) { return found(Array("eXIf".utf8), in: all, skipping: 4) }
+        if head.starts(with: Array("RIFF".utf8)) { return found(Array("EXIF".utf8), in: all, skipping: 8) }
+        if head.starts(with: [0x49, 0x49, 42, 0]) || head.starts(with: [0x4d, 0x4d, 0, 42]) { return Table([UInt8](file.prefix(1 << 22))) }
+        guard head.count > 12, Array(head[4..<8]) == Array("ftyp".utf8) else { return nil }
+        return found(exif, in: all, skipping: 6) ?? found([0x49, 0x49, 42, 0], in: all, skipping: 0) ?? found([0x4d, 0x4d, 0, 42], in: all, skipping: 0)
+    }
+    /// What can be sorted and searched by.
+    public struct Details: Equatable, Sendable {
+        /// Seconds since 1970 as the clock of the camera showed it, whatever the time zone.
+        public var taken: Double?, camera = "", north: Double?, east: Double?
+        public init() {}
+    }
+    public static func details(of file: Data) -> Details {
+        var out = Details()
+        guard let table = table(in: file) else { return out }
+        out.camera = camera(table)
+        let more = table.entry(0x8769).map { table.long($0 + 8) }
+        let text = more.flatMap { table.text(0x9003, in: $0) ?? table.text(0x9004, in: $0) } ?? table.text(0x132)
+        if let n = text.map({ $0.split { !$0.isNumber }.compactMap { Int($0) } }), n.count >= 5 { out.taken = clock(n[0], n[1], n[2], n[3], n[4], n.count > 5 ? n[5] : 0) }
+        if let place = table.entry(0x8825).map({ table.long($0 + 8) }), let n = table.angle(2, in: place), let e = table.angle(4, in: place), n <= 90, e <= 180, n != 0 || e != 0 {
+            out.north = table.text(1, in: place) == "S" ? -n : n
+            out.east = table.text(3, in: place) == "W" ? -e : e
+        }
+        return out
+    }
+    /// Seconds since 1970 of a time on a clock, if there is such a time.
+    public static func clock(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int = 0, _ second: Int = 0) -> Double? {
+        guard (1826...2200).contains(year), (1...12).contains(month), (1...31).contains(day), (0...23).contains(hour), (0...59).contains(minute), (0...60).contains(second) else { return nil }
+        var t = tm()
+        (t.tm_year, t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec) = (Int32(year - 1900), Int32(month - 1), Int32(day), Int32(hour), Int32(minute), Int32(second))
+        let seconds = timegm(&t)
+        return t.tm_mday == Int32(day) ? Double(seconds) : nil
+    }
+    private static func camera(_ table: Table) -> String {
+        let maker = table.text(0x10f) ?? "", model = table.text(0x110) ?? ""
+        return model.lowercased().hasPrefix(maker.lowercased().prefix(4)) && !model.isEmpty ? model : [maker, model].filter { !$0.isEmpty }.joined(separator: " ")
+    }
     /// What the camera wrote about a photo, for people.
     public static func facts(of jpeg: Data) -> [(name: String, value: String)] {
-        let d = [UInt8](jpeg.prefix(1 << 18))
-        guard let range = notes(d), let table = Table(Array(d[(range.lowerBound + 10)..<range.upperBound])) else { return [] }
+        guard let table = table(in: jpeg) else { return [] }
         var out: [(String, String)] = []
-        let maker = table.text(0x10f) ?? "", model = table.text(0x110) ?? ""
-        if !maker.isEmpty || !model.isEmpty { out.append(("Camera", model.lowercased().hasPrefix(maker.lowercased().prefix(4)) && !model.isEmpty ? model : [maker, model].filter { !$0.isEmpty }.joined(separator: " "))) }
+        let name = camera(table)
+        if !name.isEmpty { out.append(("Camera", name)) }
         let more = table.entry(0x8769).map { table.long($0 + 8) }
         if let more {
             // Such as “2026:08:14 17:03:21”, in the time of where it was taken.

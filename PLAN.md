@@ -166,7 +166,7 @@ Apps live in **`/Applications`**, and tools for looking after the computer in **
 | Contacts | Contacts | People, with CardDAV accounts | Built |
 | Player | QuickTime Player | Films and sound, trimming | Built |
 | Music | Music | The music on the computer, albums and playlists | Built |
-| Photos | Photos | All pictures by date and album, simple corrections | Step 12 |
+| Photos | Photos | All pictures by date and album, simple corrections | Built |
 | Books | Books | EPUB and PDF books, with bookmarks and notes | Step 12 |
 | Mail | Mail | IMAP accounts, threads, search | Step 13 |
 | Browser | Safari | Firefox, set up to fit in. Our own browser would cost more than all the rest together | Ships |

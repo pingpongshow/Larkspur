@@ -56,6 +56,9 @@ public final class GridView: View {
         count = new.reduce(0) { $0 + $1.count }
         selection.restore(selected, lead: selection.lead, count: count)
         grid.removeTiles()
+        // The places are right at once, and the scroller knows of them with the next layout.
+        isStale = true
+        grid.measure(grid.bounds.width)
         scroller.setNeedsLayout()
         grid.setNeedsLayout()
         grid.setNeedsDisplay()
@@ -66,9 +69,16 @@ public final class GridView: View {
     public func refresh() { grid.tiles.values.forEach { $0.refresh() } }
     public func tile(_ i: Int) -> GridTile? { grid.tiles[i] }
     public func focus() { base?.focus(grid) }
-    public func scroll(to i: Int, animated: Bool = true) { if i < count { scroller.scrollToVisible(grid.frame(of: i).insetBy(-gap / 2), animated: animated) } }
-    public func scrollToStart() { scroller.scroll(to: Point(0, 0), animated: false) }
-    public func scrollToEnd() { scroller.scroll(to: Point(0, .greatestFiniteMagnitude), animated: false) }
+    public func scroll(to i: Int, animated: Bool = true) {
+        guard i < count else { return }
+        if isStale { wantsEnd = false; kept = i; setNeedsLayout() } else { scroller.scrollToVisible(grid.frame(of: i).insetBy(-gap / 2), animated: animated) }
+    }
+    private var isStale = false
+    public func scrollToStart() { wantsEnd = false; scroller.scroll(to: Point(0, 0), animated: false) }
+    /// Also when what there is now is not laid out yet.
+    public func scrollToEnd() { wantsEnd = true; kept = nil; setNeedsLayout() }
+    private var wantsEnd = false
+    public var isAtEnd: Bool { let v = scroller.visibleRect; return wantsEnd || v.y + v.height >= scroller.document.frame.height - 2 }
     /// The first one that can be seen.
     public var firstVisible: Int? { grid.visibleTiles.first }
     private func keepPlace(_ body: () -> Void) {
@@ -81,6 +91,11 @@ public final class GridView: View {
     private var kept: Int?
     public override func layout() {
         scroller.frame = bounds
+        if wantsEnd, bounds.height > 0 {
+            wantsEnd = false
+            scroller.layout()
+            scroller.scroll(to: Point(0, max(0, scroller.document.frame.height - bounds.height)), animated: false)
+        }
         guard let i = kept else { return }
         kept = nil
         scroller.layout()
@@ -111,7 +126,7 @@ public final class GridView: View {
         func showSelection() {
             for (i, tile) in tiles { tile.isSelected = owner.selection.rows.contains(i); tile.hasRing = isFocused && base?.isKey == true && i == owner.selection.lead }
         }
-        private func measure(_ width: Double) {
+        func measure(_ width: Double) {
             let room = width - 2 * owner.margin
             columns = max(1, Int((room + owner.gap) / (owner.tileWidth + owner.gap)))
             let w = max(1, (room - Double(columns - 1) * owner.gap) / Double(columns))
@@ -163,7 +178,7 @@ public final class GridView: View {
             let first = min(a.first + row(a, v.y) * columns, a.first + a.count), last = min(b.first + (row(b, v.y + v.height) + 1) * columns, b.first + b.count)
             return first..<max(first, b.y + b.top > v.y + v.height ? b.first : last)
         }
-        override func layout() { measure(bounds.width); owner.header?.frame = Rect(0, 0, bounds.width, start); update() }
+        override func layout() { measure(bounds.width); owner.isStale = false; owner.header?.frame = Rect(0, 0, bounds.width, start); update() }
         override func visibleAreaChanged() { update() }
         private func update() {
             let range = visibleTiles, some = visibleSections

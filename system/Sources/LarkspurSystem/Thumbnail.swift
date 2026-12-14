@@ -44,6 +44,9 @@ public enum Thumbnail {
         return Data(data.dropFirst(8)).withUnsafeBytes { Image(pixels: $0, width: w, height: h) }
     }
 
+    /// One that was made before if there is one, or else a new one that is kept. Not for the main thread.
+    public static func kept(_ path: String, pixels: Int) -> Image? { ThumbnailStore.picture(of: path, pixels: pixels) { make(path, pixels: $0) } }
+
     /// How many pages a document has, and the shape of the first one.
     public static func pages(_ path: String) -> (count: Int, width: Double, height: Double) {
         let process = Process(), output = Pipe()

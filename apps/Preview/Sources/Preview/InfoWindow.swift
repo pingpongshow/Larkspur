@@ -15,7 +15,7 @@ final class InfoWindow {
     private init(_ document: Document) {
         self.document = document
         // What a camera writes is at the start of the file.
-        let camera = document is PictureDocument ? FileHandle(forReadingAtPath: document.path).flatMap { try? $0.read(upToCount: 1 << 18) }.map(PictureNotes.facts(of:)) ?? [] : []
+        let camera = document is PictureDocument ? (try? Data(contentsOf: URL(fileURLWithPath: document.path), options: .mappedIfSafe)).map(PictureNotes.facts(of:)) ?? [] : []
         let stack = Stack(.vertical, spacing: 7, insets: Insets(top: 14, left: 16, bottom: 18, right: 16), alignment: .fill, Self.views(document, camera))
         window = Window(title: "\(document.name) Info", size: Size(320, stack.naturalSize(forWidth: 320).height.rounded(.up)), minimumSize: Size(320, 160), kind: .settings)
         window.content.addSubview(Filling(ScrollView(stack)))

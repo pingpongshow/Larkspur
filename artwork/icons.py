@@ -205,6 +205,27 @@ def pictures():
     i.add('<g transform="rotate(5 50 50)">'); i.shadow(lambda f: rect(25, 29, 54, 46, 4, f), opacity=.35); i.rect(25, 29, 54, 46, 4, "#FFFFFF"); scene(i, 28, 32, 48, 35, 2); i.add("</g>")
     return finish(i)
 
+def photos():
+    """Four photos of one album."""
+    i = tile("#FFFFFF", "#E9EDF4")
+    s, g, o = 31, 4, 17
+    def place(k): return o + k % 2 * (s + g), 16 + k // 2 * (s + g)
+    for k in range(4): x, y = place(k); i.shadow(lambda f: rect(x, y, s, s, 6.5, f), blur=1.5, dy=1.1, opacity=.28)
+    x, y = place(0); scene(i, x, y, s, s, 6.5)
+    # The sea, with the sun in it.
+    x, y = place(1)
+    i.cut(rect(x, y, s, s, 6.5), rect(x, y, s, s, 0, i.gradient("#FFD27A", "#FF8F6B")), circle(x + 15.5, y + 17, 7.4, "#FFF3D4"), rect(x, y + 17, s, 14, 0, i.gradient("#3E8FD0", "#2A5FA8")),
+          rect(x + 8.5, y + 19.6, 14, 1.5, .75, "#FFE9B8", fill_opacity=.8), rect(x + 11, y + 23, 9, 1.5, .75, "#FFE9B8", fill_opacity=.6), rect(x + 13, y + 26.4, 5, 1.5, .75, "#FFE9B8", fill_opacity=.4))
+    # A flower.
+    x, y = place(2)
+    i.cut(rect(x, y, s, s, 6.5), rect(x, y, s, s, 0, i.gradient("#9FE0B4", "#3FA678")),
+          f'<g transform="translate({x + 15.5} {y + 15.5})">' + "".join(f'<ellipse cx="0" cy="-7" rx="4" ry="6.2" fill="#FFFFFF" fill-opacity=".95" transform="rotate({a})"/>' for a in range(0, 360, 60)) + circle(0, 0, 3.6, "#FFC94D") + "</g>")
+    # Mountains at night.
+    x, y = place(3)
+    i.cut(rect(x, y, s, s, 6.5), rect(x, y, s, s, 0, i.gradient("#1F2A5C", "#7A5BC0")), circle(x + 22, y + 8.5, 3.6, "#FFF6DC"), circle(x + 7, y + 6, .8, "#FFFFFF"), circle(x + 13, y + 10, .7, "#FFFFFF"), circle(x + 27, y + 15, .7, "#FFFFFF"),
+          path(f"M{x} {y + 25} L{x + 10} {y + 12} L{x + 17} {y + 21} L{x + 22.5} {y + 15} L{x + 31} {y + 25} V{y + 31} H{x} Z", "#2B2A5E"), path(f"M{x + 10} {y + 12} L{x + 13.6} {y + 16.600} L{x + 10.6} {y + 16} L{x + 7} {y + 15.900} Z", "#FFFFFF"))
+    return finish(i)
+
 def camera():
     i = tile("#8EDDF0", "#2C8FC4")
     body = "M21 41 A6 6 0 0 1 27 35 H35 L39 28.6 A4 4 0 0 1 42.4 27 H57.6 A4 4 0 0 1 61 28.6 L65 35 H73 A6 6 0 0 1 79 41 V64 A6 6 0 0 1 73 70 H27 A6 6 0 0 1 21 64 Z"
@@ -557,7 +578,7 @@ APPS = {
     files: "org.larkspur.Files system-file-manager file-manager", terminal: "org.larkspur.Terminal utilities-terminal", editor: "org.larkspur.TextEditor accessories-text-editor",
     settings: "org.larkspur.Settings preferences-system preferences-desktop", browser: "web-browser internet-web-browser", mail: "internet-mail", calendar: "org.larkspur.Calendar office-calendar x-office-calendar",
     calendar_page: "org.larkspur.Calendar-page", reminders: "org.larkspur.Reminders",
-    calculator: "org.larkspur.Calculator accessories-calculator", music: "org.larkspur.Music multimedia-audio-player", video: "org.larkspur.Player multimedia-video-player", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
+    calculator: "org.larkspur.Calculator accessories-calculator", music: "org.larkspur.Music multimedia-audio-player", video: "org.larkspur.Player multimedia-video-player", photos: "org.larkspur.Photos", pictures: "org.larkspur.Preview multimedia-photo-viewer image-viewer",
     camera: "org.larkspur.Screenshot applets-screenshooter accessories-screenshot", monitor: "org.larkspur.ActivityMonitor utilities-system-monitor",
     installer: "org.larkspur.Installer", store: "system-software-install", help_: "help-browser system-help", program: "application-default-icon application-x-executable-app", chat: "internet-chat",
     notes: "accessories-notes", clock: "org.larkspur.Clock preferences-system-time accessories-clock", weather: "org.larkspur.Weather weather-app", dictionary: "org.larkspur.Dictionary accessories-dictionary", fonts: "org.larkspur.Fonts preferences-desktop-font", information: "org.larkspur.SystemInformation hardinfo", disks: "org.larkspur.DiskUtility org.gnome.DiskUtility gnome-disks", logs: "org.larkspur.Logs org.gnome.Logs logview", queue: "org.larkspur.PrintCenter system-config-printer",

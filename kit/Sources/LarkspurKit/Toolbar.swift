@@ -12,7 +12,8 @@ public final class Toolbar: View {
     private let more: ToolbarButton
     /// In the middle of the window, in place of the title.
     public let center: View?
-    /// Buttons at the end that have nothing to do now, and are not shown.
+    /// Buttons at the end, the search field or what is in the middle, when they
+    /// have nothing to do now and are not shown.
     public var omitted: [View] = [] { didSet { setNeedsLayout() } }
     /// Small windows do without the title, so that the buttons fit.
     public var showsTitle = true { didSet { setNeedsLayout() } }
@@ -37,7 +38,11 @@ public final class Toolbar: View {
     /// `buttons` is where the window's buttons end, `sidebar` the part of the
     /// bar that lies over a sidebar.
     func place(width: Double, height: Double, buttons: Double, sidebar: Double) {
-        let trailing = trailing.filter { view in !omitted.contains { $0 === view } }
+        func isShown(_ view: View) -> Bool { !omitted.contains { $0 === view } }
+        let trailing = trailing.filter(isShown), center = center.flatMap { isShown($0) ? $0 : nil }, search = search.flatMap { isShown($0) ? $0 : nil }
+        let showsTitle = showsTitle || self.center != nil && center == nil
+        center?.isHidden = false
+        search?.isHidden = false
         for view in omitted { view.isHidden = true }
         let start = max(buttons, Theme.isRightToLeft ? 0 : sidebar + 10)
         frame = Rect(0, 0, width, height)

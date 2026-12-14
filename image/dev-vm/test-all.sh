@@ -23,6 +23,7 @@ for reader in pages picture; do ./ssh.sh "python3 larkspur/tests/${reader}_test.
 ./swift.sh apps/Contacts test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "CONTACTS: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Player test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PLAYER: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Music test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "MUSIC: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Photos test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PHOTOS: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Weather test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "WEATHER: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Dictionary test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "DICTIONARY: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Fonts test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "FONTS: UNIT TESTS FAILED"; failed=1; }
@@ -178,7 +179,9 @@ run "accounts on a server" SHELL_BAR=1 FILES=1 ./test.sh accounts_test
 run "Player" SHELL_BAR=1 APP="sleep infinity" ./test.sh player_test
 run "Player, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh player_test player_dark
 run "Music" SHELL_BAR=1 APP="sleep infinity" ./test.sh music_test
+run "Photos" SHELL_BAR=1 APP="sleep infinity" ./test.sh photos_test
 run "Music, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh music_test music_dark
+run "Photos, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh photos_test photos_dark
 run "alerts of the calendar and reminders" SHELL_BAR=1 STATUS=1 APP="sleep infinity" ./test.sh book_alerts_test
 for t in calendar reminders contacts accounts; do run "$t, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh ${t}_test ${t}_dark; done
 run "Print Center, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh print_center_test print_center_dark

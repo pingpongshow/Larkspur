@@ -348,6 +348,8 @@ public final class Slider: Control {
     /// A thin line in the colour of the text, for glass. The knob only shows
     /// while it is of use.
     public var isSlim = false { didSet { setNeedsDisplay() } }
+    /// The value that means no change, from where the line is coloured.
+    public var origin: Double? { didSet { setNeedsDisplay() } }
     private var isPointedAt = false
     public override func mouseInside(_ isInside: Bool) { isPointedAt = isInside; if isSlim { setNeedsDisplay() } }
     private static let knob = 20.0
@@ -434,7 +436,12 @@ public final class Slider: Control {
     public override func draw(_ canvas: Canvas) {
         let track = Rect(2, middle - 2, bounds.width - 4, 4), knob = knobRect, fade = isEnabled ? 1 : 0.5
         canvas.fill(track, radius: 2, (isSlim ? theme.text.opacity(0.28) : theme.track).opacity(fade))
-        let filled = Theme.isRightToLeft ? Rect(knob.x + 10, track.y, track.x + track.width - knob.x - 10, 4) : Rect(track.x, track.y, knob.x + 10 - track.x, 4)
+        var filled = Theme.isRightToLeft ? Rect(knob.x + 10, track.y, track.x + track.width - knob.x - 10, 4) : Rect(track.x, track.y, knob.x + 10 - track.x, 4)
+        if let origin {
+            let from = x((origin - range.lowerBound) / (range.upperBound - range.lowerBound)), to = knob.x + 10
+            filled = Rect(min(from, to), track.y, abs(to - from), 4)
+            canvas.fill(Rect(from - 1, middle - 4.5, 2, 9), radius: 1, theme.track.opacity(fade))
+        }
         if isSlim {
             // Up to the value itself, as nothing covers its end.
             let end = x(shown.value), line = Theme.isRightToLeft ? Rect(end, track.y, track.x + track.width - end, 4) : Rect(track.x, track.y, end - track.x, 4)
