@@ -576,6 +576,13 @@
 "Reboot"
 "Suspend"
 
+[Mail]
+""
+"Inter"
+"box {0}"
+"name@example.org"
+"“{0}”"
+
 [Materials]
 "Documents"
 "Downloads"

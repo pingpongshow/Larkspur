@@ -49,7 +49,7 @@ final class AddressField: View {
     }
     private func menu(_ i: Int) -> Menu {
         let a = all[i]
-        return Menu([MenuItem("Edit") { [unowned self] in remove(i); field.text = a.text; window?.focus(field) }, MenuItem("Copy Address") { Clipboard.shared.copy(a.email) }] + (People.isKnown(a) || !Self.isValid(a) ? [] : [MenuItem("Add to Contacts") { Files.addToContacts(a) }]) + [.separator, MenuItem("Remove") { [unowned self] in remove(i) }])
+        return Menu([MenuItem(tr("Edit")) { [unowned self] in remove(i); field.text = a.text; window?.focus(field) }, MenuItem(tr("Copy Address")) { Clipboard.shared.copy(a.email) }] + (People.isKnown(a) || !Self.isValid(a) ? [] : [MenuItem(tr("Add to Contacts")) { Files.addToContacts(a) }]) + [.separator, MenuItem(tr("Remove")) { [unowned self] in remove(i) }])
     }
     private func remove(_ i: Int) { all.remove(at: i); made() }
     private func choose(_ i: Int?) { chosen = i; for (n, t) in tiles.enumerated() { t.isChosen = n == i } }
@@ -133,7 +133,7 @@ private final class AddressTile: View {
     override func menu(for e: MouseEvent) -> Menu? { onPress(); return makeMenu() }
     override var accessibility: Accessibility? {
         var a = Accessibility(.button, label: title)
-        a.value = isValid ? address.email : "Not a complete address"
+        a.value = isValid ? address.email : tr("Not a complete address")
         a.actions = [.press]
         return a
     }

@@ -102,7 +102,7 @@ final class Post {
         case .arrived(let ids): notify(ids.compactMap(store.letter).filter { !$0.isRead }, a); reload()
         case .sendProblem(let id):
             reload()
-            if let s = store.sendings(a.id).first(where: { $0.id == id }) { let subject = store.letter(s.letter)?.subject ?? ""; notice("“\(subject.isEmpty ? "No Subject" : subject)” could not be sent", s.problem, id: nil) }
+            if let s = store.sendings(a.id).first(where: { $0.id == id }) { let found = store.letter(s.letter)?.subject ?? "", subject = found.isEmpty ? tr("No Subject") : found; notice(tr("“\(subject)” could not be sent"), s.problem, id: nil) }
         }
     }
     func reload() {
@@ -123,10 +123,10 @@ final class Post {
         }
     }
     func title(_ b: Box) -> String {
-        switch b.role { case .inbox: "Inbox"; case .drafts: "Drafts"; case .sent: "Sent"; case .archive: "Archive"; case .junk: "Junk"; case .trash: "Trash"; case .outbox: "Outbox"; case .all: "All Mail"; case .none: b.name }
+        switch b.role { case .inbox: tr("Inbox"); case .drafts: tr("Drafts"); case .sent: tr("Sent"); case .archive: tr("Archive"); case .junk: tr("Junk"); case .trash: tr("Trash"); case .outbox: tr("Outbox"); case .all: tr("All Mail"); case .none: b.name }
     }
     func title(_ p: Place) -> String {
-        switch p { case .inboxes: "All Inboxes"; case .flagged: "Flagged"; case .drafts: "Drafts"; case .sent: "Sent"; case .box: boxes(p).first.map { b in title(b) + (accounts.count > 1 ? " – " + (accounts.first { $0.id == b.account }?.title ?? "") : "") } ?? "Mail" }
+        switch p { case .inboxes: tr("All Inboxes"); case .flagged: tr("Flagged"); case .drafts: tr("Drafts"); case .sent: tr("Sent"); case .box: boxes(p).first.map { b in title(b) + (accounts.count > 1 ? " – " + (accounts.first { $0.id == b.account }?.title ?? "") : "") } ?? tr("Mail") }
     }
     /// Messages from files, which are in no folder. Their numbers are below zero.
     private var outsiders: [Int: Message] = [:]
@@ -150,9 +150,9 @@ final class Post {
         let ids = some.filter { $0.flags.contains(flag) != isOn && role(of: $0) != .outbox }.map(\.id)
         guard !ids.isEmpty else { return }
         let go: (Bool) -> Void = { [unowned self] on in store.all { for l in ids.compactMap(store.letter) { if let a = account(of: l) { store.mark(l, flag, on, a.id) } } } }
-        if quietly { go(isOn); changed() } else { step(flag == .seen ? (isOn ? "Mark as Read" : "Mark as Unread") : isOn ? "Flag" : "Remove Flag", { go(isOn) }, undo: { go(!isOn) }) }
+        if quietly { go(isOn); changed() } else { step(flag == .seen ? (isOn ? tr("Mark as Read") : tr("Mark as Unread")) : isOn ? tr("Flag") : tr("Remove Flag"), { go(isOn) }, undo: { go(!isOn) }) }
     }
-    func move(_ some: [Letter], to box: Box, _ title: String = "Move") {
+    func move(_ some: [Letter], to box: Box, _ title: String = tr("Move")) {
         let here = some.filter { l in l.box != box.id && account(of: l)?.id == box.account && role(of: l) != .outbox }, places = Dictionary(here.map { ($0.id, $0.box) }, uniquingKeysWith: { a, _ in a })
         guard !here.isEmpty else { return }
         step(title, { [unowned self] in store.move(places.keys.compactMap(store.letter), to: box) }, undo: { [unowned self] in
@@ -163,7 +163,7 @@ final class Post {
     func move(_ some: [Letter], toRole role: Role, _ title: String) {
         for (id, letters) in Dictionary(grouping: some, by: { account(of: $0)?.id ?? "" }) {
             if let b = boxes.first(where: { $0.account == id && $0.role == role }) { move(letters, to: b, title); continue }
-            let name = role == .archive ? "Archive" : role == .junk ? "Junk" : "Trash", store = store
+            let name = role == .archive ? tr("Archive") : role == .junk ? tr("Junk") : tr("Trash"), store = store
             engines[id]?.ask({ imap in
                 try imap.create(name)
                 store.setBoxes(try imap.boxes(), id)
@@ -224,7 +224,7 @@ final class Post {
                 let what = m.arguments.dropFirst().first?.string
                 defer { token = nil }
                 guard let l = store.letter(letter) else { return MailWindow.show(token: token) }
-                switch what { case "read": mark([l], .seen, true); case "trash": move([l], toRole: .trash, "Delete"); default: MailWindow.show(token: token); MailWindow.current?.reveal(l) }
+                switch what { case "read": mark([l], .seen, true); case "trash": move([l], toRole: .trash, tr("Delete")); default: MailWindow.show(token: token); MailWindow.current?.reveal(l) }
             },
             Bus.session.subscribe(name, path, name, "NotificationClosed") { [unowned self] m in if let id = m.arguments.first?.int { told[id] = nil } },
         ]
@@ -232,15 +232,15 @@ final class Post {
     private var token: String?
     private func notify(_ some: [Letter], _ a: MailAccount) {
         guard settings.notifies, !some.isEmpty else { return }
-        for l in some.sorted(by: { $0.date < $1.date }).suffix(some.count > 4 ? 0 : 4) { notice(l.from.title, (l.subject.isEmpty ? "No Subject" : l.subject) + (l.preview.isEmpty ? "" : "\n" + l.preview), id: l.id) }
-        if some.count > 4 { notice("\(some.count) new messages", a.title, id: some.max { $0.date < $1.date }!.id) }
+        for l in some.sorted(by: { $0.date < $1.date }).suffix(some.count > 4 ? 0 : 4) { notice(l.from.title, (l.subject.isEmpty ? tr("No Subject") : l.subject) + (l.preview.isEmpty ? "" : "\n" + l.preview), id: l.id) }
+        if some.count > 4 { notice(tr("\(some.count) new messages"), a.title, id: some.max { $0.date < $1.date }!.id) }
     }
     private func notice(_ title: String, _ text: String, id: Int?) {
         let hints: [BusValue] = [.entry(.string("desktop-entry"), .variant(.string("org.larkspur.Mail"))), .entry(.string("category"), .variant(.string("email.arrived")))]
         // The text is shown as it is, and not taken for markup.
         let safe = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
         Bus.session.call(Self.notices.0, Self.notices.1, Self.notices.0, "Notify",
-                         [.string("Mail"), .uint32(0), .string("org.larkspur.Mail"), .string(title), .string(safe), .array("s", (id == nil ? ["default", "Open"] : ["default", "Open", "read", "Mark as Read", "trash", "Delete"]).map(BusValue.string)), .array("{sv}", hints), .int32(-1)]) { [weak self] r in
+                         [.string(tr("Mail")), .uint32(0), .string("org.larkspur.Mail"), .string(title), .string(safe), .array("s", (id == nil ? ["default", tr("Open")] : ["default", tr("Open"), "read", tr("Mark as Read"), "trash", tr("Delete")]).map(BusValue.string)), .array("{sv}", hints), .int32(-1)]) { [weak self] r in
             if case .success(let v) = r, let n = v.first?.int { self?.told[n] = id ?? -1 }
         }
     }
@@ -279,9 +279,9 @@ enum When {
     static func short(_ d: Date) -> String {
         let c = RegionSettings.store.settings.calendar, now = Date()
         if c.isDateInToday(d) { return DateWords.text(d, "jmm") }
-        if c.isDateInYesterday(d) { return "Yesterday" }
+        if c.isDateInYesterday(d) { return tr("Yesterday") }
         if d < now, now.timeIntervalSince(d) < 6 * 86400 { return DateWords.text(d, "EEEE") }
         return DateWords.text(d, c.component(.year, from: d) == c.component(.year, from: now) ? "dMMM" : "yMd")
     }
-    static func long(_ d: Date) -> String { DateWords.text(d, "yMMMMd") + " at " + DateWords.text(d, "jmm") }
+    static func long(_ d: Date) -> String { let (day, time) = (DateWords.text(d, "yMMMMd"), DateWords.text(d, "jmm")); return tr("\(day) at \(time)") }
 }

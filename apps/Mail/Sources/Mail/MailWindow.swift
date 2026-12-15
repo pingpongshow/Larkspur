@@ -12,11 +12,13 @@ final class LetterTile: GridTile {
     init(_ c: Conversation, isSent: Bool, _ find: @escaping (Int) -> Conversation?) { (self.c, self.isSent, self.find) = (c, isSent, find); super.init() }
     override func refresh() { if let new = find(index) { c = new }; setNeedsDisplay() }
     private var who: String {
-        if isSent { return c.letter.to.isEmpty ? "No Recipient" : c.letter.to }
+        if isSent { return c.letter.to.isEmpty ? tr("No Recipient") : c.letter.to }
         return c.count > 1 && c.names.count > 1 ? c.names.prefix(3).map { String($0.split(separator: " ").first ?? "") }.joined(separator: ", ") : People.name(c.letter.from)
     }
-    override var label: String { who + ", " + (c.letter.subject.isEmpty ? "No Subject" : c.letter.subject) }
-    override var note: String { (c.unread > 0 ? "unread, " : "") + (c.isFlagged ? "flagged, " : "") + (c.count > 1 ? "\(c.count) messages, " : "") + When.short(c.letter.date) }
+    override var label: String { who + ", " + (c.letter.subject.isEmpty ? tr("No Subject") : c.letter.subject) }
+    override var note: String {
+        [c.unread > 0 ? tr("unread") : nil, c.isFlagged ? tr("flagged") : nil, c.count > 1 ? tr("\(c.count) messages", one: "\(c.count) message", count: c.count) : nil, When.short(c.letter.date)].compactMap { $0 }.joined(separator: ", ")
+    }
     override func themeChanged() { words = nil }
     override func draw(_ canvas: Canvas) {
         let w = bounds.width, isKey = window?.isKey == true && hasRing || isSelected && window?.isKey == true
@@ -36,7 +38,7 @@ final class LetterTile: GridTile {
         }
         if c.hasFiles { right -= 16; canvas.draw(.clip, in: Rect(right, 28, 16, 16), size: 13, quiet) }
         if c.isFlagged { right -= 16; canvas.draw(.flag, in: Rect(right, 28, 16, 16), size: 13, onAccent ? theme.onAccent : Color(hex: 0xFF9500)) }
-        subject.draw(c.letter.subject.isEmpty ? "No Subject" : c.letter.subject, in: Rect(left, 26, right - left - 6, 18), font: Font(size: 12.5), color: main, on: canvas)
+        subject.draw(c.letter.subject.isEmpty ? tr("No Subject") : c.letter.subject, in: Rect(left, 26, right - left - 6, 18), font: Font(size: 12.5), color: main, on: canvas)
         let text = c.letter.preview
         if words?.0 != text || words?.1 != w || words?.3 != onAccent { words = (text, w, TextLayout(text, font: Font(size: 12), color: quiet, maxLines: 2, maxWidth: w - left - 12), onAccent) }
         canvas.draw(words!.2, at: Point(left, 45))
@@ -52,7 +54,7 @@ final class MailWindow {
     }
     let window: Window
     private(set) var place: Place, conversations: [Conversation] = []
-    private let side = MailSide(), search = SearchField("Search Mail"), grid = GridView(tileWidth: 100_000), reader = Reader(), outer: SplitView, inner: SplitView
+    private let side = MailSide(), search = SearchField(tr("Search Mail")), grid = GridView(tileWidth: 100_000), reader = Reader(), outer: SplitView, inner: SplitView
     private var bars: [ToolbarButton] = [], filterButton: ToolbarButton
     private var observations: [Observation] = [], filter = Store.Filter.all, reading: EventLoop.Timer?, typing: EventLoop.Timer?, shownThread: Int?
     private var post: Post { .shared }
@@ -65,18 +67,18 @@ final class MailWindow {
         inner.minimumMain = 320
         outer = SplitView(side: SidebarBackground(side), main: inner, length: s.side, limits: 150...400)
         outer.minimumMain = 560
-        filterButton = ToolbarButton(.funnel, "Filter") {}
-        let toggle = ToolbarButton(.sidebar, "Sidebar") {}, compose = ToolbarButton(.compose, "New Message") { ComposeWindow.write(to: []) }
+        filterButton = ToolbarButton(.funnel, tr("Filter")) {}
+        let toggle = ToolbarButton(.sidebar, tr("Sidebar")) {}, compose = ToolbarButton(.compose, tr("New Message")) { ComposeWindow.write(to: []) }
         func b(_ s: Symbol, _ t: String, _ f: @escaping (MailWindow) -> Void) -> ToolbarButton { ToolbarButton(s, t) { if let w = MailWindow.current { f(w) } } }
-        bars = [b(.reply, "Reply") { $0.answer(toAll: false) }, b(.replyAll, "Reply All") { $0.answer(toAll: true) }, b(.forwardMail, "Forward") { $0.forward() }, b(.archive, "Archive") { $0.archive() }, b(.trash, "Delete") { $0.delete() }, b(.flag, "Flag") { $0.flag() }]
-        window = Window(title: "Mail", size: Size(1180, 740), minimumSize: Size(820, 460), toolbar: Toolbar(leading: [toggle, filterButton, compose], trailing: bars, search: search), isFullHeight: true)
+        bars = [b(.reply, tr("Reply")) { $0.answer(toAll: false) }, b(.replyAll, tr("Reply All")) { $0.answer(toAll: true) }, b(.forwardMail, tr("Forward")) { $0.forward() }, b(.archive, tr("Archive")) { $0.archive() }, b(.trash, tr("Delete")) { $0.delete() }, b(.flag, tr("Flag")) { $0.flag() }]
+        window = Window(title: tr("Mail"), size: Size(1180, 740), minimumSize: Size(820, 460), toolbar: Toolbar(leading: [toggle, filterButton, compose], trailing: bars, search: search), isFullHeight: true)
         window.content.addSubview(Filling(Commands(outer, self)))
         outer.setCollapsed(!s.showsSidebar, animated: false)
         toggle.action = { [unowned self] in toggleSidebar() }
         outer.onChange = { [unowned self] in MailSettings.store.change { $0.side = outer.length } }
         inner.onChange = { [unowned self] in MailSettings.store.change { $0.list = inner.length } }
-        filterButton.menuOnPress = { [unowned self] in Menu([(Store.Filter.all, "All Messages"), (.unread, "Unread Only"), (.flagged, "Flagged Only"), (.files, "With Attachments Only")].map { f, t in MenuItem(t, state: filter == f ? .on : .off) { [unowned self] in set(f) } }) }
-        grid.accessibilityLabel = "Messages"
+        filterButton.menuOnPress = { [unowned self] in Menu([(Store.Filter.all, tr("All Messages")), (.unread, tr("Unread Only")), (.flagged, tr("Flagged Only")), (.files, tr("With Attachments Only"))].map { f, t in MenuItem(t, state: filter == f ? .on : .off) { [unowned self] in set(f) } }) }
+        grid.accessibilityLabel = tr("Messages")
         (grid.gap, grid.margin) = (0, 8)
         grid.tileHeight = { _ in 84 }
         grid.allowsMultipleSelection = true
@@ -117,13 +119,13 @@ final class MailWindow {
             conversations = post.store.conversations(ids, filter: filter, words: search.text, limit: 5000)
         } else { conversations = post.store.conversations(post.boxes(place).map(\.id), filter: place == .flagged ? .flagged : filter) }
         let busy = post.engines.values.contains { if case .busy = $0.status { true } else { $0.status == .connecting } }
-        grid.emptyMessage = post.accounts.isEmpty ? "No Account Yet" : isSearching ? "Nothing Found" : filter != .all ? "Nothing With This Filter" : busy ? "Looking for Mail…" : "No Messages"
+        grid.emptyMessage = post.accounts.isEmpty ? tr("No Account Yet") : isSearching ? tr("Nothing Found") : filter != .all ? tr("Nothing With This Filter") : busy ? tr("Looking for Mail…") : tr("No Messages")
         var rows = IndexSet(conversations.indices.filter { keep.contains(conversations[$0].id) })
         // What was selected has gone: the next one takes its place.
         if wasSelected, rows.isEmpty, !isSearching, let l = lead, !conversations.isEmpty { rows = [min(l, conversations.count - 1)] }
         let shape = conversations.map(\.id)
         if shape == last { grid.refresh(); if rows != grid.selected { grid.show(shape.count, selected: rows) } } else { last = shape; grid.show(shape.count, selected: rows) }
-        window.title = isSearching ? "Found" : post.title(place)
+        window.title = isSearching ? tr("Found") : post.title(place)
         filterButton.isOn = filter != .all
         selectionChanged()
     }
@@ -163,7 +165,7 @@ final class MailWindow {
             }
         } else {
             reading?.cancel()
-            (shownThread, reader.message) = (nil, some.isEmpty ? (conversations.isEmpty ? " " : "No Message Selected") : "\(some.count) Conversations Selected")
+            (shownThread, reader.message) = (nil, some.isEmpty ? (conversations.isEmpty ? " " : tr("No Message Selected")) : tr("\(some.count) Conversations Selected"))
             reader.show([], subject: " ")
         }
         let isWaiting = some.contains { post.role(of: $0.letter) == .outbox }
@@ -211,27 +213,27 @@ final class MailWindow {
     func delete() { Self.delete(selectedLetters, window) }
     func flag() { let some = selectedLetters, isOn = some.contains { $0.flags.contains(.flagged) }; post.mark(isOn ? some : Array(some.suffix(1)), .flagged, !isOn) }
     func markRead() { let some = selectedLetters, hasNew = some.contains { !$0.isRead }; if !hasNew { reading?.cancel() }; post.mark(some, .seen, hasNew) }
-    static func archive(_ some: [Letter]) { Post.shared.move(some, toRole: .archive, "Archive") }
+    static func archive(_ some: [Letter]) { Post.shared.move(some, toRole: .archive, tr("Archive")) }
     static func junk(_ some: [Letter]) {
         let isJunk = some.allSatisfy { Post.shared.role(of: $0) == .junk }
-        Post.shared.move(some, toRole: isJunk ? .inbox : .junk, isJunk ? "Not Junk" : "Mark as Junk")
+        Post.shared.move(some, toRole: isJunk ? .inbox : .junk, isJunk ? tr("Not Junk") : tr("Mark as Junk"))
     }
     static func delete(_ some: [Letter], _ window: Window?) {
         let gone = some.filter { [.trash, .outbox].contains(Post.shared.role(of: $0)) }
-        Post.shared.move(some.filter { l in !gone.contains { $0.id == l.id } }, toRole: .trash, "Delete")
+        Post.shared.move(some.filter { l in !gone.contains { $0.id == l.id } }, toRole: .trash, tr("Delete"))
         guard !gone.isEmpty else { return }
         let isWaiting = gone.contains { Post.shared.role(of: $0) == .outbox }
-        Alert(isWaiting ? "Delete this message without sending it?" : gone.count == 1 ? "Delete this message for good?" : "Delete \(gone.count) messages for good?", message: "This can’t be undone.", style: .warning)
-            .button("Delete", role: .destructive) {
+        Alert(isWaiting ? tr("Delete this message without sending it?") : tr("Delete \(gone.count) messages for good?", one: "Delete this message for good?", count: gone.count), message: tr("This can’t be undone."), style: .warning)
+            .button(tr("Delete"), role: .destructive) {
                 // One that is on its way right now can't be stopped.
                 for l in gone { if let s = Post.shared.sending(of: l) { _ = Post.shared.account(of: l).flatMap { Post.shared.engines[$0.id]?.takeBack(s.id) } } }
                 Post.shared.erase(gone)
-            }.button("Cancel", role: .cancel).show(on: window)
+            }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     private func takeBack(_ l: Letter) {
         if let s = post.sending(of: l), !s.problem.isEmpty {
-            Alert("This message could not be sent.", message: s.problem, style: .warning)
-                .button("Edit") { ComposeWindow.takeBack(l) }.button("Try Again") { [unowned self] in post.tryAgain(l) }.button("Cancel", role: .cancel).show(on: window)
+            Alert(tr("This message could not be sent."), message: s.problem, style: .warning)
+                .button(tr("Edit")) { ComposeWindow.takeBack(l) }.button(tr("Try Again")) { [unowned self] in post.tryAgain(l) }.button(tr("Cancel"), role: .cancel).show(on: window)
         } else { ComposeWindow.takeBack(l) }
     }
     private func drop(_ files: [String], on b: Box) {
@@ -243,8 +245,8 @@ final class MailWindow {
     }
     func leave(_ l: Letter, _ m: Message) {
         let u = m.unsubscribe, name = People.name(m.from)
-        Alert("Get no more messages from this list?", message: u.web != nil && u.isOneClick ? "“\(name)” is told that you do not want them." : u.mail != nil ? "A message is sent to “\(name)” that says so." : "A page of “\(name)” is opened for it.")
-            .button("Unsubscribe") { [unowned self] in
+        Alert(tr("Get no more messages from this list?"), message: u.web != nil && u.isOneClick ? tr("“\(name)” is told that you do not want them.") : u.mail != nil ? tr("A message is sent to “\(name)” that says so.") : tr("A page of “\(name)” is opened for it."))
+            .button(tr("Unsubscribe")) { [unowned self] in
                 if let w = u.web, u.isOneClick {
                     Application.shared.loop.inBackground({ Web.get(w, most: 1_000_000, post: "List-Unsubscribe=One-Click") != nil }) { [weak self] ok in if !ok { self?.say("“\(name)” did not answer.", "Try it again later.") } }
                 } else if let mail = u.mail, let a = post.account(of: l), var d = Mailto.draft(mail) {
@@ -252,7 +254,7 @@ final class MailWindow {
                     if d.subject.isEmpty { d.subject = "unsubscribe" }
                     _ = post.send(d, a, replacing: nil)
                 } else if let w = u.web { _ = Launcher.run(["xdg-open", w]) }
-            }.button("Cancel", role: .cancel).show(on: window)
+            }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     /// Follows a link in a message, unless it lies about where it leads.
     static func follow(_ href: String, _ text: String, _ window: Window?) {
@@ -261,28 +263,28 @@ final class MailWindow {
         guard low.hasPrefix("http://") || low.hasPrefix("https://") else { return }
         func go() { _ = Launcher.run(["xdg-open", href]) }
         guard let lie = Links.lie(href, text) else { return go() }
-        Alert("This link leads somewhere else than it says.", message: "It says “\(lie.said)”, but leads to “\(lie.leads)”. False links are often used to get at passwords.", style: .warning)
-            .button("Cancel", role: .cancel).button("Open Anyway") { go() }.show(on: window)
+        Alert(tr("This link leads somewhere else than it says."), message: tr("It says “\(lie.said)”, but leads to “\(lie.leads)”. False links are often used to get at passwords."), style: .warning)
+            .button(tr("Cancel"), role: .cancel).button(tr("Open Anyway")) { go() }.show(on: window)
     }
     static func menu(_ some: [Letter], inReader: Bool) -> Menu {
         let p = Post.shared, one = some.count == 1 || inReader ? some.last : MailWindow.current?.main, hasNew = some.contains { !$0.isRead }, isFlagged = some.contains { $0.flags.contains(.flagged) }, isJunk = some.allSatisfy { p.role(of: $0) == .junk }
         let role = some.last.map(p.role) ?? .none
         // One from a file is in no folder.
-        if let one, one.id < 0 { return Menu([MenuItem("Reply", symbol: .reply) { ComposeWindow.answer(one, toAll: false) }, MenuItem("Reply All", symbol: .replyAll) { ComposeWindow.answer(one, toAll: true) }, MenuItem("Forward", symbol: .forwardMail) { ComposeWindow.forward(one) }]) }
-        if role == .outbox { return Menu([MenuItem("Edit", symbol: .compose) { MailWindow.current?.takeBack(some[0]) }, MenuItem("Send Now", symbol: .send) { p.tryAgain(some[0]) }, .separator, MenuItem("Delete…", symbol: .trash) { delete(some, MailWindow.current?.window) }]) }
-        var items: [MenuItem] = role == .drafts ? [MenuItem("Edit", symbol: .compose) { ComposeWindow.resume(some[some.count - 1]) }, .separator] : []
-        if let one, role != .drafts { items += [MenuItem("Reply", symbol: .reply) { MailWindow.current?.answer(toAll: false, one) }, MenuItem("Reply All", symbol: .replyAll) { MailWindow.current?.answer(toAll: true, one) }, MenuItem("Forward", symbol: .forwardMail) { MailWindow.current?.forward(one) }, .separator] }
-        items += [MenuItem(hasNew ? "Mark as Read" : "Mark as Unread", symbol: .mail) { p.mark(some, .seen, hasNew) }, MenuItem(isFlagged ? "Remove Flag" : "Flag", symbol: .flag) { p.mark(some, .flagged, !isFlagged) }, MenuItem(isJunk ? "Not Junk" : "Mark as Junk", symbol: .junk) { junk(some) }, .separator,
-                  MenuItem("Archive", symbol: .archive) { archive(some) }, MenuItem("Move to", symbol: .folder, submenu: moves(some)), MenuItem("Delete", symbol: .trash) { delete(some, MailWindow.current?.window) }]
+        if let one, one.id < 0 { return Menu([MenuItem(tr("Reply"), symbol: .reply) { ComposeWindow.answer(one, toAll: false) }, MenuItem(tr("Reply All"), symbol: .replyAll) { ComposeWindow.answer(one, toAll: true) }, MenuItem(tr("Forward"), symbol: .forwardMail) { ComposeWindow.forward(one) }]) }
+        if role == .outbox { return Menu([MenuItem(tr("Edit"), symbol: .compose) { MailWindow.current?.takeBack(some[0]) }, MenuItem(tr("Send Now"), symbol: .send) { p.tryAgain(some[0]) }, .separator, MenuItem(tr("Delete…"), symbol: .trash) { delete(some, MailWindow.current?.window) }]) }
+        var items: [MenuItem] = role == .drafts ? [MenuItem(tr("Edit"), symbol: .compose) { ComposeWindow.resume(some[some.count - 1]) }, .separator] : []
+        if let one, role != .drafts { items += [MenuItem(tr("Reply"), symbol: .reply) { MailWindow.current?.answer(toAll: false, one) }, MenuItem(tr("Reply All"), symbol: .replyAll) { MailWindow.current?.answer(toAll: true, one) }, MenuItem(tr("Forward"), symbol: .forwardMail) { MailWindow.current?.forward(one) }, .separator] }
+        items += [MenuItem(hasNew ? tr("Mark as Read") : tr("Mark as Unread"), symbol: .mail) { p.mark(some, .seen, hasNew) }, MenuItem(isFlagged ? tr("Remove Flag") : tr("Flag"), symbol: .flag) { p.mark(some, .flagged, !isFlagged) }, MenuItem(isJunk ? tr("Not Junk") : tr("Mark as Junk"), symbol: .junk) { junk(some) }, .separator,
+                  MenuItem(tr("Archive"), symbol: .archive) { archive(some) }, MenuItem(tr("Move to"), symbol: .folder, submenu: moves(some)), MenuItem(tr("Delete"), symbol: .trash) { delete(some, MailWindow.current?.window) }]
         if inReader, let l = some.first, l.body == 2 {
-            items += [.separator, MenuItem("Save As…", symbol: .save) { FileDialog.save("Save Message", name: Part.safe(l.subject.isEmpty ? "Message" : l.subject) + ".eml", on: MailWindow.current?.window) { if let path = $0?.files.first, let d = p.store.data(l.id) { try? SafeFile.write(d, to: path) } } },
-                      MenuItem("Show Source", symbol: .document) { SourceWindow.show(l) }]
+            items += [.separator, MenuItem(tr("Save As…"), symbol: .save) { FileDialog.save(tr("Save Message"), name: Part.safe(l.subject.isEmpty ? tr("Message") : l.subject) + ".eml", on: MailWindow.current?.window) { if let path = $0?.files.first, let d = p.store.data(l.id) { try? SafeFile.write(d, to: path) } } },
+                      MenuItem(tr("Show Source"), symbol: .document) { SourceWindow.show(l) }]
         }
         return Menu(items)
     }
     static func moves(_ some: [Letter]) -> Menu {
         let p = Post.shared, accounts = Set(some.compactMap { p.account(of: $0)?.id })
-        guard accounts.count == 1 else { return Menu([MenuItem("Select messages of one account", isEnabled: false) {}]) }
+        guard accounts.count == 1 else { return Menu([MenuItem(tr("Select messages of one account"), isEnabled: false) {}]) }
         return Menu(p.boxes.filter { $0.account == accounts.first && $0.isSelectable && $0.role != .outbox && $0.role != .all }.map { b in MenuItem(String(repeating: "    ", count: b.depth) + p.title(b)) { p.move(some, to: b) } })
     }
 
@@ -290,34 +292,34 @@ final class MailWindow {
 
     private func boxMenu(_ place: Place) -> Menu? {
         guard case .box(let i) = place, let b = post.boxes.first(where: { $0.id == i }) else { return nil }
-        var items = [MenuItem("New Folder…") { [unowned self] in newFolder(b.account, in: b.role == .none ? b : nil) }]
-        if b.role == .none { items += [MenuItem("Rename…") { [unowned self] in rename(b) }, MenuItem("Delete Folder…") { [unowned self] in remove(b) }] }
-        if b.role == .trash || b.role == .junk { items += [.separator, MenuItem(b.role == .trash ? "Empty Trash…" : "Delete All Junk…") { [unowned self] in empty(b) }] }
-        items += [.separator, MenuItem("Mark All as Read") { [unowned self] in post.mark(post.store.conversations([b.id], filter: .unread).flatMap { self.post.store.conversation($0.id, preferring: b.id) }.filter { $0.box == b.id }, .seen, true) }]
+        var items = [MenuItem(tr("New Folder…")) { [unowned self] in newFolder(b.account, in: b.role == .none ? b : nil) }]
+        if b.role == .none { items += [MenuItem(tr("Rename…")) { [unowned self] in rename(b) }, MenuItem(tr("Delete Folder…")) { [unowned self] in remove(b) }] }
+        if b.role == .trash || b.role == .junk { items += [.separator, MenuItem(b.role == .trash ? tr("Empty Trash…") : tr("Delete All Junk…")) { [unowned self] in empty(b) }] }
+        items += [.separator, MenuItem(tr("Mark All as Read")) { [unowned self] in post.mark(post.store.conversations([b.id], filter: .unread).flatMap { self.post.store.conversation($0.id, preferring: b.id) }.filter { $0.box == b.id }, .seen, true) }]
         return Menu(items)
     }
     private func empty(_ b: Box) {
-        Alert("Delete everything in “\(post.title(b))” for good?", message: "This can’t be undone.", style: .warning).button("Delete All", role: .destructive) { [unowned self] in
+        Alert(tr("Delete everything in “\(post.title(b))” for good?"), message: tr("This can’t be undone."), style: .warning).button(tr("Delete All"), role: .destructive) { [unowned self] in
             post.erase(post.store.conversations([b.id]).flatMap { self.post.store.conversation($0.id, preferring: b.id) }.filter { $0.box == b.id })
-        }.button("Cancel", role: .cancel).show(on: window)
+        }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     func newFolder(_ account: String? = nil, in parent: Box? = nil) {
         guard let id = account ?? post.main?.id else { return }
-        ask("New Folder", "", "Create") { [unowned self] name in
+        ask(tr("New Folder"), "", tr("Create")) { [unowned self] name in
             let inbox = post.boxes.first { $0.account == id && $0.role == .inbox }, d = parent?.delimiter ?? inbox?.delimiter ?? "/", plain = UTF7.encode(name.replacingOccurrences(of: d.isEmpty ? "/" : d, with: "-"))
-            change(id, "The folder can’t be made.") { try $0.create((parent.map { $0.path + d } ?? "") + plain) }
+            change(id, tr("The folder can’t be made.")) { try $0.create((parent.map { $0.path + d } ?? "") + plain) }
         }
     }
     private func rename(_ b: Box) {
-        ask("Rename Folder", b.name, "Rename") { [unowned self] name in
+        ask(tr("Rename Folder"), b.name, tr("Rename")) { [unowned self] name in
             let parts = b.path.components(separatedBy: b.delimiter.isEmpty ? "\u{0}" : b.delimiter)
-            change(b.account, "The folder can’t be renamed.") { try $0.rename(b.path, to: (parts.dropLast() + [UTF7.encode(name.replacingOccurrences(of: b.delimiter.isEmpty ? "/" : b.delimiter, with: "-"))]).joined(separator: b.delimiter)) }
+            change(b.account, tr("The folder can’t be renamed.")) { try $0.rename(b.path, to: (parts.dropLast() + [UTF7.encode(name.replacingOccurrences(of: b.delimiter.isEmpty ? "/" : b.delimiter, with: "-"))]).joined(separator: b.delimiter)) }
         }
     }
     private func remove(_ b: Box) {
-        Alert("Delete the folder “\(b.name)”?", message: b.total == 0 ? "It is empty." : "Its \(b.total) messages are deleted for good, also on the server.", style: .warning).button("Delete", role: .destructive) { [unowned self] in
-            change(b.account, "The folder can’t be deleted.") { try $0.remove(b.path) }
-        }.button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("Delete the folder “\(b.name)”?"), message: b.total == 0 ? tr("It is empty.") : tr("Its \(b.total) messages are deleted for good, also on the server.", one: "Its one message is deleted for good, also on the server.", count: b.total), style: .warning).button(tr("Delete"), role: .destructive) { [unowned self] in
+            change(b.account, tr("The folder can’t be deleted.")) { try $0.remove(b.path) }
+        }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     private func change(_ account: String, _ trouble: String, _ work: @escaping (Imap) throws -> Void) {
         let store = post.store
@@ -325,10 +327,10 @@ final class MailWindow {
         e.ask({ i in try work(i); store.setBoxes(try i.boxes(), account) }) { p in Application.shared.loop.post { Post.shared.reload(); if let p { MailWindow.current?.say(trouble, p.message) } } }
     }
     private func ask(_ title: String, _ text: String, _ word: String, _ done: @escaping (String) -> Void) {
-        let field = TextField(text, placeholder: "Name"), alert = Alert(title)
-        field.accessibilityLabel = "Name"
+        let field = TextField(text, placeholder: tr("Name")), alert = Alert(title)
+        field.accessibilityLabel = tr("Name")
         alert.extra = field
-        alert.button(word) { done(field.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.button("Cancel", role: .cancel)
+        alert.button(word) { done(field.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.button(tr("Cancel"), role: .cancel)
         field.onChange = { [weak alert] t in alert?.setReady(!t.allSatisfy(\.isWhitespace)) }
         alert.show(on: window).focus(field)
         alert.setReady(!text.isEmpty)
@@ -337,7 +339,7 @@ final class MailWindow {
         for a in post.active {
             guard case .problem(let p)? = post.engines[a.id]?.status else { continue }
             if p.kind == .password { return AccountSheet.askForPassword(a, p.message) }
-            Alert("“\(a.title)” can’t be reached.", message: p.message, style: .warning).button("Try Again") { [unowned self] in post.refresh() }.button("OK", role: .cancel).show(on: window)
+            Alert(tr("“\(a.title)” can’t be reached."), message: p.message, style: .warning).button(tr("Try Again")) { [unowned self] in post.refresh() }.button(tr("OK"), role: .cancel).show(on: window)
             return
         }
     }
@@ -394,8 +396,8 @@ final class MailSide: View {
     private var back: Button!, timer: EventLoop.Timer?
     init() {
         super.init()
-        back = Button("Take Back") { if let l = Post.shared.waiting { ComposeWindow.takeBack(l) } }
-        (list.accessibilityLabel, status.maxLines, back.isHidden) = ("Folders", 2, true)
+        back = Button(tr("Take Back")) { if let l = Post.shared.waiting { ComposeWindow.takeBack(l) } }
+        (list.accessibilityLabel, status.maxLines, back.isHidden) = (tr("Folders"), 2, true)
         for v in [list, status, back] as [View] { addSubview(v) }
     }
     override func layout() {
@@ -410,7 +412,7 @@ final class MailSide: View {
         let p = Post.shared
         func n(_ i: Int) -> String { i > 0 ? DateWords.number(i) : "" }
         func sum(_ r: Role, _ k: KeyPath<Box, Int>) -> String { n(p.boxes.filter { $0.role == r }.reduce(0) { $0 + $1[keyPath: k] }) }
-        var groups: [SourceList<Place>.Group] = [("Favorites", [.init(.inboxes, p.accounts.count > 1 ? "All Inboxes" : "Inbox", .inboxes, note: sum(.inbox, \.unread)), .init(.flagged, "Flagged", .flag), .init(.drafts, "Drafts", .drafts, note: sum(.drafts, \.total)), .init(.sent, "Sent", .send)])]
+        var groups: [SourceList<Place>.Group] = [(tr("Favorites"), [.init(.inboxes, p.accounts.count > 1 ? tr("All Inboxes") : tr("Inbox"), .inboxes, note: sum(.inbox, \.unread)), .init(.flagged, tr("Flagged"), .flag), .init(.drafts, tr("Drafts"), .drafts, note: sum(.drafts, \.total)), .init(.sent, tr("Sent"), .send)])]
         let order: [Role] = [.inbox, .drafts, .sent, .archive, .junk, .trash, .all, .outbox, .none]
         for a in p.accounts {
             let mine = p.boxes.filter { $0.account == a.id && ($0.role != .outbox || $0.total > 0) && ($0.isSelectable || $0.role == .none || $0.role == .outbox) }
@@ -420,7 +422,7 @@ final class MailSide: View {
         list.groups = groups
         list.selected = place
         var text = ""
-        for a in p.active { switch p.engines[a.id]?.status { case .problem(let x)?: text = (p.active.count > 1 ? a.title + ": " : "") + x.message; case .busy(let t)? where text.isEmpty: text = t; case .connecting? where text.isEmpty: text = "Connecting…"; default: break } }
+        for a in p.active { switch p.engines[a.id]?.status { case .problem(let x)?: text = (p.active.count > 1 ? a.title + ": " : "") + x.message; case .busy(let t)? where text.isEmpty: text = t; case .connecting? where text.isEmpty: text = tr("Connecting…"); default: break } }
         let waiting = p.waiting
         if let after = waiting.flatMap(p.sending)?.after { timer?.cancel(); timer = Application.shared.loop.schedule(after: max(0.1, after.timeIntervalSinceNow + 0.1)) { [weak self] in self?.fill(place) } }
         if back.isHidden != (waiting == nil) { back.isHidden = waiting == nil; setNeedsLayout() }
@@ -452,8 +454,8 @@ enum SourceWindow {
         let (scroller, text) = TextView.scrolling(Charset.decode(d.prefix(2_000_000)).replacingOccurrences(of: "\r\n", with: "\n"))
         text.allowsEditing = false
         text.font = Font(size: 12, family: "JetBrains Mono")
-        text.accessibilityLabel = "Source"
-        let w = Window(title: "Source of “\(l.subject)”", size: Size(760, 560), minimumSize: Size(400, 240))
+        text.accessibilityLabel = tr("Source")
+        let w = Window(title: tr("Source of “\(l.subject)”"), size: Size(760, 560), minimumSize: Size(400, 240))
         w.content.addSubview(Filling(scroller))
         w.onClose = { all.removeAll { $0 === w } }
         all.append(w)

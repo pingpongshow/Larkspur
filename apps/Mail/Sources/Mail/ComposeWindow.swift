@@ -32,7 +32,7 @@ final class ComposeWindow {
     static func answer(_ l: Letter, toAll: Bool) {
         withMessage(l) { m in
             guard let a = Post.shared.account(of: l) ?? Post.shared.main else { return }
-            var d = Draft.answer(m, toAll: toAll, mine: a.mine, intro: "On \(When.long(l.date)), \(m.from.text) wrote:")
+            var d = Draft.answer(m, toAll: toAll, mine: a.mine, intro: tr("On \(When.long(l.date)), \(m.from.text) wrote:"))
             // It is answered from the address that it came to.
             let mine = a.others.first { o in (m.to + m.cc).contains { $0.email.lowercased() == o.lowercased() } && !(m.to + m.cc).contains { $0.email.lowercased() == a.email.lowercased() } }
             d.from = mine.map { Address(name: a.name, email: $0) } ?? a.address
@@ -64,10 +64,10 @@ final class ComposeWindow {
     private init(_ d: Draft, _ a: MailAccount, kept: Int?) {
         (draft, account, self.kept) = (d, a, kept)
         pane = ComposePane(d, showsFrom: Post.shared.active.count > 1 || !a.others.isEmpty)
-        sendButton = ToolbarButton(.send, "Send") {}
-        hiddenButton = ToolbarButton(.people, "Bcc") {}
-        let clip = ToolbarButton(.clip, "Attach Files") {}
-        window = Window(title: d.subject.isEmpty ? "New Message" : d.subject, size: Size(680, 560), minimumSize: Size(440, 340), toolbar: Toolbar(leading: [sendButton], trailing: [hiddenButton, clip]), isFullHeight: true)
+        sendButton = ToolbarButton(.send, tr("Send")) {}
+        hiddenButton = ToolbarButton(.people, tr("Bcc")) {}
+        let clip = ToolbarButton(.clip, tr("Attach Files")) {}
+        window = Window(title: d.subject.isEmpty ? tr("New Message") : d.subject, size: Size(680, 560), minimumSize: Size(440, 340), toolbar: Toolbar(leading: [sendButton], trailing: [hiddenButton, clip]), isFullHeight: true)
         window.content.addSubview(Filling(BelowToolbar(pane)))
         window.content.addSubview(pane.suggestions)
         sendButton.action = { [unowned self] in send() }
@@ -123,7 +123,7 @@ final class ComposeWindow {
     }
     private func update() {
         let s = pane.subject.text.trimmingCharacters(in: .whitespaces)
-        window.title = s.isEmpty ? "New Message" : s
+        window.title = s.isEmpty ? tr("New Message") : s
         sendButton.isEnabled = canSend
         window.document = (nil, isChanged)
         MainMenu.refresh()
@@ -140,10 +140,10 @@ final class ComposeWindow {
         if isDone { return true }
         if isEmpty { if let k = kept, let l = Post.shared.store.letter(k) { Post.shared.erase([l]) }; return true }
         guard isChanged || kept != nil && wasKeptHere else { return true }
-        Alert("Keep this message as a draft?", message: "You can go on writing it later. It is in Drafts then.")
-            .button("Keep") { [unowned self] in save(); close() }
-            .button("Delete", role: .destructive) { [unowned self] in if let k = kept, let l = Post.shared.store.letter(k) { Post.shared.erase([l]) }; close() }
-            .button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("Keep this message as a draft?"), message: tr("You can go on writing it later. It is in Drafts then."))
+            .button(tr("Keep")) { [unowned self] in save(); close() }
+            .button(tr("Delete"), role: .destructive) { [unowned self] in if let k = kept, let l = Post.shared.store.letter(k) { Post.shared.erase([l]) }; close() }
+            .button(tr("Cancel"), role: .cancel).show(on: window)
         return false
     }
     /// It was kept by itself, and nobody was asked yet.
@@ -154,7 +154,7 @@ final class ComposeWindow {
 
     func toggleHidden() { pane.showsHidden.toggle(); hiddenButton.isOn = pane.showsHidden; if pane.showsHidden { window.focus(pane.bcc.field) } }
     var showsHidden: Bool { pane.showsHidden }
-    func chooseFiles() { FileDialog.open("Attach Files", [], on: window) { [weak self] in if let files = $0?.files { self?.attach(files) } } }
+    func chooseFiles() { FileDialog.open(tr("Attach Files"), [], on: window) { [weak self] in if let files = $0?.files { self?.attach(files) } } }
     func attach(_ paths: [String]) {
         Application.shared.loop.inBackground({ () -> ([Draft.File], [String]) in
             var out: [Draft.File] = [], bad: [String] = []
@@ -170,7 +170,7 @@ final class ComposeWindow {
             draft.files += some
             pane.show(draft.files)
             if !some.isEmpty { touched() }
-            if !bad.isEmpty { Alert(bad.count == 1 ? "“\(bad[0])” can’t be attached." : "\(bad.count) things can’t be attached.", message: "Folders have to be compressed first, and files must not be larger than 100 MB.", style: .warning).show(on: window) }
+            if !bad.isEmpty { Alert(bad.count == 1 ? tr("“\(bad[0])” can’t be attached.") : tr("\(bad.count) things can’t be attached."), message: tr("Folders have to be compressed first, and files must not be larger than 100 MB."), style: .warning).show(on: window) }
         }
     }
     func send() {
@@ -178,18 +178,18 @@ final class ComposeWindow {
         let d = now
         guard !d.recipients.isEmpty else { return }
         if let bad = d.recipients.first(where: { !AddressField.isValid($0) }) {
-            Alert("“\(bad.email)” is not a complete address.", message: "It should look like name@example.org.", style: .warning).show(on: window)
+            Alert(tr("“\(bad.email)” is not a complete address."), message: tr("It should look like name@example.org."), style: .warning).show(on: window)
             return
         }
         let size = d.files.reduce(0) { $0 + $1.data.count } * 4 / 3
-        func ask(_ t: String, _ m: String, _ next: @escaping () -> Void) { Alert(t, message: m).button("Send Anyway") { next() }.button("Cancel", role: .cancel).show(on: window) }
-        func withSubject() { if d.subject.isEmpty { Application.shared.loop.schedule(after: 0) { [weak self] in guard let self else { return }; ask("Send this message without a subject?", "Those who get it can’t see what it is about.") { self.go(d) } } } else { go(d) } }
-        if size > 25_000_000 { ask("The attachments are large.", "Together they are \(Files.size(size)) on their way. Many servers refuse more than 25 MB.") { withSubject() } } else { withSubject() }
+        func ask(_ t: String, _ m: String, _ next: @escaping () -> Void) { Alert(t, message: m).button(tr("Send Anyway")) { next() }.button(tr("Cancel"), role: .cancel).show(on: window) }
+        func withSubject() { if d.subject.isEmpty { Application.shared.loop.schedule(after: 0) { [weak self] in guard let self else { return }; ask(tr("Send this message without a subject?"), tr("Those who get it can’t see what it is about.")) { self.go(d) } } } else { go(d) } }
+        if size > 25_000_000 { ask(tr("The attachments are large."), tr("Together they are \(Files.size(size)) on their way. Many servers refuse more than 25 MB.")) { withSubject() } } else { withSubject() }
     }
     private func go(_ d: Draft) {
         timer?.cancel()
         guard Post.shared.send(d, account, replacing: kept) else {
-            Alert("The message could not be kept.", message: "Perhaps the disk is full. It has not been sent.", style: .warning).show(on: window)
+            Alert(tr("The message could not be kept."), message: tr("Perhaps the disk is full. It has not been sent."), style: .warning).show(on: window)
             return
         }
         close()
@@ -199,7 +199,7 @@ final class ComposeWindow {
 }
 
 private final class ComposePane: View {
-    let to = AddressField("To"), cc = AddressField("Cc"), bcc = AddressField("Bcc"), subject = TextField("", isPlain: true), from = PopUpButton([]), text: TextView, suggestions = Suggestions()
+    let to = AddressField(tr("To")), cc = AddressField(tr("Cc")), bcc = AddressField(tr("Bcc")), subject = TextField("", isPlain: true), from = PopUpButton([]), text: TextView, suggestions = Suggestions()
     var onChange: () -> Void = {}, onRemove: (Int) -> Void = { _ in }
     var onFiles: ([String]) -> Void = { _ in }
     private let scroller: ScrollView, showsFrom: Bool
@@ -212,8 +212,8 @@ private final class ComposePane: View {
         super.init()
         text.font = Font(size: 14)
         text.textInset = Size(16, 12)
-        text.accessibilityLabel = "Message"
-        (subject.text, subject.accessibilityLabel, from.accessibilityLabel) = (d.subject, "Subject", "From")
+        text.accessibilityLabel = tr("Message")
+        (subject.text, subject.accessibilityLabel, from.accessibilityLabel) = (d.subject, tr("Subject"), tr("From"))
         for (f, a) in [(to, d.to), (cc, d.cc), (bcc, d.bcc)] { f.set(a); f.suggestions = suggestions; addSubview(f); f.onChange = { [unowned self] in setNeedsLayout(); onChange() } }
         addSubview(subject)
         if showsFrom { addSubview(from) }
@@ -230,7 +230,7 @@ private final class ComposePane: View {
     func show(_ files: [Draft.File]) {
         chips.forEach { $0.removeFromSuperview() }
         chips = files.enumerated().map { i, f in
-            FileChip(f.name, f.type, f.data.count, menu: { [unowned self] in Menu([MenuItem("Remove") { [unowned self] in onRemove(i) }]) }) { [unowned self] in onRemove(i) }
+            FileChip(f.name, f.type, f.data.count, menu: { [unowned self] in Menu([MenuItem(tr("Remove")) { [unowned self] in onRemove(i) }]) }) { [unowned self] in onRemove(i) }
         }
         chips.forEach { $0.isRemovable = true; addSubview($0) }
         setNeedsLayout()
@@ -260,8 +260,8 @@ private final class ComposePane: View {
     private var fromName = CachedText()
     override func draw(_ canvas: Canvas) {
         canvas.fill(bounds, theme.fieldBackground)
-        subjectName.draw("Subject:", in: Rect(8, subjectY, AddressField.left - 14, AddressField.line), font: Font(size: 13), color: theme.secondaryText, alignment: .trailing, on: canvas)
-        if showsFrom { fromName.draw("From:", in: Rect(8, fromY, AddressField.left - 14, AddressField.line), font: Font(size: 13), color: theme.secondaryText, alignment: .trailing, on: canvas) }
+        subjectName.draw(tr("Subject:"), in: Rect(8, subjectY, AddressField.left - 14, AddressField.line), font: Font(size: 13), color: theme.secondaryText, alignment: .trailing, on: canvas)
+        if showsFrom { fromName.draw(tr("From:"), in: Rect(8, fromY, AddressField.left - 14, AddressField.line), font: Font(size: 13), color: theme.secondaryText, alignment: .trailing, on: canvas) }
         for y in lines { canvas.fill(Rect(14, y, bounds.width - 14, 1), theme.separator) }
         if !chips.isEmpty { canvas.fill(Rect(0, chipsY, bounds.width, 1), theme.separator) }
     }
@@ -285,13 +285,13 @@ final class MessageWindow {
     }
     /// A message that was saved as a file.
     static func open(_ path: String) {
-        guard let d = FileManager.default.contents(atPath: path), d.count < 200 << 20 else { Alert("“\((path as NSString).lastPathComponent)” can’t be opened.", style: .warning).show(); return }
+        guard let d = FileManager.default.contents(atPath: path), d.count < 200 << 20 else { Alert(tr("“\((path as NSString).lastPathComponent)” can’t be opened."), style: .warning).show(); return }
         let m = Message(d), l = Post.shared.outside(m, size: d.count)
         show([l], subject: m.subject, thread: nil)
     }
     private init(_ letters: [Letter], _ subject: String, _ thread: Int?) {
         self.thread = thread
-        window = Window(title: subject.isEmpty ? "No Subject" : subject, size: Size(720, 640), minimumSize: Size(420, 300))
+        window = Window(title: subject.isEmpty ? tr("No Subject") : subject, size: Size(720, 640), minimumSize: Size(420, 300))
         window.content.addSubview(Filling(reader))
         reader.show(letters, subject: subject)
         if let thread {

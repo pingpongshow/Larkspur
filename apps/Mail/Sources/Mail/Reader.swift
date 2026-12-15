@@ -32,7 +32,7 @@ final class Reader: View {
         }
         cards.forEach { $0.isAlone = letters.count == 1 }
         self.subject = subject
-        pile.show(cards, subject.isEmpty ? "No Subject" : subject)
+        pile.show(cards, subject.isEmpty ? tr("No Subject") : subject)
         if !isSame { scroller.scroll(to: Point(0, 0), animated: false); wantsStart = letters.count > 1 }
     }
     private var wantsStart = false
@@ -47,7 +47,7 @@ final class Reader: View {
     func printPages() -> PrintPages? {
         let open = pile.cards.filter { $0.isOpen && $0.hasBody }
         guard !open.isEmpty else { return nil }
-        let pages = PrintPages(title: subject.isEmpty ? "No Subject" : subject)
+        let pages = PrintPages(title: subject.isEmpty ? tr("No Subject") : subject)
         for (i, card) in open.enumerated() {
             if i > 0 { pages.space(18) }
             card.addForPrinting(to: pages)
@@ -107,7 +107,7 @@ final class LetterCard: View {
         people = Label("", font: Font(size: 12), isSecondary: true)
         words = Label(l.preview, font: Font(size: 12.5), isSecondary: true)
         super.init()
-        more = MoreButton("Options for this message") { [unowned self] in MailWindow.menu([letter], inReader: true) }
+        more = MoreButton(tr("Options for this message")) { [unowned self] in MailWindow.menu([letter], inReader: true) }
         date.alignment = .trailing
         (name.maxLines, words.maxLines) = (1, 1)
         for v in [name, date, people, words, waiting, more] as [View] { addSubview(v) }
@@ -115,7 +115,7 @@ final class LetterCard: View {
         if isOpen { load() }
     }
     func end() { isEnded = true; timer?.cancel() }
-    override var accessibility: Accessibility? { Accessibility(.group, label: "Message from \(People.name(letter.from)), \(When.long(letter.date))") }
+    override var accessibility: Accessibility? { Accessibility(.group, label: tr("Message from \(People.name(letter.from)), \(When.long(letter.date))")) }
 
     // MARK: What is in it
 
@@ -128,12 +128,12 @@ final class LetterCard: View {
             loads = Post.shared.settings.loadsPictures || Post.shared.settings.trusted.contains(letter.from.email.lowercased())
             build()
         } else {
-            waiting.text = "Getting the message…"
+            waiting.text = tr("Getting the message…")
             let id = letter.id
             if let a = Post.shared.account(of: letter), let e = Post.shared.engines[a.id] {
                 e.want(id)
-                if case .problem(let p) = e.status { waiting.text = "This message is not on this computer yet. " + p.message }
-            } else { waiting.text = "This message is not on this computer." }
+                if case .problem(let p) = e.status { waiting.text = tr("This message is not on this computer yet. \(p.message)") }
+            } else { waiting.text = tr("This message is not on this computer.") }
             onChange()
         }
     }
@@ -143,13 +143,13 @@ final class LetterCard: View {
         chips.forEach { $0.removeFromSuperview() }; saveAll?.removeFromSuperview(); saveAll = nil
         chips = m.files.map { p in
             FileChip(p.fileName, p.type, p.data.count, menu: { [unowned self] in
-                Menu([MenuItem("Open") { [unowned self] in Files.open(p, window) }, MenuItem("Save to Downloads") { [unowned self] in Files.save([p], to: Files.downloads, window) }, MenuItem("Save As…") { [unowned self] in Files.saveAs(p, window) }])
+                Menu([MenuItem(tr("Open")) { [unowned self] in Files.open(p, window) }, MenuItem(tr("Save to Downloads")) { [unowned self] in Files.save([p], to: Files.downloads, window) }, MenuItem(tr("Save As…")) { [unowned self] in Files.saveAs(p, window) }])
             }) { [unowned self] in Files.open(p, window) }
         }
         chips.forEach(addSubview)
-        if m.files.count > 1 { let b = Button("Save All…") { [unowned self] in Files.saveAll(m.files, window) }; saveAll = b; addSubview(b) }
+        if m.files.count > 1 { let b = Button(tr("Save All…")) { [unowned self] in Files.saveAll(m.files, window) }; saveAll = b; addSubview(b) }
         if leave == nil, let w = Optional(m.unsubscribe), w.web != nil || w.mail != nil {
-            let b = Button("Unsubscribe…") { [unowned self] in MailWindow.current?.leave(letter, m) }
+            let b = Button(tr("Unsubscribe…")) { [unowned self] in MailWindow.current?.leave(letter, m) }
             leave = b
             addSubview(b)
         }
@@ -166,11 +166,11 @@ final class LetterCard: View {
     func addForPrinting(to pages: PrintPages) {
         guard let m = message else { return }
         let names = { (list: [Address]) in list.map(\.text).joined(separator: ", ") }
-        pages.field("From:", m.from.text)
-        if !m.to.isEmpty { pages.field("To:", names(m.to)) }
-        if !m.cc.isEmpty { pages.field("Cc:", names(m.cc)) }
-        pages.field("Date:", When.long(letter.date))
-        pages.field("Subject:", m.subject.isEmpty ? "No Subject" : m.subject)
+        pages.field(tr("From:"), m.from.text)
+        if !m.to.isEmpty { pages.field(tr("To:"), names(m.to)) }
+        if !m.cc.isEmpty { pages.field(tr("Cc:"), names(m.cc)) }
+        pages.field(tr("Date:"), When.long(letter.date))
+        pages.field(tr("Subject:"), m.subject.isEmpty ? tr("No Subject") : m.subject)
         pages.space(4)
         pages.line()
         pages.space(6)
@@ -204,7 +204,7 @@ final class LetterCard: View {
             // One that is nothing else would make no sense without it.
             if hidden, root.text.allSatisfy(\.isWhitespace) { (root, hidden) = (HTMLParser.parse(text), false) }
         }
-        if hidden, quote == nil { let b = Button("Show Quoted Text") { [unowned self] in showsQuote = true; quote?.removeFromSuperview(); quote = nil; reload() }; quote = b; addSubview(b) }
+        if hidden, quote == nil { let b = Button(tr("Show Quoted Text")) { [unowned self] in showsQuote = true; quote?.removeFromSuperview(); quote = nil; reload() }; quote = b; addSubview(b) }
         var o = Page.Options()
         (o.width, o.size, o.family, o.color, o.link, o.margin, o.smallest) = (w, 14, "Inter", theme.text, theme.accent, 0, 9)
         o.isDark = Theme.appearance == .dark
@@ -214,7 +214,7 @@ final class LetterCard: View {
         let v = page ?? PageView()
         if page == nil {
             page = v
-            v.title = "Message"
+            v.title = tr("Message")
             v.onLink = { [unowned self] in follow($0) }
             addSubview(v)
         }
@@ -225,9 +225,9 @@ final class LetterCard: View {
         let wantsBanner = p.missesPictures && !loads
         if wantsBanner, banner == nil {
             let email = letter.from.email.lowercased()
-            let b = Banner("Pictures from the net are not shown, as they can tell the sender that you read this.", [
-                Button("Show") { [unowned self] in loads = true; reload() },
-                Button("Always for This Sender") { [unowned self] in MailSettings.store.change { if !$0.trusted.contains(email) { $0.trusted.append(email) } }; loads = true; reload() }])
+            let b = Banner(tr("Pictures from the net are not shown, as they can tell the sender that you read this."), [
+                Button(tr("Show")) { [unowned self] in loads = true; reload() },
+                Button(tr("Always for This Sender")) { [unowned self] in MailSettings.store.change { if !$0.trusted.contains(email) { $0.trusted.append(email) } }; loads = true; reload() }])
             banner = b
             addSubview(b)
         } else if !wantsBanner, let b = banner { b.removeFromSuperview(); banner = nil }
@@ -292,10 +292,14 @@ final class LetterCard: View {
     private var pad: Double { isAlone ? 24 : 16 }
     private func peopleText() -> String {
         guard isOpen else { return "" }
-        guard let m = message else { return letter.to.isEmpty ? "" : "To: " + letter.to }
-        if !isDetailed { let all = m.to + m.cc; return all.isEmpty ? letter.from.email : "To: " + all.prefix(4).map(People.name).joined(separator: ", ") + (all.count > 4 ? " and \(all.count - 4) more" : "") }
-        func line(_ t: String, _ a: [Address]) -> String? { a.isEmpty ? nil : t + ": " + a.map(\.text).joined(separator: ", ") }
-        return [line("From", [m.from]), line("To", m.to), line("Cc", m.cc), line("Bcc", m.bcc), m.replyTo.isEmpty || m.replyTo.map(\.email) == [m.from.email] ? nil : line("Reply To", m.replyTo), "Date: " + When.long(letter.date)].compactMap { $0 }.joined(separator: "\n")
+        guard let m = message else { return letter.to.isEmpty ? "" : tr("To: \(letter.to)") }
+        if !isDetailed {
+            let all = m.to + m.cc, names = all.prefix(4).map(People.name).joined(separator: ", "), more = all.count - 4
+            return all.isEmpty ? letter.from.email : more > 0 ? tr("To: \(names) and \(more) more") : tr("To: \(names)")
+        }
+        func line(_ t: String, _ a: [Address]) -> String? { a.isEmpty ? nil : t + " " + a.map(\.text).joined(separator: ", ") }
+        let date = When.long(letter.date)
+        return [line(tr("From:"), [m.from]), line(tr("To:"), m.to), line(tr("Cc:"), m.cc), line(tr("Bcc:"), m.bcc), m.replyTo.isEmpty || m.replyTo.map(\.email) == [m.from.email] ? nil : line(tr("Reply To:"), m.replyTo), tr("Date: \(date)")].compactMap { $0 }.joined(separator: "\n")
     }
     func height(_ w: Double) -> Double {
         guard isOpen else { return 56 }
@@ -349,7 +353,7 @@ final class LetterCard: View {
         guard let m = message, e.location.y < 56 else { return MailWindow.menu([letter], inReader: true) }
         let all = [m.from] + (isOpen ? m.to + m.cc : [])
         func items(_ a: Address) -> [MenuItem] {
-            [MenuItem("Write to \(a.title)") { ComposeWindow.write(to: [a]) }, MenuItem("Copy Address") { Clipboard.shared.copy(a.email) }, MenuItem("Find Messages") { MailWindow.current?.find(a.email) }] + (People.isKnown(a) ? [] : [MenuItem("Add to Contacts") { Files.addToContacts(a) }])
+            [MenuItem(tr("Write to \(a.title)")) { ComposeWindow.write(to: [a]) }, MenuItem(tr("Copy Address")) { Clipboard.shared.copy(a.email) }, MenuItem(tr("Find Messages")) { MailWindow.current?.find(a.email) }] + (People.isKnown(a) ? [] : [MenuItem(tr("Add to Contacts")) { Files.addToContacts(a) }])
         }
         return all.count == 1 ? Menu(items(m.from)) : Menu(all.prefix(20).map { MenuItem($0.title, submenu: Menu(items($0))) })
     }
@@ -404,7 +408,7 @@ final class FileChip: PressControl {
         if isRemovable { canvas.draw(.crossCircle, in: Rect(bounds.width - 26, 13, 18, 18), size: 15, theme.secondaryText) }
         drawFocusRing(canvas)
     }
-    override var accessibility: Accessibility? { var a = Accessibility(.button, label: (isRemovable ? "Remove " : "") + title); a.value = note; a.actions = [.press]; return a }
+    override var accessibility: Accessibility? { var a = Accessibility(.button, label: isRemovable ? tr("Remove \(title)") : title); a.value = note; a.actions = [.press]; return a }
     override var ringRadius: Double { 9 }
     override func press() { onPress() }
     override func menu(for e: MouseEvent) -> Menu? { makeMenu() }
@@ -426,7 +430,7 @@ enum Files {
     static func open(_ p: Part, _ window: Window?) {
         let name = p.fileName
         if isDangerous(name) {
-            Alert("“\(name)” could do harm.", message: "Files of this kind can run something, or lead to a false page. Save it, and open it only if you know where it comes from.", style: .warning).button("Save to Downloads") { save([p], to: Files.downloads, window) }.button("Cancel", role: .cancel).show(on: window)
+            Alert(tr("“\(name)” could do harm."), message: tr("Files of this kind can run something, or lead to a false page. Save it, and open it only if you know where it comes from."), style: .warning).button(tr("Save to Downloads")) { save([p], to: Files.downloads, window) }.button(tr("Cancel"), role: .cancel).show(on: window)
             return
         }
         let folder = cache + "/" + UUID().uuidString
@@ -439,15 +443,15 @@ enum Files {
         let m = FileManager.default
         for n in (try? m.contentsOfDirectory(atPath: cache)) ?? [] { if let d = (try? m.attributesOfItem(atPath: cache + "/" + n))?[.modificationDate] as? Date, d.timeIntervalSinceNow < -3 * 86400 { try? m.removeItem(atPath: cache + "/" + n) } }
     }
-    private static func fail(_ w: Window?) { Alert("The file could not be written.", message: "Perhaps the disk is full, or the folder is locked.", style: .warning).show(on: w) }
+    private static func fail(_ w: Window?) { Alert(tr("The file could not be written."), message: tr("Perhaps the disk is full, or the folder is locked."), style: .warning).show(on: w) }
     static func save(_ parts: [Part], to folder: String, _ window: Window?) {
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         let paths = parts.map { p -> String? in let path = free(folder, p.fileName); return write(p.data, path) ? path : nil }.compactMap { $0 }
         if paths.count < parts.count { return fail(window) }
         FilesApp.show(paths)
     }
-    static func saveAll(_ parts: [Part], _ window: Window?) { FileDialog.openFolder("Save Attachments", on: window) { save(parts, to: $0, window) } }
-    static func saveAs(_ p: Part, _ window: Window?) { FileDialog.save("Save Attachment", name: p.fileName, on: window) { if let path = $0?.files.first, (try? SafeFile.write(p.data, to: path)) == nil { fail(window) } } }
+    static func saveAll(_ parts: [Part], _ window: Window?) { FileDialog.openFolder(tr("Save Attachments"), on: window) { save(parts, to: $0, window) } }
+    static func saveAs(_ p: Part, _ window: Window?) { FileDialog.save(tr("Save Attachment"), name: p.fileName, on: window) { if let path = $0?.files.first, (try? SafeFile.write(p.data, to: path)) == nil { fail(window) } } }
     static func addToContacts(_ a: Address) {
         func esc(_ s: String) -> String { s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ";", with: "\\;").replacingOccurrences(of: ",", with: "\\,") }
         let parts = a.name.split(separator: " "), last = parts.count > 1 ? String(parts.last!) : "", first = parts.count > 1 ? parts.dropLast().joined(separator: " ") : a.name
