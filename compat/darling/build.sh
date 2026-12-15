@@ -3,7 +3,7 @@
 # compat/darling/patches, as Debian packages in ~/darling. Darling is GPL-3.0 and stays a
 # separate, optional component (PLAN.md section 7). A first build takes several hours; later
 # ones reuse the build folder. Install with:
-#   sudo apt-get install $(ls ~/darling/*.deb | grep -v -e dbgsym -e cli-devenv_)
+#   sudo apt-get install $(ls ~/darling/*+larkspur*.deb | grep -v -e dbgsym -e cli-devenv_)
 # (darling-cli-devenv, the command-line developer tools, conflicts with the GUI packages.)
 set -euo pipefail
 TAG=v0.1.20260608 COMMIT=e947f0d5a3c6bba27e3631d9bf0da2a9840e6894
@@ -29,6 +29,8 @@ EDITOR=true NAME="Larkspur build" EMAIL=noreply@larkspur.invalid dch -u low -v $
 # Darling installs Mach-O files, which strip cannot read (it stops on a data file named "elf").
 # -nc keeps a finished build folder, so a patch only rebuilds what it changed.
 nc=; [ -d debbuild ] && nc=-nc
+# Packages of an earlier build go aside, so that only this build's are installed.
+mkdir -p $top/earlier; for d in $top/*.deb; do [ -e "$d" ] && mv "$d" $top/earlier/; done
 DEB_BUILD_OPTIONS=nostrip nice -n 10 debuild --preserve-envvar DEB_BUILD_OPTIONS --no-lintian -us -uc -b -d $nc > $top/build.log 2>&1 \
   || { tail -30 $top/build.log; exit 1; }
 ls $top/*.deb
