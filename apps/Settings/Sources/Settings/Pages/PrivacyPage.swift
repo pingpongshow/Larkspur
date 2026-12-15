@@ -12,19 +12,19 @@ final class PrivacyPage: Page {
 
     override func build() {
         // Only after somebody needed the recovery key.
-        told = Card([Row("Choose a new password", note: "The disk was opened with the recovery key. If you forgot the password, or the computer was repaired, choose one now.", Button("Choose…") { [unowned self] in questions.askForPassword() })])
+        told = Card([Row(tr("Choose a new password"), note: tr("The disk was opened with the recovery key. If you forgot the password, or the computer was repaired, choose one now."), Button(tr("Choose…")) { [unowned self] in questions.askForPassword() })])
         for device in Permissions.Device.allCases {
             let card = add(device.title, [Row(device.none)])
             devices.append((device, card))
         }
-        add(Note("Websites and apps in containers ask first, and can be stopped here at any time. Other apps, like those of Larkspur, reach them without asking. To show your screen, every app has to ask each time, and you choose what it sees. The menu bar tells when the microphone is used or the screen is shown."))
+        add(Note(tr("Websites and apps in containers ask first, and can be stopped here at any time. Other apps, like those of Larkspur, reach them without asking. To show your screen, every app has to ask each time, and you choose what it sees. The menu bar tells when the microphone is used or the screen is shown.")))
         permissions.onChange = { [weak self] in self?.showPermissions() }
         permissions.read()
-        diskTitle = Heading("Disk Encryption")
+        diskTitle = Heading(tr("Disk Encryption"))
         add(told, diskTitle)
         card = Card([])
         note = Note("")
-        keysTitle = Heading("If You Forget the Password")
+        keysTitle = Heading(tr("If You Forget the Password"))
         keys = Card([])
         keysNote = Note("")
         add(card, note, keysTitle, keys, keysNote)
@@ -37,7 +37,7 @@ final class PrivacyPage: Page {
                 let name = app.name
                 let button = Switch { [unowned self] on in permissions.set(device, app.id, on) }
                 button.isOn = app.isAllowed
-                button.accessibilityLabel = "\(name) may use the \(device.rawValue)"
+                button.accessibilityLabel = device == .camera ? tr("\(name) may use the camera") : tr("\(name) may use the microphone")
                 return Row(name, icon: AppMark(app.id, name: name), button)
             })
         }
@@ -49,17 +49,17 @@ final class PrivacyPage: Page {
         told.isHidden = !(isOn && state.openedWith.hasPrefix("recovery"))
         for view in [diskTitle, card, note] as [View] { view.isHidden = false }
         for view in [keysTitle, keys, keysNote] as [View] { view.isHidden = !isOn }
-        let button = Button(isOn ? "Turn Off…" : "Turn On…") { [unowned self] in if isOn { questions.turnOff() } else { questions.turnOn() } }
+        let button = Button(isOn ? tr("Turn Off…") : tr("Turn On…")) { [unowned self] in if isOn { questions.turnOff() } else { questions.turnOn() } }
         button.isEnabled = state.canBeEncrypted
-        card.show([Row("Encryption", note: !state.canBeEncrypted ? "The disk of this system can’t be encrypted here." : isOn ? "On. Your password opens the disk when the computer starts." : "Off", button)])
-        note.text = !isOn ? "Keeps your files unreadable for somebody who takes the computer or its disk. It can be turned on and off at any time, and takes a moment."
-            : state.usesChip ? "The computer’s security chip stops others from guessing the password." : "This computer has no security chip against guessing, so the password has at least twelve characters."
-        let new = Button("New Key…") { [unowned self] in questions.newRecoveryKey() }, make = Button(state.hasDrive ? "Replace…" : "Make…") { [unowned self] in questions.makeDrive() }
-        make.accessibilityLabel = state.hasDrive ? "Replace Recovery Drive" : "Make Recovery Drive"
-        let remove = Button("Shut Out…") { [unowned self] in questions.removeDrives() }
-        keys.show([Row("Recovery key", note: "You wrote it down when encryption was turned on.", new),
-                   Row("Recovery USB drive", note: state.hasDrive ? "One opens the disk." : "None", Stack(.horizontal, spacing: 8, state.hasDrive ? [remove, make] : [make]))])
-        keysNote.text = "Whoever has the key or the drive can open the disk, so keep them away from the computer. If one is lost, replace it here."
+        card.show([Row(tr("Encryption"), note: !state.canBeEncrypted ? tr("The disk of this system can’t be encrypted here.") : isOn ? tr("On. Your password opens the disk when the computer starts.") : tr("Off"), button)])
+        note.text = !isOn ? tr("Keeps your files unreadable for somebody who takes the computer or its disk. It can be turned on and off at any time, and takes a moment.")
+            : state.usesChip ? tr("The computer’s security chip stops others from guessing the password.") : tr("This computer has no security chip against guessing, so the password has at least twelve characters.")
+        let new = Button(tr("New Key…")) { [unowned self] in questions.newRecoveryKey() }, make = Button(state.hasDrive ? tr("Replace…") : tr("Make…")) { [unowned self] in questions.makeDrive() }
+        make.accessibilityLabel = state.hasDrive ? tr("Replace Recovery Drive") : tr("Make Recovery Drive")
+        let remove = Button(tr("Shut Out…")) { [unowned self] in questions.removeDrives() }
+        keys.show([Row(tr("Recovery key"), note: tr("You wrote it down when encryption was turned on."), new),
+                   Row(tr("Recovery USB drive"), note: state.hasDrive ? tr("One opens the disk.") : tr("None"), Stack(.horizontal, spacing: 8, state.hasDrive ? [remove, make] : [make]))])
+        keysNote.text = tr("Whoever has the key or the drive can open the disk, so keep them away from the computer. If one is lost, replace it here.")
         setNeedsLayout()
     }
 }
@@ -68,8 +68,8 @@ final class PrivacyPage: Page {
 final class Permissions {
     enum Device: String, CaseIterable {
         case camera, microphone
-        var title: String { self == .camera ? "Camera" : "Microphone" }
-        var none: String { "No app has asked for the \(rawValue) yet" }
+        var title: String { self == .camera ? tr("Camera") : tr("Microphone") }
+        var none: String { self == .camera ? tr("No app has asked for the camera yet") : tr("No app has asked for the microphone yet") }
     }
     struct App { var id: String, name: String, isAllowed: Bool }
     private(set) var apps: [Device: [App]] = [:]
@@ -90,7 +90,7 @@ final class Permissions {
                 var all: [App] = []
                 if case .success(let a) = result, let list = a.first {
                     // An empty name stands for all that are not in a container. There is no telling them apart.
-                    all = list.dictionary.map { App(id: $0, name: $0.isEmpty ? "Other apps" : DesktopEntry.find($0)?.name ?? $0, isAllowed: $1.items.first?.string == "yes") }
+                    all = list.dictionary.map { App(id: $0, name: $0.isEmpty ? tr("Other apps") : DesktopEntry.find($0)?.name ?? $0, isAllowed: $1.items.first?.string == "yes") }
                 }
                 apps[device] = all.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
                 onChange()

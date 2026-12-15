@@ -18,8 +18,8 @@ final class SettingsWindow {
     }
 
     let window: Window
-    private let sidebar = PageList(), field = SearchField("Search"), holder = PageHolder()
-    private let backButton = ToolbarButton(.back, "Back") {}, forwardButton = ToolbarButton(.forward, "Forward") {}
+    private let sidebar = PageList(), field = SearchField(tr("Search")), holder = PageHolder()
+    private let backButton = ToolbarButton(.back, tr("Back")) {}, forwardButton = ToolbarButton(.forward, tr("Forward")) {}
     private(set) var shown: SettingsApp.Page
     private var page: Page?
     private var back: [SettingsApp.Page] = [], forward: [SettingsApp.Page] = []
@@ -149,7 +149,7 @@ final class PageList: Control {
     var onChoose: (SettingsApp.Page) -> Void = { _ in }
     var chosen: SettingsApp.Page = .appearance { didSet { if chosen != oldValue { rows.forEach { $0.setNeedsDisplay() }; show(chosen); window?.accessibilityNeedsUpdate() } } }
     private var rows: [PageRow] = []
-    private let none = Label("No Results", font: Font(size: 13), isSecondary: true, alignment: .center)
+    private let none = Label(tr("No Results"), font: Font(size: 13), isSecondary: true, alignment: .center)
     private static let groups: [[SettingsApp.Page]] = [
         [.wifi, .bluetooth, .network], [.appearance, .wallpaper, .dock, .displays, .menuBar, .accessibility],
         [.notifications, .sound], [.keyboard, .mouse, .trackpad], [.lock, .privacy, .users, .accounts, .login, .printers, .dateTime, .language, .search], [.battery, .update, .about],
@@ -209,7 +209,7 @@ final class PageList: Control {
         if pages.indices.contains(next) { onChoose(pages[next]) }
         return true
     }
-    override var accessibility: Accessibility? { Accessibility(.list, label: "Settings") }
+    override var accessibility: Accessibility? { Accessibility(.list, label: tr("Settings")) }
 }
 
 private final class PageRow: View {

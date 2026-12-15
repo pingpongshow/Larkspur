@@ -42,7 +42,7 @@ class Page: View {
             setNeedsLayout()
             owner.scrollToTop()
         }
-        tabs.accessibilityLabel = "Section"
+        tabs.accessibilityLabel = tr("Section")
         add(Stack(.horizontal, [Spacer(), tabs, Spacer()]))
         whole.spacing(18, after: whole.subviews.last!)
         for (i, part) in parts.enumerated() {

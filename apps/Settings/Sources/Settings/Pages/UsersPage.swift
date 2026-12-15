@@ -5,36 +5,36 @@ import LarkspurSystem
 final class UsersPage: Page {
     private let users = Users.shared
     private var mine: Card!, others: Card!, othersTitle: Heading!, shown: [Users.User]?
-    private lazy var addRow: View = Inset(Stack(.horizontal, [Spacer(), Button("Add User…") { [unowned self] in askForNew() }]), Insets(top: 8, left: 12, bottom: 8, right: 12))
+    private lazy var addRow: View = Inset(Stack(.horizontal, [Spacer(), Button(tr("Add User…")) { [unowned self] in askForNew() }]), Insets(top: 8, left: 12, bottom: 8, right: 12))
 
     override func build() {
-        mine = add("You", [])
-        othersTitle = Heading("Other Users")
+        mine = add(tr("You"), [])
+        othersTitle = Heading(tr("Other Users"))
         add(othersTitle)
-        others = add(nil, [addRow], note: "Everybody has their own files, apps and settings. Administrators may also change what concerns the whole computer, and add users.")
+        others = add(nil, [addRow], note: tr("Everybody has their own files, apps and settings. Administrators may also change what concerns the whole computer, and add users."))
         if AutomaticLogin.exists {
-            add(nil, [Row("Log in automatically as", automatic)], note: "Nobody is asked for a password when the computer starts. Only for computers that nobody else can reach.")
+            add(nil, [Row(tr("Log in automatically as"), automatic)], note: tr("Nobody is asked for a password when the computer starts. Only for computers that nobody else can reach."))
         }
         watch(users.observe { [unowned self] in refresh() })
     }
-    private lazy var automatic = PopUpButton(["Off"]) { [unowned self] i in
+    private lazy var automatic = PopUpButton([tr("Off")]) { [unowned self] i in
         AutomaticLogin.set(i > 0 ? (shown ?? [])[i - 1].login : nil) { [weak self] problem in
-            self?.report("This cannot be changed.", problem)
+            self?.report(tr("This cannot be changed."), problem)
             self?.showAutomatic()
         }
     }
     private func showAutomatic() {
         let all = shown ?? [], login = AutomaticLogin.login
-        automatic.choices = ["Off"] + all.map(\.title)
+        automatic.choices = [tr("Off")] + all.map(\.title)
         automatic.selected = all.firstIndex { $0.login == login }.map { $0 + 1 } ?? 0
     }
     override func refresh() {
         guard users.all != shown else { return }
         shown = users.all
         mine.show(users.all.filter(\.isMe).flatMap { user -> [View] in
-            let password = Button("Change…") { [unowned self] in askForPassword(user) }
-            password.accessibilityLabel = "Change Password"
-            return [row(user), Row("Password", password)]
+            let password = Button(tr("Change…")) { [unowned self] in askForPassword(user) }
+            password.accessibilityLabel = tr("Change Password")
+            return [row(user), Row(tr("Password"), password)]
         })
         others.show(users.all.filter { !$0.isMe }.map(row) + [addRow])
         showAutomatic()
@@ -42,48 +42,48 @@ final class UsersPage: Page {
     /// The last administrator has to stay one, or nobody could change anything any more.
     private func isOnlyAdministrator(_ user: Users.User) -> Bool { user.isAdministrator && users.all.filter(\.isAdministrator).count == 1 }
     private func row(_ user: Users.User) -> View {
-        let more = MoreButton("Options for \(user.title)") { [unowned self] in
+        let more = MoreButton(tr("Options for \(user.title)")) { [unowned self] in
             var items = [
-                MenuItem("Change Name…") { [unowned self] in askForName(user) },
-                MenuItem("Choose Picture…") { [unowned self] in choosePicture(user) },
+                MenuItem(tr("Change Name…")) { [unowned self] in askForName(user) },
+                MenuItem(tr("Choose Picture…")) { [unowned self] in choosePicture(user) },
             ]
-            if !user.isMe { items.append(MenuItem("Change Password…") { [unowned self] in askForPassword(user) }) }
-            items.append(MenuItem(user.isAdministrator ? "Make Standard User" : "Make Administrator", isEnabled: !isOnlyAdministrator(user)) { [unowned self] in
-                users.setAdministrator(user, !user.isAdministrator) { [weak self] in self?.report("The account cannot be changed.", $0) }
+            if !user.isMe { items.append(MenuItem(tr("Change Password…")) { [unowned self] in askForPassword(user) }) }
+            items.append(MenuItem(user.isAdministrator ? tr("Make Standard User") : tr("Make Administrator"), isEnabled: !isOnlyAdministrator(user)) { [unowned self] in
+                users.setAdministrator(user, !user.isAdministrator) { [weak self] in self?.report(tr("The account cannot be changed."), $0) }
             })
-            if !user.isMe { items += [.separator, MenuItem("Delete User…") { [unowned self] in askToDelete(user) }] }
+            if !user.isMe { items += [.separator, MenuItem(tr("Delete User…")) { [unowned self] in askToDelete(user) }] }
             return Menu(items)
         }
-        return Row(user.title, note: (user.isAdministrator ? "Administrator" : "Standard user") + " — " + user.login, icon: Portrait(user), more)
+        return Row(user.title, note: user.isAdministrator ? tr("Administrator — \(user.login)") : tr("Standard user — \(user.login)"), icon: Portrait(user), more)
     }
 
     private func askForName(_ user: Users.User) {
-        let field = TextField(user.name, placeholder: "Name")
-        field.accessibilityLabel = "Name"
-        let alert = Alert("What is the name?", message: "The account stays “\(user.login)”.")
+        let field = TextField(user.name, placeholder: tr("Name"))
+        field.accessibilityLabel = tr("Name")
+        let alert = Alert(tr("What is the name?"), message: tr("The account stays “\(user.login)”."))
         alert.extra = field
-        alert.button("Rename") { [unowned self] in
+        alert.button(tr("Rename")) { [unowned self] in
             let name = field.text.trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty, name != user.name else { return }
-            users.rename(user, name) { [weak self] in self?.report("The name cannot be changed.", $0) }
+            users.rename(user, name) { [weak self] in self?.report(tr("The name cannot be changed."), $0) }
         }
-        alert.button("Cancel", role: .cancel)
+        alert.button(tr("Cancel"), role: .cancel)
         alert.show(on: owner.window).focus(field)
     }
     private func choosePicture(_ user: Users.User) {
-        FileDialog.open("Choose a Picture", kinds: "Pictures", endings: ["png", "jpg", "jpeg", "webp"], several: false) { [weak self] files in
+        FileDialog.open(tr("Choose a Picture"), kinds: tr("Pictures"), endings: ["png", "jpg", "jpeg", "webp"], several: false) { [weak self] files in
             // A small square is enough, and the system takes no large files.
             let target = NSTemporaryDirectory() + "larkspur-picture-\(UInt32.random(in: 0 ... .max)).png"
             let side = 256.0
             guard let self, let picture = PictureFile.image(files[0], fitting: 1024, 1024), let small = Image(width: Int(side), height: Int(side), { canvas in
                 let w = Double(picture.width), h = Double(picture.height), scale = side / min(w, h)
                 canvas.draw(picture, in: Rect((side - w * scale) / 2, (side - h * scale) / 2, w * scale, h * scale))
-            }), small.save(to: target) else { self?.report("This picture cannot be used.", "It may be damaged."); return }
+            }), small.save(to: target) else { self?.report(tr("This picture cannot be used."), tr("It may be damaged.")); return }
             // The accounts service reads it with the rights of the system.
             try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: target)
             users.setPicture(user, target) { [weak self] in
                 try? FileManager.default.removeItem(atPath: target)
-                self?.report("The picture cannot be changed.", $0)
+                self?.report(tr("The picture cannot be changed."), $0)
             }
         }
     }
@@ -91,28 +91,28 @@ final class UsersPage: Page {
         // The same password opens the disk, and the disk has to be opened to change it.
         let disk = DiskEncryption.shared, isOfDisk = disk.state?.isEncrypted == true && disk.state?.user == user.login
         if isOfDisk { return DiskQuestions(owner.window).askForPassword { [weak self] in self?.refresh() } }
-        let first = TextField(placeholder: "New password", isSecure: true), second = TextField(placeholder: "Once more", isSecure: true)
-        (first.accessibilityLabel, second.accessibilityLabel) = ("New Password", "Repeat Password")
-        let alert = Alert(user.isMe ? "Choose a new password." : "Choose a new password for “\(user.title)”.", message: problem)
+        let first = TextField(placeholder: tr("New password"), isSecure: true), second = TextField(placeholder: tr("Once more"), isSecure: true)
+        (first.accessibilityLabel, second.accessibilityLabel) = (tr("New Password"), tr("Repeat Password"))
+        let alert = Alert(user.isMe ? tr("Choose a new password.") : tr("Choose a new password for “\(user.title)”."), message: problem)
         alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [first, second])
-        alert.button("Change") { [unowned self] in
+        alert.button(tr("Change")) { [unowned self] in
             if let problem = Self.problem(first.text, second.text) { return askForPassword(user, problem) }
-            users.setPassword(user, first.text) { [weak self] in self?.report("The password cannot be changed.", $0) }
+            users.setPassword(user, first.text) { [weak self] in self?.report(tr("The password cannot be changed."), $0) }
         }
-        alert.button("Cancel", role: .cancel)
+        alert.button(tr("Cancel"), role: .cancel)
         alert.show(on: owner.window).focus(first)
     }
     private static func problem(_ password: String, _ again: String) -> String? {
-        if password.count < Users.shortestPassword { return "A password needs at least \(Users.shortestPassword) characters. A few words are good." }
-        return password == again ? nil : "The two were not the same."
+        if password.count < Users.shortestPassword { return tr("A password needs at least \(Users.shortestPassword) characters. A few words are good.") }
+        return password == again ? nil : tr("The two were not the same.")
     }
 
     private func askForNew(name: String = "", login: String = "", administrator: Bool = false, _ problem: String = "") {
         let taken = users.all.map(\.login)
-        let names = TextField(name, placeholder: "Full name"), account = TextField(login, placeholder: "Account name")
-        let first = TextField(placeholder: "Password", isSecure: true), second = TextField(placeholder: "Once more", isSecure: true)
-        let allowed = Checkbox("Administrator", state: administrator ? .on : .off)
-        for (field, label) in [(names, "Full Name"), (account, "Account Name"), (first, "Password"), (second, "Repeat Password")] { field.accessibilityLabel = label }
+        let names = TextField(name, placeholder: tr("Full name")), account = TextField(login, placeholder: tr("Account name"))
+        let first = TextField(placeholder: tr("Password"), isSecure: true), second = TextField(placeholder: tr("Once more"), isSecure: true)
+        let allowed = Checkbox(tr("Administrator"), state: administrator ? .on : .off)
+        for (field, label) in [(names, tr("Full Name")), (account, tr("Account Name")), (first, tr("Password")), (second, tr("Repeat Password"))] { field.accessibilityLabel = label }
         // It follows the name until somebody changes it.
         var suggested = login
         names.onChange = { [unowned account] text in
@@ -120,24 +120,24 @@ final class UsersPage: Page {
             suggested = text.isEmpty ? "" : Users.login(for: text, taken: taken)
             account.text = suggested
         }
-        let alert = Alert("Add a user.", message: problem)
+        let alert = Alert(tr("Add a user."), message: problem)
         alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [names, account, first, second, allowed])
-        alert.button("Add") { [unowned self] in
+        alert.button(tr("Add")) { [unowned self] in
             let name = names.text.trimmingCharacters(in: .whitespaces)
-            if let problem = name.isEmpty ? "A name is needed." : Users.problem(login: account.text, taken: taken) ?? Self.problem(first.text, second.text) {
+            if let problem = name.isEmpty ? tr("A name is needed.") : Users.problem(login: account.text, taken: taken) ?? Self.problem(first.text, second.text) {
                 return askForNew(name: name, login: account.text, administrator: (allowed.state == .on), problem)
             }
-            users.add(name: name, login: account.text, password: first.text, isAdministrator: (allowed.state == .on)) { [weak self] in self?.report("The user cannot be added.", $0) }
+            users.add(name: name, login: account.text, password: first.text, isAdministrator: (allowed.state == .on)) { [weak self] in self?.report(tr("The user cannot be added."), $0) }
         }
-        alert.button("Cancel", role: .cancel)
+        alert.button(tr("Cancel"), role: .cancel)
         alert.show(on: owner.window).focus(names)
     }
     private func askToDelete(_ user: Users.User) {
-        func delete(_ withFiles: Bool) { users.delete(user, withFiles: withFiles) { [weak self] in self?.report("The user cannot be deleted.", $0) } }
-        Alert("Delete “\(user.title)”?", message: "The files can stay in the folder “\(user.login)”, where administrators find them. Deleted files cannot be brought back.", style: .warning)
-            .button("Delete, and Keep the Files") { delete(false) }
-            .button("Delete the Files Too", role: .destructive) { delete(true) }
-            .button("Cancel", role: .cancel).show(on: owner.window)
+        func delete(_ withFiles: Bool) { users.delete(user, withFiles: withFiles) { [weak self] in self?.report(tr("The user cannot be deleted."), $0) } }
+        Alert(tr("Delete “\(user.title)”?"), message: tr("The files can stay in the folder “\(user.login)”, where administrators find them. Deleted files cannot be brought back."), style: .warning)
+            .button(tr("Delete, and Keep the Files")) { delete(false) }
+            .button(tr("Delete the Files Too"), role: .destructive) { delete(true) }
+            .button(tr("Cancel"), role: .cancel).show(on: owner.window)
     }
 }
 

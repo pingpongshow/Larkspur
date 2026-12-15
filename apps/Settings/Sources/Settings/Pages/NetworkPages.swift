@@ -5,17 +5,17 @@ import LarkspurSystem
 final class WiFiPage: Page {
     private let network = Network.shared
     private lazy var toggle = Switch { [unowned self] in network.setWiFi(on: $0) }
-    private lazy var toggleRow = Row("Wi-Fi", icon: Mark(.wiFi, isOn: true), toggle)
+    private lazy var toggleRow = Row(tr("Wi-Fi"), icon: Mark(.wiFi, isOn: true), toggle)
     private var known: Card!, others: Card!, knownTitle: Heading!, shown: String?
-    private let status = Row(""), otherRow = LinkRow("Other Network…") {}
+    private let status = Row(""), otherRow = LinkRow(tr("Other Network…")) {}
     private var joining: String?
 
     override func build() {
         add(nil, [toggleRow])
-        knownTitle = Heading("Known Networks")
+        knownTitle = Heading(tr("Known Networks"))
         add(knownTitle)
         known = add(nil, [])
-        others = add("Other Networks", [])
+        others = add(tr("Other Networks"), [])
         watch(network.observe { [unowned self] in refresh() })
         network.scan()
         every(12) { [unowned self] in network.scan() }
@@ -23,7 +23,7 @@ final class WiFiPage: Page {
     override func refresh() {
         toggle.isOn = network.isWiFiOn
         toggle.isEnabled = !network.isWiFiBlocked
-        toggleRow.setNote(network.isWiFiBlocked ? "A switch at this computer turns it off." : network.needsSignIn && network.wiFiState == .connected ? "This network wants you to sign in. Open any page in a web browser." : "")
+        toggleRow.setNote(network.isWiFiBlocked ? tr("A switch at this computer turns it off.") : network.needsSignIn && network.wiFiState == .connected ? tr("This network wants you to sign in. Open any page in a web browser.") : "")
         let all = network.isWiFiOn ? network.wiFis : []
         // How strong they are varies all the time; what is drawn has four steps.
         let now = all.map { "\($0.name)|\(WiFiGlyph.bars($0.strength))|\($0.isKnown)|\($0.isCurrent)|\($0.security)" }.joined(separator: "\n") + "\(network.isWiFiOn) \(network.wiFiState) \(joining ?? "")"
@@ -33,8 +33,8 @@ final class WiFiPage: Page {
         known.show(mine.map(row))
         known.isHidden = mine.isEmpty
         knownTitle.isHidden = mine.isEmpty
-        status.title = network.isWiFiOn ? "Looking for networks…" : "Wi-Fi is off"
-        let other = LinkRow("Other Network…") { [unowned self] in askForName() }
+        status.title = network.isWiFiOn ? tr("Looking for networks…") : tr("Wi-Fi is off")
+        let other = LinkRow(tr("Other Network…")) { [unowned self] in askForName() }
         others.show((rest.isEmpty ? [status] : rest.map(row)) + (network.isWiFiOn ? [other] : []))
     }
     private func row(_ wiFi: Network.WiFi) -> View {
@@ -45,15 +45,15 @@ final class WiFiPage: Page {
         }
         var controls: [View] = []
         if wiFi.security != .open { controls.append(Lock()) }
-        if isBusy || isOn { controls.append(Label(isBusy ? "Connecting…" : "Connected", font: Font(size: 13), isSecondary: true)) }
+        if isBusy || isOn { controls.append(Label(isBusy ? tr("Connecting…") : tr("Connected"), font: Font(size: 13), isSecondary: true)) }
         else {
-            let button = Button("Join") { [unowned self] in join(wiFi) }
-            button.accessibilityLabel = "Join \(wiFi.name)"
+            let button = Button(tr("Join")) { [unowned self] in join(wiFi) }
+            button.accessibilityLabel = tr("Join \(wiFi.name)")
             controls.append(button)
         }
         if wiFi.isKnown {
-            controls.append(MoreButton("Options for \(wiFi.name)") { [unowned self] in
-                Menu((wiFi.isCurrent ? [MenuItem("Disconnect") { [unowned self] in network.leave() }] : []) + [MenuItem("Forget This Network…") { [unowned self] in forget(wiFi) }])
+            controls.append(MoreButton(tr("Options for \(wiFi.name)")) { [unowned self] in
+                Menu((wiFi.isCurrent ? [MenuItem(tr("Disconnect")) { [unowned self] in network.leave() }] : []) + [MenuItem(tr("Forget This Network…")) { [unowned self] in forget(wiFi) }])
             })
         }
         return Row(wiFi.name, icon: mark, controls)
@@ -61,24 +61,24 @@ final class WiFiPage: Page {
     private final class Lock: View {
         override func naturalSize(forWidth width: Double? = nil) -> Size { Size(16, 20) }
         override func draw(_ canvas: Canvas) { canvas.draw(.lock, in: bounds, size: 14, weight: 1.3, theme.secondaryText) }
-        override var accessibility: Accessibility? { Accessibility(.image, label: "Needs a password") }
+        override var accessibility: Accessibility? { Accessibility(.image, label: tr("Needs a password")) }
     }
 
     private func forget(_ wiFi: Network.WiFi) {
-        Alert("Forget “\(wiFi.name)”?", message: "This computer will not join it by itself any more, and the password is removed.")
-            .button("Forget") { [unowned self] in network.forget(wiFi) }
-            .button("Cancel", role: .cancel).show(on: owner.window)
+        Alert(tr("Forget “\(wiFi.name)”?"), message: tr("This computer will not join it by itself any more, and the password is removed."))
+            .button(tr("Forget")) { [unowned self] in network.forget(wiFi) }
+            .button(tr("Cancel"), role: .cancel).show(on: owner.window)
     }
     private func join(_ wiFi: Network.WiFi) {
         if wiFi.security == .enterprise, !wiFi.isKnown { signIn(wiFi, "") } else if wiFi.isKnown || wiFi.security == .open { attempt(wiFi, nil) } else { ask(wiFi, "") }
     }
     private func ask(_ wiFi: Network.WiFi, _ problem: String) {
-        let field = TextField(placeholder: "Password", isSecure: true)
-        field.accessibilityLabel = "Password"
-        let alert = Alert("Enter the password for “\(wiFi.name)”.", message: problem)
+        let field = TextField(placeholder: tr("Password"), isSecure: true)
+        field.accessibilityLabel = tr("Password")
+        let alert = Alert(tr("Enter the password for “\(wiFi.name)”."), message: problem)
         alert.extra = field
-        alert.button("Join") { [unowned self] in if (8...64).contains(field.text.utf8.count) { attempt(wiFi, field.text) } else { ask(wiFi, "A password has at least 8 characters.") } }
-        alert.button("Cancel", role: .cancel)
+        alert.button(tr("Join")) { [unowned self] in if (8...64).contains(field.text.utf8.count) { attempt(wiFi, field.text) } else { ask(wiFi, tr("A password has at least 8 characters.")) } }
+        alert.button(tr("Cancel"), role: .cancel)
         alert.show(on: owner.window).focus(field)
     }
     private func signIn(_ wiFi: Network.WiFi, _ problem: String) {
@@ -94,7 +94,7 @@ final class WiFiPage: Page {
         refresh()
         switch failure {
         case nil: break
-        case .password: if isEnterprise { signIn(wiFi, "The name or the password is not right, or the network did not accept the certificate.") } else { ask(wiFi, "The password is not right.") }
+        case .password: if isEnterprise { signIn(wiFi, tr("The name or the password is not right, or the network did not accept the certificate.")) } else { ask(wiFi, tr("The password is not right.")) }
         case .other(let text): Alert("“\(wiFi.name)” cannot be joined.", message: text, style: .warning).show(on: owner.window)
         }
     }
@@ -104,20 +104,20 @@ final class WiFiPage: Page {
         network.join(wiFi, password: password) { [weak self] failure in self?.joined(wiFi, failure) }
     }
     private func askForName() {
-        let name = TextField(placeholder: "Name"), password = TextField(placeholder: "Password, if it has one", isSecure: true)
-        (name.accessibilityLabel, password.accessibilityLabel) = ("Name", "Password")
-        let alert = Alert("Join a network that does not show its name.")
+        let name = TextField(placeholder: tr("Name")), password = TextField(placeholder: tr("Password, if it has one"), isSecure: true)
+        (name.accessibilityLabel, password.accessibilityLabel) = (tr("Name"), tr("Password"))
+        let alert = Alert(tr("Join a network that does not show its name."))
         alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [name, password])
-        alert.button("Join") { [unowned self] in
+        alert.button(tr("Join")) { [unowned self] in
             guard !name.text.isEmpty else { return }
             let title = name.text
             network.joinHidden(title, password: password.text.isEmpty ? nil : password.text) { [weak self] failure in
                 guard let self, let failure else { return }
-                let text = if case .other(let text) = failure { text } else { "The password is not right." }
-                Alert("“\(title)” cannot be joined.", message: text, style: .warning).show(on: owner.window)
+                let text = if case .other(let text) = failure { text } else { tr("The password is not right.") }
+                Alert(tr("“\(title)” cannot be joined."), message: text, style: .warning).show(on: owner.window)
             }
         }
-        alert.button("Cancel", role: .cancel)
+        alert.button(tr("Cancel"), role: .cancel)
         alert.show(on: owner.window).focus(name)
     }
 }
@@ -129,18 +129,18 @@ final class NetworkPage: Page {
     private lazy var blockAll = Switch { [unowned self] on in changeFirewall { $0.blocksAll = on } }
     private lazy var stealth = Switch { [unowned self] on in changeFirewall { $0.isStealthy = on } }
     private lazy var remoteLogin = Switch { [unowned self] on in changeFirewall { $0.allowsRemoteLogin = on } }
-    private lazy var blockAllRow = Row("Block all incoming connections", note: "Not even printers and other computers can find this one.", blockAll)
-    private lazy var stealthRow = Row("Stealth mode", note: "It does not answer pings, nor tell that nothing is there.", stealth)
-    private lazy var remoteRow = Row("Allow remote login (SSH)", note: "Only where remote login is turned on.", remoteLogin)
+    private lazy var blockAllRow = Row(tr("Block all incoming connections"), note: tr("Not even printers and other computers can find this one."), blockAll)
+    private lazy var stealthRow = Row(tr("Stealth mode"), note: tr("It does not answer pings, nor tell that nothing is there."), stealth)
+    private lazy var remoteRow = Row(tr("Allow remote login (SSH)"), note: tr("Only where remote login is turned on."), remoteLogin)
     private var links: [Network.Link]?, card: Card!, vpns: Card!, vpnRows: [(vpn: Network.VPN, toggle: Switch, row: Row)] = []
-    private let empty = Row("No network is set up")
+    private let empty = Row(tr("No network is set up"))
     private var cards: [(title: Heading, card: Card)] = []
     private lazy var addRow: View = {
-        let button = Button("Add VPN…") { [unowned self] in
-            FileDialog.open("Add VPN", kinds: "VPN Settings", endings: ["conf", "ovpn"], several: false) { [weak self] files in
+        let button = Button(tr("Add VPN…")) { [unowned self] in
+            FileDialog.open(tr("Add VPN"), kinds: tr("VPN Settings"), endings: ["conf", "ovpn"], several: false) { [weak self] files in
                 self?.network.addVPN(files[0]) { [weak self] problem in
                     guard let self, let problem else { return }
-                    Alert("The VPN cannot be added.", message: problem, style: .warning).show(on: owner.window)
+                    Alert(tr("The VPN cannot be added."), message: problem, style: .warning).show(on: owner.window)
                 }
             }
         }
@@ -153,10 +153,10 @@ final class NetworkPage: Page {
             add(title)
             cards.append((title, add(nil, [])))
         }
-        vpns = add("VPN", [addRow], note: "A VPN is added with the file that its administrator or provider gives you, for WireGuard (.conf) or OpenVPN (.ovpn).")
-        (fireOn.accessibilityLabel, blockAll.accessibilityLabel, stealth.accessibilityLabel, remoteLogin.accessibilityLabel) = ("Firewall", "Block all incoming connections", "Stealth mode", "Allow remote login")
-        firewallCard = add("Firewall", [Row("Firewall", icon: Mark(.lock), fireOn), blockAllRow, stealthRow, remoteRow],
-                           note: "With the firewall on, only answers to what this computer asked for come in, and what is allowed here. Finding printers and other computers stays possible unless all is blocked.")
+        vpns = add(tr("VPN"), [addRow], note: tr("A VPN is added with the file that its administrator or provider gives you, for WireGuard (.conf) or OpenVPN (.ovpn)."))
+        (fireOn.accessibilityLabel, blockAll.accessibilityLabel, stealth.accessibilityLabel, remoteLogin.accessibilityLabel) = (tr("Firewall"), tr("Block all incoming connections"), tr("Stealth mode"), tr("Allow remote login"))
+        firewallCard = add(tr("Firewall"), [Row(tr("Firewall"), icon: Mark(.lock), fireOn), blockAllRow, stealthRow, remoteRow],
+                           note: tr("With the firewall on, only answers to what this computer asked for come in, and what is allowed here. Finding printers and other computers stays possible unless all is blocked."))
         watch(network.observe { [unowned self] in refresh() })
         watch(firewall.observe { [unowned self] in showFirewall() })
         showFirewall()
@@ -173,13 +173,13 @@ final class NetworkPage: Page {
                     network.set(vpn, on: on) { [weak self] problem in
                         guard let self, let problem else { return }
                         refresh()
-                        Alert("“\(vpn.name)” cannot be used.", message: problem, style: .warning).show(on: owner.window)
+                        Alert(tr("“\(vpn.name)” cannot be used."), message: problem, style: .warning).show(on: owner.window)
                     }
                 }
-                let more = MoreButton("Options for \(vpn.name)") { Menu([MenuItem("Remove…") { [weak self] in
+                let more = MoreButton(tr("Options for \(vpn.name)")) { Menu([MenuItem(tr("Remove…")) { [weak self] in
                     guard let self else { return }
-                    Alert("Remove “\(vpn.name)”?", message: "To use it again, you need its file.").button("Remove", role: .destructive) { self.network.remove(vpn) }
-                        .button("Cancel", role: .cancel).show(on: owner.window)
+                    Alert(tr("Remove “\(vpn.name)”?"), message: tr("To use it again, you need its file.")).button(tr("Remove"), role: .destructive) { self.network.remove(vpn) }
+                        .button(tr("Cancel"), role: .cancel).show(on: owner.window)
                 }]) }
                 return (vpn, toggle, Row(vpn.name, note: vpn.kind, icon: Mark(.lock), toggle, more))
             }
@@ -188,7 +188,8 @@ final class NetworkPage: Page {
         for (vpn, toggle, row) in vpnRows {
             let state = network.state(of: vpn)
             toggle.isOn = state != .none
-            row.setNote(vpn.kind + (state == .connecting ? ", connecting…" : state == .connected ? ", connected" : ""))
+            let kind = vpn.kind
+            row.setNote(state == .connecting ? tr("\(kind), connecting…") : state == .connected ? tr("\(kind), connected") : kind)
         }
     }
     private func showFirewall() {
@@ -208,19 +209,19 @@ final class NetworkPage: Page {
             guard let self else { return }
             isChanging = false
             showFirewall()
-            if let problem, !problem.isEmpty { Alert("The firewall was not changed.", message: problem, style: .warning).show(on: owner.window) }
+            if let problem, !problem.isEmpty { Alert(tr("The firewall was not changed."), message: problem, style: .warning).show(on: owner.window) }
         }
     }
     private func addressesRow(_ link: Network.Link) -> View {
-        let button = Button("Configure…") { [unowned self] in
+        let button = Button(tr("Configure…")) { [unowned self] in
             network.addresses(of: link) { [weak self] now in
                 guard let self else { return }
-                guard let now else { _ = Alert("The addresses of \(link.title) can’t be set now.", style: .warning).show(on: owner.window); return }
+                guard let now else { _ = Alert(tr("The addresses of \(link.title) can’t be set now."), style: .warning).show(on: owner.window); return }
                 AddressesSheet.show(link, now, on: owner.window, page: self)
             }
         }
-        button.accessibilityLabel = "Configure addresses of \(link.title)"
-        return Row("Addresses", note: link.isManual ? "Set by hand" : "Given by the network (DHCP)", button)
+        button.accessibilityLabel = tr("Configure addresses of \(link.title)")
+        return Row(tr("Addresses"), note: link.isManual ? tr("Set by hand") : tr("Given by the network (DHCP)"), button)
     }
     private func show(_ links: [Network.Link]) {
         for (i, (title, card)) in cards.enumerated() {
@@ -229,10 +230,10 @@ final class NetworkPage: Page {
             guard let link else { if isEmpty { card.show([empty]) }; continue }
             title.text = link.title
             func fact(_ title: String, _ value: String) -> View? { value.isEmpty ? nil : Row(title, Label(value, font: Font(size: 13), isSecondary: true, alignment: .trailing, maxLines: 3)) }
-            let state = link.state == .connected ? "Connected" : link.state == .connecting ? "Connecting…" : link.isWiFi ? "Not connected" : "No cable is connected"
-            card.show([Row("Status", icon: Mark(link.isWiFi ? .wiFi : .wired, isOn: link.state == .connected), Label(state, font: Font(size: 13), isSecondary: true))] + [
-                fact("IP address", link.address), fact("IPv6 address", link.newAddress), fact("Router", link.router), fact("DNS servers", link.names.joined(separator: ", ")),
-                fact("Speed", link.speed >= 1000 ? String(format: "%g Gbit/s", Double(link.speed) / 1000) : link.speed > 0 ? "\(link.speed) Mbit/s" : ""), fact("Hardware address", link.hardware),
+            let state = link.state == .connected ? tr("Connected") : link.state == .connecting ? tr("Connecting…") : link.isWiFi ? tr("Not connected") : tr("No cable is connected")
+            card.show([Row(tr("Status"), icon: Mark(link.isWiFi ? .wiFi : .wired, isOn: link.state == .connected), Label(state, font: Font(size: 13), isSecondary: true))] + [
+                fact(tr("IP address"), link.address), fact(tr("IPv6 address"), link.newAddress), fact(tr("Router"), link.router), fact(tr("DNS servers"), link.names.joined(separator: ", ")),
+                fact(tr("Speed"), link.speed >= 1000 ? String(format: "%g Gbit/s", Double(link.speed) / 1000) : link.speed > 0 ? "\(link.speed) Mbit/s" : ""), fact(tr("Hardware address"), link.hardware),
             ].compactMap { $0 } + (link.canBeSet ? [addressesRow(link)] : []))
         }
         setNeedsLayout()
@@ -248,9 +249,9 @@ final class BluetoothPage: Page {
     deinit { bluetooth.search(false); bluetooth.onQuestion = nil }
 
     override func build() {
-        add(nil, [Row("Bluetooth", icon: Mark(.bluetooth, isOn: true), toggle)])
-        mine = add("My Devices", [])
-        others = add("Nearby Devices", [], note: "To find a device, make it ready to be paired. Many have a button for that.")
+        add(nil, [Row(tr("Bluetooth"), icon: Mark(.bluetooth, isOn: true), toggle)])
+        mine = add(tr("My Devices"), [])
+        others = add(tr("Nearby Devices"), [], note: tr("To find a device, make it ready to be paired. Many have a button for that."))
         bluetooth.onQuestion = { [weak self] in self?.ask($0, $1, $2) }
         bluetooth.onQuestionEnd = { [weak self] in self?.question?.close(); self?.question = nil }
         watch(bluetooth.observe { [unowned self] in refresh() })
@@ -263,8 +264,8 @@ final class BluetoothPage: Page {
         guard now != shown else { return }
         shown = now
         let paired = devices.filter(\.isPaired), new = devices.filter { !$0.isPaired }
-        mine.show(paired.isEmpty ? [Row(bluetooth.isOn ? "No devices are paired with this computer" : "Bluetooth is off")] : paired.map(row))
-        status.title = bluetooth.isOn ? "Looking for devices…" : "Bluetooth is off"
+        mine.show(paired.isEmpty ? [Row(bluetooth.isOn ? tr("No devices are paired with this computer") : tr("Bluetooth is off"))] : paired.map(row))
+        status.title = bluetooth.isOn ? tr("Looking for devices…") : tr("Bluetooth is off")
         others.show(new.isEmpty ? [status] : new.map(row))
     }
     private func row(_ device: Bluetooth.Device) -> View {
@@ -278,54 +279,54 @@ final class BluetoothPage: Page {
         case .game: .game
         case .other: .bluetooth
         }
-        let isBusy = bluetooth.busy.contains(device.path), charge = device.battery.map { "Battery \(Int(($0 * 100).rounded()))%" } ?? ""
-        let button = Button(isBusy ? "Connecting…" : !device.isPaired ? "Pair" : device.isConnected ? "Disconnect" : "Connect") { [unowned self] in
+        let isBusy = bluetooth.busy.contains(device.path), percent = device.battery.map { Int(($0 * 100).rounded()) }
+        let button = Button(isBusy ? tr("Connecting…") : !device.isPaired ? tr("Pair") : device.isConnected ? tr("Disconnect") : tr("Connect")) { [unowned self] in
             device.isPaired ? connect(device) : pair(device)
         }
         button.isEnabled = !isBusy
-        button.accessibilityLabel = "\(button.title) \(device.name)"
+        button.accessibilityLabel = tr("\(button.title) \(device.name)", context: "action and device")
         var controls: [View] = [button]
         if device.isPaired {
-            controls.append(MoreButton("Options for \(device.name)") { [unowned self] in Menu([MenuItem("Forget This Device…") { [unowned self] in forget(device) }]) })
+            controls.append(MoreButton(tr("Options for \(device.name)")) { [unowned self] in Menu([MenuItem(tr("Forget This Device…")) { [unowned self] in forget(device) }]) })
         }
-        return Row(device.name, note: device.isConnected ? charge.isEmpty ? "Connected" : "Connected, \(charge.lowercased())" : "", icon: Mark(symbol, isOn: device.isConnected), controls)
+        return Row(device.name, note: !device.isConnected ? "" : percent.map { tr("Connected, battery \($0)%") } ?? tr("Connected"), icon: Mark(symbol, isOn: device.isConnected), controls)
     }
     private func fail(_ device: Bluetooth.Device, _ text: String) {
-        Alert("“\(device.name)” cannot be connected.", message: text, style: .warning).show(on: owner.window)
+        Alert(tr("“\(device.name)” cannot be connected."), message: text, style: .warning).show(on: owner.window)
     }
     private func connect(_ device: Bluetooth.Device) {
-        bluetooth.setConnected(!device.isConnected, device) { [weak self] error in if error != nil { self?.fail(device, "It did not answer. Make sure that it is turned on and near.") } }
+        bluetooth.setConnected(!device.isConnected, device) { [weak self] error in if error != nil { self?.fail(device, tr("It did not answer. Make sure that it is turned on and near.")) } }
     }
     private func pair(_ device: Bluetooth.Device) {
         bluetooth.pair(device) { [weak self] error in if let error, !error.isEmpty { self?.fail(device, error) } }
     }
     private func forget(_ device: Bluetooth.Device) {
-        Alert("Forget “\(device.name)”?", message: "To use it again, you need to pair it again.").button("Forget") { [unowned self] in bluetooth.forget(device) }
-            .button("Cancel", role: .cancel).show(on: owner.window)
+        Alert(tr("Forget “\(device.name)”?"), message: tr("To use it again, you need to pair it again.")).button(tr("Forget")) { [unowned self] in bluetooth.forget(device) }
+            .button(tr("Cancel"), role: .cancel).show(on: owner.window)
     }
     private func ask(_ device: String, _ what: Bluetooth.Question, _ answer: @escaping (String?) -> Void) {
         question?.close()
-        let code = Label("", font: Font(size: 28, weight: 600), alignment: .center), field = TextField(placeholder: "Code")
+        let code = Label("", font: Font(size: 28, weight: 600), alignment: .center), field = TextField(placeholder: tr("Code"))
         let alert: Alert
         switch what {
         case .compare(let text):
-            alert = Alert("Does “\(device)” show this code?", message: "If not, another device may pretend to be yours.")
+            alert = Alert(tr("Does “\(device)” show this code?"), message: tr("If not, another device may pretend to be yours."))
             code.text = text
             alert.extra = code
-            alert.button("Pair") { answer("yes") }
+            alert.button(tr("Pair")) { answer("yes") }
         case .type(let text):
-            alert = Alert("Type this code on “\(device)”.", message: "Then press Return on it.")
+            alert = Alert(tr("Type this code on “\(device)”."), message: tr("Then press Return on it."))
             code.text = text
             alert.extra = code
         case .enter:
-            alert = Alert("Enter the code of “\(device)”.", message: "It is on the device or in its manual. Often it is 0000 or 1234.")
+            alert = Alert(tr("Enter the code of “\(device)”."), message: tr("It is on the device or in its manual. Often it is 0000 or 1234."))
             alert.extra = field
-            alert.button("Pair") { answer(field.text) }
+            alert.button(tr("Pair")) { answer(field.text) }
         case .allow:
-            alert = Alert("Pair with “\(device)”?")
-            alert.button("Pair") { answer("yes") }
+            alert = Alert(tr("Pair with “\(device)”?"))
+            alert.button(tr("Pair")) { answer("yes") }
         }
-        alert.button("Cancel", role: .cancel) { answer(nil) }
+        alert.button(tr("Cancel"), role: .cancel) { answer(nil) }
         let window = alert.show(on: owner.window)
         if case .enter = what { window.focus(field) }
         question = window

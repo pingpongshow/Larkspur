@@ -18,21 +18,21 @@ final class UpdatePage: Page {
 
     override func build() {
         card = Card([])
-        newsTitle = Heading("What’s New")
+        newsTitle = Heading(tr("What’s New"))
         news = Card([Stack(.vertical, insets: Insets(12), alignment: .fill, [newsText])])
         add(card, newsTitle, news)
-        bar.accessibilityLabel = "Progress"
+        bar.accessibilityLabel = tr("Progress")
         daily.onChange = { [unowned self] in settings.checks = $0; save() }
         automatic.onChange = { [unowned self] in settings.installs = $0; save() }
-        add("By Itself", [Row("Look for updates every day", daily), Row("Install updates", note: "They are used after the next restart, whenever that is.", automatic)])
-        let folder = Button("Choose…") { [unowned self] in chooseFolder() }
-        folder.accessibilityLabel = "Choose Folder with an Update"
-        add(nil, [Row("Update from a drive", note: "For a computer without a network. Only genuine updates are taken.", folder)])
-        let recovery = Button("Restart to Recovery…") { [unowned self] in recover() }
-        add("Recovery", [Row("Larkspur Recovery", note: "A small system beside this one, for a forgotten password, a version that doesn’t start, or a damaged disk. Hold the space bar while the computer starts to get there without this button.", recovery)])
-        otherTitle = Heading("Version Before")
+        add(tr("By Itself"), [Row(tr("Look for updates every day"), daily), Row(tr("Install updates"), note: tr("They are used after the next restart, whenever that is."), automatic)])
+        let folder = Button(tr("Choose…")) { [unowned self] in chooseFolder() }
+        folder.accessibilityLabel = tr("Choose Folder with an Update")
+        add(nil, [Row(tr("Update from a drive"), note: tr("For a computer without a network. Only genuine updates are taken."), folder)])
+        let recovery = Button(tr("Restart to Recovery…")) { [unowned self] in recover() }
+        add(tr("Recovery"), [Row(tr("Larkspur Recovery"), note: tr("A small system beside this one, for a forgotten password, a version that doesn’t start, or a damaged disk. Hold the space bar while the computer starts to get there without this button."), recovery)])
+        otherTitle = Heading(tr("Version Before"))
         other = Card([])
-        otherNote = Note("Your files stay as they are. If a new version doesn’t start three times, the one before comes back by itself.")
+        otherNote = Note(tr("Your files stay as they are. If a new version doesn’t start three times, the one before comes back by itself."))
         add(otherTitle, other, otherNote)
         read()
         every(1) { [unowned self] in read() }
@@ -52,32 +52,32 @@ final class UpdatePage: Page {
         let now = Self.test == nil ? Updater.version : "0.1.1"
         switch state.kind {
         case .current:
-            let when = state.checked > 0 ? "Last looked \(Self.words(state.checked))." : "Nobody has looked yet."
-            let look = Button(isLooking ? "Looking…" : "Look Now") { [unowned self] in look() }
+            let when = state.checked > 0 ? Self.words(state.checked) : tr("Nobody has looked yet.")
+            let look = Button(isLooking ? tr("Looking…") : tr("Look Now")) { [unowned self] in look() }
             look.isEnabled = !isLooking
-            card.show([Row(state.checked > 0 && state.problem.isEmpty ? "Larkspur is up to date." : "Larkspur \(now)", note: !state.problem.isEmpty ? state.problem : state.checked > 0 ? "Version \(now). \(when)" : when, icon: nil, look)])
+            card.show([Row(state.checked > 0 && state.problem.isEmpty ? tr("Larkspur is up to date.") : tr("Larkspur \(now)"), note: !state.problem.isEmpty ? state.problem : state.checked > 0 ? tr("Version \(now). \(when)") : when, icon: nil, look)])
         case .available:
-            let button = Button("Update Now", style: .prominent) { [unowned self] in install(nil) }
-            card.show([Row("Larkspur \(state.version) is available.", note: state.problem.isEmpty ? "\(Self.size(state.size)). You can go on working while it is installed." : state.problem, button)])
+            let button = Button(tr("Update Now"), style: .prominent) { [unowned self] in install(nil) }
+            card.show([Row(tr("Larkspur \(state.version) is available."), note: state.problem.isEmpty ? tr("\(Self.size(state.size)). You can go on working while it is installed.") : state.problem, button)])
         case .working:
             bar.value = state.part
-            working.title = state.version.isEmpty ? "Preparing the update…" : "Installing Larkspur \(state.version)…"
+            working.title = state.version.isEmpty ? tr("Preparing the update…") : tr("Installing Larkspur \(state.version)…")
             working.setNote("\(Int(state.part * 100))%. You can go on working.")
             card.show([working])
         case .ready:
-            let button = Button("Restart…", style: .prominent) { [unowned self] in restart() }
-            card.show([Row("Larkspur \(state.version) is installed.", note: "It is used after a restart.", button)])
+            let button = Button(tr("Restart…"), style: .prominent) { [unowned self] in restart() }
+            card.show([Row(tr("Larkspur \(state.version) is installed."), note: tr("It is used after a restart."), button)])
         }
         let hasNews = !state.notes.isEmpty && state.kind != .current
         (newsTitle.isHidden, news.isHidden, newsText.text) = (!hasNews, !hasNews, state.notes)
         for v in [other, otherTitle, otherNote] as [View] { v.isHidden = state.other.isEmpty && state.returned.isEmpty }
         if !state.returned.isEmpty {
-            otherTitle.text = "The Update Didn’t Work"
-            other.show([Row("Larkspur \(state.returned) did not start.", note: "Larkspur \(now) came back, and nothing of yours was lost. The next version is offered as usual.", [])])
+            otherTitle.text = tr("The Update Didn’t Work")
+            other.show([Row(tr("Larkspur \(state.returned) did not start."), note: tr("Larkspur \(now) came back, and nothing of yours was lost. The next version is offered as usual."), [])])
         } else if !state.other.isEmpty {
-            otherTitle.text = "Version Before"
-            let back = Button("Go Back…") { [unowned self] in goBack() }
-            other.show([Row("Larkspur \(state.other)", note: "Still on this computer until the next update.", back)])
+            otherTitle.text = tr("Version Before")
+            let back = Button(tr("Go Back…")) { [unowned self] in goBack() }
+            other.show([Row(tr("Larkspur \(state.other)"), note: tr("Still on this computer until the next update."), back)])
         }
         setNeedsLayout()
     }
@@ -91,12 +91,12 @@ final class UpdatePage: Page {
             guard let self, let problem else { return }
             isLooking = false
             refresh()
-            report("Updates can’t be looked for.", problem)
+            report(tr("Updates can’t be looked for."), problem)
         }
     }
-    private func install(_ folder: String?) { Self.run("larkspur-update-change", .install(folder: folder)) { [weak self] in self?.report("The update can’t be installed.", $0); self?.read() } }
+    private func install(_ folder: String?) { Self.run("larkspur-update-change", .install(folder: folder)) { [weak self] in self?.report(tr("The update can’t be installed."), $0); self?.read() } }
     private func chooseFolder() {
-        FileDialog.openFolder("Choose the folder with the update", on: owner.window) { [weak self] in self?.install($0) }
+        FileDialog.openFolder(tr("Choose the folder with the update"), on: owner.window) { [weak self] in self?.install($0) }
     }
     private func save() {
         isSaving = true
@@ -105,29 +105,29 @@ final class UpdatePage: Page {
             isSaving = false
             if problem != nil, Self.test == nil { settings = UpdateSettings.now }
             refresh()
-            report("That can’t be changed.", problem)
+            report(tr("That can’t be changed."), problem)
         }
         refresh()
     }
     private func goBack() {
-        let alert = Alert("Go back to Larkspur \(state.other)?", message: "The computer uses it from the next start on. Your files stay as they are.")
-        alert.button("Go Back") { [unowned self] in
+        let alert = Alert(tr("Go back to Larkspur \(state.other)?"), message: tr("The computer uses it from the next start on. Your files stay as they are."))
+        alert.button(tr("Go Back")) { [unowned self] in
             Self.run("larkspur-update-change", .goBack) { [weak self] problem in
-                if let problem { self?.report("The version before can’t be used.", problem) } else { self?.restart() }
+                if let problem { self?.report(tr("The version before can’t be used."), problem) } else { self?.restart() }
             }
         }
-        alert.button("Cancel", role: .cancel)
+        alert.button(tr("Cancel"), role: .cancel)
         alert.show(on: owner.window)
     }
     private func recover() {
         Self.run("larkspur-update-change", .recover) { [weak self] problem in
-            if let problem { self?.report("Recovery can’t be started.", problem) } else { self?.restart() }
+            if let problem { self?.report(tr("Recovery can’t be started."), problem) } else { self?.restart() }
         }
     }
     /// The menu bar asks first, and lets all apps quit.
     private func restart() {
         Bus.session.call("org.larkspur.Shell", "/org/larkspur/Shell", "org.larkspur.Shell", "AskToRestart") { [weak self] in
-            if case .failure(let error) = $0 { self?.report("The computer can’t be restarted from here.", error.message) }
+            if case .failure(let error) = $0 { self?.report(tr("The computer can’t be restarted from here."), error.message) }
         }
     }
     /// `done` gets what went wrong, or "" if the user changed their mind.
@@ -141,13 +141,13 @@ final class UpdatePage: Page {
                 try process.run()
                 if let request { try input.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(request)) }
                 try input.fileHandleForWriting.close()
-            } catch { return "This computer has no program for it." }
+            } catch { return tr("This computer has no program for it.") }
             let text = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             process.waitUntilExit()
             switch process.terminationStatus {
             case 0: return nil
             case 126: return ""
-            default: return text.isEmpty ? "The system did not answer." : text
+            default: return text.isEmpty ? tr("The system did not answer.") : text
             }
         }, then: done)
     }
@@ -157,9 +157,10 @@ final class UpdatePage: Page {
         let date = Date(timeIntervalSince1970: seconds), format = DateFormatter()
         (format.timeStyle, format.dateStyle) = (.short, .none)
         let time = format.string(from: date)
-        if Calendar.current.isDateInToday(date) { return "today at \(time)" }
-        if Calendar.current.isDateInYesterday(date) { return "yesterday at \(time)" }
+        if Calendar.current.isDateInToday(date) { return tr("Last looked today at \(time).") }
+        if Calendar.current.isDateInYesterday(date) { return tr("Last looked yesterday at \(time).") }
         format.dateStyle = .medium
-        return "on \(format.string(from: date))"
+        let day = format.string(from: date)
+        return tr("Last looked on \(day).")
     }
 }

@@ -544,6 +544,19 @@
 "The quick brown fox jumps over the lazy dog. 0123456789"
 "Type here"
 
+[Settings]
+""
+" "
+":"
+"Activate"
+"Changed"
+"Fastmail"
+"Larkspur"
+"Nextcloud"
+"cloud.example.org"
+"~"
+"→"
+
 [larkspur_books]
 "Larkspur Books"
 

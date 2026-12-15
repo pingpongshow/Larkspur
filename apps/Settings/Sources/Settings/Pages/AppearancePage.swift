@@ -15,12 +15,12 @@ final class AppearancePage: Page {
             (accent, ChoiceTile(accent.title, size: Size(22, 22), caption: false, drawing: { $0.fill($1, radius: 11, accent.color()) }) { [unowned self] in store.change { $0.accent = accent.rawValue } })
         }
         let pictures = TileRow(modes.map(\.1), spacing: 22), colors = TileRow(accents.map(\.1), spacing: 12)
-        pictures.accessibilityLabel = "Appearance"
-        colors.accessibilityLabel = "Accent color"
+        pictures.accessibilityLabel = tr("Appearance")
+        colors.accessibilityLabel = tr("Accent color")
         add(nil, [Inset(Stack(.horizontal, [Spacer(), pictures, Spacer()]), Insets(top: 18, left: 12, bottom: 14, right: 12))],
-            note: "Automatic is light during the day and dark between sunset and sunrise.")
-        add("Accent Color", [Row("Buttons, selections and the focus", accentName), Inset(colors, Insets(top: 12, left: 14, bottom: 14, right: 12))])
-        add(nil, [LinkRow("Wallpaper") { [unowned self] in owner.go(to: .wallpaper) }, LinkRow("Reduce motion and more") { [unowned self] in owner.go(to: .accessibility) }])
+            note: tr("Automatic is light during the day and dark between sunset and sunrise."))
+        add(tr("Accent Color"), [Row(tr("Buttons, selections and the focus"), accentName), Inset(colors, Insets(top: 12, left: 14, bottom: 14, right: 12))])
+        add(nil, [LinkRow(tr("Wallpaper")) { [unowned self] in owner.go(to: .wallpaper) }, LinkRow(tr("Reduce motion and more")) { [unowned self] in owner.go(to: .accessibility) }])
     }
     override func refresh() {
         // Without a choice of the user, it is as the computer was set up.
@@ -124,12 +124,12 @@ final class AccessibilityPage: Page {
     private lazy var motion = Switch { [unowned self] on in store.change { $0.reduceMotion = on } }
     override func build() {
         if Launcher.find("orca") != nil {
-            add("Screen Reader", [Row("Read the screen aloud", note: "It says what is on the screen and what the keyboard does, also with a braille display.", reader)])
+            add(tr("Screen Reader"), [Row(tr("Read the screen aloud"), note: tr("It says what is on the screen and what the keyboard does, also with a braille display."), reader)])
         }
-        add("Display", [Row("Reduce motion", note: "Windows, menus and desktops fade or change at once instead of moving.", motion),
-                        LinkRow("Larger text and controls") { [unowned self] in owner.go(to: .displays) }])
-        add("Keyboard and Pointer", [LinkRow("Key repeat and shortcuts") { [unowned self] in owner.go(to: .keyboard) }, LinkRow("Pointer speed") { [unowned self] in owner.go(to: PointerSettings.devices.hasTrackpad ? .trackpad : .mouse) }],
-            note: "Tab moves to every control of a window, and the space bar presses it.")
+        add(tr("Display"), [Row(tr("Reduce motion"), note: tr("Windows, menus and desktops fade or change at once instead of moving."), motion),
+                        LinkRow(tr("Larger text and controls")) { [unowned self] in owner.go(to: .displays) }])
+        add(tr("Keyboard and Pointer"), [LinkRow(tr("Key repeat and shortcuts")) { [unowned self] in owner.go(to: .keyboard) }, LinkRow(tr("Pointer speed")) { [unowned self] in owner.go(to: PointerSettings.devices.hasTrackpad ? .trackpad : .mouse) }],
+            note: tr("Tab moves to every control of a window, and the space bar presses it."))
     }
     override func refresh() {
         motion.isOn = Theme.reducesMotion

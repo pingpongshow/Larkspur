@@ -11,7 +11,7 @@ final class WallpaperPage: Page {
     private lazy var placement = PopUpButton(WallpaperSettings.Placement.allCases.map(\.title)) { [unowned self] i in
         store.change { $0.placement = WallpaperSettings.Placement.allCases[i] }
     }
-    private lazy var pauses = Checkbox("Rest while on battery") { [unowned self] isOn in store.change { $0.pausesOnBattery = isOn } }
+    private lazy var pauses = Checkbox(tr("Rest while on battery")) { [unowned self] isOn in store.change { $0.pausesOnBattery = isOn } }
     private lazy var placementRow = Stack(.horizontal, [placement, Spacer()])
     private var isTarget = false { didSet { if isTarget != oldValue { setNeedsDisplay() } } }
 
@@ -19,7 +19,7 @@ final class WallpaperPage: Page {
         preview.isEnabled = false
         preview.isAccessibilityHidden = true
         name.isHeading = true
-        placement.accessibilityLabel = "Placement"
+        placement.accessibilityLabel = tr("Placement")
         let words = Stack(.vertical, spacing: 6, alignment: .fill, [name, note, placementRow, pauses]).spacing(14, after: note)
         gallery.onChoose = { [unowned self] subject in
             store.change {
@@ -30,7 +30,7 @@ final class WallpaperPage: Page {
             }
         }
         gallery.onAdd = { [unowned self] in
-            FileDialog.open("Add Photos or Videos", kinds: "Pictures and Videos", endings: WallpaperSettings.endings.sorted()) { [weak self] files in self?.add(files) }
+            FileDialog.open(tr("Add Photos or Videos"), kinds: tr("Pictures and Videos"), endings: WallpaperSettings.endings.sorted()) { [weak self] files in self?.add(files) }
         }
         gallery.onRemove = { [unowned self] file in
             store.change { settings in
@@ -49,7 +49,7 @@ final class WallpaperPage: Page {
         let added = settings.photos.filter { FileManager.default.fileExists(atPath: $0) }
         gallery.show(ours: ours, added: added, folder: photos.filter { !added.contains($0) })
         let isPhoto = settings.picture.hasPrefix("/")
-        let color = WallpaperSettings.colors.first { $0.hex == settings.color } ?? ("Color", settings.color)
+        let color = WallpaperSettings.colors.first { $0.hex == settings.color } ?? (tr("Color"), settings.color)
         let subject: WallpaperTile.Subject = settings.picture.isEmpty ? .color(color.name, hex: color.hex)
             : .picture(settings.picture, file: isPhoto ? settings.picture : ours.first { $0.name == settings.picture }?.file ?? "")
         gallery.choose(subject)
@@ -58,9 +58,9 @@ final class WallpaperPage: Page {
         preview.subject = subject
         name.text = subject.title
         let isFilm = isPhoto ? WallpaperSettings.isFilm(settings.picture) : ours.contains { $0.name == settings.picture && $0.isMoving }
-        note.text = isPhoto ? isFilm ? "Your video" : "Your photo" : settings.picture.isEmpty ? "A plain color"
-            : (isFilm ? "Moves, and follows" : "Follows") + " the light and dark appearance"
-        if isFilm, Theme.reducesMotion { note.text += ". It stands still while motion is reduced." }
+        note.text = isPhoto ? isFilm ? tr("Your video") : tr("Your photo") : settings.picture.isEmpty ? tr("A plain color")
+            : isFilm ? tr("Moves, and follows the light and dark appearance") : tr("Follows the light and dark appearance")
+        if isFilm, Theme.reducesMotion { note.text = tr("\(note.text). It stands still while motion is reduced.") }
         pauses.isHidden = !isFilm || Theme.reducesMotion || !Battery.shared.exists
         pauses.state = settings.pausesOnBattery ? .on : .off
         placementRow.isHidden = !isPhoto
@@ -93,10 +93,10 @@ extension Color {
 final class WallpaperGallery: View {
     var onChoose: (WallpaperTile.Subject) -> Void = { _ in }, onAdd: () -> Void = {}, onRemove: (String) -> Void = { _ in }
     private var sections: [(heading: Label, tiles: [WallpaperTile], isSmall: Bool)] = []
-    private lazy var addButton = Button("Add…") { [unowned self] in onAdd() }
-    private let hint = Label("Drop photos and videos here, or keep them in Pictures.", font: Font(size: 12), isSecondary: true, maxLines: 2)
+    private lazy var addButton = Button(tr("Add…")) { [unowned self] in onAdd() }
+    private let hint = Label(tr("Drop photos and videos here, or keep them in Pictures."), font: Font(size: 12), isSecondary: true, maxLines: 2)
     private var shown: [String] = []
-    private static let own = "Photos and Videos"
+    private static let own = tr("Photos and Videos")
     private static let side = 4.0, gap = 16.0, tile = Size(132, 83), swatch = Size(44, 44)
 
     func show(ours: [(name: String, file: String, isMoving: Bool)], added: [String], folder: [String]) {
@@ -119,9 +119,9 @@ final class WallpaperGallery: View {
                 return tile
             }
         }
-        sections = [("Larkspur", our(false), false), ("Moving", our(true), false),
+        sections = [("Larkspur", our(false), false), (tr("Moving"), our(true), false),
                     (Self.own, photos, false),
-                    ("Colors", WallpaperSettings.colors.map { tile(.color($0.name, hex: $0.hex), Self.swatch) }, true)].filter { !$0.1.isEmpty || $0.0 == Self.own }.map { title, tiles, isSmall in
+                    (tr("Colors"), WallpaperSettings.colors.map { tile(.color($0.name, hex: $0.hex), Self.swatch) }, true)].filter { !$0.1.isEmpty || $0.0 == Self.own }.map { title, tiles, isSmall in
             let heading = Label(title, font: Font(size: 13, weight: 600))
             heading.isHeading = true
             return (heading, tiles, isSmall)
@@ -247,12 +247,12 @@ final class WallpaperTile: PressControl {
     override func press() { action() }
     override func menu(for event: MouseEvent) -> Menu? {
         guard let onRemove else { return nil }
-        return Menu([MenuItem("Remove from Photos", action: onRemove)])
+        return Menu([MenuItem(tr("Remove from Photos"), action: onRemove)])
     }
     override var accessibility: Accessibility? {
         var out = Accessibility(.radioButton, label: subject.title)
         out.toggle = isChosen ? .on : .off
-        if isMoving { out.description = "Moves" }
+        if isMoving { out.description = tr("Moves") }
         out.actions = [.press]
         return out
     }

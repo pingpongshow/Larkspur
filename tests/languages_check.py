@@ -103,7 +103,7 @@ def classify(src, lit):
     after = src[lit.end:src.find("\n", lit.end) if src.find("\n", lit.end) >= 0 else len(src)]
     if re.search(r"(==|!=|~=)\s*$", before) or re.match(r"\s*(==|!=)", after): return "skip"
     if re.match(r"^\s*case\b[^:]*$", before) or re.match(r"^\s*(case|,)\b", before) and re.match(r"\s*[:,]", after) and "?" not in before: return "skip"
-    if re.match(r"\s*:(?!:)", after) and not re.search(r"\?\s*$", before): return "skip"
+    if re.match(r"\s*:(?!:)", after) and re.search(r"(^|[\[,(])\s*$", before): return "skip"  # a key of a dictionary
     if re.search(r"(rawValue|hasPrefix|hasSuffix|contains|starts\(with)\W*$", before): return "skip"
     if name == "[" and re.search(r"[\w)\]?!]\[\s*$", before): return "skip"
     if re.search(r"(\blet|\bvar)\s+(identifier|id|key|path|command|program|executable|bus|interface|method|sql|query)\w*\s*(:\s*\w+\s*)?=\s*$", before, re.I): return "skip"

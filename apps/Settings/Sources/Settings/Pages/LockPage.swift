@@ -13,14 +13,14 @@ final class LockPage: Page {
 
     override func build() {
         let hasBattery = Battery.shared.exists
-        add(nil, (hasBattery ? [Row("Turn displays off on battery", battery.button)] : [])
-            + [Row(hasBattery ? "Turn displays off on power adapter" : "Turn displays off when not in use", plugged.button)],
-            note: "Displays stay on while a film plays or an app asks for it.")
-        add(nil, (hasBattery ? [Row("Sleep on battery", sleepOnBattery.button)] : []) + [Row(hasBattery ? "Sleep on power adapter" : "Sleep when not in use", sleep.button)],
-            note: "The computer sleeps only once its displays are off. It stays awake while something plays, records or works, or while the screen is shared.")
-        add(nil, [Row("Require password after displays turn off", ask.button)],
-            note: "The computer always asks after it was asleep, unless this is set to Never. “Lock Screen” in the system menu asks at once.")
-        if Users.shared.exists { add(nil, [LinkRow("Change your password or picture") { [unowned self] in owner.go(to: .users) }]) }
+        add(nil, (hasBattery ? [Row(tr("Turn displays off on battery"), battery.button)] : [])
+            + [Row(hasBattery ? tr("Turn displays off on power adapter") : tr("Turn displays off when not in use"), plugged.button)],
+            note: tr("Displays stay on while a film plays or an app asks for it."))
+        add(nil, (hasBattery ? [Row(tr("Sleep on battery"), sleepOnBattery.button)] : []) + [Row(hasBattery ? tr("Sleep on power adapter") : tr("Sleep when not in use"), sleep.button)],
+            note: tr("The computer sleeps only once its displays are off. It stays awake while something plays, records or works, or while the screen is shared."))
+        add(nil, [Row(tr("Require password after displays turn off"), ask.button)],
+            note: tr("The computer always asks after it was asleep, unless this is set to Never. “Lock Screen” in the system menu asks at once."))
+        if Users.shared.exists { add(nil, [LinkRow(tr("Change your password or picture")) { [unowned self] in owner.go(to: .users) }]) }
     }
     override func refresh() {
         let now = store.settings
@@ -32,11 +32,12 @@ final class LockPage: Page {
     }
 
     static func minutes(_ value: Double) -> String {
-        value <= 0 ? "Never" : value >= 60 && value.truncatingRemainder(dividingBy: 60) == 0
-            ? (value == 60 ? "After 1 hour" : "After \(Int(value / 60)) hours") : value == 1 ? "After 1 minute" : "After \(number(value)) minutes"
+        value <= 0 ? tr("Never") : value >= 60 && value.truncatingRemainder(dividingBy: 60) == 0
+            ? tr("After \(Int(value / 60)) hours", one: "After 1 hour", count: Int(value / 60))
+            : tr("After \(number(value)) minutes", one: "After 1 minute", count: Int(value))
     }
     static func delay(_ value: Double) -> String {
-        value < 0 ? "Never" : value == 0 ? "Immediately" : value < 60 ? "After \(number(value)) seconds" : minutes(value / 60)
+        value < 0 ? tr("Never") : value == 0 ? tr("Immediately") : value < 60 ? tr("After \(number(value)) seconds", one: "After 1 second", count: Int(value)) : minutes(value / 60)
     }
     private static func number(_ value: Double) -> String { value == value.rounded() ? "\(Int(value))" : String(format: "%.1f", value) }
 

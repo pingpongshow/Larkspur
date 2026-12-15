@@ -6,13 +6,13 @@ final class NotificationsPage: Page {
     private let store = NotificationSettings.store
     private static let styles: [NotificationSettings.Style] = [.banner, .quiet, .off]
     private lazy var focus = Switch { [unowned self] on in store.change { $0.focus(on) } }
-    private lazy var focusRow = Row("Do Not Disturb", icon: Mark(.moon), focus)
+    private lazy var focusRow = Row(tr("Do Not Disturb"), icon: Mark(.moon), focus)
     private var apps: Card!, rows: [(id: String, name: String, row: Row, button: PopUpButton)] = []
-    private let none = Row("No app has sent a notification yet")
+    private let none = Row(tr("No app has sent a notification yet"))
 
     override func build() {
-        add(nil, [focusRow], note: "Notifications still go to the list behind the clock, without banners and sounds. Urgent ones come through.")
-        apps = add("Apps", [none], note: "Quiet ones only go to the list behind the clock.")
+        add(nil, [focusRow], note: tr("Notifications still go to the list behind the clock, without banners and sounds. Urgent ones come through."))
+        apps = add(tr("Apps"), [none], note: tr("Quiet ones only go to the list behind the clock."))
     }
     override func refresh() {
         let now = store.settings
@@ -21,7 +21,7 @@ final class NotificationsPage: Page {
         let all = now.known.map { (id: $0.key, name: $0.value) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         if !all.elementsEqual(rows, by: { $0.id == $1.id && $0.name == $1.name }) {
             rows = all.map { app in
-                let button = PopUpButton(["Banners", "Quiet", "Off"]) { [unowned self] i in
+                let button = PopUpButton([tr("Banners"), tr("Quiet", context: "notifications"), tr("Off")]) { [unowned self] i in
                     store.change { $0.apps[app.id] = Self.styles[i] == .banner ? nil : Self.styles[i] }
                 }
                 return (app.id, app.name, Row(app.name, icon: AppMark(app.id, name: app.name), button), button)
