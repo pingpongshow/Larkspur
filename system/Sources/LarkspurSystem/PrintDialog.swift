@@ -10,7 +10,12 @@ public final class PrintDialog {
         case pages(PrintPages)
         /// A PDF document or a picture with the given ending, and the page one is at, from 1.
         case file(pages: Int, current: Int, ending: String, prepare: (@escaping (Data?) -> Void) -> Void)
+        /// A PDF document that is laid out anew for the paper, such as a web page, with how many pages it has.
+        case flowing(Flowing)
     }
+    public typealias Flowing = (_ paper: PaperSize, _ isLandscape: Bool, _ done: @escaping (Data?, Int) -> Void) -> Void
+    /// The document for the paper that is chosen, once it is made.
+    private var flowed: (paper: String, isLandscape: Bool, pdf: Data?)?
 
     // Made last, once its rows are known.
     private var window: Window!
@@ -32,6 +37,27 @@ public final class PrintDialog {
     /// given ending. `current` is the page one is at, from 1.
     public static func show(_ title: String, pages: Int = 1, current: Int = 1, ending: String, on parent: Window, _ prepare: @escaping (@escaping (Data?) -> Void) -> Void) {
         present(PrintDialog(title, .file(pages: pages, current: current, ending: ending, prepare: prepare), parent, current: current))
+    }
+    /// Prints what lays itself out for the paper, such as a web page. `prepare` gives a
+    /// PDF document for the paper, and how many pages it has.
+    public static func show(_ title: String, flowing prepare: @escaping Flowing, on parent: Window) {
+        let dialog = PrintDialog(title, .flowing(prepare), parent, current: 1)
+        present(dialog)
+        dialog.relayout()
+    }
+    /// Saves what lays itself out as a PDF document on the usual paper, after asking where.
+    public static func saveAsPDF(_ title: String, flowing prepare: @escaping Flowing, on parent: Window) {
+        FileDialog.save("Export as PDF", name: fileName(title), [FileDialog.Kind("PDF Document", ["pdf"])], in: UserFolder.documents.path, on: parent) { [weak parent] answer in
+            guard let path = answer?.files.first else { return }
+            prepare(PaperSize.usual, false) { pdf, _ in
+                Application.shared.loop.inBackground({ () -> String? in
+                    guard let pdf else { return "The pages could not be made." }
+                    do { try pdf.write(to: URL(fileURLWithPath: path), options: .atomic); return nil } catch { return error.localizedDescription }
+                }) { problem in
+                    if let problem { Alert("“\(title)” can’t be saved.", message: problem, style: .warning).show(on: parent) }
+                }
+            }
+        }
     }
     /// Saves pages as a PDF document without printing, after asking where.
     public static func saveAsPDF(_ pages: PrintPages, on parent: Window) {
@@ -56,6 +82,7 @@ public final class PrintDialog {
         switch source {
         case .pages(let laid): pages = laid.pageCount
         case .file(let count, _, _, _): pages = max(1, count)
+        case .flowing: pages = 1
         }
         range = PopUpButton(["All", "Current Page", "Some Pages"])
         from = TextField("1–\(pages)")
@@ -75,7 +102,7 @@ public final class PrintDialog {
         if case .pages(let laid) = source {
             paper.selected = PaperSize.all.firstIndex(of: laid.setup.paper) ?? 0
             orientation.selected = laid.setup.isLandscape ? 1 : 0
-        }
+        } else if case .flowing = source { paper.selected = PaperSize.all.firstIndex(of: PaperSize.usual) ?? 0 }
         card.show(rows)
         let size = Size(480, stack.naturalSize(forWidth: 480).height.rounded(.up))
         window = Window(title: "Print", size: size, minimumSize: size, kind: .sheet(on: parent))
@@ -102,7 +129,7 @@ public final class PrintDialog {
 
     private var rows: [View] {
         var rows: [View] = [Row("Printer", share: 0.6, printer), Row("Copies", Sized(copies, Size(60, 28)))]
-        if case .pages = source { rows += [Row("Paper size", paper), Row("Orientation", orientation)] }
+        switch source { case .pages, .flowing: rows += [Row("Paper size", paper), Row("Orientation", orientation)]; case .file: break }
         if pages > 1 { rows += [Row("Pages", note: "\(pages) in all", range), some, Row("Print on both sides", twoSided)] }
         return rows
     }
@@ -114,6 +141,21 @@ public final class PrintDialog {
 
     /// Paper or orientation changed: the pages are laid out for them again.
     private func relayout() {
+        if case .flowing(let prepare) = source {
+            let chosen = (PaperSize.all[paper.selected], orientation.selected == 1)
+            isBusy = true
+            prepare(chosen.0, chosen.1) { [weak self] pdf, count in
+                guard let self, PaperSize.all[paper.selected] == chosen.0, (orientation.selected == 1) == chosen.1 else { return }
+                flowed = (chosen.0.name, chosen.1, pdf)
+                let before = pages
+                pages = max(1, count)
+                current = min(current, pages)
+                if range.selected != 2 { from.text = "1–\(pages)" }
+                isBusy = false
+                if before != pages { showRows() }
+            }
+            return
+        }
         guard case .pages(let laid) = source else { return }
         laid.setup.paper = PaperSize.all[paper.selected]
         laid.setup.isLandscape = orientation.selected == 1
@@ -160,6 +202,10 @@ public final class PrintDialog {
         switch source {
         case .pages(let laid): done(laid.pdf(), "pdf")
         case .file(_, _, let ending, let prepare): prepare { done($0, ending) }
+        case .flowing(let prepare):
+            let paper = PaperSize.all[self.paper.selected], isLandscape = orientation.selected == 1
+            if let flowed, flowed.paper == paper.name, flowed.isLandscape == isLandscape { return done(flowed.pdf, "pdf") }
+            prepare(paper, isLandscape) { pdf, _ in done(pdf, "pdf") }
         }
     }
 
@@ -169,6 +215,7 @@ public final class PrintDialog {
         let to = shown[printer.selected], isTwoSided = twoSided.isOn && pages > 1
         var media: String?
         if case .pages(let laid) = source { media = Self.media(laid.setup.paper) }
+        if case .flowing = source { media = Self.media(PaperSize.all[paper.selected]) }
         isBusy = true
         make { [self] data, ending in
             guard let data else { return failed("It could not be read.") }
@@ -202,6 +249,25 @@ public final class PrintDialog {
                 if let problem { failed(problem, saving: true) } else { close() }
             }
         }
+    }
+
+    /// How many pages a PDF document has: the page tree's root counts them all, and
+    /// failing that, the pages themselves are counted.
+    public static func pageCount(_ pdf: Data) -> Int {
+        let text = String(decoding: pdf, as: UTF8.self)
+        func numbers(after key: String) -> [Int] {
+            var found: [Int] = [], rest = text[...]
+            while let r = rest.range(of: key) {
+                rest = rest[r.upperBound...]
+                let digits = rest.drop { $0 == " " || $0 == "\n" || $0 == "\r" }.prefix { $0.isNumber }
+                if let n = Int(digits) { found.append(n) }
+            }
+            return found
+        }
+        if let most = numbers(after: "/Count").max(), most > 0 { return most }
+        let pages = text.components(separatedBy: "/Type /Page").count - 1 - (text.components(separatedBy: "/Type /Pages").count - 1)
+        let tight = text.components(separatedBy: "/Type/Page").count - 1 - (text.components(separatedBy: "/Type/Pages").count - 1)
+        return max(1, pages + tight)
     }
 
     /// A name for the file, without characters that can't be in one.
