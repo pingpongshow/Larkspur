@@ -26,6 +26,9 @@ def menu(title, item):
     wait(lambda: any(item in items(m) for m in menus())); settle(); next(n for m in menus() for n in children(m) if n.get_name() == item).do_action(0); pump(0.3)
 
 os.makedirs(DATA + "/applications"); shutil.copy(os.path.expanduser("~/larkspur/image/session/files/org.larkspur.Browser.desktop"), DATA + "/applications/")
+# Another one is in use until then.
+open(DATA + "/applications/other.desktop", "w").write("[Desktop Entry]\nType=Application\nName=Other\nExec=/usr/bin/true %U\nMimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;\n")
+open(CONFIG + "/mimeapps.list", "w").write("[Default Applications]\n" + "".join(f"{k}=other.desktop\n" for k in ("x-scheme-handler/http", "x-scheme-handler/https", "text/html")))
 app.launch(S + "/notes"); check("a page", titled("Notes"), app.title()); tap(300, 300)
 # --- Notifications
 key(e.KEY_A); check("a site has to ask", wait(lambda: app.has("Don’t Allow", BUTTON)), app.said()); shot("ask"); app.press("Allow"); check("and may then", titled("Asked granted"), app.title())
@@ -38,7 +41,7 @@ key(e.KEY_S); check("one that the page takes back", wait(banners), None); check(
 
 # --- Links of other apps
 key(CMD, e.KEY_COMMA); check("settings", wait(lambda: app.has("Opens with")), app.said()); listed = CONFIG + "/mimeapps.list"
-if app.has("Use for Links", BUTTON): app.press("Use for Links")
+check("another is used for links", app.has("Use for Links", BUTTON)); app.press("Use for Links")
 check("it is used for links", wait(lambda: app.has("Is used for links")), app.said()); check("which other apps find", "x-scheme-handler/https=org.larkspur.Browser.desktop" in (open(listed).read() if os.path.exists(listed) else ""), listed); shot("links"); key(CMD, e.KEY_W); pump(0.4)
 
 # --- Bookmarks of other browsers

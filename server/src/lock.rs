@@ -387,7 +387,8 @@ impl Larkspur {
         const LATER: Duration = Duration::from_secs(15);
         self.lock.inhibitors.retain(|surface| surface.alive());
         if let Some(since) = self.lock.dark_since {
-            if !self.lock.is_locked && self.lock.choice.ask_after().is_some_and(|wait| since.elapsed() >= wait) {
+            // Without a lock screen there is nothing to ask with, and asking again each second would not change that.
+            if !self.lock.is_locked && self.lock.command.is_some() && self.lock.choice.ask_after().is_some_and(|wait| since.elapsed() >= wait) {
                 self.lock();
             }
             self.consider_sleep();

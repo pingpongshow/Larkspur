@@ -22,7 +22,7 @@ P
 }
 case "${1:-start}" in
 start)
-  "$vm/ssh.sh" "arch=$arch from=${2:-stick} drives=${DRIVES:-1} debug=${DEBUG:-} chip=${CHIP:-} keys=${KEYS:-} EXTRA=\"${EXTRA:-}\";"'set -e; cd ~/$arch/os; mkdir -p pc; cd pc
+  "$vm/ssh.sh" "arch=$arch from=${2:-stick} drives=${DRIVES:-1} debug=${DEBUG:-} chip=${CHIP:-} keys=${KEYS:-} size=${SIZE:-40G} EXTRA=\"${EXTRA:-}\";"'set -e; cd ~/$arch/os; mkdir -p pc; cd pc
   if [ -e pid ] && kill -0 $(cat pid) 2>/dev/null; then echo "already running"; exit 1; fi
   case $arch in
   x86-64) vars=/usr/share/OVMF/OVMF_VARS_4M.ms.fd code=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd
@@ -35,7 +35,7 @@ start)
   # From its drive the firmware decides by what it remembers: a given order would throw that away.
   for n in $(seq $drives); do
     order=; [ $from = drive ] || order=,bootindex=$((n + 1))
-    [ -e drive$n.img ] || truncate -s 40G drive$n.img
+    [ -e drive$n.img ] || truncate -s $size drive$n.img
     set -- "$@" -drive if=none,id=d$n,format=raw,file=drive$n.img,discard=unmap -device nvme,drive=d$n,serial=DRIVE$n$order
   done
   if [ $from = stick ]; then

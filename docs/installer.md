@@ -87,7 +87,7 @@ place of the menu bar and the Dock):
   programs that start it go into the other one's, and into a folder of their own.
 - A menu shows for five seconds. It lists Windows, and other Linux systems by the
   programs found. An encrypted Windows is started by the firmware itself
-  (`reboot-for-bitlocker`), or it would ask for its own recovery key.
+  (`reboot-for-bitlocker`), or it would ask for its own recovery key. That setting is written only when Windows is on the disk: the firmware of an emulated ARM PC stops at it.
 - Not next to a Linux whose partitions have the same types as ours (root, `/usr`,
   XBOOTLDR), as each would take the other's for its own. A Larkspur that is there
   already can be replaced while the rest stays.
@@ -115,6 +115,7 @@ Language and keyboard, disk, encryption, account, summary, progress, done.
 | The page in Settings | `tests/settings_disk_test.py` |
 | The keys of a disk, on a file | `tests/disk_test.py` |
 | Installing with encryption and opening the disk in every way, in an emulated PC | `image/os/test-unlock.sh` |
+| Installing beside another system, then replacing that Larkspur: only it goes | `image/os/test-replace.sh` |
 | Anything else in an emulated PC | `image/os/pc.sh`, with `CHIP=1` and `KEYS=1` |
 
 **Tests use virtual disks only.** Installing on a real computer's drive needs the

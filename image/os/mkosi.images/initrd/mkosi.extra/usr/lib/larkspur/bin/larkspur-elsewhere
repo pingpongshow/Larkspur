@@ -1,0 +1,16 @@
+#!/bin/sh
+# larkspur-elsewhere PARTITION: succeeds if the partition holds a part of the system that
+# starts, but lies on another disk than the one the computer started from. A stick and an
+# installed Larkspur of the same version have parts with the same names; each uses its own.
+set -u
+loader=$(cat /sys/firmware/efi/efivars/LoaderDevicePartUUID-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f 2>/dev/null | tail -c +5 | tr -d '\0' | tr A-Z a-z)
+hash=$(sed -n 's/.*usrhash=\([0-9a-f]\{64\}\).*/\1/p' /proc/cmdline)
+[ -n "$loader" ] && [ -n "$hash" ] || exit 1
+id() { blkid -p -s PART_ENTRY_UUID -o value "/dev/$1" 2>/dev/null | tr -d - | tr A-Z a-z; }
+mine=$(id "$1")
+case "$mine" in "") exit 1 ;; "${hash%????????????????????????????????}"|"${hash#????????????????????????????????}") ;; *) exit 1 ;; esac
+disk=$(basename "$(dirname "$(readlink -f "/sys/class/block/$1")")")
+for part in /sys/class/block/"$disk"/"$disk"*; do
+  [ "$(id "${part##*/}")" = "$(echo "$loader" | tr -d -)" ] && exit 1
+done
+exit 0

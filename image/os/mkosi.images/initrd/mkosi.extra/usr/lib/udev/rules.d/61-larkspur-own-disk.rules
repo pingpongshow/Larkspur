@@ -1,0 +1,2 @@
+# The start system takes the parts of the system from the disk it was started from. See larkspur-elsewhere.
+ACTION!="remove", SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_PART_ENTRY_UUID}=="?*", PROGRAM="/usr/lib/larkspur/bin/larkspur-elsewhere %k", SYMLINK-="disk/by-partuuid/$env{ID_PART_ENTRY_UUID}"

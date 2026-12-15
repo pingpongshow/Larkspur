@@ -93,4 +93,10 @@ import Testing
         let large = try Tool.run(["head", "-c", "3000000", "/dev/zero"])
         #expect(large.count == 3_000_000)
     }
+    /// The setting for an encrypted Windows stops the firmware of some ARM computers, so it is only there with Windows.
+    @Test func startMenuSettings() {
+        #expect(Work.loaderSettings(.wholeDisk, hasWindows: true) == "timeout 0\ndefault larkspur_*\neditor no\n")
+        #expect(Work.loaderSettings(.freeSpace, hasWindows: false) == "timeout 5\ndefault larkspur_*\neditor no\n")
+        #expect(Work.loaderSettings(.freeSpace, hasWindows: true).hasSuffix("reboot-for-bitlocker yes\n"))
+    }
 }

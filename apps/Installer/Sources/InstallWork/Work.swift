@@ -286,8 +286,7 @@ public final class Work {
         // Where computers look if they know of nothing. Another system keeps its own.
         if !fm.fileExists(atPath: usual) { try fm.copyItem(atPath: own, toPath: usual) }
         if order.place == .wholeDisk || !fm.fileExists(atPath: programs + "/loader/loader.conf") {
-            // An encrypted Windows only opens if the firmware starts it itself.
-            try (order.place == .wholeDisk ? "timeout 0\ndefault larkspur_*\neditor no\n" : "timeout 5\ndefault larkspur_*\neditor no\nreboot-for-bitlocker yes\n").write(toFile: programs + "/loader/loader.conf", atomically: true, encoding: .utf8)
+            try Self.loaderSettings(order.place, hasWindows: fm.fileExists(atPath: programs + "/EFI/Microsoft/Boot/bootmgfw.efi")).write(toFile: programs + "/loader/loader.conf", atomically: true, encoding: .utf8)
         }
         guard let first = try fm.contentsOfDirectory(atPath: own).first(where: { $0.uppercased().hasPrefix("BOOT") && $0.uppercased().hasSuffix(".EFI") }) else { throw Trouble("The USB stick has no program to start the system with.") }
         let number = try Self.number(of: part)
@@ -299,6 +298,12 @@ public final class Work {
             try? fm.removeItem(atPath: own)
             throw Trouble("This computer’s firmware did not take the entry for Larkspur. The other system is unchanged.")
         }
+    }
+    /// The start menu: shown for a moment only when there is another system to choose. An encrypted
+    /// Windows only opens if the firmware starts it itself. That is asked for only where Windows is:
+    /// the firmware of some ARM computers stops at the setting.
+    static func loaderSettings(_ place: Order.Place, hasWindows: Bool) -> String {
+        "timeout \(place == .wholeDisk ? 0 : 5)\ndefault larkspur_*\neditor no\n" + (place != .wholeDisk && hasWindows ? "reboot-for-bitlocker yes\n" : "")
     }
     /// Entries of the firmware that lead to a Larkspur which is gone.
     private func forgetOld() {

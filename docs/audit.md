@@ -82,6 +82,9 @@ Looked at on 2026-12-14, with the attacks played in `tests/web_browser_test.py`.
 | Asking Settings for a page that does not exist opened a second window | The one that is open comes forward |
 | Each user's session tried to start a service for containers, which failed | It is off for users too, like it was for the system |
 | A small PC was shown as a notebook, since its maker says so | Without a battery and a lid it is a desktop |
+| Installed next to another system, Larkspur did not start on an emulated ARM PC: its firmware stopped at the start menu's setting for encrypted Windows | The setting is only written where Windows is |
+| Without a lock screen, a dark screen made the window server try to lock each second | It tries only when there is a lock screen |
+| With a stick and an installed Larkspur of the same version, the start system could take the system files of the other one. From the stick, Larkspur could then not be installed again; an installed one would lose them when the stick was pulled | Each uses only those on the disk it was started from (`larkspur-elsewhere`). Their content was always checked, so nothing foreign could get in |
 | A site did not learn that its notification was pressed, so a chat could not open what it was about. It could not take one back either | Both work, and titles are shown as they are |
 
 ## On the mini PC
@@ -113,4 +116,9 @@ All pass now, each after its correction; the complete run was not repeated as a 
 - **Films and music are decoded inside Player, Music and Photos**, not apart. Only what the user opens gets there.
 - **No firewall in Settings.** Nothing listens except for finding printers and other computers.
 - **Whoever can open the computer's case** is kept out only by encrypting the disk, which is a choice.
+- **Not signed:** apps that come from elsewhere than Flathub carry no signature that Larkspur checks. There is no server for updates yet, and the key that signs them is one for tests.
+- **Not tried on real hardware:** several screens at once, installing on a real drive (only on virtual ones), joining a real Wi-Fi network, laptops with battery and trackpad, NVIDIA and Intel graphics.
+- **Not there yet:** desktop stacks, Wi-Fi of companies (802.1X), addresses set by hand, turning and mirroring displays, night light, archives with passwords, accounts of Google and Microsoft, graphics load in Activity Monitor, alarms that wake a sleeping computer, HDR films in their right colors, other languages than English.
+- **The browser:** no extensions, no printing of pages, no films with copy protection ([browser.md](browser.md#ways-to-protected-films)). Such a film was not tried in Chrome or Firefox on Larkspur either, since that needs an account.
+- **Weather** comes from a service that is free only for private use.
 - **Outside review** of security, accessibility and the law.
