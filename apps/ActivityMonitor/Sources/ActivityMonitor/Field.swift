@@ -17,12 +17,12 @@ struct Entry {
 
 /// What a column shows.
 enum Field: String, Codable {
-    case name, load, time, threads, wakeUps, pid, user, memory, shared, energy, average, awake
+    case name, load, time, threads, wakeUps, gpu, gpuTime, pid, user, memory, shared, energy, average, awake
     case written, read, writeRate, readRate, sent, received, sentRate, receivedRate, connections
 
     static func of(_ tab: Tab) -> [Field] {
         switch tab {
-        case .cpu: [.name, .load, .time, .threads, .wakeUps, .pid, .user]
+        case .cpu: [.name, .load, .time, .threads, .wakeUps, .gpu, .gpuTime, .pid, .user]
         case .memory: [.name, .memory, .shared, .threads, .pid, .user]
         case .energy: [.name, .energy, .average, .awake, .user]
         case .disk: [.name, .written, .read, .writeRate, .readRate, .pid, .user]
@@ -39,6 +39,8 @@ enum Field: String, Codable {
         case .time: "CPU Time"
         case .threads: "Threads"
         case .wakeUps: "Idle Wake Ups"
+        case .gpu: "% GPU"
+        case .gpuTime: "GPU Time"
         case .pid: "PID"
         case .user: "User"
         case .memory: "Memory"
@@ -58,7 +60,7 @@ enum Field: String, Codable {
         }
     }
     var width: Double {
-        switch self { case .name: 200; case .pid, .load: 76; case .threads: 78; case .writeRate, .readRate, .sentRate, .receivedRate: 92; case .awake, .shared: 122; default: 104 }
+        switch self { case .name: 200; case .pid, .load, .gpu: 76; case .threads: 78; case .writeRate, .readRate, .sentRate, .receivedRate: 92; case .awake, .shared: 122; default: 104 }
     }
     var isText: Bool { self == .name || self == .user || self == .awake }
 
@@ -74,6 +76,9 @@ enum Field: String, Codable {
         case .time: .number(Double(p.time))
         case .threads: .number(Double(p.threads))
         case .wakeUps: p.wakeUps == nil ? .none : .number(p.wakeRate.rounded())
+        // Only of those that use the graphics card.
+        case .gpu: p.gpuTime == nil ? .none : .number(p.gpu * 100)
+        case .gpuTime: p.gpuTime.map { .number(Double($0)) } ?? .none
         case .pid: .number(Double(p.pid))
         case .memory: .number(Double(p.memory))
         case .shared: .number(Double(p.shared))
@@ -96,8 +101,9 @@ enum Field: String, Codable {
         case .none: return "–"
         case .number(let n):
             switch self {
-            case .load, .energy, .average: return n.formatted(.number.precision(.fractionLength(1)))
+            case .load, .gpu, .energy, .average: return n.formatted(.number.precision(.fractionLength(1)))
             case .time: return Self.duration(n / ticks)
+            case .gpuTime: return Self.duration(n / 1e9)
             case .memory, .shared, .written, .read, .sent, .received: return FileSize.text(Int64(n))
             case .writeRate, .readRate, .sentRate, .receivedRate: return FileSize.text(Int64(n)) + "/s"
             // A number that names something has no marks for thousands.

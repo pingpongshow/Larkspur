@@ -79,7 +79,7 @@ final class Monitor {
         looks += 1
         let watcher = watcher, connections = connections
         Application.shared.loop.inBackground({ () -> (ProcessWatcher.Picture, [RunningProcess.Key: ConnectionWatcher.Traffic]) in
-            let picture = watcher.look([.disk, .wakeUps])
+            let picture = watcher.look([.disk, .wakeUps, .gpu])
             return (picture, connections.look(picture.processes))
         }) { [self] picture, traffic in
             isLooking = false

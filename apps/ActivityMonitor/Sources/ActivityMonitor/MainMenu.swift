@@ -23,6 +23,7 @@ enum MainMenu {
             MenuItem("Activity Monitor", shortcut: Shortcut("1")) { MonitorWindow.show() },
             MenuItem("CPU Usage", shortcut: Shortcut("2")) { ProcessorWindows.showUsage() },
             MenuItem("CPU History", shortcut: Shortcut("3")) { ProcessorWindows.showHistory() },
+            MenuItem("GPU History", shortcut: Shortcut("4")) { ProcessorWindows.showGraphics() },
         ])])
     }
     /// For the processes that are selected.

@@ -131,7 +131,7 @@ final class InfoWindow {
 
 /// Small windows with each processor: how busy it is, or was.
 enum ProcessorWindows {
-    private static var usage: Window?, history: Window?
+    private static var usage: Window?, history: Window?, graphics: Window?
     private static var watching: [Observation] = []
 
     static func showUsage() {
@@ -159,6 +159,26 @@ enum ProcessorWindows {
         let watch = Monitor.shared.observe(show)
         watching.append(watch)
         new.onClose = { history = nil; watching.removeAll { $0 === watch } }
+        show()
+    }
+
+    /// How busy the graphics card was. Some cards and drivers do not tell.
+    static func showGraphics() {
+        if let graphics { return graphics.activate() }
+        let new = Window(title: "GPU History", size: Size(300, 150), minimumSize: Size(200, 100), kind: .panel)
+        let graph = Graph("GPU") { Monitor.shared.load.gpu.map { "\(Int(($0 * 100).rounded())) percent" } ?? "Not known" }
+        let note = Label("This graphics card doesn’t tell how busy it is.", font: Font(size: 12), isSecondary: true, alignment: .center, maxLines: 0)
+        new.content.addSubview(Filling(Tiles([graph], columns: 1, gap: 8)))
+        new.content.addSubview(Filling(Stack(.vertical, insets: Insets(20), alignment: .center, [Spacer(), note, Spacer()])))
+        graphics = new
+        func show() {
+            let known = Monitor.shared.history.contains { $0.gpu != nil } || Monitor.shared.load.gpu != nil || !Monitor.shared.isReady
+            (graph.isHidden, note.isHidden) = (!known, known)
+            graph.show([Graph.Band(values: Monitor.shared.history.map { $0.gpu ?? 0 }, color: Colors.good)])
+        }
+        let watch = Monitor.shared.observe(show)
+        watching.append(watch)
+        new.onClose = { graphics = nil; watching.removeAll { $0 === watch } }
         show()
     }
 

@@ -74,6 +74,55 @@ import Testing
         #expect(watcher.look().processes.isEmpty)
     }
 
+    @Test func graphicsCardFiles() throws {
+        let amd = "pos:\t0\nflags:\t02100002\ndrm-driver:\tamdgpu\ndrm-client-id:\t42\ndrm-pdev:\t0000:03:00.0\ndrm-memory-vram:\t1024 KiB\ndrm-engine-gfx:\t5000000 ns\ndrm-engine-compute:\t0 ns\ndrm-engine-capacity-gfx:\t1\n"
+        let (client, engines) = try #require(GPUEngine.parse(fdinfo: amd))
+        #expect(client == "0000:03:00.0/42" && engines == ["gfx": GPUEngine(busy: 5_000_000), "compute": GPUEngine(busy: 0)])
+        let xe = "drm-client-id: 7\ndrm-cycles-rcs: 300\ndrm-total-cycles-rcs: 1000\n"
+        #expect(GPUEngine.parse(fdinfo: xe)?.engines == ["rcs": GPUEngine(busy: 300, total: 1000)])
+        let arm = "drm-client-id: 3\ndrm-cycles-fragment: 2000000\ndrm-maxfreq-fragment: 1000 MHz\n"
+        #expect(GPUEngine.parse(fdinfo: arm)?.engines == ["fragment": GPUEngine(busy: 2_000_000)])
+        #expect(GPUEngine.parse(fdinfo: "pos: 0\nflags: 0100002\nmnt_id: 3\n") == nil)
+    }
+
+    @Test func graphicsCardLoad() throws {
+        let folder = NSTemporaryDirectory() + "larkspur-gpu-\(getpid())", cards = folder + "/drm"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let fm = FileManager.default
+        func write(_ name: String, _ text: String) throws {
+            let path = folder + "/" + name
+            try fm.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            try text.write(toFile: path, atomically: false, encoding: .utf8)
+        }
+        func put(_ busy: Int) throws {
+            for pid in [50, 51] { try write("\(pid)/stat", "\(pid) (game) R 1 1 1 0 -1 0 0 0 0 0 10 0 0 0 20 0 1 0 \(pid) 1 100 0") }
+            // Opened twice by one, and shared with its child: one client.
+            for (pid, fd) in [(50, 5), (50, 6), (51, 5)] { try write("\(pid)/fdinfo/\(fd)", "drm-client-id:\t9\ndrm-pdev:\t0000:03:00.0\ndrm-engine-gfx:\t\(busy) ns\n") }
+            try write("stat", "cpu  10 0 10 1000 0 0 0 0 0 0\ncpu0 10 0 10 1000 0 0 0 0 0 0\n")
+        }
+        try put(0)
+        for (pid, fd) in [(50, 5), (50, 6), (51, 5)] {
+            try fm.createDirectory(atPath: folder + "/\(pid)/fd", withIntermediateDirectories: true)
+            try fm.createSymbolicLink(atPath: folder + "/\(pid)/fd/\(fd)", withDestinationPath: "/dev/dri/renderD128")
+        }
+        try fm.createSymbolicLink(atPath: folder + "/50/fd/1", withDestinationPath: "/dev/null")
+        let watcher = ProcessWatcher(folder, cards: cards)
+        let first = watcher.look(.gpu)
+        // The child shares the card of its parent, so it has no time of its own on it.
+        #expect(first.processes.map(\.gpuTime) == [0, nil] && first.load.gpu == 0, "\(first.processes.map { ($0.pid, $0.gpuTime) })")
+        usleep(200_000)
+        try put(100_000_000)
+        let second = watcher.look(.gpu), span = try #require(second.span)
+        let game = try #require(second.processes.first { $0.pid == 50 }), child = try #require(second.processes.first { $0.pid == 51 })
+        #expect(abs(game.gpu - 0.1 / span) < 0.02, "\(game.gpu)")
+        #expect(child.gpu == 0, "the child shares the card of its parent")
+        #expect(abs((second.load.gpu ?? 0) - game.gpu) < 0.001 && (game.gpuTime ?? 0) > 90_000_000)
+        // A card that tells how busy it is is believed.
+        try write("drm/card0/device/gpu_busy_percent", "37\n")
+        #expect(watcher.look(.gpu).load.gpu == 0.37)
+        #expect(watcher.look().load.gpu == nil, "only when asked")
+    }
+
     @Test func programsOfOneApp() {
         let all = [(10, 1), (11, 10), (12, 11), (20, 1), (30, 12), (1, 0)].map { RunningProcess(pid: $0.0, parent: $0.1) }
         let groups = ProcessGroups.gather(all) { $0.pid == 10 || $0.pid == 30 }

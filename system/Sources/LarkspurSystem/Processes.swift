@@ -22,6 +22,12 @@ public struct RunningProcess: Sendable, Equatable {
     /// Part of one processor since the time before, 1 for all of it.
     public var load = 0.0
     public var readRate = 0.0, writeRate = 0.0, wakeRate = 0.0
+    /// How long the graphics card worked for it, in nanoseconds, if it uses one.
+    public var gpuTime: Int64?
+    /// Part of the graphics card since the time before, 1 for all of it.
+    public var gpu = 0.0
+    /// What the kernel counts for each engine of the graphics card.
+    var engines: [String: GPUEngine] = [:]
 
     public init(pid: Int32, parent: Int32) { (self.pid, self.parent) = (pid, parent) }
 
@@ -100,6 +106,42 @@ public struct RunningProcess: Sendable, Equatable {
 }
 
 /// How the whole computer does.
+/// Work of one engine of a graphics card, as a program's open card tells it:
+/// nanoseconds busy, or cycles busy out of all cycles.
+struct GPUEngine: Sendable, Equatable {
+    var busy: UInt64, total: UInt64? = nil
+
+    /// The engines of one open card, and who has it open, from a file of
+    /// /proc/PID/fdinfo. Nil for any other file.
+    static func parse(fdinfo text: String) -> (client: String, engines: [String: GPUEngine])? {
+        var client: Substring?, device: Substring = "", engines: [String: GPUEngine] = [:]
+        var cycles: [Substring: UInt64] = [:], totals: [Substring: UInt64] = [:], speeds: [Substring: Double] = [:]
+        for line in text.split(separator: "\n") {
+            guard line.hasPrefix("drm-"), let colon = line.firstIndex(of: ":") else { continue }
+            let key = line[line.index(line.startIndex, offsetBy: 4)..<colon]
+            let words = line[line.index(after: colon)...].split(whereSeparator: { $0 == " " || $0 == "\t" })
+            guard let first = words.first else { continue }
+            func name(after prefix: String) -> Substring? { key.hasPrefix(prefix) ? key.dropFirst(prefix.count) : nil }
+            if key == "client-id" { client = first }
+            else if key == "pdev" { device = first }
+            else if let engine = name(after: "engine-"), !engine.hasPrefix("capacity"), let n = UInt64(first) { engines[String(engine)] = GPUEngine(busy: n) }
+            else if let engine = name(after: "total-cycles-"), let n = UInt64(first) { totals[engine] = n }
+            else if let engine = name(after: "cycles-"), let n = UInt64(first) { cycles[engine] = n }
+            else if let engine = name(after: "maxfreq-"), let n = Double(first) {
+                let unit = words.dropFirst().first?.lowercased()
+                speeds[engine] = n * (unit == "khz" ? 1e3 : unit == "mhz" ? 1e6 : unit == "ghz" ? 1e9 : 1)
+            }
+        }
+        guard let client else { return nil }
+        for (engine, n) in cycles where engines[String(engine)] == nil {
+            if let total = totals[engine] { engines[String(engine)] = GPUEngine(busy: n, total: total) }
+            // Without all cycles, the fastest the engine runs gives at least the time.
+            else if let speed = speeds[engine], speed > 0 { engines[String(engine)] = GPUEngine(busy: UInt64(Double(n) / speed * 1e9)) }
+        }
+        return (device + "/" + client, engines)
+    }
+}
+
 public struct ComputerLoad: Sendable, Equatable {
     /// Parts of all processors together, from 0 to 1.
     public var user = 0.0, system = 0.0, idle = 1.0
@@ -109,6 +151,8 @@ public struct ComputerLoad: Sendable, Equatable {
     /// In bytes each second, and in all since the start.
     public var read = Flow(), written = Flow(), received = Flow(), sent = Flow()
     public var threads = 0
+    /// How busy the graphics card is, from 0 to 1. Nil where that is not known.
+    public var gpu: Double?
 
     public struct Flow: Sendable, Equatable { public var rate = 0.0, total: Int64 = 0, count: Int64 = 0, countRate = 0.0; public init() {} }
     public struct Memory: Sendable, Equatable {
@@ -147,6 +191,8 @@ public final class ProcessWatcher: @unchecked Sendable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
         public static let disk = Detail(rawValue: 1), wakeUps = Detail(rawValue: 2)
+        /// What graphics cards do for each program.
+        public static let gpu = Detail(rawValue: 4)
     }
     public struct Picture: Sendable {
         public var processes: [RunningProcess], load: ComputerLoad
@@ -155,12 +201,17 @@ public final class ProcessWatcher: @unchecked Sendable {
     }
     private struct Known { var process: RunningProcess, seen = 0 }
 
-    private let folder: String, ticks = Double(sysconf(Int32(_SC_CLK_TCK))), page = Int64(sysconf(Int32(_SC_PAGESIZE)))
+    private let folder: String, cards: String, ticks = Double(sysconf(Int32(_SC_CLK_TCK))), page = Int64(sysconf(Int32(_SC_PAGESIZE)))
     private var known: [Int32: Known] = [:], round = 0, last: Double?
     private var buffer = [UInt8](repeating: 0, count: 65536)
     private var processors: [(busy: UInt64, all: UInt64)] = [], whole: (user: UInt64, system: UInt64, all: UInt64) = (0, 0, 0), before: ComputerLoad?
 
-    public init(_ folder: String = "/proc") { self.folder = folder }
+    /// Of each process, the open files that were graphics cards.
+    private var cardFiles: [Int32: [String]] = [:]
+    /// Cards that more than one process has open count once in a look.
+    private var clientsSeen: Set<String> = []
+
+    public init(_ folder: String = "/proc", cards: String = "/sys/class/drm") { (self.folder, self.cards) = (folder, cards) }
 
     private static func now() -> Double { var t = timespec(); clock_gettime(CLOCK_MONOTONIC, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
 
@@ -185,20 +236,31 @@ public final class ProcessWatcher: @unchecked Sendable {
         let now = Self.now(), span = last.map { max(0.01, now - $0) }
         last = now
         round += 1
+        clientsSeen = []
         var out: [RunningProcess] = []
         out.reserveCapacity(known.count + 16)
+        var pids: [Int32] = []
         if let stream = opendir(folder) {
             while let entry = readdir(stream) {
                 let first = withUnsafeBytes(of: &entry.pointee.d_name) { $0[0] }
                 guard first >= 49, first <= 57 else { continue }
-                let pid = withUnsafePointer(to: &entry.pointee.d_name) { $0.withMemoryRebound(to: CChar.self, capacity: 12) { atoi($0) } }
-                if let process = look(at: pid, detail, span) { out.append(process) }
+                pids.append(withUnsafePointer(to: &entry.pointee.d_name) { $0.withMemoryRebound(to: CChar.self, capacity: 12) { atoi($0) } })
             }
             closedir(stream)
         }
+        // In order, so that a card shared with a child counts for the parent.
+        for pid in pids.sorted() { if let process = look(at: pid, detail, span) { out.append(process) } }
         known = known.filter { $0.value.seen == round }
+        cardFiles = cardFiles.filter { known[$0.key] != nil }
         var load = whole(span)
         load.threads = out.reduce(0) { $0 + $1.threads }
+        if detail.contains(.gpu) {
+            // AMD cards tell how busy they are; for others the programs together.
+            let busy = ((try? FileManager.default.contentsOfDirectory(atPath: cards)) ?? []).filter { $0.hasPrefix("card") && !$0.contains("-") }.compactMap { card in
+                Double(text("\(cards)/\(card)/device/gpu_busy_percent").trimmingCharacters(in: .whitespacesAndNewlines)).map { $0 / 100 }
+            }
+            load.gpu = busy.max() ?? (out.contains { $0.gpuTime != nil } ? min(1, out.reduce(0) { $0 + $1.gpu }) : nil)
+        }
         before = load
         return Picture(processes: out, load: load, span: span)
     }
@@ -234,6 +296,7 @@ public final class ProcessWatcher: @unchecked Sendable {
         if detail.contains(.wakeUps), !process.isKernel {
             process.wakeUps = read(base + "/status") { RunningProcess.number(after: "voluntary_ctxt_switches:", in: $0) }
         }
+        if detail.contains(.gpu) { process.engines = engines(of: pid, at: base) }
         if let span {
             // One that is new has done all of it since then.
             let time = process.time - min(process.time, old?.time ?? (round > 1 ? 0 : process.time))
@@ -242,9 +305,46 @@ public final class ProcessWatcher: @unchecked Sendable {
             process.readRate = rate(process.bytesRead, old?.bytesRead)
             process.writeRate = rate(process.bytesWritten, old?.bytesWritten)
             process.wakeRate = rate(process.wakeUps, old?.wakeUps)
+            if !process.engines.isEmpty {
+                // The busiest engine, of all that it used since then.
+                var busiest = 0.0
+                for (name, now) in process.engines {
+                    let then = old?.engines[name] ?? (round > 1 && old == nil ? GPUEngine(busy: 0, total: now.total.map { _ in 0 }) : now)
+                    let busy = Double(now.busy &- min(now.busy, then.busy))
+                    if let total = now.total { let all = Double(total &- min(total, then.total ?? total)); if all > 0 { busiest = max(busiest, busy / all) } }
+                    else { busiest = max(busiest, busy / 1e9 / span) }
+                }
+                process.gpu = min(1, busiest)
+            }
+        }
+        if !process.engines.isEmpty {
+            process.gpuTime = (old?.gpuTime ?? 0) + Int64(process.gpu * (span ?? 0) * 1e9)
         }
         known[pid] = Known(process: process, seen: round)
         return process
+    }
+
+    /// What the graphics cards that a process has open did for it. The open
+    /// files are looked for again now and then, and when one is gone.
+    private func engines(of pid: Int32, at base: String) -> [String: GPUEngine] {
+        var files = cardFiles[pid]
+        if files == nil || round % 5 == 1 {
+            let all = (try? FileManager.default.contentsOfDirectory(atPath: base + "/fd")) ?? []
+            files = all.filter { (try? FileManager.default.destinationOfSymbolicLink(atPath: base + "/fd/" + $0))?.hasPrefix("/dev/dri/") == true }
+        }
+        var out: [String: GPUEngine] = [:], kept: [String] = []
+        for file in files ?? [] {
+            guard let (client, engines) = read(base + "/fdinfo/" + file, { GPUEngine.parse(fdinfo: String(decoding: $0, as: UTF8.self)) }) else { continue }
+            kept.append(file)
+            // The same card opened twice, or shared with a child, counts once.
+            guard clientsSeen.insert(client).inserted else { continue }
+            for (name, engine) in engines {
+                let sum = out[name]
+                out[name] = GPUEngine(busy: (sum?.busy ?? 0) &+ engine.busy, total: engine.total.map { max($0, sum?.total ?? 0) })
+            }
+        }
+        cardFiles[pid] = kept.count == files?.count ? kept : nil
+        return out
     }
 
     private func whole(_ span: Double?) -> ComputerLoad {

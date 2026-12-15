@@ -45,7 +45,7 @@ final class Summary: View {
         switch tab {
         case .cpu:
             left!.show([("System", percent(load.system), Colors.system), ("User", percent(load.user), Colors.user), ("Idle", percent(load.idle), nil)])
-            right!.show([("Threads", load.threads.formatted(), nil), ("Processes", monitor.processCount.formatted(), nil)])
+            right!.show([("Threads", load.threads.formatted(), nil), ("Processes", monitor.processCount.formatted(), nil), ("GPU", load.gpu.map(percent) ?? "–", nil)])
             (graph.top, graph.isStacked) = (1, true)
             graph.show([band(Colors.system, \.system), band(Colors.user, \.user)])
         case .memory:
