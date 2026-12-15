@@ -622,7 +622,7 @@ enum ExtensionNotices {
             ]
         }
         func safe(_ text: String) -> String { text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
-        var actions: [BusValue] = [.string("default"), .string("Open")]
+        var actions: [BusValue] = [.string("default"), .string(tr("Open"))]
         for (i, b) in (o["buttons"] as? [[String: Any]] ?? []).prefix(2).enumerated() { actions += [.string("button-\(i)"), .string(b["title"] as? String ?? "")] }
         var hints: [BusValue] = [.entry(.string("desktop-entry"), .variant(.string("org.larkspur.Browser")))]
         if let icon = (o["iconUrl"] as? String).flatMap({ $0.contains(":") ? nil : r.ext.file($0) }) { hints.append(.entry(.string("image-path"), .variant(.string(icon)))) }

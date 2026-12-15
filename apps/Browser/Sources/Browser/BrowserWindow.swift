@@ -37,10 +37,10 @@ final class BrowserWindow {
 
     private init(_ isPrivate: Bool) {
         session = isPrivate ? WebSession(folder: nil) : Self.shared
-        (back, forward, overviewButton) = (ToolbarButton(.chevronLeft, "Back") {}, ToolbarButton(.chevronRight, "Forward") {}, ToolbarButton(.grid, "Tab Overview") {})
-        let side = ToolbarButton(.sidebar, "Sidebar") {}, new = ToolbarButton(.plus, "New Tab") {}, share = ToolbarButton(.share, "Share") {}
+        (back, forward, overviewButton) = (ToolbarButton(.chevronLeft, tr("Back")) {}, ToolbarButton(.chevronRight, tr("Forward")) {}, ToolbarButton(.grid, tr("Tab Overview")) {})
+        let side = ToolbarButton(.sidebar, tr("Sidebar")) {}, new = ToolbarButton(.plus, tr("New Tab")) {}, share = ToolbarButton(.share, tr("Share")) {}
         toolbar = Toolbar(leading: [side, back, forward] + (isPrivate ? [PrivateSign()] : []), trailing: [extensionsBar, downloads, share, new, overviewButton], center: address)
-        window = Window(title: isPrivate ? "Private Browsing" : "Browser", size: Size(1180, 760), minimumSize: Size(480, 300), toolbar: toolbar)
+        window = Window(title: isPrivate ? tr("Private Browsing") : tr("Browser"), size: Size(1180, 760), minimumSize: Size(480, 300), toolbar: toolbar)
         let now = BrowserSettings.now
         split = SplitView(side: SidebarBackground(sidebar), main: holder, length: now.sidebarWidth, limits: 236...400)
         split.minimumMain = 300
@@ -94,7 +94,7 @@ final class BrowserWindow {
         address.pageMenu = { [unowned self] in pageMenu() }
         address.onRead = { [unowned self] in tab.read() }
         address.siteInfo = { [unowned self] _ in
-            Alert("“\(Address.short(tab.address))” is not protected", message: "What you enter here, such as passwords, could be read by others on the way.", style: .warning).button("OK").show(on: window)
+            Alert(tr("“\(Address.short(tab.address))” is not protected"), message: tr("What you enter here, such as passwords, could be read by others on the way."), style: .warning).button(tr("OK")).show(on: window)
         }
         bar.onSelect = { [unowned self] in select($0) }
         bar.onClose = { [unowned self] in close(tabs[$0]) }
@@ -205,17 +205,17 @@ final class BrowserWindow {
     private func tabMenu(_ tab: Tab) -> Menu {
         let groups = TabGroups.shared.all.filter { $0.id != group }
         return Menu([
-            MenuItem("New Tab") { [unowned self] in add() }, .separator,
-            MenuItem("Reload") { [unowned tab] in tab.reload() },
-            MenuItem("Duplicate Tab") { [unowned self, unowned tab] in insert(Tab(self, tab.saved), selected: true, after: tab) },
-            MenuItem(tab.page.isMuted ? "Turn Sound On" : "Turn Sound Off") { [unowned self, unowned tab] in tab.page.isMuted.toggle(); updateTabs() },
-        ] + (session.isPrivate || groups.isEmpty ? [] : [MenuItem("Move to Group", submenu: Menu(groups.map { g in MenuItem(g.name) { [unowned self, unowned tab] in
+            MenuItem(tr("New Tab")) { [unowned self] in add() }, .separator,
+            MenuItem(tr("Reload")) { [unowned tab] in tab.reload() },
+            MenuItem(tr("Duplicate Tab")) { [unowned self, unowned tab] in insert(Tab(self, tab.saved), selected: true, after: tab) },
+            MenuItem(tab.page.isMuted ? tr("Turn Sound On") : tr("Turn Sound Off")) { [unowned self, unowned tab] in tab.page.isMuted.toggle(); updateTabs() },
+        ] + (session.isPrivate || groups.isEmpty ? [] : [MenuItem(tr("Move to Group"), submenu: Menu(groups.map { g in MenuItem(g.name) { [unowned self, unowned tab] in
             TabGroups.shared.keep(g.id, (TabGroups.shared.group(g.id)?.tabs ?? []) + [tab.saved], g.current)
             close(tab)
         } }))]) + [
             .separator,
-            MenuItem("Close Tab") { [unowned self, unowned tab] in close(tab) },
-            MenuItem("Close Other Tabs", isEnabled: tabs.count > 1) { [unowned self, unowned tab] in for t in tabs where t !== tab { close(t) } },
+            MenuItem(tr("Close Tab")) { [unowned self, unowned tab] in close(tab) },
+            MenuItem(tr("Close Other Tabs"), isEnabled: tabs.count > 1) { [unowned self, unowned tab] in for t in tabs where t !== tab { close(t) } },
         ])
     }
     func showOverview(_ yes: Bool) {
@@ -377,29 +377,29 @@ final class BrowserWindow {
         func change(_ edit: @escaping (inout Reader.Look) -> Void) -> () -> Void { { [unowned self] in BrowserSettings.store.change { edit(&$0.reader) }; tab.showArticle() } }
         if tab.reader != nil {
             return Menu([
-                MenuItem("Hide Reader", symbol: .document) { [unowned self] in tab.leaveReader() }, .separator,
-                MenuItem("Larger Text", symbol: .zoomIn, action: change { $0.size = min(40, $0.size + 2) }), MenuItem("Smaller Text", symbol: .zoomOut, action: change { $0.size = max(11, $0.size - 2) }), .separator,
-            MenuItem("Automatic", state: look.theme == "auto" ? .on : .off, action: change { $0.theme = "auto" }),
-            ] + Reader.themes.map { t in MenuItem(t.title, state: look.theme == t.name ? .on : .off, action: change { $0.theme = t.name }) } + [.separator, MenuItem("Font", submenu: Menu(Reader.fonts.map { f in MenuItem(f, state: look.font == f ? .on : .off, action: change { $0.font = f }) })), .separator,
-                MenuItem("Always Use Reader on This Site", state: site.reader == true ? .on : .off) { AllSites.change(here) { $0.reader = $0.reader == true ? nil : true } }])
+                MenuItem(tr("Hide Reader"), symbol: .document) { [unowned self] in tab.leaveReader() }, .separator,
+                MenuItem(tr("Larger Text"), symbol: .zoomIn, action: change { $0.size = min(40, $0.size + 2) }), MenuItem(tr("Smaller Text"), symbol: .zoomOut, action: change { $0.size = max(11, $0.size - 2) }), .separator,
+            MenuItem(tr("Automatic"), state: look.theme == "auto" ? .on : .off, action: change { $0.theme = "auto" }),
+            ] + Reader.themes.map { t in MenuItem(t.title, state: look.theme == t.name ? .on : .off, action: change { $0.theme = t.name }) } + [.separator, MenuItem(tr("Font"), submenu: Menu(Reader.fonts.map { f in MenuItem(f, state: look.font == f ? .on : .off, action: change { $0.font = f }) })), .separator,
+                MenuItem(tr("Always Use Reader on This Site"), state: site.reader == true ? .on : .off) { AllSites.change(here) { $0.reader = $0.reader == true ? nil : true } }])
         }
         return Menu([
-            MenuItem("Show Reader", symbol: .document, isEnabled: tab.canRead) { [unowned self] in tab.read() }, .separator,
-            MenuItem("Larger (\(Int((page.zoom * 100).rounded())) %)", symbol: .zoomIn) { [unowned self] in zoom(1.15) }, MenuItem("Smaller", symbol: .zoomOut) { [unowned self] in zoom(1 / 1.15) },
-            MenuItem("Actual Size", symbol: .actualSize, isEnabled: abs(page.zoom - 1) > 0.001) { [unowned self] in zoom(nil) }, .separator,
-            MenuItem("Find on Page…", symbol: .search) { [unowned self] in startFinding() },
-            MenuItem("Block Followers on This Site", symbol: .lock, isEnabled: BrowserSettings.now.blocks, state: BrowserSettings.now.blocks && site.blocks != false ? .on : .off) { [unowned self] in AllSites.change(here) { $0.blocks = $0.blocks == false ? nil : false }; tab.blocksChanged() },
-            MenuItem("Ask Again for Permissions", symbol: .question, isEnabled: !site.allowed.isEmpty) { AllSites.change(here) { $0.allowed = [:] } },
-        ] + (page.usesCamera || page.usesMicrophone ? [MenuItem("Stop Camera and Microphone", symbol: .camera) { page.stopCapture() }] : []))
+            MenuItem(tr("Show Reader"), symbol: .document, isEnabled: tab.canRead) { [unowned self] in tab.read() }, .separator,
+            MenuItem(tr("Larger (\(Int((page.zoom * 100).rounded())) %)"), symbol: .zoomIn) { [unowned self] in zoom(1.15) }, MenuItem(tr("Smaller"), symbol: .zoomOut) { [unowned self] in zoom(1 / 1.15) },
+            MenuItem(tr("Actual Size"), symbol: .actualSize, isEnabled: abs(page.zoom - 1) > 0.001) { [unowned self] in zoom(nil) }, .separator,
+            MenuItem(tr("Find on Page…"), symbol: .search) { [unowned self] in startFinding() },
+            MenuItem(tr("Block Followers on This Site"), symbol: .lock, isEnabled: BrowserSettings.now.blocks, state: BrowserSettings.now.blocks && site.blocks != false ? .on : .off) { [unowned self] in AllSites.change(here) { $0.blocks = $0.blocks == false ? nil : false }; tab.blocksChanged() },
+            MenuItem(tr("Ask Again for Permissions"), symbol: .question, isEnabled: !site.allowed.isEmpty) { AllSites.change(here) { $0.allowed = [:] } },
+        ] + (page.usesCamera || page.usesMicrophone ? [MenuItem(tr("Stop Camera and Microphone"), symbol: .camera) { page.stopCapture() }] : []))
     }
     private func shareMenu() -> Menu {
         let here = tab.address, title = tab.title, isPage = !tab.isEmpty, has = Bookmarks.shared.has(here), others = Protection.others
         return Menu([
-            MenuItem("Copy Link", symbol: .link, isEnabled: isPage) { Clipboard.shared.copy(here) },
-            MenuItem("Send by Mail", symbol: .store, isEnabled: isPage) { Launcher.openFiles(["mailto:?" + Address.fill("subject=%@", title) + "&" + Address.fill("body=%@", here)]) }, .separator,
-            MenuItem(has ? "Is in Bookmarks" : "Add Bookmark…", symbol: .bookmark, isEnabled: isPage && !has) { [unowned self] in addBookmark() },
-            MenuItem("Add to Reading List", symbol: .eye, isEnabled: isPage && !Bookmarks.shared.isLater(here)) { [unowned self] in readLater() },
-        ] + (isPage && !others.isEmpty ? [.separator, MenuItem("Open In", symbol: .globe, submenu: Menu(others.map { app in MenuItem(app.name) { Self.open(here, in: app) } }))] : []))
+            MenuItem(tr("Copy Link"), symbol: .link, isEnabled: isPage) { Clipboard.shared.copy(here) },
+            MenuItem(tr("Send by Mail"), symbol: .store, isEnabled: isPage) { Launcher.openFiles(["mailto:?" + Address.fill("subject=%@", title) + "&" + Address.fill("body=%@", here)]) }, .separator,
+            MenuItem(has ? tr("Is in Bookmarks") : tr("Add Bookmark…"), symbol: .bookmark, isEnabled: isPage && !has) { [unowned self] in addBookmark() },
+            MenuItem(tr("Add to Reading List"), symbol: .eye, isEnabled: isPage && !Bookmarks.shared.isLater(here)) { [unowned self] in readLater() },
+        ] + (isPage && !others.isEmpty ? [.separator, MenuItem(tr("Open In"), symbol: .globe, submenu: Menu(others.map { app in MenuItem(app.name) { Self.open(here, in: app) } }))] : []))
     }
     func zoom(_ by: Double?) {
         let new = by.map { min(5, max(0.3, tab.page.zoom * $0)) } ?? 1
@@ -409,13 +409,13 @@ final class BrowserWindow {
     func addBookmark() {
         guard !tab.isEmpty else { return }
         let name = TextField(tab.title), here = tab.address, folders = Bookmarks.shared.folders
-        let place = PopUpButton(["Favorites", "Bookmarks"] + folders.map { String(repeating: "   ", count: $0.level) + $0.mark.title }, selected: Bookmarks.shared.now.favorites.isEmpty ? 0 : 1)
-        let alert = Alert("Add Bookmark")
+        let place = PopUpButton([tr("Favorites"), tr("Bookmarks")] + folders.map { String(repeating: "   ", count: $0.level) + $0.mark.title }, selected: Bookmarks.shared.now.favorites.isEmpty ? 0 : 1)
+        let alert = Alert(tr("Add Bookmark"))
         alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [name, place])
-        alert.button("Add") {
+        alert.button(tr("Add")) {
             let i = place.selected
             Bookmarks.shared.add(.init(title: name.text.isEmpty ? Address.short(here) : name.text, address: here), to: i == 0 ? .favorites : i == 1 ? .other : .folder(folders[i - 2].mark.id))
-        }.button("Cancel", role: .cancel).show(on: window)
+        }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     func readLater() {
         guard !tab.isEmpty else { return }
@@ -427,7 +427,7 @@ final class BrowserWindow {
     /// The page as it is shown, the reader's if it is open, laid out for paper with margins of half an inch.
     func printPage(toPDF: Bool) {
         guard !tab.isEmpty, WebPage.canPrint else { return }
-        let page = tab.reader ?? tab.page, title = tab.title.isEmpty ? "Web Page" : tab.title
+        let page = tab.reader ?? tab.page, title = tab.title.isEmpty ? tr("Web Page") : tab.title
         let flowing: PrintDialog.Flowing = { paper, isLandscape, done in
             let size = isLandscape ? Size(paper.height, paper.width) : Size(paper.width, paper.height)
             page.printPDF(paper: size, margins: Insets(top: 36, left: 36, bottom: 36, right: 36)) { pdf, _ in done(pdf, pdf.map(PrintDialog.pageCount) ?? 1) }
@@ -438,9 +438,9 @@ final class BrowserWindow {
     func savePage() {
         guard !tab.isEmpty else { return }
         let page = tab.page, name = Downloads.name(tab.title.replacingOccurrences(of: "/", with: "-") + ".mhtml", in: Downloads.folder)
-        FileDialog.save("Save Page", name: name, [.init("Web Pages", ["mhtml"])], on: window) { [weak self] answer in
+        FileDialog.save(tr("Save Page"), name: name, [.init(tr("Web Pages"), ["mhtml"])], on: window) { [weak self] answer in
             guard let path = answer?.files.first else { return }
-            page.save(to: path) { if !$0 { Alert("The page can’t be saved.", style: .warning).show(on: self?.window) } }
+            page.save(to: path) { if !$0 { Alert(tr("The page can’t be saved."), style: .warning).show(on: self?.window) } }
         }
     }
     func openMenu(at spot: WebPage.Spot, of tab: Tab, in page: WebPage) {
@@ -448,21 +448,21 @@ final class BrowserWindow {
         func add(_ new: [MenuItem]) { if !items.isEmpty { items.append(.separator) }; items += new }
         func copy(_ text: String) { Clipboard.shared.copy(text) }
         if let link = spot.link {
-            add([MenuItem("Open Link in New Tab", symbol: .tabPlus) { [unowned self] in self.add(address: link, selected: false, after: tab) },
-                 MenuItem("Open Link in New Window", symbol: .newWindow) { [unowned self] in Self.open(link, isPrivate: session.isPrivate) },
-                 MenuItem("Save Link", symbol: .download) { [unowned self] in session.download(link) },
-                 MenuItem("Add Link to Reading List", symbol: .eye) { Bookmarks.shared.readLater(link, spot.linkText ?? "", "") },
-                 MenuItem("Copy Link", symbol: .link) { copy(link) }])
+            add([MenuItem(tr("Open Link in New Tab"), symbol: .tabPlus) { [unowned self] in self.add(address: link, selected: false, after: tab) },
+                 MenuItem(tr("Open Link in New Window"), symbol: .newWindow) { [unowned self] in Self.open(link, isPrivate: session.isPrivate) },
+                 MenuItem(tr("Save Link"), symbol: .download) { [unowned self] in session.download(link) },
+                 MenuItem(tr("Add Link to Reading List"), symbol: .eye) { Bookmarks.shared.readLater(link, spot.linkText ?? "", "") },
+                 MenuItem(tr("Copy Link"), symbol: .link) { copy(link) }])
         }
         if let image = spot.image {
-            add([MenuItem("Open Image in New Tab", symbol: .picture) { [unowned self] in self.add(address: image, selected: false, after: tab) },
-                 MenuItem("Save Image", symbol: .download) { [unowned self] in session.download(image) }, MenuItem("Copy Image Address", symbol: .link) { copy(image) }])
+            add([MenuItem(tr("Open Image in New Tab"), symbol: .picture) { [unowned self] in self.add(address: image, selected: false, after: tab) },
+                 MenuItem(tr("Save Image"), symbol: .download) { [unowned self] in session.download(image) }, MenuItem(tr("Copy Image Address"), symbol: .link) { copy(image) }])
         }
         if spot.isEditable {
-            add([MenuItem("Cut", symbol: .scissors, isEnabled: spot.hasSelection) { page.command("Cut") }, MenuItem("Copy", symbol: .copy, isEnabled: spot.hasSelection) { page.command("Copy") },
-                 MenuItem("Paste", symbol: .paste) { page.command("Paste") }, MenuItem("Select All", symbol: .selectAll) { page.command("SelectAll") }])
+            add([MenuItem(tr("Cut"), symbol: .scissors, isEnabled: spot.hasSelection) { page.command("Cut") }, MenuItem(tr("Copy"), symbol: .copy, isEnabled: spot.hasSelection) { page.command("Copy") },  // Commands of the page, never shown.
+                 MenuItem(tr("Paste"), symbol: .paste) { page.command("Paste") }, MenuItem(tr("Select All"), symbol: .selectAll) { page.command("SelectAll") }])  // Commands of the page, never shown.
         } else if spot.hasSelection {
-            add([MenuItem("Copy", symbol: .copy) { page.command("Copy") }, MenuItem("Search with \(Address.engine(BrowserSettings.now.engine).name)", symbol: .search) { [unowned self] in
+            add([MenuItem(tr("Copy"), symbol: .copy) { page.command("Copy") }, MenuItem(tr("Search with \(Address.engine(BrowserSettings.now.engine).name)"), symbol: .search) { [unowned self] in  // Commands of the page, never shown.
                 page.run("getSelection().toString().trim().slice(0, 300)") { [weak self] in
                     guard let self, let words = $0.flatMap({ try? JSONDecoder().decode(String.self, from: Data($0.utf8)) }), !words.isEmpty else { return }
                     self.add(address: Address.fill(Address.engine(BrowserSettings.now.engine).search, words), after: tab)
@@ -470,9 +470,9 @@ final class BrowserWindow {
             }])
         }
         if items.isEmpty {
-            add([MenuItem("Back", symbol: .chevronLeft, isEnabled: tab.canMove(-1)) { [unowned self] in move(-1) }, MenuItem("Forward", symbol: .chevronRight, isEnabled: tab.page.canMove(1)) { [unowned self] in move(1) },
-                 MenuItem("Reload", symbol: .redo) { [unowned tab] in tab.reload() }])
-            add([MenuItem("Save Page As…", symbol: .save) { [unowned self] in savePage() }, MenuItem("Show Page Source", symbol: .terminal) { [unowned self] in showSource() }])
+            add([MenuItem(tr("Back"), symbol: .chevronLeft, isEnabled: tab.canMove(-1)) { [unowned self] in move(-1) }, MenuItem(tr("Forward"), symbol: .chevronRight, isEnabled: tab.page.canMove(1)) { [unowned self] in move(1) },
+                 MenuItem(tr("Reload"), symbol: .redo) { [unowned tab] in tab.reload() }])
+            add([MenuItem(tr("Save Page As…"), symbol: .save) { [unowned self] in savePage() }, MenuItem(tr("Show Page Source"), symbol: .terminal) { [unowned self] in showSource() }])
         }
         // What extensions add, with the words that are chosen if one of them wants those.
         let show = { [weak self] (selection: String?) in
@@ -545,24 +545,25 @@ final class BrowserWindow {
     func ask(_ tab: Tab, _ kind: WebPage.Dialog, _ text: String, _ proposed: String?, _ answer: @escaping (Bool, String?) -> Void) {
         if let i = tabs.firstIndex(where: { $0 === tab }), i != current { select(i) }
         // Whose words these are must be plain, as a page can say anything.
-        let who = "“\(Address.short(tab.page.address))” says:", text = String(text.prefix(2000))
+        let who = tr("“\(Address.short(tab.page.address))” says:"), text = String(text.prefix(2000))
         switch kind {
-        case .alert: Alert(who, message: text).button("OK") { answer(true, nil) }.show(on: window)
-        case .confirm: Alert(who, message: text).button("OK") { answer(true, nil) }.button("Cancel", role: .cancel) { answer(false, nil) }.show(on: window)
-        case .leave: Alert("Do you want to leave this page?", message: "What you entered on it may be lost.").button("Leave Page") { answer(true, nil) }.button("Stay", role: .cancel) { answer(false, nil) }.show(on: window)
+        case .alert: Alert(who, message: text).button(tr("OK")) { answer(true, nil) }.show(on: window)
+        case .confirm: Alert(who, message: text).button(tr("OK")) { answer(true, nil) }.button("Cancel", role: .cancel) { answer(false, nil) }.show(on: window)
+        case .leave: Alert("Do you want to leave this page?", message: tr("What you entered on it may be lost.")).button(tr("Leave Page")) { answer(true, nil) }.button(tr("Stay"), role: .cancel) { answer(false, nil) }.show(on: window)
         case .prompt:
             let field = TextField(proposed ?? ""), alert = Alert(who, message: text)
             alert.extra = field
-            alert.button("OK") { answer(true, field.text) }.button("Cancel", role: .cancel) { answer(false, nil) }.show(on: window)
+            alert.button(tr("OK")) { answer(true, field.text) }.button(tr("Cancel"), role: .cancel) { answer(false, nil) }.show(on: window)
         }
     }
     func ask(_ tab: Tab, _ what: WebPage.Permission, _ answer: @escaping (Bool) -> Void) {
-        let kind: (key: String, words: String)? = switch what {
-        case .place: ("place", "know where you are")
-        case .camera: ("camera", "use your camera")
-        case .microphone: ("microphone", "use your microphone")
-        case .cameraAndMicrophone: ("camera+microphone", "use your camera and microphone")
-        case .notifications: ("notifications", "send you notifications")
+        let site = Address.short(tab.page.address)
+        let kind: (key: String, question: String)? = switch what {
+        case .place: ("place", tr("Do you want to let “\(site)” know where you are?"))
+        case .camera: ("camera", tr("Do you want to let “\(site)” use your camera?"))
+        case .microphone: ("microphone", tr("Do you want to let “\(site)” use your microphone?"))
+        case .cameraAndMicrophone: ("camera+microphone", tr("Do you want to let “\(site)” use your camera and microphone?"))
+        case .notifications: ("notifications", tr("Do you want to let “\(site)” send you notifications?"))
         default: nil
         }
         // The mouse may be taken, as Escape gives it back. A site never gets the screen, and the rest is nothing a page needs.
@@ -571,12 +572,12 @@ final class BrowserWindow {
         if let known = AllSites.of(here).allowed[kind.key] { return answer(known) }
         if let i = tabs.firstIndex(where: { $0 === tab }), i != current { select(i) }
         func decide(_ yes: Bool) { if !session.isPrivate { AllSites.change(here) { $0.allowed[kind.key] = yes } }; answer(yes) }
-        Alert("Do you want to let “\(Address.short(here))” \(kind.words)?", message: "You can change this later in the page menu.").button("Allow", role: .permission) { decide(true) }.button("Don’t Allow", role: .cancel) { decide(false) }.show(on: window)
+        Alert(kind.question, message: tr("You can change this later in the page menu.")).button(tr("Allow"), role: .permission) { decide(true) }.button(tr("Don’t Allow"), role: .cancel) { decide(false) }.show(on: window)
     }
     func askToOpen(_ address: String, _ scheme: String) {
         guard ["mailto", "tel", "sms", "magnet", "webcal", "xmpp", "irc", "ircs", "matrix", "zoommtg", "msteams", "slack", "spotify", "steam"].contains(scheme) else { return }
         if scheme == "mailto" { return Launcher.openFiles([address]) }
-        Alert("Do you want to open this link in another app?", message: String(address.prefix(200))).button("Open") { Launcher.openFiles([address]) }.button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("Do you want to open this link in another app?"), message: String(address.prefix(200))).button(tr("Open")) { Launcher.openFiles([address]) }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     /// A player only says that something went wrong. This says what, once for each service.
     func protected(_ tab: Tab) {
@@ -584,10 +585,10 @@ final class BrowserWindow {
         guard tab === self.tab, Protection.isService(here), AllSites.of(here).knowsProtection != true, Self.told.insert(name).inserted else { return }
         if !session.isPrivate { AllSites.change(here) { $0.knowsProtection = true } }
         let other = Protection.others.first(where: Protection.mayPlay), new = Protection.proposed
-        let more = other.map { "\($0.name) may be able to play them." } ?? "\(new.name) may be able to play them. It is in Software."
-        let alert = Alert("Films and songs on “\(name)” may not play", message: "They are copy-protected, and this browser can’t open that. Trailers and everything unprotected play as usual.\n\(more)")
-        if let other { alert.button("Open in \(other.name)") { Self.open(here, in: other) } } else { alert.button("Show in Software") { Launcher.openFiles(["appstream:\(new.id)"]) } }
-        alert.button("Stay Here", role: .cancel).show(on: window)
+        let more = other.map { tr("\($0.name) may be able to play them.") } ?? tr("\(new.name) may be able to play them. It is in Software.")
+        let alert = Alert(tr("Films and songs on “\(name)” may not play"), message: tr("They are copy-protected, and this browser can’t open that. Trailers and everything unprotected play as usual.") + "\n" + more)
+        if let other { alert.button(tr("Open in \(other.name)")) { Self.open(here, in: other) } } else { alert.button(tr("Show in Software")) { Launcher.openFiles(["appstream:\(new.id)"]) } }
+        alert.button(tr("Stay Here"), role: .cancel).show(on: window)
     }
     private static var told: Set<String> = []
     private static func open(_ address: String, in app: DesktopEntry) {
@@ -595,13 +596,13 @@ final class BrowserWindow {
     }
     func askForFiles(_ many: Bool, _ types: [String], _ answer: @escaping ([String]) -> Void) {
         let endings = types.filter { $0.hasPrefix(".") }.map { String($0.dropFirst()).lowercased() }
-        FileDialog.open("Choose", (endings.isEmpty ? [] : [.init("Files for This Page", endings)]) + [.init("All Files")], several: many, on: window) { answer($0?.files ?? []) }
+        FileDialog.open(tr("Choose"), (endings.isEmpty ? [] : [.init(tr("Files for This Page"), endings)]) + [.init(tr("All Files"))], several: many, on: window) { answer($0?.files ?? []) }
     }
     func askWhoYouAre(_ host: String, _ realm: String, _ again: Bool, _ answer: @escaping ((user: String, password: String)?) -> Void) {
-        let name = TextField(placeholder: "Name"), password = TextField(placeholder: "Password", isSecure: true)
-        let alert = Alert("Sign in to “\(host)”", message: again ? "That was not right. Try again." : "", style: .locked)
+        let name = TextField(placeholder: tr("Name")), password = TextField(placeholder: tr("Password"), isSecure: true)
+        let alert = Alert(tr("Sign in to “\(host)”"), message: again ? tr("That was not right. Try again.") : "", style: .locked)
         alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [name, password])
-        alert.button("Sign In") { answer((name.text, password.text)) }.button("Cancel", role: .cancel) { answer(nil) }.show(on: window)
+        alert.button(tr("Sign In")) { answer((name.text, password.text)) }.button(tr("Cancel"), role: .cancel) { answer(nil) }.show(on: window)
     }
     func notify(_ tab: Tab, _ number: UInt64, _ title: String, _ text: String) {
         SiteNotification.show(tab.page, number, Address.short(tab.page.address), String(title.prefix(120)), String(text.prefix(400))) { [weak self, weak tab] in
@@ -630,11 +631,11 @@ final class BrowserWindow {
                     guard Passwords.place(page.address) == place else { return }
                     page.run(Passwords.fill(user, password, all: all))
                 }
-                var items = found.map { l in MenuItem(l.user.isEmpty ? "Password for \(place)" : l.user, symbol: .userCircle) { fill(l.user, l.password, false) } }
+                var items = found.map { l in MenuItem(l.user.isEmpty ? tr("Password for \(place)") : l.user, symbol: .userCircle) { fill(l.user, l.password, false) } }
                 if isNew {
                     let new = Passwords.strong()
                     if !items.isEmpty { items.append(.separator) }
-                    items.append(MenuItem("Use Strong Password: \(new)", symbol: .lock) { fill(nil, new, true) })
+                    items.append(MenuItem(tr("Use Strong Password: \(new)"), symbol: .lock) { fill(nil, new, true) })
                 }
                 view.open(Menu(items), under: spot)
             }
@@ -644,9 +645,9 @@ final class BrowserWindow {
             Application.shared.loop.inBackground({ Keyring.logins(place) }) { [weak self] found in
                 guard let self, !isClosed, !found.contains(login) else { return }
                 let isOther = found.contains { $0.user == login.user }
-                Alert(isOther ? "Do you want to change the password for “\(place)”?" : "Do you want to keep the password for “\(place)”?", message: login.user.isEmpty ? "It is kept in your keyring." : "For \(login.user). It is kept in your keyring.", style: .locked)
-                    .button(isOther ? "Change" : "Keep") { Application.shared.loop.inBackground({ Keyring.keep(login) }) { [weak self] done in if !done { Alert("The password can’t be kept.", message: "The keyring did not take it.", style: .warning).show(on: self?.window) } } }
-                    .button("Not Now", role: .cancel).button("Never for This Site") { AllSites.change(here) { $0.keepsPassword = false } }.show(on: window)
+                Alert(isOther ? tr("Do you want to change the password for “\(place)”?") : tr("Do you want to keep the password for “\(place)”?"), message: login.user.isEmpty ? tr("It is kept in your keyring.") : tr("For \(login.user). It is kept in your keyring."), style: .locked)
+                    .button(isOther ? tr("Change") : tr("Keep")) { Application.shared.loop.inBackground({ Keyring.keep(login) }) { [weak self] done in if !done { Alert(tr("The password can’t be kept."), message: tr("The keyring did not take it."), style: .warning).show(on: self?.window) } } }
+                    .button(tr("Not Now"), role: .cancel).button(tr("Never for This Site")) { AllSites.change(here) { $0.keepsPassword = false } }.show(on: window)
             }
         default: break
         }
@@ -736,9 +737,9 @@ final class BrowserWindow {
 
 /// Says in the toolbar that nothing is remembered here.
 final class PrivateSign: View {
-    private var line: TextLayout { TextLayout(control: "Private", font: Font(size: 12, weight: 600), color: theme.windowBackground) }
+    private var line: TextLayout { TextLayout(control: tr("Private"), font: Font(size: 12, weight: 600), color: theme.windowBackground) }
     override func naturalSize(forWidth width: Double?) -> Size { Size(line.width.rounded(.up) + 34, 22) }
-    override var accessibility: Accessibility? { Accessibility(.label, value: "Private Window") }
+    override var accessibility: Accessibility? { Accessibility(.label, value: tr("Private Window")) }
     override func draw(_ canvas: Canvas) {
         canvas.fill(bounds, radius: 11, theme.text.opacity(window?.isActive == true ? 0.8 : 0.45))
         canvas.draw(.moon, in: Rect(7, 0, 16, bounds.height), size: 13, theme.windowBackground)
@@ -766,8 +767,8 @@ final class TargetLabel: View {
 final class FindBar: View {
     static let height = 40.0
     var onChange: (String) -> Void = { _ in }, onNext: (_ backwards: Bool) -> Void = { _ in }, onDone: () -> Void = {}
-    private let field = SearchField("Find on Page"), status = Label("", font: Font(size: 12), isSecondary: true)
-    private let up = ToolbarButton(.chevronUp, "Find Previous") {}, down = ToolbarButton(.chevronDown, "Find Next") {}, done = Button("Done") {}
+    private let field = SearchField(tr("Find on Page")), status = Label("", font: Font(size: 12), isSecondary: true)
+    private let up = ToolbarButton(.chevronUp, tr("Find Previous")) {}, down = ToolbarButton(.chevronDown, tr("Find Next")) {}, done = Button(tr("Done")) {}
     private let row: Stack
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         row = Stack(.horizontal, spacing: 6, insets: Insets(top: 6, left: 10, bottom: 6, right: 10), [Spacer(), status, up, down, field, done])
@@ -786,7 +787,7 @@ final class FindBar: View {
     func edit() { field.edit() }
     /// Nil while nothing is looked for.
     func show(_ count: Int?) {
-        status.text = count.map { $0 < 0 ? "Over 1000 matches" : $0 == 0 ? "Not found" : $0 == 1 ? "1 match" : "\($0) matches" } ?? ""
+        status.text = count.map { $0 < 0 ? tr("Over 1000 matches") : $0 == 0 ? tr("Not found") : tr("\($0) matches", one: "\($0) match", count: $0) } ?? ""
         (up.isEnabled, down.isEnabled) = ((count ?? 0) != 0, (count ?? 0) != 0)
         row.setNeedsLayout()
     }

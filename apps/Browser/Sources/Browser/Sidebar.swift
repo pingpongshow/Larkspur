@@ -8,11 +8,11 @@ final class Sidebar: View {
     unowned var owner: BrowserWindow!
     enum Part: Int, CaseIterable { case bookmarks, later, history }
     private(set) var part = Part.bookmarks
-    private let parts: SegmentedControl, search = SearchField("Search"), list = SideList()
+    private let parts: SegmentedControl, search = SearchField(tr("Search")), list = SideList()
     private var open = Set<String>()
 
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
-        parts = SegmentedControl(["Bookmarks", "Later", "History"])
+        parts = SegmentedControl([tr("Bookmarks"), tr("Later"), tr("History")])
         super.init(frame: frame)
         for v in [parts, search, list] as [View] { addSubview(v) }
         parts.onChange = { [unowned self] in part = Part(rawValue: $0)!; search.text = ""; refresh(); list.scrollToStart() }
@@ -45,25 +45,25 @@ final class Sidebar: View {
         case .bookmarks:
             if !words.isEmpty { rows = marks.matches(words, limit: 200).map { row($0, 0) } } else {
                 if !owner.session.isPrivate {
-                    rows.append(.heading("Tab Groups"))
-                    rows.append(SideList.Row(id: "group:", title: "Tabs", note: owner.group == nil ? "\(owner.tabs.count)" : "", symbol: .windows, isOn: owner.group == nil) { [unowned self] _ in owner.show(group: nil) })
+                    rows.append(.heading(tr("Tab Groups")))
+                    rows.append(SideList.Row(id: "group:", title: tr("Tabs"), note: owner.group == nil ? "\(owner.tabs.count)" : "", symbol: .windows, isOn: owner.group == nil) { [unowned self] _ in owner.show(group: nil) })
                     for g in TabGroups.shared.all {
                         rows.append(SideList.Row(id: "group:" + g.id, title: g.name, note: "\(owner.group == g.id ? owner.tabs.count : g.tabs.count)", symbol: .layers, isOn: owner.group == g.id, menu: { [unowned self] in TabGroups.menu(g, owner) }) { [unowned self] _ in owner.show(group: g.id) })
                     }
-                    rows.append(SideList.Row(id: "group+", title: "New Group…", symbol: .plus) { [unowned self] _ in TabGroups.ask(owner) })
+                    rows.append(SideList.Row(id: "group+", title: tr("New Group…"), symbol: .plus) { [unowned self] _ in TabGroups.ask(owner) })
                 }
-                if !marks.now.favorites.isEmpty { rows.append(.heading("Favorites")); walk(marks.now.favorites, 0) }
-                rows.append(.heading("Bookmarks")); walk(marks.now.other, 0)
+                if !marks.now.favorites.isEmpty { rows.append(.heading(tr("Favorites"))); walk(marks.now.favorites, 0) }
+                rows.append(.heading(tr("Bookmarks"))); walk(marks.now.other, 0)
                 if marks.now.other.isEmpty { rows.append(.note("Press Command-D to keep the page you see.")) }
             }
         case .later:
             let all = marks.now.later.filter { words.isEmpty || ($0.title + $0.address + $0.text).localizedCaseInsensitiveContains(words) }
             for l in all {
-                rows.append(SideList.Row(id: l.address, title: l.title, detail: l.text.isEmpty ? Address.short(l.address) : l.text, note: l.isRead ? "Read" : "", address: l.address, menu: { [unowned self] in
-                    Menu([MenuItem("Open in New Tab") { [unowned self] in owner.add(address: l.address, selected: false) }, MenuItem(l.isRead ? "Mark as Not Read" : "Mark as Read") { marks.setRead(l.address, !l.isRead) }, .separator, MenuItem("Remove") { marks.removeLater(l.address) }])
+                rows.append(SideList.Row(id: l.address, title: l.title, detail: l.text.isEmpty ? Address.short(l.address) : l.text, note: l.isRead ? tr("Read") : "", address: l.address, menu: { [unowned self] in
+                    Menu([MenuItem(tr("Open in New Tab")) { [unowned self] in owner.add(address: l.address, selected: false) }, MenuItem(l.isRead ? tr("Mark as Not Read") : tr("Mark as Read")) { marks.setRead(l.address, !l.isRead) }, .separator, MenuItem(tr("Remove")) { marks.removeLater(l.address) }])
                 }) { [unowned self] modifiers in marks.setRead(l.address, true); if modifiers.contains(.command) { owner.add(address: l.address, selected: false) } else { owner.tab.load(l.address) } })
             }
-            if rows.isEmpty { rows = [.note(words.isEmpty ? "Press Command-Shift-D to keep a page for later." : "Nothing found")] }
+            if rows.isEmpty { rows = [.note(words.isEmpty ? "Press Command-Shift-D to keep a page for later." : tr("Nothing found"))] }
         case .history:
             let days = DateFormatter(), times = DateFormatter(), calendar = Calendar.current
             (days.dateStyle, days.doesRelativeDateFormatting, times.timeStyle) = (.full, true, .short)
@@ -72,10 +72,10 @@ final class Sidebar: View {
                 let start = calendar.startOfDay(for: v.last)
                 if start != day { day = start; rows.append(.heading(days.string(from: start))) }
                 rows.append(SideList.Row(id: v.address, title: v.title.isEmpty ? Address.short(v.address) : v.title, note: times.string(from: v.last), address: v.address, menu: { [unowned self] in
-                    Menu([MenuItem("Open in New Tab") { [unowned self] in owner.add(address: v.address, selected: false) }, MenuItem("Add Bookmark") { marks.add(.init(title: v.title, address: v.address), to: .other) }, .separator, MenuItem("Remove from History") { History.shared.remove(v.address) }])
+                    Menu([MenuItem(tr("Open in New Tab")) { [unowned self] in owner.add(address: v.address, selected: false) }, MenuItem(tr("Add Bookmark")) { marks.add(.init(title: v.title, address: v.address), to: .other) }, .separator, MenuItem(tr("Remove from History")) { History.shared.remove(v.address) }])
                 }, action: go(v.address)))
             }
-            if rows.isEmpty { rows = [.note(words.isEmpty ? "Pages you visit will be here." : "Nothing found")] }
+            if rows.isEmpty { rows = [.note(words.isEmpty ? tr("Pages you visit will be here.") : tr("Nothing found"))] }
         }
         list.show(rows)
     }
@@ -196,29 +196,29 @@ enum BookmarkMenu {
     static func of(_ m: Bookmarks.Mark, _ owner: BrowserWindow) -> Menu {
         let marks = Bookmarks.shared
         func places(_ action: @escaping (Bookmarks.Place) -> Void) -> Menu {
-            Menu([MenuItem("Favorites") { action(.favorites) }, MenuItem("Bookmarks") { action(.other) }] + (marks.folders.isEmpty ? [] : [.separator]) + marks.folders.filter { $0.mark.id != m.id }.map { f in MenuItem(String(repeating: "   ", count: f.level) + f.mark.title) { action(.folder(f.mark.id)) } })
+            Menu([MenuItem(tr("Favorites")) { action(.favorites) }, MenuItem(tr("Bookmarks")) { action(.other) }] + (marks.folders.isEmpty ? [] : [.separator]) + marks.folders.filter { $0.mark.id != m.id }.map { f in MenuItem(String(repeating: "   ", count: f.level) + f.mark.title) { action(.folder(f.mark.id)) } })
         }
         var items: [MenuItem] = []
         if let address = m.address {
-            items += [MenuItem("Open in New Tab") { [weak owner] in owner?.add(address: address, selected: false) }, MenuItem("Open in New Window") { BrowserWindow.open(address) }, MenuItem("Copy Address") { Clipboard.shared.copy(address) }, .separator]
-        } else { items += [MenuItem("Open All in Tabs", isEnabled: !(m.inside ?? []).isEmpty) { [weak owner] in for one in m.inside ?? [] { if let a = one.address { owner?.add(address: a, selected: false) } } }, .separator] }
-        items += [MenuItem("Edit…") { [weak owner] in edit(m, owner?.window) }, MenuItem("Move To", submenu: places { marks.move(m.id, to: $0) }), .separator, MenuItem("Delete") { marks.remove(m.id) }]
+            items += [MenuItem(tr("Open in New Tab")) { [weak owner] in owner?.add(address: address, selected: false) }, MenuItem(tr("Open in New Window")) { BrowserWindow.open(address) }, MenuItem(tr("Copy Address")) { Clipboard.shared.copy(address) }, .separator]
+        } else { items += [MenuItem(tr("Open All in Tabs"), isEnabled: !(m.inside ?? []).isEmpty) { [weak owner] in for one in m.inside ?? [] { if let a = one.address { owner?.add(address: a, selected: false) } } }, .separator] }
+        items += [MenuItem(tr("Edit…")) { [weak owner] in edit(m, owner?.window) }, MenuItem(tr("Move To"), submenu: places { marks.move(m.id, to: $0) }), .separator, MenuItem(tr("Delete")) { marks.remove(m.id) }]
         return Menu(items)
     }
     static func edit(_ m: Bookmarks.Mark, _ window: Window?) {
-        let name = TextField(m.title, placeholder: "Name"), address = TextField(m.address ?? "", placeholder: "Address")
-        let alert = Alert(m.isFolder ? "Edit Folder" : "Edit Bookmark")
+        let name = TextField(m.title, placeholder: tr("Name")), address = TextField(m.address ?? "", placeholder: tr("Address"))
+        let alert = Alert(m.isFolder ? tr("Edit Folder") : tr("Edit Bookmark"))
         alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, m.isFolder ? [name] : [name, address])
-        alert.button("Done") {
+        alert.button(tr("Done")) {
             var to = address.text
             if case .address(let a) = Address.meaning(of: to) { to = a }
             Bookmarks.shared.rename(m.id, name.text.isEmpty ? m.title : name.text, address: to.isEmpty ? nil : to)
-        }.button("Cancel", role: .cancel).show(on: window)
+        }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     static func newFolder(_ window: Window?) {
-        let name = TextField("", placeholder: "Name"), alert = Alert("New Folder")
+        let name = TextField("", placeholder: tr("Name")), alert = Alert(tr("New Folder"))
         alert.extra = name
-        alert.button("Create") { if !name.text.isEmpty { Bookmarks.shared.add(.folder(name.text), to: .other) } }.button("Cancel", role: .cancel).show(on: window)
+        alert.button(tr("Create")) { if !name.text.isEmpty { Bookmarks.shared.add(.folder(name.text), to: .other) } }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
 }
 
@@ -242,19 +242,19 @@ final class TabGroups {
     func remove(_ id: String) { all.removeAll { $0.id == id }; store() }
 
     static func ask(_ owner: BrowserWindow, _ old: Group? = nil) {
-        let name = TextField(old?.name ?? "", placeholder: "Name"), alert = Alert(old == nil ? "New Tab Group" : "Rename Tab Group")
+        let name = TextField(old?.name ?? "", placeholder: tr("Name")), alert = Alert(old == nil ? tr("New Tab Group") : tr("Rename Tab Group"))
         alert.extra = name
-        alert.button(old == nil ? "Create" : "Rename") { [weak owner] in
+        alert.button(old == nil ? tr("Create") : tr("Rename")) { [weak owner] in
             guard !name.text.isEmpty else { return }
             if let old { shared.rename(old.id, name.text) } else { owner?.show(group: shared.add(name.text).id) }
-        }.button("Cancel", role: .cancel).show(on: owner.window)
+        }.button(tr("Cancel"), role: .cancel).show(on: owner.window)
     }
     static func menu(_ g: Group, _ owner: BrowserWindow) -> Menu {
-        Menu([MenuItem("Rename…") { [weak owner] in if let owner { ask(owner, g) } }, .separator, MenuItem("Delete…") { [weak owner] in
-            Alert("Do you want to delete the group “\(g.name)”?", message: "Its \(g.tabs.count == 1 ? "tab is" : "\(g.tabs.count) tabs are") closed.").button("Delete", role: .destructive) {
+        Menu([MenuItem(tr("Rename…")) { [weak owner] in if let owner { ask(owner, g) } }, .separator, MenuItem(tr("Delete…")) { [weak owner] in
+            Alert(tr("Do you want to delete the group “\(g.name)”?"), message: tr("Its \(g.tabs.count) tabs are closed.", one: "Its tab is closed.", count: g.tabs.count)).button(tr("Delete"), role: .destructive) {
                 for w in BrowserWindow.all where w.group == g.id { w.show(group: nil) }
                 shared.remove(g.id)
-            }.button("Cancel", role: .cancel).show(on: owner?.window)
+            }.button(tr("Cancel"), role: .cancel).show(on: owner?.window)
         }])
     }
 }

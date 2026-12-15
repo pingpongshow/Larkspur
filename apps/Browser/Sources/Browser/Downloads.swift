@@ -24,7 +24,7 @@ final class Downloads {
         name = String(name.unicodeScalars.filter { !($0.properties.generalCategory == .control || $0.properties.generalCategory == .format) }.map(Character.init)).trimmingCharacters(in: .whitespaces)
         // It would be hidden, and some of those are read when a terminal opens.
         while name.hasPrefix(".") { name.removeFirst() }
-        if name.isEmpty { name = "Download" }
+        if name.isEmpty { name = tr("Download") }
         while name.utf8.count > 200 { let end = (name as NSString).pathExtension, start = (name as NSString).deletingPathExtension; name = end.isEmpty || end.utf8.count > 20 ? String(name.dropLast()) : String(start.dropLast()) + "." + end }
         var parts = ((name as NSString).deletingPathExtension, (name as NSString).pathExtension)
         if parts.1 == "gz", (parts.0 as NSString).pathExtension == "tar" { parts = ((parts.0 as NSString).deletingPathExtension, "tar.gz") }
@@ -58,7 +58,7 @@ final class Downloads {
 
 /// Shows how far they are, in the toolbar.
 final class DownloadsButton: View {
-    let button = ToolbarButton(.download, "Downloads") {}
+    let button = ToolbarButton(.download, tr("Downloads")) {}
     private var value = 0.0, isRunning = false
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         super.init(frame: frame)
@@ -93,9 +93,9 @@ final class DownloadsList: View {
         guard all.count != count else { return stack.subviews.forEach { ($0 as? Line)?.update() } }
         count = all.count
         stack.subviews.forEach { $0.removeFromSuperview() }
-        if all.isEmpty { stack.addSubview(Label("No downloads yet", font: Font(size: 13), isSecondary: true, alignment: .center)) }
+        if all.isEmpty { stack.addSubview(Label(tr("No downloads yet"), font: Font(size: 13), isSecondary: true, alignment: .center)) }
         for item in all { stack.addSubview(Line(item)) }
-        if all.contains(where: { $0.download.isOver }) { stack.addSubview(Stack(.horizontal, insets: Insets(top: 6, left: 0, bottom: 0, right: 0), [Button("Open Folder") { FilesApp.open([Downloads.folder]) }, Spacer(), Button("Clear") { Downloads.shared.clear() }])) }
+        if all.contains(where: { $0.download.isOver }) { stack.addSubview(Stack(.horizontal, insets: Insets(top: 6, left: 0, bottom: 0, right: 0), [Button(tr("Open Folder")) { FilesApp.open([Downloads.folder]) }, Spacer(), Button(tr("Clear")) { Downloads.shared.clear() }])) }
         stack.setNeedsLayout(); setNeedsLayout()
     }
     override func naturalSize(forWidth width: Double?) -> Size { let w = width ?? 340; return Size(w, stack.naturalSize(forWidth: w - 24).height + 20) }
@@ -106,7 +106,7 @@ final class DownloadsList: View {
         init(_ item: Downloads.Item) {
             self.item = item
             name = Label((item.download.path as NSString?)?.lastPathComponent ?? item.download.name, font: Font(size: 13))
-            button = ToolbarButton(.cross, "Stop") {}
+            button = ToolbarButton(.cross, tr("Stop")) {}
             super.init()
             for v in [name, state, bar, button] as [View] { addSubview(v) }
             button.action = { [unowned self] in
@@ -118,9 +118,9 @@ final class DownloadsList: View {
         func update() {
             let d = item.download, bytes = ByteCountFormatter()
             bytes.countStyle = .file
-            state.text = d.problem ?? (d.isOver ? bytes.string(fromByteCount: Int64(d.size)) : d.size > 0 ? "\(Int(d.progress * 100)) % of \(bytes.string(fromByteCount: Int64(d.size)))" : "Starting…")
+            state.text = d.problem ?? (d.isOver ? bytes.string(fromByteCount: Int64(d.size)) : d.size > 0 ? tr("\(Int(d.progress * 100)) % of \(bytes.string(fromByteCount: Int64(d.size)))") : tr("Starting…"))
             (bar.isHidden, bar.value) = (d.isOver, d.progress)
-            (button.symbol, button.label) = !d.isOver ? (.cross, "Stop") : d.problem == nil ? (.search, "Show in Files") : (.cross, "Remove")
+            (button.symbol, button.label) = !d.isOver ? (.cross, tr("Stop")) : d.problem == nil ? (.search, tr("Show in Files")) : (.cross, tr("Remove"))
             setNeedsLayout()
         }
         override func naturalSize(forWidth width: Double?) -> Size { Size(width ?? 320, 46) }
@@ -140,7 +140,7 @@ final class DownloadsList: View {
     }
     private final class Bar: View {
         var value = 0.0 { didSet { if value != oldValue { setNeedsDisplay() } } }
-        override var accessibility: Accessibility? { var a = Accessibility(.progress, label: "Progress"); a.number = .init(value, 0...1); return a }
+        override var accessibility: Accessibility? { var a = Accessibility(.progress, label: tr("Progress")); a.number = .init(value, 0...1); return a }
         override func draw(_ canvas: Canvas) {
             canvas.fill(bounds, radius: 2, theme.track)
             canvas.fill(Rect(0, 0, max(4, bounds.width * value), bounds.height), radius: 2, theme.accent)

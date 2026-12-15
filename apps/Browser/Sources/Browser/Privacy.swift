@@ -63,23 +63,23 @@ enum PrivacyReport {
         owner.session.followers { [weak owner] all in
             guard let owner else { return }
             let some = all.sorted { $0.sites > $1.sites }.prefix(12)
-            let alert = Alert("Privacy Report", message: some.isEmpty ? "No followers have been found yet." : "These were on several of the sites you visited. They are kept from recognizing you there.")
+            let alert = Alert(tr("Privacy Report"), message: some.isEmpty ? tr("No followers have been found yet.") : tr("These were on several of the sites you visited. They are kept from recognizing you there."))
             if !some.isEmpty {
-                alert.extra = Stack(.vertical, spacing: 4, alignment: .fill, some.map { Stack(.horizontal, [Label($0.domain, font: Font(size: 12)), Spacer(), Label($0.sites == 1 ? "1 site" : "\($0.sites) sites", font: Font(size: 12), isSecondary: true)]) })
+                alert.extra = Stack(.vertical, spacing: 4, alignment: .fill, some.map { Stack(.horizontal, [Label($0.domain, font: Font(size: 12)), Spacer(), Label(tr("\($0.sites) sites", one: "\($0.sites) site", count: $0.sites), font: Font(size: 12), isSecondary: true)]) })
             }
-            alert.button("OK").show(on: owner.window)
+            alert.button(tr("OK")).show(on: owner.window)
         }
     }
     static func askToForget(_ owner: BrowserWindow?) {
-        let spans: [(String, Double?)] = [("The last hour", 3600), ("Today", Date().timeIntervalSince(Calendar.current.startOfDay(for: Date()))), ("Today and yesterday", Date().timeIntervalSince(Calendar.current.startOfDay(for: Date())) + 86400), ("All of it", nil)]
-        let choice = PopUpButton(spans.map(\.0)), alert = Alert("Clear History", message: "This also removes cookies and other data of sites, so you may have to sign in again. Bookmarks and passwords stay.")
+        let spans: [(String, Double?)] = [(tr("The last hour"), 3600), (tr("Today"), Date().timeIntervalSince(Calendar.current.startOfDay(for: Date()))), (tr("Today and yesterday"), Date().timeIntervalSince(Calendar.current.startOfDay(for: Date())) + 86400), (tr("All of it"), nil)]
+        let choice = PopUpButton(spans.map(\.0)), alert = Alert(tr("Clear History"), message: tr("This also removes cookies and other data of sites, so you may have to sign in again. Bookmarks and passwords stay."))
         alert.extra = choice
-        alert.button("Clear History", role: .destructive) {
+        alert.button(tr("Clear History"), role: .destructive) {
             let span = spans[choice.selected].1
             History.shared.forget(last: span)
             if span == nil { SiteIcons.forget() }
             BrowserWindow.forgetClosed()
             BrowserWindow.shared.forget(last: span)
-        }.button("Cancel", role: .cancel).show(on: owner?.window)
+        }.button(tr("Cancel"), role: .cancel).show(on: owner?.window)
     }
 }

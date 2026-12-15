@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 import LarkspurSystem
 
 /// What the user wants to find again: favorites, other bookmarks in folders, and what they
@@ -149,6 +150,6 @@ final class Bookmarks {
             let space = String(repeating: "    ", count: level)
             return marks.map { m in m.address.map { "\(space)<DT><A HREF=\"\(words($0))\">\(words(m.title))</A>\n" } ?? "\(space)<DT><H3>\(words(m.title))</H3>\n\(space)<DL><p>\n\(write(m.inside ?? [], level + 1))\(space)</DL><p>\n" }.joined()
         }
-        return "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n" + write([.folder("Favorites", now.favorites)] + now.other, 1) + "</DL><p>\n"
+        return "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n" + write([.folder("Favorites", now.favorites)] + now.other, 1) + "</DL><p>\n"  // The usual words of this file format, never shown.
     }
 }

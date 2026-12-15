@@ -36,11 +36,11 @@ struct Suggestion: Equatable {
     static func order(_ text: String, local: [Suggestion], engine: String, searches: [String]) -> [Suggestion] {
         let plain = text.trimmingCharacters(in: .whitespaces), isAddress: Bool
         if case .address = Address.meaning(of: plain) { isAddress = true } else { isAddress = false }
-        let itself = isAddress ? Suggestion(kind: .address, title: plain, detail: "Go to this address", value: plain) : Suggestion(kind: .search, title: plain, detail: "Search with \(engine)", value: plain)
+        let itself = isAddress ? Suggestion(kind: .address, title: plain, detail: tr("Go to this address"), value: plain) : Suggestion(kind: .search, title: plain, detail: tr("Search with \(engine)"), value: plain)
         var all = [Suggestion]()
         // What Return does now comes first: the whole address that the field shows.
         if let end = completion(plain, local), end.lowercased() != plain.lowercased() {
-            all.append(local.first { $0.value == end || Address.long($0.value).hasSuffix("://" + end) || Address.long($0.value).hasSuffix("://www." + end) } ?? Suggestion(kind: .address, title: end, detail: "Go to this address", value: end))
+            all.append(local.first { $0.value == end || Address.long($0.value).hasSuffix("://" + end) || Address.long($0.value).hasSuffix("://www." + end) } ?? Suggestion(kind: .address, title: end, detail: tr("Go to this address"), value: end))
         }
         all.append(itself)
         all += searches.filter { $0.lowercased() != plain.lowercased() }.prefix(4).map { Suggestion(kind: .search, title: $0, detail: "", value: $0) }
@@ -100,7 +100,7 @@ final class SuggestionList: View {
     // The field would end its editing if this waited for the button to be let go elsewhere.
     override func mouseDown(_ event: MouseEvent) { chosen = index(event.location); setNeedsDisplay() }
     override func mouseUp(_ event: MouseEvent) { if let i = index(event.location) { onChoose(all[i]) } }
-    override var accessibility: Accessibility? { Accessibility(.list, label: "Suggestions", value: chosen.map { all[$0].title }) }
+    override var accessibility: Accessibility? { Accessibility(.list, label: tr("Suggestions"), value: chosen.map { all[$0].title }) }
     override var drawingOutset: Double { 72 }
 
     override func draw(_ canvas: Canvas) {

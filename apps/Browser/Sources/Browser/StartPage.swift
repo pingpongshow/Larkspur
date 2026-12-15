@@ -20,31 +20,31 @@ final class StartPage: View {
         var views: [View] = []
         func title(_ s: String) -> View { Label(s, font: Font(size: 18, weight: 650)) }
         if owner.session.isPrivate {
-            views += [title("Private Browsing"), Note("What you do in this window is not remembered once it is closed: no history, no cookies, nothing you searched for. Sites, your network and whoever runs it can still see your visits.", symbol: .moon)]
+            views += [title(tr("Private Browsing")), Note(tr("What you do in this window is not remembered once it is closed: no history, no cookies, nothing you searched for. Sites, your network and whoever runs it can still see your visits."), symbol: .moon)]
         }
         if !marks.favorites.isEmpty {
-            views += [title("Favorites"), Tiles(marks.favorites.map { m in
+            views += [title(tr("Favorites")), Tiles(marks.favorites.map { m in
                 Tiles.One(title: m.title, address: m.address, menu: { [unowned self] in BookmarkMenu.of(m, owner) }) { [unowned self] view in open(m, view) }
             })]
         }
         if !owner.session.isPrivate {
             let often = History.shared.often(12).filter { v in !Bookmarks.all(marks.favorites).contains { $0.address.map(Address.short) == Address.short(v.address) } }.prefix(8)
             if !often.isEmpty {
-                views += [title("Often Visited"), Tiles(often.map { v in
+                views += [title(tr("Often Visited")), Tiles(often.map { v in
                     Tiles.One(title: v.title.isEmpty ? Address.short(v.address) : v.title, address: v.address, menu: { [unowned self] in
-                        Menu([MenuItem("Open in New Tab") { [unowned self] in owner.add(address: v.address, selected: false) }, MenuItem("Add to Favorites") { Bookmarks.shared.add(.init(title: v.title, address: v.address), to: .favorites) }, .separator,
-                              MenuItem("Remove from History") { [unowned self] in History.shared.remove(v.address); refresh() }])
+                        Menu([MenuItem(tr("Open in New Tab")) { [unowned self] in owner.add(address: v.address, selected: false) }, MenuItem(tr("Add to Favorites")) { Bookmarks.shared.add(.init(title: v.title, address: v.address), to: .favorites) }, .separator,
+                              MenuItem(tr("Remove from History")) { [unowned self] in History.shared.remove(v.address); refresh() }])
                     }) { [unowned self] _ in owner.tab.load(v.address) }
                 })]
             }
         }
         let later = marks.later.filter { !$0.isRead }.prefix(3)
-        if !later.isEmpty { views += [title("Reading List")] + later.map { l in LaterRow(l) { [unowned self] in owner.tab.load(l.address) } } }
+        if !later.isEmpty { views += [title(tr("Reading List"))] + later.map { l in LaterRow(l) { [unowned self] in owner.tab.load(l.address) } } }
         if !owner.session.isPrivate {
-            let words = followers.map { $0.names == 0 ? "No followers have been found yet. Those that see you on several sites are kept from knowing that it is you." : $0.names == 1 ? "1 follower was kept from recognizing you on several sites." : "\($0.names) followers were kept from recognizing you on several sites." } ?? ""
-            if !words.isEmpty { views += [title("Privacy Report"), Note(words, symbol: .lock) { [unowned self] in PrivacyReport.show(owner) }] }
+            let words = followers.map { $0.names == 0 ? tr("No followers have been found yet. Those that see you on several sites are kept from knowing that it is you.") : tr("\($0.names) followers were kept from recognizing you on several sites.", one: "\($0.names) follower was kept from recognizing you on several sites.", count: $0.names) } ?? ""
+            if !words.isEmpty { views += [title(tr("Privacy Report")), Note(words, symbol: .lock) { [unowned self] in PrivacyReport.show(owner) }] }
         }
-        if views.isEmpty { views = [Note("Sites you visit often and those you add to your favorites will be here.", symbol: .bookmark)] }
+        if views.isEmpty { views = [Note(tr("Sites you visit often and those you add to your favorites will be here."), symbol: .bookmark)] }
         column.subviews.forEach { $0.removeFromSuperview() }
         for v in views { column.addSubview(v) }
         column.setNeedsLayout(); middle.setNeedsLayout(); setNeedsLayout()

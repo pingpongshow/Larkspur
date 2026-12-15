@@ -21,7 +21,7 @@ enum Protection {
     static let watch = "document.addEventListener('larkspur-protected', () => window.webkit.messageHandlers.protection.postMessage('asked'), {once: true});"
 
     /// Those whose films or songs are protected throughout. Many others only ask to find out what there is, and play without.
-    static let services = "netflix.com disneyplus.com hulu.com hbomax.com max.com primevideo.com peacocktv.com paramountplus.com tv.apple.com music.apple.com music.amazon.com spotify.com tidal.com crunchyroll.com starz.com fubo.tv sling.com tv.youtube.com dazn.com nowtv.com hotstar.com".split(separator: " ").map(String.init)
+    static let services = "netflix.com disneyplus.com hulu.com hbomax.com max.com primevideo.com peacocktv.com paramountplus.com music.amazon.com spotify.com tidal.com crunchyroll.com starz.com fubo.tv sling.com tv.youtube.com dazn.com nowtv.com hotstar.com".split(separator: " ").map(String.init)
         + [ProcessInfo.processInfo.environment["LARKSPUR_PROTECTED"]].compactMap { $0 } // for tests
     static func isService(_ address: String) -> Bool {
         guard let parts = URLComponents(string: address), parts.scheme == "https", let host = parts.host?.lowercased() else { return false }

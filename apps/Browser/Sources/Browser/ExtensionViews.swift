@@ -111,12 +111,12 @@ final class PictureView: View {
 enum ExtensionInstaller {
     static let endings = ["crx", "xpi", "zip"]
     static func choose(on window: Window?) {
-        FileDialog.open("Add Extension", [FileDialog.Kind("Extensions", endings), FileDialog.Kind("Folders of extensions", [])], several: false, on: window) { answer in
+        FileDialog.open(tr("Add Extension"), [FileDialog.Kind(tr("Extensions"), endings), FileDialog.Kind(tr("Folders of extensions"), [])], several: false, on: window) { answer in
             if let path = answer?.files.first { install(path, on: window) }
         }
     }
     static func chooseFolder(on window: Window?) {
-        FileDialog.openFolder("Add Unpacked Extension", on: window) { install($0, on: window) }
+        FileDialog.openFolder(tr("Add Unpacked Extension"), on: window) { install($0, on: window) }
     }
     static func install(_ path: String, on window: Window?) {
         let into = BrowserFiles.cache + "/extension-unpacking"
@@ -129,14 +129,14 @@ enum ExtensionInstaller {
             } catch { return .failure(error) }
         }) { result in
             switch result {
-            case .failure(let error): Alert("The extension can’t be added.", message: reason(error), style: .warning).button("OK").show(on: window)
+            case .failure(let error): Alert("The extension can’t be added.", message: reason(error), style: .warning).button(tr("OK")).show(on: window)
             case .success(let (ext, staging, root)): ask(ext, staging: staging, root: root, isUnpacked: isFolder.boolValue, on: window)
             }
         }
     }
     static func reason(_ error: Error) -> String {
         switch error {
-        case Extension.Problem.noManifest: return "It has no manifest.json."
+        case Extension.Problem.noManifest: return tr("It has no manifest.json.")
         case Extension.Problem.unreadable(let why), Extension.Problem.unsupported(let why), ExtensionPackage.Problem.unreadable(let why): return why
         default: return error.localizedDescription
         }
@@ -144,24 +144,24 @@ enum ExtensionInstaller {
     private static func ask(_ ext: Extension, staging: String, root: String, isUnpacked: Bool, on window: Window?) {
         let old = Extensions.shared.find(ext.id)
         var lines = ext.abilities.map { "• " + $0 }
-        if lines.isEmpty { lines = ["It asks for nothing that needs your permission."] }
-        if !ext.missing.isEmpty { lines.append("\nSome of what it uses is not available here, so parts of it may not work: \(ext.missing.joined(separator: ", ")).") }
-        let title = old == nil ? "Add “\(ext.name)”?" : "Replace “\(old!.name)” \(old!.versionName) with \(ext.versionName)?"
-        Alert(title, message: (old == nil ? "It can:\n" : "The new version can:\n") + lines.joined(separator: "\n"))
-            .button(old == nil ? "Add Extension" : "Replace") {
+        if lines.isEmpty { lines = [tr("It asks for nothing that needs your permission.")] }
+        if !ext.missing.isEmpty { lines.append("\n" + tr("Some of what it uses is not available here, so parts of it may not work: \(ext.missing.joined(separator: ", ")).")) }
+        let title = old == nil ? tr("Add “\(ext.name)”?") : tr("Replace “\(old!.name)” \(old!.versionName) with \(ext.versionName)?")
+        Alert(title, message: (old == nil ? tr("It can:") : tr("The new version can:")) + "\n" + lines.joined(separator: "\n"))
+            .button(old == nil ? tr("Add Extension") : tr("Replace")) {
                 do { try Extensions.shared.install(ext, from: staging, root: root, isUnpacked: isUnpacked) } catch {
                     try? FileManager.default.removeItem(atPath: staging)
-                    Alert("The extension can’t be added.", message: reason(error), style: .warning).button("OK").show(on: window)
+                    Alert(tr("The extension can’t be added."), message: reason(error), style: .warning).button(tr("OK")).show(on: window)
                 }
             }
-            .button("Cancel", role: .cancel) { try? FileManager.default.removeItem(atPath: staging) }
+            .button(tr("Cancel"), role: .cancel) { try? FileManager.default.removeItem(atPath: staging) }
             .show(on: window)
     }
     static func askToRemove(_ id: String, on window: Window?) {
         guard let ext = Extensions.shared.find(id) else { return }
-        Alert("Do you want to remove “\(ext.name)”?", message: "What it keeps on this computer is removed with it.")
-            .button("Remove", role: .destructive) { Extensions.shared.uninstall(id) }
-            .button("Cancel", role: .cancel)
+        Alert(tr("Do you want to remove “\(ext.name)”?"), message: tr("What it keeps on this computer is removed with it."))
+            .button(tr("Remove"), role: .destructive) { Extensions.shared.uninstall(id) }
+            .button(tr("Cancel"), role: .cancel)
             .show(on: window)
     }
 }
@@ -169,24 +169,24 @@ enum ExtensionInstaller {
 extension SettingsWindow {
     static func extensionsPane(_ window: Window, refill: @escaping () -> Void) -> [View] {
         let x = Extensions.shared
-        let add = Button("Add Extension…") { ExtensionInstaller.choose(on: window) }
-        let unpacked = Button("Add Unpacked…") { ExtensionInstaller.chooseFolder(on: window) }
-        var views: [View] = [Stack(.horizontal, spacing: 8, alignment: .center, [Label("Extensions made for Chrome or Firefox can be added from their files: .crx, .xpi or .zip, or a folder.", isSecondary: true, maxLines: 0), Spacer(), unpacked, add])]
-        guard !x.installed.isEmpty else { return views + [Label("Extensions you add will be here.", isSecondary: true)] }
+        let add = Button(tr("Add Extension…")) { ExtensionInstaller.choose(on: window) }
+        let unpacked = Button(tr("Add Unpacked…")) { ExtensionInstaller.chooseFolder(on: window) }
+        var views: [View] = [Stack(.horizontal, spacing: 8, alignment: .center, [Label(tr("Extensions made for Chrome or Firefox can be added from their files: .crx, .xpi or .zip, or a folder."), isSecondary: true, maxLines: 0), Spacer(), unpacked, add])]
+        guard !x.installed.isEmpty else { return views + [Label(tr("Extensions you add will be here."), isSecondary: true)] }
         views.append(Card(x.installed.map { ext in
             let state = x.state(ext.id)
             let on = Switch(isOn: state.isEnabled) { x.setEnabled(ext.id, $0) }
-            on.accessibilityLabel = "Use " + ext.name
+            on.accessibilityLabel = tr("Use \(ext.name)")
             var controls: [View] = []
-            if ext.options != nil { controls.append(Button("Options") { x.openOptions(ext.id) }) }
-            controls.append(Button("Remove…") { ExtensionInstaller.askToRemove(ext.id, on: window) })
+            if ext.options != nil { controls.append(Button(tr("Options")) { x.openOptions(ext.id) }) }
+            controls.append(Button(tr("Remove…")) { ExtensionInstaller.askToRemove(ext.id, on: window) })
             controls.append(on)
             var note = ext.summary
             let abilities = ext.abilities
             if !abilities.isEmpty { note += (note.isEmpty ? "" : "\n") + abilities.joined(separator: ". ") + "." }
-            if !ext.missing.isEmpty { note += "\nNot available here: " + ext.missing.joined(separator: ", ") + "." }
+            if !ext.missing.isEmpty { note += "\n" + tr("Not available here: \(ext.missing.joined(separator: ", ")).") }
             let icon = PictureView(ext.iconFile(64).flatMap { Image(path: $0, fitting: 64, 64) }, size: 28)
-            return Row("\(ext.name)  \(ext.versionName)\(state.isUnpacked ? " (unpacked)" : "")", note: note, icon: icon, controls)
+            return Row(state.isUnpacked ? tr("\(ext.name)  \(ext.versionName) (unpacked)") : "\(ext.name)  \(ext.versionName)", note: note, icon: icon, controls)
         }))
         return views
     }
@@ -217,9 +217,9 @@ extension BrowserWindow {
         let own = Extensions.shared.menuItems(r, contexts: ["action", "browser_action", "page_action", "all"], info: [:], tab: tabs.isEmpty ? nil : tab)
         if !own.isEmpty { items += [.separator] + own }
         items.append(.separator)
-        if r.ext.options != nil { items.append(MenuItem("Options") { Extensions.shared.openOptions(id) }) }
-        items.append(MenuItem("Manage Extensions…") { SettingsWindow.show(4) })
-        items.append(MenuItem("Remove “\(r.ext.name)”…") { [weak self] in ExtensionInstaller.askToRemove(id, on: self?.window) })
+        if r.ext.options != nil { items.append(MenuItem(tr("Options")) { Extensions.shared.openOptions(id) }) }
+        items.append(MenuItem(tr("Manage Extensions…")) { SettingsWindow.show(4) })
+        items.append(MenuItem(tr("Remove “\(r.ext.name)”…")) { [weak self] in ExtensionInstaller.askToRemove(id, on: self?.window) })
         return Menu(items)
     }
     func extensionsChanged() {

@@ -15,7 +15,7 @@ final class AddressField: View {
     var pageMenu: () -> Menu = { Menu([]) }, siteInfo: (View) -> Void = { _ in }
     /// While something is written: what to propose, and which of them the arrow keys chose.
     var onChange: (String) -> Void = { _ in }, onMove: (Int) -> String? = { _ in nil }, onLeave: () -> Void = {}, onRead: () -> Void = {}
-    private let field = TextField(placeholder: "Search or enter website name", isPlain: true)
+    private let field = TextField(placeholder: tr("Search or enter website name"), isPlain: true)
     private let reload: Small, page: Small, lock: Small, read: Small
     private var ring = Spring(0, response: 0.2, damping: 1), bar = Spring(0, response: 0.35, damping: 1), barOpacity = Spring(0, response: 0.3, damping: 1)
     private var isHovered = false { didSet { setNeedsDisplay() } }
@@ -30,7 +30,7 @@ final class AddressField: View {
     }
 
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
-        (reload, page, lock, read) = (Small(.redo, "Reload"), Small(.letters, "Page Menu"), Small(.lock, "Connection"), Small(.document, "Show Reader"))
+        (reload, page, lock, read) = (Small(.redo, tr("Reload")), Small(.letters, tr("Page Menu")), Small(.lock, tr("Connection")), Small(.document, tr("Show Reader")))
         super.init(frame: frame)
         for v in [field, reload, page, lock, read] as [View] { addSubview(v) }
         reload.action = { [unowned self] in if state.isLoading { onStop() } else { onReload(Application.shared.modifiers.contains(.shift)) } }
@@ -92,11 +92,11 @@ final class AddressField: View {
         reload.isHidden = isEditing || !isPage && !state.isLoading
         page.isHidden = isEditing || !isPage
         read.isHidden = isEditing || !isPage || !(state.canRead || state.isReading)
-        (read.isOn, read.label) = (state.isReading, state.isReading ? "Hide Reader" : "Show Reader")
+        (read.isOn, read.label) = (state.isReading, state.isReading ? tr("Hide Reader") : tr("Show Reader"))
         lock.isHidden = isEditing || !isPage || Address.isSecure(state.address) && !state.isBad || state.address.hasPrefix("file:")
-        (reload.symbol, reload.label) = state.isLoading ? (.cross, "Stop") : (.redo, "Reload")
+        (reload.symbol, reload.label) = state.isLoading ? (.cross, tr("Stop")) : (.redo, tr("Reload"))
         lock.symbol = state.isBad ? .warning : .info
-        lock.label = state.isBad ? "Not Secure" : "Connection Not Protected"
+        lock.label = state.isBad ? tr("Not Secure") : tr("Connection Not Protected")
         if old?.isLoading != state.isLoading {
             if state.isLoading { bar = Spring(0.05, response: 0.35, damping: 1); barOpacity = Spring(1, response: 0.3, damping: 1) } else { bar.target = 1; barOpacity.target = 0 }
         }
@@ -120,7 +120,7 @@ final class AddressField: View {
     }
     /// What the buttons need at both ends.
     private var side: Double { read.isHidden ? 50 : 64 }
-    private var shownName: String { state.address.isEmpty ? "Search or enter website name" : Address.short(state.address) }
+    private var shownName: String { state.address.isEmpty ? tr("Search or enter website name") : Address.short(state.address) }
     private static let font = Font(size: 13, weight: 450)
     private var textWidth: Double { TextLayout(control: shownName, font: Self.font, color: theme.text).width }
     override func animate(by dt: Double) -> Bool {
@@ -137,8 +137,8 @@ final class AddressField: View {
     override func mouseDown(_ event: MouseEvent) { edit() }
     override var drawingOutset: Double { 4 }
     override var accessibility: Accessibility? {
-        guard !isEditing else { return Accessibility(.group, label: "Address") }
-        var a = Accessibility(.button, label: "Address", value: shownName)
+        guard !isEditing else { return Accessibility(.group, label: tr("Address")) }
+        var a = Accessibility(.button, label: tr("Address"), value: shownName)
         a.actions = [.press]
         return a
     }

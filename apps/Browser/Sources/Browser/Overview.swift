@@ -53,7 +53,7 @@ final class Overview: View {
             let to = switch key { case .left: from - 1; case .right: from + 1; case .up: from - n; default: from + n }
             if cards.indices.contains(to) { window?.focus(cards[to]) }
         }
-        override var accessibility: Accessibility? { Accessibility(.list, label: "Tabs") }
+        override var accessibility: Accessibility? { Accessibility(.list, label: tr("Tabs")) }
     }
     private final class Card: PressControl {
         unowned let tab: Tab
@@ -103,7 +103,7 @@ final class Overview: View {
         override var acceptsMouse: Bool { true }
         override func mouseDown(_ event: MouseEvent) {}
         override func mouseUp(_ event: MouseEvent) { if bounds.contains(event.location) { action() } }
-        override var accessibility: Accessibility? { var a = Accessibility(.button, label: "Close Tab"); a.actions = [.press]; return a }
+        override var accessibility: Accessibility? { var a = Accessibility(.button, label: tr("Close Tab")); a.actions = [.press]; return a }
         override func accessibilityPress() { action() }
         override func draw(_ canvas: Canvas) {
             canvas.fill(bounds, radius: bounds.height / 2, theme.windowBackground.opacity(0.94))

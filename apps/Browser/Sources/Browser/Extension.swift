@@ -1,10 +1,11 @@
 import Foundation
+import LarkspurKit
 import LarkspurSystem
 import LarkspurWeb
 
 /// An extension as its manifest describes it: what it runs in pages, in the background and
 /// behind its button, and what it may do. Manifests of version 2 and 3 are read, as made for
-/// Chrome, Firefox or Safari.
+/// Chrome or Firefox.
 struct Extension {
     struct Script {
         var matches: [String], excludes: [String], includeGlobs: [String], excludeGlobs: [String]
@@ -51,10 +52,10 @@ struct Extension {
 
     init(folder: String, id given: String? = nil) throws {
         guard let data = FileManager.default.contents(atPath: folder + "/manifest.json") else { throw Problem.noManifest }
-        guard let object = try? JSONSerialization.jsonObject(with: Self.withoutComments(data)), let m = object as? [String: Any] else { throw Problem.unreadable("Its manifest is not valid JSON.") }
+        guard let object = try? JSONSerialization.jsonObject(with: Self.withoutComments(data)), let m = object as? [String: Any] else { throw Problem.unreadable(tr("Its manifest is not valid JSON.")) }
         version = m["manifest_version"] as? Int ?? 0
-        guard version == 2 || version == 3 else { throw Problem.unsupported("Manifest version \(m["manifest_version"].map { "\($0)" } ?? "none") is not known.") }
-        guard let rawName = m["name"] as? String, !rawName.isEmpty, let rawVersion = m["version"] as? String else { throw Problem.unreadable("Its manifest has no name or version.") }
+        guard version == 2 || version == 3 else { throw Problem.unsupported(tr("Manifest version \(m["manifest_version"].map { "\($0)" } ?? "none") is not known.")) }
+        guard let rawName = m["name"] as? String, !rawName.isEmpty, let rawVersion = m["version"] as? String else { throw Problem.unreadable(tr("Its manifest has no name or version.")) }
         self.folder = folder
         defaultLocale = m["default_locale"] as? String
         messages = Self.messages(folder, defaultLocale)
@@ -135,16 +136,20 @@ struct Extension {
         var all: [String] = []
         let patterns = hosts + scripts.flatMap(\.matches)
         if patterns.contains(where: { MatchPattern($0)?.isEverywhere == true }) {
-            all.append("Read and change what you see and enter on all websites")
+            all.append(tr("Read and change what you see and enter on all websites"))
         } else {
             let sites = Array(Set(patterns.compactMap { MatchPattern($0)?.site })).sorted()
-            if sites.count == 1 { all.append("Read and change what you see and enter on \(sites[0])") }
-            else if sites.count > 1 { all.append("Read and change what you see and enter on \(sites.prefix(3).joined(separator: ", "))\(sites.count > 3 ? " and \(sites.count - 3) other sites" : "")") }
+            if sites.count == 1 { all.append(tr("Read and change what you see and enter on \(sites[0])")) }
+            else if sites.count > 1 {
+                let (some, more) = (sites.prefix(3).joined(separator: ", "), sites.count - 3)
+                all.append(more > 0 ? tr("Read and change what you see and enter on \(some) and \(more) other sites", one: "Read and change what you see and enter on \(some) and \(more) other site", count: more)
+                    : tr("Read and change what you see and enter on \(some)"))
+            }
         }
-        if permissions.contains("tabs") { all.append("See the addresses and titles of your tabs") }
-        if mayBlock { all.append("Block or change what pages load") }
-        if permissions.contains("notifications") { all.append("Show notifications") }
-        if permissions.contains("activeTab") && hosts.isEmpty { all.append("Read and change a page when you use it there") }
+        if permissions.contains("tabs") { all.append(tr("See the addresses and titles of your tabs")) }
+        if mayBlock { all.append(tr("Block or change what pages load")) }
+        if permissions.contains("notifications") { all.append(tr("Show notifications")) }
+        if permissions.contains("activeTab") && hosts.isEmpty { all.append(tr("Read and change a page when you use it there")) }
         return all
     }
 
@@ -332,15 +337,15 @@ enum ExtensionPackage {
         let staging = into + "/new-" + UUID().uuidString
         do {
             var isFolder: ObjCBool = false
-            guard fm.fileExists(atPath: path, isDirectory: &isFolder) else { throw Problem.unreadable("The file is not there.") }
+            guard fm.fileExists(atPath: path, isDirectory: &isFolder) else { throw Problem.unreadable(tr("The file is not there.")) }
             if isFolder.boolValue {
                 try copyFolder(path, to: staging)
             } else {
-                guard let data = fm.contents(atPath: path) else { throw Problem.unreadable("The file can’t be read.") }
+                guard let data = fm.contents(atPath: path) else { throw Problem.unreadable(tr("The file can’t be read.")) }
                 let zip = try zipPart(of: data)
                 try fm.createDirectory(atPath: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
                 let archive = staging + ".zip"
-                guard fm.createFile(atPath: archive, contents: zip, attributes: [.posixPermissions: 0o600]) else { throw Problem.unreadable("There is no room for it.") }
+                guard fm.createFile(atPath: archive, contents: zip, attributes: [.posixPermissions: 0o600]) else { throw Problem.unreadable(tr("There is no room for it.")) }
                 defer { try? fm.removeItem(atPath: archive) }
                 try extract(archive, to: staging)
             }
@@ -361,18 +366,18 @@ enum ExtensionPackage {
         let bytes = [UInt8](data.prefix(16))
         func word(_ at: Int) -> Int { Int(bytes[at]) | Int(bytes[at + 1]) << 8 | Int(bytes[at + 2]) << 16 | Int(bytes[at + 3]) << 24 }
         if bytes.count >= 4, bytes[0] == 0x50, bytes[1] == 0x4B { return data }
-        guard bytes.count >= 12, bytes.starts(with: Array("Cr24".utf8)) else { throw Problem.unreadable("It is not an extension.") }
+        guard bytes.count >= 12, bytes.starts(with: Array("Cr24".utf8)) else { throw Problem.unreadable(tr("It is not an extension.")) }
         let start: Int
         switch word(4) {
-        case 2: guard bytes.count >= 16 else { throw Problem.unreadable("It is damaged.") }; start = 16 + word(8) + word(12)
+        case 2: guard bytes.count >= 16 else { throw Problem.unreadable(tr("It is damaged.")) }; start = 16 + word(8) + word(12)
         case 3: start = 12 + word(8)
-        default: throw Problem.unreadable("This kind of extension file is not known.")
+        default: throw Problem.unreadable(tr("This kind of extension file is not known."))
         }
-        guard start < data.count else { throw Problem.unreadable("It is damaged.") }
+        guard start < data.count else { throw Problem.unreadable(tr("It is damaged.")) }
         return data.subdata(in: data.startIndex + start ..< data.endIndex)
     }
     private static func extract(_ archive: String, to folder: String) throws {
-        guard let bsdtar = Launcher.find("bsdtar") else { throw Problem.unreadable("“bsdtar” is not installed.") }
+        guard let bsdtar = Launcher.find("bsdtar") else { throw Problem.unreadable(tr("“bsdtar” is not installed.")) }
         let process = Process(), errors = Pipe()
         process.executableURL = URL(fileURLWithPath: bsdtar)
         // Never outside of the folder, nor with the owners and modes of the file.
@@ -382,7 +387,7 @@ enum ExtensionPackage {
         try process.run()
         let said = errors.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw Problem.unreadable("It can’t be unpacked: " + String(decoding: said, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
+        guard process.terminationStatus == 0 else { throw Problem.unreadable(tr("It can’t be unpacked: \(String(decoding: said, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))")) }
     }
     private static func copyFolder(_ from: String, to: String) throws {
         let fm = FileManager.default

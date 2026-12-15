@@ -50,7 +50,7 @@ final class Tab {
         let title = page.title
         if problem == nil, !title.isEmpty { return title }
         let name = Address.short(address)
-        return name.isEmpty ? "New Tab" : name
+        return name.isEmpty ? tr("New Tab") : name
     }
     var isEmpty: Bool { !isByPage && (address.isEmpty || address == "about:blank") }
     /// What is on the screen: the page, or its text.
@@ -90,7 +90,7 @@ final class Tab {
         page.onLoad = { [unowned self] load in loaded(load) }
         page.onProblem = { [unowned self] p in show(p); return true }
         page.onCrash = { [unowned self] memory in
-            stop(Problem(title: "This page stopped working", message: memory ? "It needed more memory than there is." : "Other pages are not affected.", button: "Reload", action: { [unowned self] in reload() }))
+            stop(Problem(title: tr("This page stopped working"), message: memory ? tr("It needed more memory than there is.") : tr("Other pages are not affected."), button: tr("Reload"), action: { [unowned self] in reload() }))
         }
         page.onVisit = { [unowned self] visit in
             guard !visit.isFile else { return visit.canShow ? .use : .download }
@@ -220,14 +220,14 @@ final class Tab {
     private func stop(_ new: Problem) { problem = new; leaveReader(); owner.changed(self) }
     private static func reason(_ r: String) -> String {
         switch r {
-        case "name": "There is no site with this name, or this computer is not connected."
-        case "refused": "It does not answer at this address."
-        case "slow": "It took too long to answer."
-        case "offline": "This computer is not connected."
-        case "expired": "Its proof has expired."
-        case "identity": "Its proof belongs to another site."
-        case "unknown": "Its proof was made by somebody unknown."
-        case "other": "Its proof is not valid."
+        case "name": tr("There is no site with this name, or this computer is not connected.")
+        case "refused": tr("It does not answer at this address.")
+        case "slow": tr("It took too long to answer.")
+        case "offline": tr("This computer is not connected.")
+        case "expired": tr("Its proof has expired.")
+        case "identity": tr("Its proof belongs to another site.")
+        case "unknown": tr("Its proof was made by somebody unknown.")
+        case "other": tr("Its proof is not valid.")
         default: r
         }
     }
@@ -235,13 +235,13 @@ final class Tab {
         wanted = p.address
         let name = Address.short(p.address)
         if p.isCertificate {
-            return stop(Problem(title: "This connection is not private", message: "“\(name)” could not prove who it is. Somebody may be pretending to be it, to read what you enter, such as passwords or card numbers.\n\(Self.reason(p.reason))",
-                                button: "Go Back", action: { [unowned self] in leave() }, other: ("Visit Anyway", p.visitAnyway), isUnsafe: true, isInstead: true))
+            return stop(Problem(title: tr("This connection is not private"), message: tr("“\(name)” could not prove who it is. Somebody may be pretending to be it, to read what you enter, such as passwords or card numbers.\n\(Self.reason(p.reason))"),
+                                button: tr("Go Back"), action: { [unowned self] in leave() }, other: (tr("Visit Anyway"), p.visitAnyway), isUnsafe: true, isInstead: true))
         }
         var other: (String, () -> Void)?
         // Nobody wrote "https://"; the site may only know the old way.
-        if canTryPlain, p.reason != "name", p.reason != "offline", p.address.hasPrefix("https://") { other = ("Try Without Protection", { [unowned self] in load("http://" + p.address.dropFirst(8)) }) }
-        stop(Problem(title: "The page can’t be opened", message: "“\(name)” could not be reached. \(Self.reason(p.reason))", button: "Try Again", action: { [unowned self] in reload() }, other: other, isInstead: true))
+        if canTryPlain, p.reason != "name", p.reason != "offline", p.address.hasPrefix("https://") { other = (tr("Try Without Protection"), { [unowned self] in load("http://" + p.address.dropFirst(8)) }) }
+        stop(Problem(title: tr("The page can’t be opened"), message: tr("“\(name)” could not be reached. \(Self.reason(p.reason))"), button: tr("Try Again"), action: { [unowned self] in reload() }, other: other, isInstead: true))
     }
 }
 

@@ -8,7 +8,7 @@ enum SettingsWindow {
     static func show(_ new: Int? = nil) {
         if let new { part = new }
         if window == nil {
-            let w = Window(title: "Browser Settings", size: Size(560, 420), minimumSize: Size(560, 300), kind: .settings)
+            let w = Window(title: tr("Browser Settings"), size: Size(560, 420), minimumSize: Size(560, 300), kind: .settings)
             w.onClose = { window = nil; Extensions.shared.onChange[ObjectIdentifier(SettingsWindow.self)] = nil }
             window = w
         }
@@ -32,7 +32,7 @@ enum SettingsWindow {
 
     private static func fill() {
         guard let window else { return }
-        let tabs = SegmentedControl(["General", "Passwords", "Privacy", "Websites", "Extensions"], selected: part)
+        let tabs = SegmentedControl([tr("General"), tr("Passwords"), tr("Privacy"), tr("Websites"), tr("Extensions")], selected: part)
         tabs.onChange = { part = $0; fill() }
         let shown = switch part { case 1: passwords(); case 2: privacy(); case 3: sites(); case 4: extensionsPane(window) { fill() }; default: general() }
         let views: [View] = [tabs] + shown
@@ -44,62 +44,78 @@ enum SettingsWindow {
     }
 
     private static func general() -> [View] {
-        let s = BrowserSettings.now, names = Address.engines.map(\.name), home = TextField(s.home, placeholder: "Start page")
+        let s = BrowserSettings.now, names = Address.engines.map(\.name), home = TextField(s.home, placeholder: tr("Start page"))
         home.onChange = { text in if case .address(let a) = Address.meaning(of: text) { set { $0.home = a } } else if text.isEmpty { set { $0.home = "" } } }
-        let standard: View = isDefault ? Label("Is used for links", isSecondary: true) : Button("Use for Links") {
+        let standard: View = isDefault ? Label(tr("Is used for links"), isSecondary: true) : Button(tr("Use for Links")) {
             guard let app = DesktopEntry.find("org.larkspur.Browser") else { return }
             for kind in webKinds { try? FileApps.setDefault(app, for: kind) }
             fill()
         }
         return [Card([
-            Row("Links of other apps", standard),
-            choice("Opens with", ["Start page", "Tabs of the last time"], s.opens == "tabs" ? 1 : 0) { i in set { $0.opens = i == 1 ? "tabs" : "page" } },
-            Row("New windows show", home),
-            Row("Downloads go to", note: Downloads.folder.hasPrefix(NSHomeDirectory() + "/") ? "~" + Downloads.folder.dropFirst(NSHomeDirectory().count) : Downloads.folder, Button("Choose…") {
-                FileDialog.openFolder("Choose", on: window) { path in set { $0.downloads = path }; fill() }
+            Row(tr("Links of other apps"), standard),
+            choice(tr("Opens with"), [tr("Start page"), tr("Tabs of the last time")], s.opens == "tabs" ? 1 : 0) { i in set { $0.opens = i == 1 ? "tabs" : "page" } },
+            Row(tr("New windows show"), home),
+            Row(tr("Downloads go to"), note: Downloads.folder.hasPrefix(NSHomeDirectory() + "/") ? "~" + Downloads.folder.dropFirst(NSHomeDirectory().count) : Downloads.folder, Button(tr("Choose…")) {
+                FileDialog.openFolder(tr("Choose"), on: window) { path in set { $0.downloads = path }; fill() }
             }),
-        ]), Heading("Search"), Card([
-            choice("Search with", names, names.firstIndex(of: s.engine) ?? 0) { i in set { $0.engine = names[i] } },
-            toggle("Suggestions", "What you write in the address field is sent to the search engine meanwhile. Never in private windows.", \.suggests),
+        ]), Heading(tr("Search")), Card([
+            choice(tr("Search with"), names, names.firstIndex(of: s.engine) ?? 0) { i in set { $0.engine = names[i] } },
+            toggle(tr("Suggestions"), tr("What you write in the address field is sent to the search engine meanwhile. Never in private windows."), \.suggests),
         ])]
     }
 
     private static var logins: [Keyring.Login]?
     private static func passwords() -> [View] {
-        var views: [View] = [Card([toggle("Offer to keep and fill in passwords", "They are kept in your keyring, encrypted with your password.", \.keepsPasswords)]), Heading("Kept Passwords")]
+        var views: [View] = [Card([toggle(tr("Offer to keep and fill in passwords"), tr("They are kept in your keyring, encrypted with your password."), \.keepsPasswords)]), Heading(tr("Kept Passwords"))]
         guard let all = logins else {
             Application.shared.loop.inBackground({ Keyring.logins() }) { found in logins = found.sorted { ($0.host, $0.user) < ($1.host, $1.user) }; if part == 1 { fill() } }
-            return views + [Label("Reading the keyring…", isSecondary: true)]
+            return views + [Label(tr("Reading the keyring…"), isSecondary: true)]
         }
         // Read anew each time this is opened.
         logins = nil
-        if all.isEmpty { views.append(Label("Passwords you keep while signing in will be here.", isSecondary: true)) } else {
-            views.append(Card(all.map { l in Row(l.host, note: l.user, Button("Copy") { Clipboard.shared.copy(l.password) }, Button("Delete…") {
-                Alert("Do you want to delete the password for “\(l.host)”?", message: l.user).button("Delete", role: .destructive) { Application.shared.loop.inBackground({ Keyring.forget(l) }) { fill() } }.button("Cancel", role: .cancel).show(on: window)
+        if all.isEmpty { views.append(Label(tr("Passwords you keep while signing in will be here."), isSecondary: true)) } else {
+            views.append(Card(all.map { l in Row(l.host, note: l.user, Button(tr("Copy")) { Clipboard.shared.copy(l.password) }, Button(tr("Delete…")) {
+                Alert(tr("Do you want to delete the password for “\(l.host)”?"), message: l.user).button(tr("Delete"), role: .destructive) { Application.shared.loop.inBackground({ Keyring.forget(l) }) { fill() } }.button(tr("Cancel"), role: .cancel).show(on: window)
             }) }))
         }
         return views
     }
     private static func privacy() -> [View] {
         [Card([
-            toggle("Block followers", "Keeps those from loading who are on many sites only to see where you go. Cookies of others are always kept apart.", \.blocks) { for w in BrowserWindow.all { w.tabs.forEach { $0.blocksChanged() } } },
-            Row("Privacy report", Button("Show…") { if let w = BrowserWindow.all.first { PrivacyReport.show(w) } }),
+            toggle(tr("Block followers"), tr("Keeps those from loading who are on many sites only to see where you go. Cookies of others are always kept apart."), \.blocks) { for w in BrowserWindow.all { w.tabs.forEach { $0.blocksChanged() } } },
+            Row(tr("Privacy report"), Button(tr("Show…")) { if let w = BrowserWindow.all.first { PrivacyReport.show(w) } }),
         ]), Card([
-            Row("History and data of sites", note: "Also what they keep on this computer, such as that you are signed in.", Button("Clear…") { PrivacyReport.askToForget(nil) }),
+            Row(tr("History and data of sites"), note: tr("Also what they keep on this computer, such as that you are signed in."), Button(tr("Clear…")) { PrivacyReport.askToForget(nil) }),
         ])]
     }
     private static func sites() -> [View] {
         let all = AllSites.store.settings.sites.sorted { $0.key < $1.key }
-        guard !all.isEmpty else { return [Label("What you choose for a site, such as its size or whether it may use the camera, will be here.", isSecondary: true, maxLines: 0)] }
+        guard !all.isEmpty else { return [Label(tr("What you choose for a site, such as its size or whether it may use the camera, will be here."), isSecondary: true, maxLines: 0)] }
         return [Card(all.map { site, s in
             var words: [String] = []
             if let z = s.zoom { words.append("\(Int((z * 100).rounded())) %") }
-            if s.reader == true { words.append("Reader") }
-            if s.blocks == false { words.append("Followers allowed") }
-            if s.keepsPassword == false { words.append("Passwords never kept") }
-            words += s.allowed.sorted { $0.key < $1.key }.map { ($0.key.replacingOccurrences(of: "+", with: " and ") + ($0.value ? " allowed" : " not allowed")) }
-            return Row(site, note: words.joined(separator: ", "), Button("Forget") { AllSites.store.change { $0.sites[site] = nil }; fill() })
+            if s.reader == true { words.append(tr("Reader")) }
+            if s.blocks == false { words.append(tr("Followers allowed")) }
+            if s.keepsPassword == false { words.append(tr("Passwords never kept")) }
+            words += s.allowed.sorted { $0.key < $1.key }.map { Self.permission($0.key, isAllowed: $0.value) }
+            return Row(site, note: words.joined(separator: ", "), Button(tr("Forget")) { AllSites.store.change { $0.sites[site] = nil }; fill() })
         })]
+    }
+    /// What a site may do, as it says in the list of sites.
+    private static func permission(_ key: String, isAllowed: Bool) -> String {
+        switch (key, isAllowed) {
+        case ("place", true): tr("Place allowed")
+        case ("place", false): tr("Place not allowed")
+        case ("camera", true): tr("Camera allowed")
+        case ("camera", false): tr("Camera not allowed")
+        case ("microphone", true): tr("Microphone allowed")
+        case ("microphone", false): tr("Microphone not allowed")
+        case ("camera+microphone", true): tr("Camera and microphone allowed")
+        case ("camera+microphone", false): tr("Camera and microphone not allowed")
+        case ("notifications", true): tr("Notifications allowed")
+        case ("notifications", false): tr("Notifications not allowed")
+        default: key
+        }
     }
 }
 
@@ -126,7 +142,7 @@ enum SiteNotification {
         }
         // It is shown as it is and not taken for markup, and always with the site it is from.
         func safe(_ text: String) -> String { text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
-        Bus.session.call(name, path, name, "Notify", [.string("Browser"), .uint32(0), .string("org.larkspur.Browser"), .string(safe(title)), .string(safe(site + "\n" + text)), .array("s", [.string("default"), .string("Open")]),
+        Bus.session.call(name, path, name, "Notify", [.string(tr("Browser")), .uint32(0), .string("org.larkspur.Browser"), .string(safe(title)), .string(safe(site + "\n" + text)), .array("s", [.string("default"), .string(tr("Open"))]),
                                                       .array("{sv}", [.entry(.string("desktop-entry"), .variant(.string("org.larkspur.Browser")))]), .int32(-1)]) { r in
             if case .success(let v) = r, let id = v.first?.int { shown[id] = Shown(page: page, number: number, pressed: pressed) }
         }

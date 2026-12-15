@@ -16,7 +16,7 @@ app.onReopen = { if BrowserWindow.all.isEmpty { BrowserWindow.open() } }
 app.atEnd { BrowserWindow.end() }
 History.shared.onChange = BrowserWindow.shelfChanged
 Bookmarks.shared.onChange.append(BrowserWindow.shelfChanged)
-Bookmarks.shared.onProblem = { Alert("Bookmarks can’t be saved.", message: $0, style: .warning).show(on: BrowserWindow.front?.window) }
+Bookmarks.shared.onProblem = { Alert(tr("Bookmarks can’t be saved."), message: $0, style: .warning).show(on: BrowserWindow.front?.window) }
 TabGroups.shared.onChange = BrowserWindow.shelfChanged
 let wanted = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("--") }.map { FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0).standardizedFileURL.path : $0 }
 // What the menu of the Dock asks for.

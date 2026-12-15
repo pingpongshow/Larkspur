@@ -9,7 +9,7 @@ enum Reader {
     struct Look: Codable, Equatable { var theme = "auto", font = "Inter", size = 18 }
     struct Article: Codable, Equatable { var title: String, author: String, language: String, text: String, isRightToLeft: Bool }
     static let themes: [(name: String, title: String, back: String, front: String, link: String)] = [
-        ("white", "White", "#ffffff", "#1d1d1f", "#0a62c9"), ("sepia", "Sepia", "#f8f1e3", "#4f321c", "#a3541c"), ("gray", "Gray", "#4a4a4d", "#e3e3e6", "#8fbcff"), ("night", "Night", "#121212", "#c9c9cc", "#7fb0ff"),
+        ("white", tr("White"), "#ffffff", "#1d1d1f", "#0a62c9"), ("sepia", tr("Sepia"), "#f8f1e3", "#4f321c", "#a3541c"), ("gray", tr("Gray"), "#4a4a4d", "#e3e3e6", "#8fbcff"), ("night", tr("Night"), "#121212", "#c9c9cc", "#7fb0ff"),
     ]
     static let fonts = ["Inter", "Noto Serif", "Liberation Serif", "Liberation Sans", "JetBrains Mono"]
 
