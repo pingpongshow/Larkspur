@@ -55,10 +55,10 @@ final class UpdatePage: Page {
             let when = state.checked > 0 ? Self.words(state.checked) : tr("Nobody has looked yet.")
             let look = Button(isLooking ? tr("Looking…") : tr("Look Now")) { [unowned self] in look() }
             look.isEnabled = !isLooking
-            card.show([Row(state.checked > 0 && state.problem.isEmpty ? tr("Larkspur is up to date.") : tr("Larkspur \(now)"), note: !state.problem.isEmpty ? state.problem : state.checked > 0 ? tr("Version \(now). \(when)") : when, icon: nil, look)])
+            card.show([Row(state.checked > 0 && state.problem.isEmpty ? tr("Larkspur is up to date.") : tr("Larkspur \(now)"), note: !state.problem.isEmpty ? Trouble.translated(state.problem) : state.checked > 0 ? tr("Version \(now). \(when)") : when, icon: nil, look)])
         case .available:
             let button = Button(tr("Update Now"), style: .prominent) { [unowned self] in install(nil) }
-            card.show([Row(tr("Larkspur \(state.version) is available."), note: state.problem.isEmpty ? tr("\(Self.size(state.size)). You can go on working while it is installed.") : state.problem, button)])
+            card.show([Row(tr("Larkspur \(state.version) is available."), note: state.problem.isEmpty ? tr("\(Self.size(state.size)). You can go on working while it is installed.") : Trouble.translated(state.problem), button)])
         case .working:
             bar.value = state.part
             working.title = state.version.isEmpty ? tr("Preparing the update…") : tr("Installing Larkspur \(state.version)…")
@@ -147,12 +147,17 @@ final class UpdatePage: Page {
             switch process.terminationStatus {
             case 0: return nil
             case 126: return ""
-            default: return text.isEmpty ? tr("The system did not answer.") : text
+            default: return text.isEmpty ? tr("The system did not answer.") : Trouble.translated(text)
             }
         }, then: done)
     }
 
-    private static func size(_ bytes: Int64) -> String { bytes < 1_000_000_000 ? "\(max(1, bytes / 1_000_000)) MB" : String(format: "%.1f GB", Double(bytes) / 1e9) }
+    private static func size(_ bytes: Int64) -> String {
+        let locale = Locale(identifier: Language.code)
+        if bytes < 1_000_000_000 { let number = max(1, bytes / 1_000_000).formatted(.number.locale(locale)); return tr("\(number) MB") }
+        let number = (Double(bytes) / 1e9).formatted(.number.precision(.fractionLength(1)).locale(locale))
+        return tr("\(number) GB")
+    }
     private static func words(_ seconds: Double) -> String {
         let date = Date(timeIntervalSince1970: seconds), format = DateFormatter()
         (format.timeStyle, format.dateStyle) = (.short, .none)

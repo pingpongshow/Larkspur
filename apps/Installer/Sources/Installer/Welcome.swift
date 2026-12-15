@@ -18,7 +18,7 @@ final class Welcome {
         for screen in screens where !covers.contains(where: { $0.screen === screen }) {
             let view = WelcomeView(install: { [unowned self] in install() }, password: { [unowned self] in repair(Recovery.shared.password) }, version: { [unowned self] in repair(Recovery.shared.version) })
             // Not the window server's own helper: then only the installer makes sense.
-            guard let cover = ScreenCover("Welcome", on: screen, content: view) else { return install() }
+            guard let cover = ScreenCover(tr("Welcome"), on: screen, content: view) else { return install() }
             view.cover = cover
             cover.setTakesKeyboard(covers.isEmpty)
             covers.append(cover)
@@ -46,14 +46,14 @@ private final class WelcomeView: View {
     private let choices: [Choice], powers: [PowerButton]
 
     init(install: @escaping () -> Void, password: @escaping () -> Void, version: @escaping () -> Void) {
-        title = Words(Recovery.isOn ? "Larkspur Recovery" : "Welcome to Larkspur", size: 34, weight: 700)
-        text = Words(Recovery.isOn ? "Your files stay as they are, whatever you choose here." : "Look around first, or install it right away.", size: 15, weight: 500)
-        choices = Recovery.isOn ? [Choice(.lock, "Change a Password", "For somebody who can’t log in any more. An encrypted disk needs its recovery key.", password),
-                                   Choice(.restart, "Start Another Version", "Go back to the Larkspur from before the last update, or forward again.", version),
-                                   Choice(.display, "Open the Desktop", "With Disk Utility, Terminal and the browser. It runs in memory, without anything from your disk.") { exit(0) }]
-            : [Choice(.display, "Try Larkspur", "The whole system runs from this USB stick. Nothing on this computer is changed.") { exit(0) },
-                   Choice(Symbol(path: "M10 2.8 V9.6 M7 6.8 L10 9.8 L13 6.8 M5 12 H15 A1.5 1.5 0 0 1 16.5 13.5 V15 A1.5 1.5 0 0 1 15 16.5 H5 A1.5 1.5 0 0 1 3.5 15 V13.5 A1.5 1.5 0 0 1 5 12 Z M13.6 14.2 H13.7"), "Install Larkspur", "Put Larkspur on this computer. You choose the disk and confirm before anything is erased.", install)]
-        powers = [PowerButton("Restart", .restart) { Machine.restart() }, PowerButton("Shut Down", .power) { Machine.shutDown() }]
+        title = Words(Recovery.isOn ? tr("Larkspur Recovery") : tr("Welcome to Larkspur"), size: 34, weight: 700)
+        text = Words(Recovery.isOn ? tr("Your files stay as they are, whatever you choose here.") : tr("Look around first, or install it right away."), size: 15, weight: 500)
+        choices = Recovery.isOn ? [Choice(.lock, tr("Change a Password"), tr("For somebody who can’t log in any more. An encrypted disk needs its recovery key."), password),
+                                   Choice(.restart, tr("Start Another Version"), tr("Go back to the Larkspur from before the last update, or forward again."), version),
+                                   Choice(.display, tr("Open the Desktop"), tr("With Disk Utility, Terminal and the browser. It runs in memory, without anything from your disk.")) { exit(0) }]
+            : [Choice(.display, tr("Try Larkspur"), tr("The whole system runs from this USB stick. Nothing on this computer is changed.")) { exit(0) },
+                   Choice(Symbol(path: "M10 2.8 V9.6 M7 6.8 L10 9.8 L13 6.8 M5 12 H15 A1.5 1.5 0 0 1 16.5 13.5 V15 A1.5 1.5 0 0 1 15 16.5 H5 A1.5 1.5 0 0 1 3.5 15 V13.5 A1.5 1.5 0 0 1 5 12 Z M13.6 14.2 H13.7"), tr("Install Larkspur"), tr("Put Larkspur on this computer. You choose the disk and confirm before anything is erased."), install)]
+        powers = [PowerButton(tr("Restart"), .restart) { Machine.restart() }, PowerButton(tr("Shut Down"), .power) { Machine.shutDown() }]
         super.init()
         title.isHeading = true
         for view in [flower, title, text] + choices + powers as [View] { addSubview(view) }

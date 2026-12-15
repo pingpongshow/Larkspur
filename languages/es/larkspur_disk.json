@@ -1,0 +1,13 @@
+{
+  "It is not clear whose password this is.": "No está claro de quién es esta contraseña.",
+  "No recovery drive was chosen.": "No se ha elegido ninguna unidad de recuperación.",
+  "The disk is encrypted already.": "El disco ya está cifrado.",
+  "The disk is not encrypted.": "El disco no está cifrado.",
+  "The disk of this computer can’t be encrypted.": "El disco de este ordenador no se puede cifrar.",
+  "The keys of the disk are being changed already.": "Ya se están cambiando las claves del disco.",
+  "The password is too short to protect the disk.": "La contraseña es demasiado corta para proteger el disco.",
+  "The recovery drive is no longer there.": "La unidad de recuperación ya no está.",
+  "The recovery key can’t be used.": "No se puede usar la clave de recuperación.",
+  "The request could not be read.": "No se ha podido leer la solicitud.",
+  "This needs the administrator’s rights.": "Esto requiere permisos de administrador."
+}

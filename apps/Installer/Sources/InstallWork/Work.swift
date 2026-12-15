@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// Puts the system that is running on a disk of this computer. Needs the
 /// administrator's rights, and runs where nothing but this is done.
@@ -32,19 +33,19 @@ public final class Work {
         // --- Nothing is changed here.
         tell(News(step: .checking, part: 0))
         if let trouble = order.trouble { throw Trouble(trouble) }
-        guard getuid() == 0 else { throw Trouble("Installing needs the administrator’s rights.") }
+        guard getuid() == 0 else { throw Trouble(tr("Installing needs the administrator’s rights.")) }
         let words = ((try? String(contentsOfFile: "/proc/cmdline", encoding: .utf8)) ?? "").split(whereSeparator: \.isWhitespace)
-        guard words.contains("larkspur.live") else { throw Trouble("Larkspur can only be installed from its USB stick.") }
-        guard fm.fileExists(atPath: "/sys/firmware/efi") else { throw Trouble("This computer was not started with UEFI. Choose the entry for the USB stick that begins with “UEFI” in its start menu.") }
+        guard words.contains("larkspur.live") else { throw Trouble(tr("Larkspur can only be installed from its USB stick.")) }
+        guard fm.fileExists(atPath: "/sys/firmware/efi") else { throw Trouble(tr("This computer was not started with UEFI. Choose the entry for the USB stick that begins with “UEFI” in its start menu.")) }
         let disks = try Disk.all()
-        guard let disk = disks.first(where: { $0.path == order.disk }) else { throw Trouble("The disk is no longer there.") }
-        guard disk.fingerprint == order.fingerprint else { throw Trouble("The disk is not the one that was chosen, or it has changed meanwhile.") }
+        guard let disk = disks.first(where: { $0.path == order.disk }) else { throw Trouble(tr("The disk is no longer there.")) }
+        guard disk.fingerprint == order.fingerprint else { throw Trouble(tr("The disk is not the one that was chosen, or it has changed meanwhile.")) }
         if let trouble = disk.trouble { throw Trouble(trouble) }
-        guard disk.room(order.place) != nil else { throw Trouble("There is not enough free space for Larkspur on this disk.") }
-        guard let ours = disks.first(where: \.isOurs), let source = ours.parts.first(where: { $0.type == Disk.startType }) else { throw Trouble("The disk that Larkspur was started from was not found.") }
+        guard disk.room(order.place) != nil else { throw Trouble(tr("There is not enough free space for Larkspur on this disk.")) }
+        guard let ours = disks.first(where: \.isOurs), let source = ours.parts.first(where: { $0.type == Disk.startType }) else { throw Trouble(tr("The disk that Larkspur was started from was not found.")) }
         let users = (try? String(contentsOfFile: "/usr/lib/larkspur/system/etc/passwd", encoding: .utf8)) ?? ""
-        if users.split(separator: "\n").contains(where: { $0.hasPrefix(order.user.name + ":") }) { throw Trouble("The system itself uses the account name “\(order.user.name)”. Choose another one.") }
-        guard let hash = Self.option("usrhash", in: (try? String(contentsOfFile: "/proc/cmdline", encoding: .utf8)) ?? "") else { throw Trouble("This system cannot tell whether it is complete.") }
+        if users.split(separator: "\n").contains(where: { $0.hasPrefix(order.user.name + ":") }) { throw Trouble(tr("The system itself uses the account name “\(order.user.name)”. Choose another one.")) }
+        guard let hash = Self.option("usrhash", in: (try? String(contentsOfFile: "/proc/cmdline", encoding: .utf8)) ?? "") else { throw Trouble(tr("This system cannot tell whether it is complete.")) }
         try? fm.removeItem(atPath: folder)
         try fm.createDirectory(atPath: folder + "/parts", withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         // The system may have opened it itself.
@@ -54,7 +55,7 @@ public final class Work {
         if order.place != .wholeDisk { try lookAtTheirStart(disk) }
         if order.usesChip { try DiskKeys.tryChip(in: folder) }
         if let drive = order.recoveryDrive {
-            guard RecoveryDrive.all(in: disks, except: disk).contains(where: { $0.path == drive.path && $0.id == drive.id }) else { throw Trouble("The recovery drive is no longer there.") }
+            guard RecoveryDrive.all(in: disks, except: disk).contains(where: { $0.path == drive.path && $0.id == drive.id }) else { throw Trouble(tr("The recovery drive is no longer there.")) }
         }
 
         // --- From here on the disk is another one.
@@ -63,7 +64,7 @@ public final class Work {
         let key = folder + "/key"
         var random = SystemRandomNumberGenerator()
         let temporary = Data((0..<64).map { _ in UInt8.random(in: 0...255, using: &random) })
-        guard fm.createFile(atPath: key, contents: temporary, attributes: [.posixPermissions: 0o600]) else { throw Trouble("There is no memory left.") }
+        guard fm.createFile(atPath: key, contents: temporary, attributes: [.posixPermissions: 0o600]) else { throw Trouble(tr("There is no memory left.")) }
         for (name, text) in Self.parts(version: version, isAlone: order.place == .wholeDisk) {
             try text.write(toFile: "\(folder)/parts/\(name).conf", atomically: true, encoding: .utf8)
         }
@@ -76,12 +77,12 @@ public final class Work {
             tell(News(step: part > 0.01 ? .copying : .partitioning, part: 0.02 + 0.6 * part))
         }
         let made = try Self.made(said)
-        guard let system = made["larkspur_\(version)", "usr"], let sums = made["larkspur_\(version)", "usr-verity"], let home = made["larkspur", "root"] else { throw Trouble("The disk was divided, but not as it should be.") }
-        guard let boot = made["larkspur-start", "esp"] ?? made["larkspur-start", "xbootldr"] else { throw Trouble("The start partition is missing.") }
+        guard let system = made["larkspur_\(version)", "usr"], let sums = made["larkspur_\(version)", "usr-verity"], let home = made["larkspur", "root"] else { throw Trouble(tr("The disk was divided, but not as it should be.")) }
+        guard let boot = made["larkspur-start", "esp"] ?? made["larkspur-start", "xbootldr"] else { throw Trouble(tr("The start partition is missing.")) }
         try Tool.run(["udevadm", "settle", "--timeout=30"])
         // Sticks go bad, and so do disks.
         tell(News(step: .copying, part: 0.64))
-        do { try Tool.run(["veritysetup", "verify", system, sums, hash]) } catch { throw Trouble("The system did not arrive on the disk as it should. The disk or the USB stick may be damaged.") }
+        do { try Tool.run(["veritysetup", "verify", system, sums, hash]) } catch { throw Trouble(tr("The system did not arrive on the disk as it should. The disk or the USB stick may be damaged.")) }
 
         // The volume is always in the form of an encrypted one. If nobody wants
         // that, its key lies open next to it, and it can be locked later at once.
@@ -117,7 +118,7 @@ public final class Work {
 
     private var theirs: String { folder + "/programs" }
     private func start(of disk: Disk) throws -> Disk.Part {
-        guard let part = disk.parts.first(where: { $0.type == Disk.startType }) else { throw Trouble("The start partition of the other system was not found.") }
+        guard let part = disk.parts.first(where: { $0.type == Disk.startType }) else { throw Trouble(tr("The start partition of the other system was not found.")) }
         return part
     }
     /// Before anything is changed: our programs have to fit in there.
@@ -125,9 +126,9 @@ public final class Work {
         let part = try start(of: disk), needed = Self.size(ofFolder: stick + "/EFI/BOOT") + (1 << 20)
         try mount(part.path, theirs, ["-o", "ro"])
         var info = statvfs()
-        guard statvfs(theirs, &info) == 0 else { throw Trouble("The start partition of the other system can’t be read.") }
+        guard statvfs(theirs, &info) == 0 else { throw Trouble(tr("The start partition of the other system can’t be read.")) }
         let free = Int64(UInt64(info.f_bavail) * UInt64(info.f_frsize)) + Self.size(ofFolder: theirs + "/EFI/larkspur")
-        guard free >= needed else { throw Trouble("The start partition of the other system is full.") }
+        guard free >= needed else { throw Trouble(tr("The start partition of the other system is full.")) }
         try Tool.run(["umount", theirs])
         mounts.removeAll { $0 == theirs }
     }
@@ -175,7 +176,7 @@ public final class Work {
         subscript(label: String, type: String) -> String? { all.first { $0.label == label && ($0.type == type || $0.type.hasPrefix(type + "-") && !$0.type.hasSuffix("-verity") || type.hasSuffix("-verity") && $0.type.hasPrefix("usr-") && $0.type.hasSuffix("-verity")) }?.node }
     }
     static func made(_ json: Data) throws -> MadeParts {
-        guard let parts = try? JSONDecoder().decode([Made].self, from: json) else { throw Trouble("It is not clear how the disk was divided.") }
+        guard let parts = try? JSONDecoder().decode([Made].self, from: json) else { throw Trouble(tr("It is not clear how the disk was divided.")) }
         return MadeParts(all: parts)
     }
 
@@ -195,7 +196,7 @@ public final class Work {
         try put("XKBMODEL=\"pc105\"\nXKBLAYOUT=\"\(order.keyboard)\"\nXKBVARIANT=\"\(order.keyboardVariant)\"\nXKBOPTIONS=\"\"\nBACKSPACE=\"guess\"\n", "/etc/default/keyboard")
         // Also for typing the password of the disk, before this file can be read.
         try put("KEYMAP=\(order.keyboard)\nXKBLAYOUT=\(order.keyboard)\nXKBVARIANT=\(order.keyboardVariant)\n", "/etc/vconsole.conf")
-        guard fm.fileExists(atPath: "/usr/share/zoneinfo/" + order.timeZone) else { throw Trouble("The time zone can’t be used.") }
+        guard fm.fileExists(atPath: "/usr/share/zoneinfo/" + order.timeZone) else { throw Trouble(tr("The time zone can’t be used.")) }
         try? fm.removeItem(atPath: target + "/etc/localtime")
         try fm.createSymbolicLink(atPath: target + "/etc/localtime", withDestinationPath: "/usr/share/zoneinfo/" + order.timeZone)
         try put(order.timeZone + "\n", "/etc/timezone")
@@ -219,14 +220,14 @@ public final class Work {
     struct Entry { var linux: String, initrds: [String] }
     static func entry(in folder: String) throws -> Entry {
         let files = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".conf") }.sorted()
-        guard let file = files.last, let text = try? String(contentsOfFile: folder + "/" + file, encoding: .utf8) else { throw Trouble("The USB stick has no system to start.") }
+        guard let file = files.last, let text = try? String(contentsOfFile: folder + "/" + file, encoding: .utf8) else { throw Trouble(tr("The USB stick has no system to start.")) }
         func values(_ key: String) -> [String] {
             text.split(separator: "\n").compactMap { line in
                 let words = line.split(separator: " ", maxSplits: 1)
                 return words.count == 2 && words[0] == key ? words[1].trimmingCharacters(in: .whitespaces) : nil
             }
         }
-        guard let linux = values("linux").first, !values("initrd").isEmpty else { throw Trouble("The USB stick has no system to start.") }
+        guard let linux = values("linux").first, !values("initrd").isEmpty else { throw Trouble(tr("The USB stick has no system to start.")) }
         return Entry(linux: linux, initrds: values("initrd"))
     }
     static let usualOptions = "rw rootflags=noatime,compress=zstd:1 quiet splash plymouth.ignore-serial-consoles fbcon=map:9 loglevel=3 systemd.show_status=no systemd.tpm2_wait=false systemd.default_device_timeout_sec=infinity panic=15"
@@ -288,7 +289,7 @@ public final class Work {
         if order.place == .wholeDisk || !fm.fileExists(atPath: programs + "/loader/loader.conf") {
             try Self.loaderSettings(order.place, hasWindows: fm.fileExists(atPath: programs + "/EFI/Microsoft/Boot/bootmgfw.efi")).write(toFile: programs + "/loader/loader.conf", atomically: true, encoding: .utf8)
         }
-        guard let first = try fm.contentsOfDirectory(atPath: own).first(where: { $0.uppercased().hasPrefix("BOOT") && $0.uppercased().hasSuffix(".EFI") }) else { throw Trouble("The USB stick has no program to start the system with.") }
+        guard let first = try fm.contentsOfDirectory(atPath: own).first(where: { $0.uppercased().hasPrefix("BOOT") && $0.uppercased().hasSuffix(".EFI") }) else { throw Trouble(tr("The USB stick has no program to start the system with.")) }
         let number = try Self.number(of: part)
         forgetOld()
         do { try Tool.run(["efibootmgr", "--quiet", "--create", "--disk", disk.path, "--part", number, "--label", "Larkspur", "--loader", "\\EFI\\larkspur\\\(first)"]) }
@@ -296,7 +297,7 @@ public final class Work {
         catch {
             guard order.place != .wholeDisk else { return }
             try? fm.removeItem(atPath: own)
-            throw Trouble("This computer’s firmware did not take the entry for Larkspur. The other system is unchanged.")
+            throw Trouble(tr("This computer’s firmware did not take the entry for Larkspur. The other system is unchanged."))
         }
     }
     /// The start menu: shown for a moment only when there is another system to choose. An encrypted
@@ -336,7 +337,7 @@ public final class Work {
     }
     private static func version() throws -> String {
         let text = (try? String(contentsOfFile: "/usr/lib/os-release", encoding: .utf8)) ?? ""
-        guard let line = text.split(separator: "\n").first(where: { $0.hasPrefix("IMAGE_VERSION=") }) else { throw Trouble("This system has no version.") }
+        guard let line = text.split(separator: "\n").first(where: { $0.hasPrefix("IMAGE_VERSION=") }) else { throw Trouble(tr("This system has no version.")) }
         return line.dropFirst("IMAGE_VERSION=".count).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
     }
     private static func size(of folder: String) -> Int64? {

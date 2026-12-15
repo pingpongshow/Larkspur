@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// What the recovery system asks of the Larkspur on a disk.
 public struct RepairRequest: Codable, Equatable, Sendable {
@@ -41,9 +42,9 @@ public final class Repair {
         var out = RepairState()
         defer { tidy() }
         do {
-            guard getuid() == 0 else { throw Trouble("This needs the administrator’s rights.") }
+            guard getuid() == 0 else { throw Trouble(tr("This needs the administrator’s rights.")) }
             let words = ((try? String(contentsOfFile: "/proc/cmdline", encoding: .utf8)) ?? "").split(whereSeparator: \.isWhitespace)
-            guard words.contains("larkspur.live") else { throw Trouble("This only works in Larkspur Recovery, or from the USB stick.") }
+            guard words.contains("larkspur.live") else { throw Trouble(tr("This only works in Larkspur Recovery, or from the USB stick.")) }
             let disks = try Disk.all().sorted { $0.isOurs && !$1.isOurs }
             guard let disk = disks.first(where: { d in d.parts.contains { $0.name == "larkspur" } }), let home = disk.parts.first(where: { $0.name == "larkspur" }) else { return out }
             out.isThere = true
@@ -54,7 +55,7 @@ public final class Repair {
                 out.versions = entries.map(\.version).sorted { UpdateList.isNewer($0, than: $1) }
                 out.current = chosen().flatMap { out.versions.contains($0) ? $0 : nil } ?? out.versions.first ?? ""
                 if request.command == .startOther {
-                    guard let entry = entries.first(where: { $0.version == request.version }) else { throw Trouble("This version is not on the disk.") }
+                    guard let entry = entries.first(where: { $0.version == request.version }) else { throw Trouble(tr("This version is not on the disk.")) }
                     // The start menu takes the newest by itself.
                     try Tool.run(["bootctl", "set-default", entry.version == out.versions.first ? "" : entry.file])
                     out.current = entry.version
@@ -76,11 +77,11 @@ public final class Repair {
                 let owner = ((try? String(contentsOfFile: target + "/etc/larkspur/automatic-login", encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 out.owner = out.isEncrypted ? owner : ""
                 if request.command == .setPassword {
-                    guard let name = request.user, out.users.contains(where: { $0.name == name }) else { throw Trouble("There is no such user.") }
-                    guard let password = request.password, !password.isEmpty, !password.contains(where: \.isNewline) else { throw Trouble("The password can’t be used.") }
+                    guard let name = request.user, out.users.contains(where: { $0.name == name }) else { throw Trouble(tr("There is no such user.")) }
+                    guard let password = request.password, !password.isEmpty, !password.contains(where: \.isNewline) else { throw Trouble(tr("The password can’t be used.")) }
                     // The same password logs in and opens the disk.
                     if name == out.owner {
-                        guard password.count >= DiskKeys.shortest(usesChip: DiskKeys.hasChip) else { throw Trouble("The password is too short for the disk.") }
+                        guard password.count >= DiskKeys.shortest(usesChip: DiskKeys.hasChip) else { throw Trouble(tr("The password is too short for the disk.")) }
                         let old = try lock.facts().tokens.filter { [DiskLock.chip, DiskLock.password].contains($0.type) }
                         try lock.addPassword(password, master: master, usesChip: DiskKeys.hasChip)
                         try lock.remove(old, master: master)
@@ -110,7 +111,7 @@ public final class Repair {
     /// disk is touched: it belongs to the version that runs there, not to this one.
     private func openSettings() throws {
         let own = "/usr/lib/larkspur/system/etc", changes = target + "/var/lib/larkspur/settings"
-        guard fm.fileExists(atPath: changes + "/changed"), fm.fileExists(atPath: changes + "/work") else { throw Trouble("The settings of this Larkspur were not found.") }
+        guard fm.fileExists(atPath: changes + "/changed"), fm.fileExists(atPath: changes + "/work") else { throw Trouble(tr("The settings of this Larkspur were not found.")) }
         try Tool.run(["mount", "-t", "overlay", "overlay", "-o", "lowerdir=\(own),upperdir=\(changes)/changed,workdir=\(changes)/work", target + "/etc"])
         mounts.append(target + "/etc")
     }

@@ -9,10 +9,10 @@ let package = Package(
     targets: [
         // What both sides know: the window, which may do nothing, and the work,
         // which needs no window.
-        .target(name: "InstallWork"),
-        .executableTarget(name: "larkspur-install", dependencies: ["InstallWork"]),
-        .executableTarget(name: "larkspur-disk", dependencies: ["InstallWork"]),
-        .executableTarget(name: "larkspur-update", dependencies: ["InstallWork"]),
+        .target(name: "InstallWork", dependencies: [.product(name: "LarkspurLanguage", package: "LarkspurKit")]),
+        .executableTarget(name: "larkspur-install", dependencies: ["InstallWork", .product(name: "LarkspurLanguage", package: "LarkspurKit")]),
+        .executableTarget(name: "larkspur-disk", dependencies: ["InstallWork", .product(name: "LarkspurLanguage", package: "LarkspurKit")]),
+        .executableTarget(name: "larkspur-update", dependencies: ["InstallWork", .product(name: "LarkspurLanguage", package: "LarkspurKit")]),
         .executableTarget(name: "Installer", dependencies: ["InstallWork", "LarkspurKit", "LarkspurSystem"]),
         .testTarget(name: "InstallerTests", dependencies: ["InstallWork"]),
     ],

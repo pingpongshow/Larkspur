@@ -1,0 +1,13 @@
+{
+  "It is not clear whose password this is.": "Es ist nicht klar, wessen Passwort das ist.",
+  "No recovery drive was chosen.": "Es wurde kein Wiederherstellungslaufwerk ausgewählt.",
+  "The disk is encrypted already.": "Das Laufwerk ist bereits verschlüsselt.",
+  "The disk is not encrypted.": "Das Laufwerk ist nicht verschlüsselt.",
+  "The disk of this computer can’t be encrypted.": "Das Laufwerk dieses Computers kann nicht verschlüsselt werden.",
+  "The keys of the disk are being changed already.": "Die Schlüssel des Laufwerks werden bereits geändert.",
+  "The password is too short to protect the disk.": "Das Passwort ist zu kurz, um das Laufwerk zu schützen.",
+  "The recovery drive is no longer there.": "Das Wiederherstellungslaufwerk ist nicht mehr da.",
+  "The recovery key can’t be used.": "Der Wiederherstellungsschlüssel kann nicht verwendet werden.",
+  "The request could not be read.": "Die Anfrage konnte nicht gelesen werden.",
+  "This needs the administrator’s rights.": "Dafür werden Administratorrechte benötigt."
+}

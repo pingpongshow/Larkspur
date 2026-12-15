@@ -1,6 +1,20 @@
 import Foundation
+import LarkspurLanguage
 
-public struct Trouble: Error, Equatable { public var message: String; public init(_ message: String) { self.message = message } }
+public struct Trouble: Error, Equatable {
+    public var message: String
+    public init(_ message: String) { self.message = message }
+
+    /// The helpers with the administrator's rights speak English, since they cannot know
+    /// the language of who asks. The app that shows what they say translates it with this.
+    public static func translated(_ message: String) -> String {
+        for module in ["InstallWork", "larkspur_install", "larkspur_disk", "larkspur_update"] {
+            let out = Language.translate(message: message, module: module)
+            if out != message { return out }
+        }
+        return message
+    }
+}
 
 /// Runs the programs of the system that do the single steps.
 public enum Tool {
@@ -32,7 +46,7 @@ public enum Tool {
                 reading.leave()
             }
         }
-        do { try process.run() } catch { throw Trouble("“\(words[0])” could not be started.") }
+        do { try process.run() } catch { throw Trouble(tr("“\(words[0])” could not be started.")) }
         if let secret, let input {
             try? input.fileHandleForWriting.write(contentsOf: secret)
             try? input.fileHandleForWriting.close()
@@ -41,7 +55,7 @@ public enum Tool {
         reading.wait()
         guard process.terminationStatus == 0 else {
             let last = String(decoding: texts.complaint, as: UTF8.self).split(separator: "\n").suffix(4).joined(separator: "\n")
-            throw Trouble("“\(words[0])” failed\(last.isEmpty ? "." : ": \(last)")")
+            throw Trouble(last.isEmpty ? tr("“\(words[0])” failed.") : tr("“\(words[0])” failed: \(last)"))
         }
         return texts.said
     }

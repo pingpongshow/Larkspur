@@ -1,0 +1,13 @@
+{
+  "It is not clear whose password this is.": "On ne sait pas à qui appartient ce mot de passe.",
+  "No recovery drive was chosen.": "Aucune clé USB de secours n’a été choisie.",
+  "The disk is encrypted already.": "Le disque est déjà chiffré.",
+  "The disk is not encrypted.": "Le disque n’est pas chiffré.",
+  "The disk of this computer can’t be encrypted.": "Le disque de cet ordinateur ne peut pas être chiffré.",
+  "The keys of the disk are being changed already.": "Les clés du disque sont déjà en cours de modification.",
+  "The password is too short to protect the disk.": "Le mot de passe est trop court pour protéger le disque.",
+  "The recovery drive is no longer there.": "La clé USB de secours n’est plus là.",
+  "The recovery key can’t be used.": "La clé de secours ne peut pas être utilisée.",
+  "The request could not be read.": "La requête n’a pas pu être lue.",
+  "This needs the administrator’s rights.": "Cela nécessite les droits d’administrateur."
+}

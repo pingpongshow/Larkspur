@@ -27,11 +27,11 @@ final class Draft {
     /// The first thing that is not right yet, or nil. Says nothing about what is still empty.
     var accountProblem: String? {
         if !login.isEmpty, let problem = Users.problem(login: login, taken: ["live"]) { return problem }
-        if fullName.contains(where: { $0 == ":" || $0 == "," }) { return "A name cannot have a colon or a comma." }
+        if fullName.contains(where: { $0 == ":" || $0 == "," }) { return tr("A name cannot have a colon or a comma.") }
         if !password.isEmpty, password.count < shortestPassword {
-            return isEncrypted && !hasChip ? "The password protects the disk here, so it needs at least \(shortestPassword) characters. A few words are good and easy to type." : "A password needs at least \(shortestPassword) characters."
+            return isEncrypted && !hasChip ? tr("The password protects the disk here, so it needs at least \(shortestPassword) characters. A few words are good and easy to type.") : tr("A password needs at least \(shortestPassword) characters.")
         }
-        if !again.isEmpty, again != password { return "The two passwords are not the same." }
+        if !again.isEmpty, again != password { return tr("The two passwords are not the same.") }
         return nil
     }
     var isAccountReady: Bool {
@@ -48,11 +48,12 @@ final class Draft {
                      language: language, keyboard: parts.first ?? "us", keyboardVariant: parts.count > 1 ? parts[1] : "", timeZone: zone)
     }
 
-    static func list(_ names: [String]) -> String { names.formatted(.list(type: .and).locale(Locale(identifier: "en"))) }
+    static func list(_ names: [String]) -> String { names.formatted(.list(type: .and).locale(Locale(identifier: Language.code))) }
     static func size(_ bytes: Int64) -> String {
-        let (unit, name) = bytes < 1_000_000_000 ? (1e6, "MB") : bytes < 1_000_000_000_000 ? (1e9, "GB") : (1e12, "TB"), value = Double(bytes) / unit
+        let unit = bytes < 1_000_000_000 ? 1e6 : bytes < 1_000_000_000_000 ? 1e9 : 1e12, value = Double(bytes) / unit
         // As on the box that the disk came in.
-        return value.formatted(.number.precision(.fractionLength(0...(value < 100 ? 1 : 0)))) + " " + name
+        let number = value.formatted(.number.precision(.fractionLength(0...(value < 100 ? 1 : 0))).locale(Locale(identifier: Language.code)))
+        return unit == 1e6 ? tr("\(number) MB") : unit == 1e9 ? tr("\(number) GB") : tr("\(number) TB")
     }
 }
 

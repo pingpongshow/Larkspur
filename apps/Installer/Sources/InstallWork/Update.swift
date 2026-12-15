@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// What a newer system consists of. The list is signed; everything else is checked against it.
 public struct UpdateList: Codable, Equatable, Sendable {
@@ -20,9 +21,9 @@ public struct UpdateList: Codable, Equatable, Sendable {
     public var trouble: String? {
         func plain(_ s: String, _ more: String) -> Bool { !s.isEmpty && s.utf8.count < 200 && !s.hasPrefix(".") && !s.hasPrefix("-") && s.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || ("0"..."9").contains($0) || more.unicodeScalars.contains($0)) } }
         func hex(_ s: String) -> Bool { s.utf8.count == 64 && s.allSatisfy { "0123456789abcdef".contains($0) } }
-        guard format == 1 else { return "This update needs a newer Larkspur first." }
+        guard format == 1 else { return tr("This update needs a newer Larkspur first.") }
         guard plain(version, "."), hex(hash), files.count < 12, files.allSatisfy({ plain($0.name, ".-_") && hex($0.sha256) && $0.size > 0 && $0.size < 16 << 30 }), options?.allSatisfy({ !$0.isNewline && $0.isASCII }) ?? true,
-              files.filter({ $0.role == .usr }).count == 1, files.filter({ $0.role == .sums }).count == 1, files.filter({ $0.role == .linux }).count == 1, files.contains(where: { $0.role == .initrd }) else { return "The update is not complete." }
+              files.filter({ $0.role == .usr }).count == 1, files.filter({ $0.role == .sums }).count == 1, files.filter({ $0.role == .linux }).count == 1, files.contains(where: { $0.role == .initrd }) else { return tr("The update is not complete.") }
         return nil
     }
     /// 0.1.202612140159 is newer than 0.1.202612130000.
@@ -117,18 +118,18 @@ public final class Updater {
     private static let curl = ["curl", "--silent", "--show-error", "--fail", "--location", "--max-redirs", "5", "--proto", allowsHTTP ? "=https,file,http" : "=https,file", "--proto-redir", "=https", "--connect-timeout", "20", "--user-agent", "Larkspur"]
     /// The list of the newest version there, if it is genuine. `base` is a folder: an address, or a path.
     public func look(_ base: String) throws -> UpdateList {
-        guard !base.isEmpty else { throw Trouble("This Larkspur was built without an address for updates.") }
+        guard !base.isEmpty else { throw Trouble(tr("This Larkspur was built without an address for updates.")) }
         try fm.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let list = folder + "/list", signature = folder + "/signature", name = "larkspur-\(Self.arch).json"
         for (file, from, most) in [(list, name, "1000000"), (signature, name + ".sig", "1000")] {
             try? fm.removeItem(atPath: file)
-            do { try Tool.run(Self.curl + ["--max-time", "60", "--max-filesize", most, "--output", file, address(base, from)]) } catch { throw Trouble(base.hasPrefix("http") ? "The server for updates can’t be reached." : "There is no update for this kind of computer.") }
+            do { try Tool.run(Self.curl + ["--max-time", "60", "--max-filesize", most, "--output", file, address(base, from)]) } catch { throw Trouble(base.hasPrefix("http") ? tr("The server for updates can’t be reached.") : tr("There is no update for this kind of computer.")) }
         }
         // Who signed it decides, not where it came from.
-        do { try Tool.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", key, "-rawin", "-in", list, "-sigfile", signature]) } catch { throw Trouble("The update is not signed by Larkspur, so it was not used.") }
-        guard let d = fm.contents(atPath: list), let out = try? JSONDecoder().decode(UpdateList.self, from: d) else { throw Trouble("The update can’t be read.") }
+        do { try Tool.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", key, "-rawin", "-in", list, "-sigfile", signature]) } catch { throw Trouble(tr("The update is not signed by Larkspur, so it was not used.")) }
+        guard let d = fm.contents(atPath: list), let out = try? JSONDecoder().decode(UpdateList.self, from: d) else { throw Trouble(tr("The update can’t be read.")) }
         if let trouble = out.trouble { throw Trouble(trouble) }
-        guard out.arch == Self.arch else { throw Trouble("The update is for another kind of computer.") }
+        guard out.arch == Self.arch else { throw Trouble(tr("The update is for another kind of computer.")) }
         return out
     }
 
@@ -139,15 +140,15 @@ public final class Updater {
     func slots() throws -> Slots {
         let said = String(decoding: try Tool.run(["veritysetup", "status", "usr"]), as: UTF8.self)
         func device(_ name: String) -> String? { said.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix(name + ":") }.map { $0.dropFirst(name.count + 1).trimmingCharacters(in: .whitespaces) } }
-        guard let data = device("data device"), let sums = device("hash device") else { throw Trouble("It is not clear where the running system lies.") }
+        guard let data = device("data device"), let sums = device("hash device") else { throw Trouble(tr("It is not clear where the running system lies.")) }
         for disk in try Disk.all() {
             guard let now = disk.parts.first(where: { $0.path == data }), let nowSums = disk.parts.first(where: { $0.path == sums }) else { continue }
             let free = disk.parts.filter { $0.type == now.type && $0.path != data && $0.isOfLarkspur }, freeSums = disk.parts.filter { $0.type == nowSums.type && $0.path != sums && $0.isOfLarkspur }
-            guard free.count == 1, freeSums.count == 1, let start = disk.parts.first(where: { $0.name == "larkspur-start" }) else { throw Trouble("This disk has no second place for a system.") }
-            guard free[0].mounts.isEmpty, freeSums[0].mounts.isEmpty else { throw Trouble("The second place for a system is in use.") }
+            guard free.count == 1, freeSums.count == 1, let start = disk.parts.first(where: { $0.name == "larkspur-start" }) else { throw Trouble(tr("This disk has no second place for a system.")) }
+            guard free[0].mounts.isEmpty, freeSums[0].mounts.isEmpty else { throw Trouble(tr("The second place for a system is in use.")) }
             return Slots(disk: disk.path, system: free[0], sums: freeSums[0], now: now, start: start)
         }
-        throw Trouble("The disk of the running system was not found.")
+        throw Trouble(tr("The disk of the running system was not found."))
     }
     private func openStart(_ part: Disk.Part) throws {
         guard !isMounted else { return }
@@ -163,7 +164,7 @@ public final class Updater {
 
     private func set(_ part: Disk.Part, _ disk: String, name: String, id: String) throws {
         let digits = String(part.path.reversed().prefix { $0.isNumber }.reversed())
-        guard !digits.isEmpty else { throw Trouble("A partition has no number.") }
+        guard !digits.isEmpty else { throw Trouble(tr("A partition has no number.")) }
         try Tool.run(["sfdisk", "--no-reread", "--no-tell-kernel", "--part-label", disk, digits, name])
         try Tool.run(["sfdisk", "--no-reread", "--no-tell-kernel", "--part-uuid", disk, digits, id])
         // Others on the disk are in use, so the kernel is told of this one only.
@@ -176,9 +177,9 @@ public final class Updater {
     }
 
     public func install(_ list: UpdateList, from base: String) throws {
-        guard UpdateList.isNewer(list.version, than: Self.version) else { throw Trouble("Larkspur \(Self.version) is newer than this update.") }
+        guard UpdateList.isNewer(list.version, than: Self.version) else { throw Trouble(tr("Larkspur \(Self.version) is newer than this update.")) }
         let slots = try slots(), files = Dictionary(grouping: list.files, by: \.role), usr = files[.usr]![0], sums = files[.sums]![0]
-        guard usr.size <= slots.system.size, sums.size <= slots.sums.size else { throw Trouble("The update is larger than its place on the disk.") }
+        guard usr.size <= slots.system.size, sums.size <= slots.sums.size else { throw Trouble(tr("The update is larger than its place on the disk.")) }
         try openStart(slots.start)
         // What was there before is gone first, so that nobody starts half of something.
         let old = Set(entries().map(\.version)).subtracting([Self.version]), usual = start + "/loader/entries"
@@ -196,7 +197,7 @@ public final class Updater {
         for (f, name) in [(files[.linux]![0], "vmlinuz")] + files[.initrd]!.enumerated().map({ ($1, "initrd-\($0)") }) {
             try fetch(address(base, f.name), to: kernels + "/" + name, size: f.size) { [tell] in tell((done + Double($0)) / total * 0.9) }
             try Tool.run(["sync", "--file-system", start])
-            guard String(decoding: try Tool.run(["sha256sum", kernels + "/" + name]), as: UTF8.self).hasPrefix(f.sha256) else { throw Trouble("The update was damaged on its way.") }
+            guard String(decoding: try Tool.run(["sha256sum", kernels + "/" + name]), as: UTF8.self).hasPrefix(f.sha256) else { throw Trouble(tr("The update was damaged on its way.")) }
             done += Double(f.size)
         }
         for (f, part) in [(sums, slots.sums), (usr, slots.system)] {
@@ -206,10 +207,10 @@ public final class Updater {
         }
         tell(0.91)
         // Read back from the disk, every block against the signed root.
-        do { try Tool.run(["veritysetup", "verify", slots.system.path, slots.sums.path, list.hash]) } catch { throw Trouble("The update did not arrive on the disk as it should.") }
+        do { try Tool.run(["veritysetup", "verify", slots.system.path, slots.sums.path, list.hash]) } catch { throw Trouble(tr("The update did not arrive on the disk as it should.")) }
         tell(0.98)
         let ids = Self.ids(list.hash), name = "larkspur_" + list.version
-        guard name.utf16.count <= 36 else { throw Trouble("The update has too long a name.") }
+        guard name.utf16.count <= 36 else { throw Trouble(tr("The update has too long a name.")) }
         try set(slots.system, slots.disk, name: name, id: ids.system)
         try set(slots.sums, slots.disk, name: name, id: ids.sums)
         let entry = Work.Entry(linux: "", initrds: files[.initrd]!.map(\.name))
@@ -225,7 +226,7 @@ public final class Updater {
     /// Goes on where it was if the line breaks.
     private func fetch(_ address: String, to path: String, size: Int64, _ tell: @escaping (Int64) -> Void) throws {
         if !path.hasPrefix("/dev/") { _ = fm.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600]) }
-        guard let out = FileHandle(forWritingAtPath: path) else { throw Trouble("The disk can’t be written to.") }
+        guard let out = FileHandle(forWritingAtPath: path) else { throw Trouble(tr("The disk can’t be written to.")) }
         defer { try? out.close() }
         var at: Int64 = 0, misses = 0, shown = Date.distantPast
         while at < size {
@@ -238,14 +239,14 @@ public final class Updater {
             while let d = try pipe.fileHandleForReading.read(upToCount: 1 << 20), !d.isEmpty {
                 // More than was said is not taken, whatever the server sends.
                 let some = d.prefix(Int(min(Int64(d.count), size - at)))
-                do { try out.write(contentsOf: some) } catch { process.terminate(); throw Trouble("The disk can’t be written to.") }
+                do { try out.write(contentsOf: some) } catch { process.terminate(); throw Trouble(tr("The disk can’t be written to.")) }
                 at += Int64(some.count)
                 if shown.timeIntervalSinceNow < -0.4 { shown = Date(); tell(at) }
                 if some.count < d.count { process.terminate(); break }
             }
             process.waitUntilExit()
             if at == before { misses += 1 } else { misses = 0 }
-            if at < size { if misses > 5 { throw Trouble("The connection to the server broke off.") }; sleep(UInt32(2 * misses + 1)) }
+            if at < size { if misses > 5 { throw Trouble(tr("The connection to the server broke off.")) }; sleep(UInt32(2 * misses + 1)) }
         }
         fsync(out.fileDescriptor)
         tell(at)
@@ -291,18 +292,18 @@ public final class Updater {
         let text = Work.recoveryText(.init(linux: "", initrds: Array(repeating: "", count: count)), hash: hash, version: now)
         guard fm.contents(atPath: file) != Data(text.utf8) else { return }
         try text.write(toFile: file + ".new", atomically: false, encoding: .utf8)
-        guard rename(file + ".new", file) == 0 else { throw Trouble("The start partition can’t be written to.") }
+        guard rename(file + ".new", file) == 0 else { throw Trouble(tr("The start partition can’t be written to.")) }
     }
     /// Only the next start is recovery.
     public func recover() throws {
         try openStart(try slots().start)
-        guard fm.fileExists(atPath: "\(start)/loader/entries/\(Work.recoveryFile)") else { throw Trouble("This computer has no recovery system yet.") }
+        guard fm.fileExists(atPath: "\(start)/loader/entries/\(Work.recoveryFile)") else { throw Trouble(tr("This computer has no recovery system yet.")) }
         try Tool.run(["bootctl", "set-oneshot", Work.recoveryFile])
     }
     /// The next start takes the other version, and those after it too.
     public func goBack() throws -> String {
         let s = try started(isGood: false)
-        guard !s.other.isEmpty else { throw Trouble("There is no other version on this disk.") }
+        guard !s.other.isEmpty else { throw Trouble(tr("There is no other version on this disk.")) }
         try Tool.run(["bootctl", "set-default", "larkspur_\(s.other).conf"])
         return s.other
     }

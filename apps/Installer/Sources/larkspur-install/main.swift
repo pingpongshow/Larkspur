@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 import InstallWork
 
 // The part of the installer with the administrator's rights. It reads one order
@@ -7,6 +8,8 @@ import InstallWork
 //   larkspur-install --repair   reads a RepairRequest, for a Larkspur that is on a disk already
 //   larkspur-install --list     the same for the window, as JSON
 signal(SIGPIPE, SIG_IGN)
+// The app that shows what this says translates it (Trouble.translated).
+Language.use("en")
 setvbuf(stdout, nil, _IOLBF, 0)
 if CommandLine.arguments.dropFirst().first == "--disks" {
     for disk in try Disk.all() {
@@ -28,7 +31,7 @@ if CommandLine.arguments.dropFirst().first == "--repair" {
 }
 func tell(_ news: News) { if let line = try? encoder.encode(news) { print(String(decoding: line, as: UTF8.self)) } }
 guard let order = try? JSONDecoder().decode(Order.self, from: FileHandle.standardInput.readDataToEndOfFile()) else {
-    tell(News(trouble: "The order could not be read."))
+    tell(News(trouble: tr("The order could not be read.")))
     exit(2)
 }
 var hasFailed = false

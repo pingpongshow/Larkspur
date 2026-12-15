@@ -37,7 +37,7 @@ enum Helper {
     static func repair(_ request: RepairRequest, _ done: @escaping (RepairState) -> Void) {
         Application.shared.loop.inBackground({ () -> RepairState in
             var failed = RepairState()
-            failed.trouble = "The program for it could not be started."
+            failed.trouble = tr("The program for it could not be started.")
             let process = process(["--repair"]), input = Pipe(), output = Pipe()
             (process.standardInput, process.standardOutput) = (input, output)
             do {
@@ -47,7 +47,9 @@ enum Helper {
             } catch { return failed }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
-            return (try? JSONDecoder().decode(RepairState.self, from: data)) ?? failed
+            guard var state = try? JSONDecoder().decode(RepairState.self, from: data) else { return failed }
+            state.trouble = state.trouble.map(Trouble.translated)
+            return state
         }, then: done)
     }
 
@@ -67,17 +69,17 @@ enum Helper {
                 try process.run()
                 try input.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(order))
                 try input.fileHandleForWriting.close()
-            } catch { return pass(News(trouble: "The installer’s helper could not be started.")) }
+            } catch { return pass(News(trouble: tr("The installer’s helper could not be started."))) }
             var rest = Data()
             while case let data = output.fileHandleForReading.availableData, !data.isEmpty {
                 rest.append(data)
                 while let end = rest.firstIndex(of: 10) {
-                    if let news = try? JSONDecoder().decode(News.self, from: rest[..<end]) { pass(news) }
+                    if var news = try? JSONDecoder().decode(News.self, from: rest[..<end]) { news.trouble = news.trouble.map(Trouble.translated); pass(news) }
                     rest = Data(rest[rest.index(after: end)...])
                 }
             }
             process.waitUntilExit()
-            if !hasEnded { pass(News(trouble: "The installer’s helper stopped in the middle.", hasChangedDisk: (last.part ?? 0) > 0)) }
+            if !hasEnded { pass(News(trouble: tr("The installer’s helper stopped in the middle."), hasChangedDisk: (last.part ?? 0) > 0)) }
         }
     }
 }

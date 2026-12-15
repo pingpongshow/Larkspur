@@ -18,6 +18,12 @@ import Testing
                 "@note": "Notes are not translations.",
             ],
             "de/Elsewhere": ["Cancel": "Abbrechen (anders)", "Only here": "Nur hier"],
+            "de/Helper": [
+                "The disk is full.": "Das Laufwerk ist voll.",
+                "“{0}” failed: {1}": "„{0}“ ist gescheitert: {1}",
+                "{0} of {1} left": "{1}: {0} übrig",
+                "{0} disks": ["one": "Ein Laufwerk", "other": "{0} Laufwerke"],
+            ],
             "fr/LarkspurKit": [
                 "{0} files": ["one": "{0} fichier", "many": "{0} de fichiers", "other": "{0} fichiers"],
                 "{0} songs": ["one": "{0} morceau", "other": "{0} morceaux"],
@@ -63,6 +69,21 @@ import Testing
         #expect(tr("{braces} \(a)") == "{Klammern} 3")
         Language.use("en")
         #expect(tr("{braces} \(a)") == "{braces} 3")
+    }
+
+    @Test func messagesOfOtherPrograms() {
+        Language.use("de")
+        #expect(Language.translate(message: "The disk is full.", module: "Helper") == "Das Laufwerk ist voll.")
+        #expect(Language.translate(message: "“mkfs” failed: no space: none", module: "Helper") == "„mkfs“ ist gescheitert: no space: none")
+        #expect(Language.translate(message: "3 of 7 left", module: "Helper") == "7: 3 übrig")
+        #expect(Language.translate(message: "1 disks", module: "Helper") == "Ein Laufwerk")
+        #expect(Language.translate(message: "4 disks", module: "Helper") == "4 Laufwerke")
+        #expect(Language.translate(message: "Something else.", module: "Helper") == "Something else.")
+        #expect(Language.translate(message: "“” failed: x", module: "Helper") == "“” failed: x")
+        #expect(Language.values(in: "a-b", after: "{0}-{1}") == ["a", "b"])
+        #expect(Language.values(in: "-b", after: "{0}-{1}") == nil)
+        Language.use("en")
+        #expect(Language.translate(message: "The disk is full.", module: "Helper") == "The disk is full.")
     }
 
     @Test func keys() {

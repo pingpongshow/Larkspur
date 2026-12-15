@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 import InstallWork
 
 // Fetches newer versions of the system and looks after their first start. docs/updates.md explains how.
@@ -6,6 +7,8 @@ import InstallWork
 //   larkspur-update-look     Settings wants to know whether there is a newer one. Everybody may ask.
 //   larkspur-update-change   Settings has a request, as JSON. For administrators.
 signal(SIGPIPE, SIG_IGN)
+// The app that shows what this says translates it (Trouble.translated).
+Language.use("en")
 umask(0o022)
 setvbuf(stdout, nil, _IOLBF, 0)
 let files = FileManager.default, isAsked = ProcessInfo.processInfo.environment["PKEXEC_UID"] != nil
@@ -81,14 +84,14 @@ do {
     switch (CommandLine.arguments[0] as NSString).lastPathComponent {
     case "larkspur-update-look": try start("larkspur-update-check.service")
     case "larkspur-update-change":
-        guard let d = try FileHandle.standardInput.read(upToCount: 100_000), let r = try? JSONDecoder().decode(UpdateRequest.self, from: d) else { throw Trouble("The request could not be read.") }
+        guard let d = try FileHandle.standardInput.read(upToCount: 100_000), let r = try? JSONDecoder().decode(UpdateRequest.self, from: d) else { throw Trouble(tr("The request could not be read.")) }
         switch r {
         case .install(let folder):
             try? files.removeItem(atPath: chosen)
             if let folder {
-                guard folder.hasPrefix("/"), files.fileExists(atPath: folder) else { throw Trouble("The folder is not there.") }
+                guard folder.hasPrefix("/"), files.fileExists(atPath: folder) else { throw Trouble(tr("The folder is not there.")) }
                 try files.createDirectory(atPath: "/run/larkspur", withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
-                guard files.createFile(atPath: chosen, contents: Data(folder.utf8), attributes: [.posixPermissions: 0o600]) else { throw Trouble("There is no memory left.") }
+                guard files.createFile(atPath: chosen, contents: Data(folder.utf8), attributes: [.posixPermissions: 0o600]) else { throw Trouble(tr("There is no memory left.")) }
             }
             var s = UpdateState.read() ?? UpdateState()
             (s.kind, s.part, s.problem) = (.working, 0, "")

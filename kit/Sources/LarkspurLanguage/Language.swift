@@ -169,6 +169,54 @@ public enum Language {
         return key
     }
 
+    /// A message that another program wrote in English, such as a helper with the
+    /// administrator's rights, which knows nothing of the language of the one that shows it.
+    /// The other program marks its texts with `tr` as usual, so that they are in the catalog
+    /// of `module`; values that it put in are found again and kept.
+    public static func translate(message: String, module: String) -> String {
+        let language = code
+        guard language != "en", !message.isEmpty, let catalog = catalog(module, language) else { return message }
+        if let found = catalog.entries[message] {
+            switch found {
+            case .text(let pattern): return format(pattern, [])
+            case .plural(let forms): return format(forms["other"] ?? message, [])
+            }
+        }
+        for (key, found) in catalog.entries where key.contains("{") && !key.hasPrefix("[") {
+            guard let values = values(in: message, after: key) else { continue }
+            switch found {
+            case .text(let pattern): return format(pattern, values)
+            case .plural(let forms):
+                let count = values.lazy.compactMap { Int($0) }.first ?? 2
+                return format(forms[pluralCategory(count, language: language)] ?? forms["other"] ?? key, values)
+            }
+        }
+        return message
+    }
+
+    /// The values of {0}, {1}… if `text` is made after `pattern`, in their order.
+    static func values(in text: String, after pattern: String) -> [String]? {
+        // Literal pieces between the placeholders, which appear in their order in a key.
+        var pieces: [String] = [], piece = "", chars = Array(pattern), i = 0
+        while i < chars.count {
+            if chars[i] == "{", let close = chars[(i + 1)...].firstIndex(of: "}"), Int(String(chars[(i + 1)..<close])) != nil {
+                pieces.append(piece); piece = ""; i = close + 1; continue
+            }
+            piece.append(chars[i]); i += 1
+        }
+        pieces.append(piece)
+        guard pieces.count > 1, text.hasPrefix(pieces[0]), text.hasSuffix(pieces[pieces.count - 1]),
+              text.count >= pieces[0].count + pieces[pieces.count - 1].count else { return nil }
+        var rest = Substring(text.dropFirst(pieces[0].count).dropLast(pieces[pieces.count - 1].count)), values: [String] = []
+        for middle in pieces.dropFirst().dropLast() {
+            guard !middle.isEmpty, let range = rest.range(of: middle), range.lowerBound > rest.startIndex else { return nil }
+            values.append(String(rest[..<range.lowerBound]))
+            rest = rest[range.upperBound...]
+        }
+        guard !rest.isEmpty else { return nil }
+        return values + [String(rest)]
+    }
+
     private static func entry(_ key: String, module: String, language: String) -> Catalog.Entry? {
         var order = [program, module, "LarkspurKit"]
         if order[0] == module { order.removeFirst() }

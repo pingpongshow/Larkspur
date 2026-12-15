@@ -10,6 +10,38 @@
 "Spring ({0})"
 "Your name"
 
+[InstallWork]
+""
+",\"larkspur-key\":\"{0}\""
+"/sys/class/block/{0}/partition"
+"/sys/class/block/{0}/stat"
+"Larkspur"
+"Larkspur Recovery"
+"Linux"
+"TRAILER!!!"
+"This USB drive opens the encrypted disk of “{0}”.\r\n\r\nPlug it in before you turn the computer on, and it starts without the password.\r\n\r\nAnybody who has this drive can do that, so keep it like the key of your home,\r\nand away from the computer. The other files on this drive do not matter.\r\n"
+"Windows"
+"[Partition]\nType=root\nLabel=larkspur\nFormat=btrfs\nMakeDirectories=/home /.snapshots\nSubvolumes=/home /.snapshots\nSizeMinBytes=10G\nEncrypt=key-file\n"
+"[Partition]\nType=usr\nLabel=larkspur_{0}\nCopyBlocks=auto\nReadOnly=yes\n"
+"[Partition]\nType=usr-verity\nLabel=larkspur_{0}\nCopyBlocks=auto\nReadOnly=yes\n"
+"[Partition]\nType={0}\nLabel=larkspur-start\nFormat=vfat\nSizeMinBytes=1G\nSizeMaxBytes=1G\n"
+"data device"
+"hash device"
+"initrd /larkspur/{0}/initrd-{1}\n"
+"options usrhash={0} {1}\n"
+"reboot-for-bitlocker yes\n"
+"rw rootflags=noatime,compress=zstd:1 quiet splash plymouth.ignore-serial-consoles fbcon=map:9 loglevel=3 systemd.show_status=no systemd.tpm2_wait=false systemd.default_device_timeout_sec=infinity panic=15"
+"timeout {0}\ndefault larkspur_*\neditor no\n"
+"title Larkspur\nversion {0}\nsort-key larkspur\nlinux /larkspur/{1}/vmlinuz\n"
+"title {0}\nsort-key zz-{1}\nefi /EFI/{2}/{3}\n"
+"{0}/{1}+3.conf"
+"{0}/{1}+3.conf.new"
+
+[Installer]
+""
+" · USB"
+"Reboot"
+
 [LarkspurBooks]
 ""
 "Larkspur: {0}"
@@ -560,6 +592,9 @@
 [larkspur_books]
 "Larkspur Books"
 
+[larkspur_install]
+"can be used"
+
 [larkspur_shell]
 ""
 "/StatusNotifierItem"
@@ -584,3 +619,8 @@
 "What came can't be read"
 "{0} {1}"
 "–"
+
+[larkspur_update]
+"/proc/{0}/exe"
+"Installer"
+"Login"

@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// Everything the installer has to know. It goes to the work through a pipe,
 /// because there are passwords in it.
@@ -35,18 +36,18 @@ public struct Order: Codable, Equatable {
     /// Why this cannot be done, in words. The work does not trust the window.
     public var trouble: String? {
         func fits(_ text: String, _ expression: String) -> Bool { text.range(of: "^(?:\(expression))$", options: .regularExpression) != nil && !text.contains("\n") }
-        if !fits(disk, "/dev/[A-Za-z0-9_-]+") { return "This is not a disk." }
-        if !fits(user.name, "[a-z_][a-z0-9_-]{0,30}") { return "The account name can’t be used." }
-        if user.fullName.contains(where: { $0 == ":" || $0 == "," || $0.isNewline }) || user.fullName.utf8.count > 200 { return "The full name can’t be used." }
-        if user.password.isEmpty || user.password.utf8.count > 500 || user.password.contains(where: \.isNewline) { return "The password can’t be used." }
-        if !fits(computer, "[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?") { return "The computer’s name can’t be used." }
-        if !fits(language, "[A-Za-z_]+(\\.[A-Za-z0-9-]+)?(@[a-z]+)?") { return "The language can’t be used." }
-        if !fits(keyboard, "[a-z0-9_]+") || !fits(keyboardVariant, "[A-Za-z0-9_-]*") { return "The keyboard can’t be used." }
-        if !fits(timeZone, "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*") { return "The time zone can’t be used." }
-        if let recoveryKey, !RecoveryKey.isOne(recoveryKey) { return "The recovery key can’t be used." }
-        if recoveryKey != nil, user.password.count < DiskKeys.shortest(usesChip: usesChip) { return "The password is too short to protect the disk." }
-        if recoveryKey == nil, usesChip || recoveryDrive != nil { return "There is nothing to open on a disk that is not encrypted." }
-        if let recoveryDrive, !fits(recoveryDrive.path, "/dev/[A-Za-z0-9_-]+") { return "The recovery drive can’t be used." }
+        if !fits(disk, "/dev/[A-Za-z0-9_-]+") { return tr("This is not a disk.") }
+        if !fits(user.name, "[a-z_][a-z0-9_-]{0,30}") { return tr("The account name can’t be used.") }
+        if user.fullName.contains(where: { $0 == ":" || $0 == "," || $0.isNewline }) || user.fullName.utf8.count > 200 { return tr("The full name can’t be used.") }
+        if user.password.isEmpty || user.password.utf8.count > 500 || user.password.contains(where: \.isNewline) { return tr("The password can’t be used.") }
+        if !fits(computer, "[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?") { return tr("The computer’s name can’t be used.") }
+        if !fits(language, "[A-Za-z_]+(\\.[A-Za-z0-9-]+)?(@[a-z]+)?") { return tr("The language can’t be used.") }
+        if !fits(keyboard, "[a-z0-9_]+") || !fits(keyboardVariant, "[A-Za-z0-9_-]*") { return tr("The keyboard can’t be used.") }
+        if !fits(timeZone, "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*") { return tr("The time zone can’t be used.") }
+        if let recoveryKey, !RecoveryKey.isOne(recoveryKey) { return tr("The recovery key can’t be used.") }
+        if recoveryKey != nil, user.password.count < DiskKeys.shortest(usesChip: usesChip) { return tr("The password is too short to protect the disk.") }
+        if recoveryKey == nil, usesChip || recoveryDrive != nil { return tr("There is nothing to open on a disk that is not encrypted.") }
+        if let recoveryDrive, !fits(recoveryDrive.path, "/dev/[A-Za-z0-9_-]+") { return tr("The recovery drive can’t be used.") }
         return nil
     }
 }

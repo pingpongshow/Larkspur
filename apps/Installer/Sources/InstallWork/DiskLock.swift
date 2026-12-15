@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// What somebody asks of the disk that the system runs from.
 public struct DiskRequest: Codable, Equatable {
@@ -50,7 +51,7 @@ public final class DiskLock {
         return Facts(slots: Set(slots.keys.compactMap { Int($0) }), tokens: tokens.sorted { $0.id < $1.id })
     }
     func facts() throws -> Facts {
-        guard let facts = Self.read(try Tool.run(["cryptsetup", "luksDump", "--dump-json-metadata", part])) else { throw Trouble("The keys of the disk can’t be read.") }
+        guard let facts = Self.read(try Tool.run(["cryptsetup", "luksDump", "--dump-json-metadata", part])) else { throw Trouble(tr("The keys of the disk can’t be read.")) }
         return facts
     }
     public func kinds() throws -> (isOpen: Bool, usesChip: Bool, hasDrive: Bool) {
@@ -63,7 +64,7 @@ public final class DiskLock {
     /// `master` is a file with something that opens it already. Random keys need no slow arithmetic against guessing.
     func add(_ secret: Data, _ type: String, master: String, isRandom: Bool, more: String = "") throws {
         let taken = try facts().slots
-        guard let slot = (1..<32).first(where: { !taken.contains($0) }) else { throw Trouble("The disk has no room for another key.") }
+        guard let slot = (1..<32).first(where: { !taken.contains($0) }) else { throw Trouble(tr("The disk has no room for another key.")) }
         try Tool.run(["cryptsetup", "luksAddKey", "--batch-mode", "--key-file=\(master)", "--new-key-slot=\(slot)"] + (isRandom ? ["--pbkdf=pbkdf2", "--pbkdf-force-iterations=1000"] : []) + [part, "-"], secret: secret)
         try Tool.run(["cryptsetup", "token", "import", "--json-file=-", part], secret: Data(#"{"type":"\#(type)","keyslots":["\#(slot)"]\#(more)}"#.utf8))
     }
@@ -92,7 +93,7 @@ public final class DiskLock {
             try RecoveryDrive.note(computer).write(toFile: "\(place)/\(RecoveryDrive.folder)/Read Me.txt", atomically: false, encoding: .utf8)
             try Tool.run(["sync", "--file-system", place])
             guard fm.contents(atPath: file) == secret else { throw Trouble("") }
-        } catch { throw Trouble("The recovery drive could not be written. It may be full or protected.") }
+        } catch { throw Trouble(tr("The recovery drive could not be written. It may be full or protected.")) }
         try add(secret, Self.drive, master: master, isRandom: true)
     }
     /// Everything of some kinds that was there before.
@@ -113,7 +114,7 @@ public final class DiskLock {
     func with<T>(_ key: String?, _ work: (String) throws -> T) throws -> T {
         let master = folder + "/master", given = folder + "/given", facts = try facts(), temporary = Self.random(32).map { String(format: "%02x", $0) }.joined()
         defer { for file in [master, given] { unlink(file) } }
-        func put(_ data: Data, _ file: String) throws { guard fm.createFile(atPath: file, contents: data, attributes: [.posixPermissions: 0o600]) else { throw Trouble("There is no memory left.") } }
+        func put(_ data: Data, _ file: String) throws { guard fm.createFile(atPath: file, contents: data, attributes: [.posixPermissions: 0o600]) else { throw Trouble(tr("There is no memory left.")) } }
         try put(Data(temporary.utf8), master)
         func adding(_ secret: Data) throws {
             try put(secret, given)
@@ -128,10 +129,10 @@ public final class DiskLock {
                 else if facts.tokens.contains(where: { $0.type == Self.chip }) {
                     try Tool.run(["systemd-cryptenroll", "--unlock-tpm2-device=auto", "--password", part], more: ["PIN": key, "NEWPASSWORD": temporary])
                 } else { try adding(Data(key.utf8)) }
-            } catch { throw Trouble(RecoveryKey.isOne(recovery) ? "That is not the recovery key of this disk." : "That is not the password of this disk.") }
+            } catch { throw Trouble(RecoveryKey.isOne(recovery) ? tr("That is not the recovery key of this disk.") : tr("That is not the password of this disk.")) }
         } else {
-            guard let secret = findDrive() else { throw Trouble("The recovery drive is not plugged in.") }
-            do { try adding(secret) } catch { throw Trouble("This drive does not open the disk any more.") }
+            guard let secret = findDrive() else { throw Trouble(tr("The recovery drive is not plugged in.")) }
+            do { try adding(secret) } catch { throw Trouble(tr("This drive does not open the disk any more.")) }
         }
         defer { _ = try? Tool.run(["cryptsetup", "luksRemoveKey", "--batch-mode", part, master]) }
         return try work(master)
@@ -153,7 +154,7 @@ public final class DiskLock {
     /// New keys come first, and the old ones go when those work.
     public func turnOn(password: String, recoveryKey: String, drive: RecoveryDrive?, usesChip: Bool, computer: String) throws {
         let old = try facts().tokens
-        guard old.contains(where: { $0.type == Self.open }) else { throw Trouble("The disk is encrypted already.") }
+        guard old.contains(where: { $0.type == Self.open }) else { throw Trouble(tr("The disk is encrypted already.")) }
         try with(nil) { master in
             try add(Data(recoveryKey.utf8), Self.recovery, master: master, isRandom: true)
             if let drive { try addDrive(drive, computer: computer, master: master) }

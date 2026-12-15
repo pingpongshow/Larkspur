@@ -9,14 +9,17 @@ app.env.update(LARKSPUR_INSTALL_TOOL=os.path.expanduser("~/larkspur/tests/fake_i
 def on(name): return any(n.get_state_set().contains(Atspi.StateType.SENSITIVE) for n in app.nodes(name, BUTTON))
 def heading(text): return wait(lambda: any(text in (n.get_name() or "") for n in app.nodes(None, ("heading",))), 6)
 def rows(): return [n.get_name() for n in app.nodes(None, BUTTON)]
-def choose(row, search, title):
-    app.press(row); wait(lambda: app.has("Choose", BUTTON)); pump(0.4); type_text(search); pump(0.4); shot(title); key(e.KEY_ENTER); pump(0.5)
+def choose(row, search, title, button="Choose"):
+    app.press(row); wait(lambda: app.has(button, BUTTON)); pump(0.4); type_text(search); pump(0.4); shot(title); key(e.KEY_ENTER); pump(0.5)
 
 app.launch(); check("it opens with the language", heading("Language and Keyboard"), app.said()); settle(); shot("01-region")
 choose("Language", "german germany", "02-language")
 said = " ".join(app.said()) + " ".join(n.get_description() or "" for n in app.nodes(None, BUTTON))
-check("keyboard and time zone follow the language", "German" in said and "Berlin" in said, said); shot("03-german")
-choose("Language", "english united states", "04-english")
+check("keyboard and time zone follow the language", "German" in said and "Berlin" in said, said)
+check("and the installer speaks it", heading("Sprache und Tastatur") and app.has("Fortfahren", BUTTON) and app.has("Tastatur ausprobieren"), app.said()); settle(); shot("03-german")
+app.press("Fortfahren"); check("on every step", heading("Installationsort"), app.said()); settle(); shot("03b-german-disks"); app.press("Zurück"); heading("Sprache und Tastatur")
+choose("Sprache", "english united states", "04-english", "Auswählen")
+check("and English again", heading("Language and Keyboard") and app.has("Continue", BUTTON), app.said())
 key(e.KEY_ENTER); check("then the disk", heading("Where to Install"), app.said()); wait(lambda: app.has("Second Drive", BUTTON)); settle(); shot("05-disks")
 check("without the stick it runs from", not app.has("Larkspur Stick"), rows()); check("none of two is chosen by itself", not on("Continue")); check("a disk too small cannot be chosen", not on("Small Stick"), rows())
 app.press("Shared Drive"); check("next to Windows comes first", wait(lambda: any("keep Windows" in (n.get_name() or "") and n.get_state_set().contains(Atspi.StateType.CHECKED) for n in app.nodes(None, ("radio button",)))), app.said()); settle(); shot("05b-shared")

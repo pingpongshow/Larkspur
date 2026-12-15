@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// What opens an encrypted disk: the password, through the security chip if
 /// there is one; the recovery key; and a USB drive, if somebody wants that.
@@ -25,7 +26,7 @@ public enum DiskKeys {
     public static func tryChip(in folder: String) throws {
         let file = folder + "/try", key = folder + "/try-key", password = "try-this", volume = "larkspur-try"
         defer { for path in [file, key] { unlink(path) } }
-        guard FileManager.default.createFile(atPath: key, contents: Data("only for this".utf8), attributes: [.posixPermissions: 0o600]) else { throw Trouble("There is no memory left.") }
+        guard FileManager.default.createFile(atPath: key, contents: Data("only for this".utf8), attributes: [.posixPermissions: 0o600]) else { throw Trouble(tr("There is no memory left.")) }
         do {
             try Tool.run(["truncate", "--size=32M", file])
             try Tool.run(["cryptsetup", "luksFormat", "--type=luks2", "--batch-mode", "--pbkdf=pbkdf2", "--pbkdf-force-iterations=1000", "--key-file=\(key)", file])
@@ -34,7 +35,7 @@ public enum DiskKeys {
             try Tool.run(["cryptsetup", "close", volume])
         } catch {
             _ = try? Tool.run(["cryptsetup", "close", volume])
-            throw Trouble("The security chip of this computer does not work as it should, so it can’t protect a short password. Use one with at least \(shortestWithoutChip) characters.")
+            throw Trouble(tr("The security chip of this computer does not work as it should, so it can’t protect a short password. Use one with at least \(shortestWithoutChip) characters."))
         }
     }
 }

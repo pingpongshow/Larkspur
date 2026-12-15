@@ -31,7 +31,7 @@ final class DiskEncryption {
             process.waitUntilExit()
             if process.terminationStatus == 126 { return (nil, "") }
             guard let state = try? JSONDecoder().decode(DiskState.self, from: data) else { return (nil, tr("The system did not answer.")) }
-            return (state, state.trouble)
+            return (state, state.trouble.map(Trouble.translated))
         }) { [self] new, trouble in
             if var new { new.trouble = nil; state = new }
             onChange()
