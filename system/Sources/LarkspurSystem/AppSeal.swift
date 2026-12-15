@@ -1,5 +1,6 @@
 import CFiles
 import Foundation
+import LarkspurKit
 
 /// The signature of an app that comes from elsewhere than a store: who made it, and that
 /// nothing of it changed since. It is in `Contents/_Signature` of the app:
@@ -35,26 +36,26 @@ public enum AppSeal: Equatable, Sendable {
         guard fm.fileExists(atPath: base) else { return .unsigned }
         guard let developerText = fm.contents(atPath: base + "developer.json"), let developerSignature = fm.contents(atPath: base + "developer.sig"),
               let sealText = fm.contents(atPath: base + "seal.json"), let sealSignature = fm.contents(atPath: base + "seal.sig") else {
-            return .broken("Its signature is incomplete.")
+            return .broken(tr("Its signature is incomplete."))
         }
         // Larkspur vouches for the developer, and the developer for the app.
         guard verify(pem: authority, developerText, developerSignature), let developer = try? JSONDecoder().decode(Developer.self, from: developerText),
               let key = Data(base64Encoded: developer.key), key.count == 32 else {
-            return .broken("It is signed by someone whom Larkspur does not know.")
+            return .broken(tr("It is signed by someone whom Larkspur does not know."))
         }
         if let until = developer.until, let end = ISO8601DateFormatter().date(from: until), end < Date() {
-            return .broken("The signature of “\(developer.name)” no longer holds.")
+            return .broken(tr("The signature of “\(developer.name)” no longer holds."))
         }
         guard verify(raw: key, sealText, sealSignature), let seal = try? JSONDecoder().decode(Seal.self, from: sealText) else {
-            return .broken("Its signature is not right.")
+            return .broken(tr("Its signature is not right."))
         }
-        guard seal.id == id else { return .broken("It is signed as another app.") }
+        guard seal.id == id else { return .broken(tr("It is signed as another app.")) }
         return compare(app, seal) ?? .signed(developer: developer.name)
     }
 
     /// What differs from the seal, if anything.
     private static func compare(_ app: String, _ seal: Seal) -> AppSeal? {
-        let changed = AppSeal.broken("It was changed after it was signed.")
+        let changed = AppSeal.broken(tr("It was changed after it was signed."))
         var found = Set<String>()
         guard let walker = FileManager.default.enumerator(atPath: app) else { return changed }
         while let name = walker.nextObject() as? String {

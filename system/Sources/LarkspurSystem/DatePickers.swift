@@ -59,7 +59,7 @@ public final class MonthGrid: Control {
     private let isPlain: Bool
     private var calendar: Calendar { RegionSettings.store.settings.calendar }
     private var days: [Date] = [], numbers: [CachedText] = Array(repeating: CachedText(), count: 42), letters: [CachedText] = Array(repeating: CachedText(), count: 7), title = CachedText()
-    private let back = ToolbarButton(.back, "Last Month") {}, forward = ToolbarButton(.forward, "Next Month") {}
+    private let back = ToolbarButton(.back, tr("Last Month")) {}, forward = ToolbarButton(.forward, tr("Next Month")) {}
     private var cells: [Cell] = []
     private static let cell = Size(26, 24)
     private var head: Double { isPlain ? 22 : 28 }
@@ -184,7 +184,7 @@ public final class MonthGrid: Control {
             guard isIn else { return nil }
             var out = Accessibility(.button, label: DateWords.text(day, "EEEEdMMMMy"))
             (out.actions, out.isSelected) = ([.press], grid.selected.map { grid.calendar.isDate(day, inSameDayAs: $0) } == true)
-            if grid.fullness(day) > 0 { out.description = "has entries" }
+            if grid.fullness(day) > 0 { out.description = tr("has entries") }
             return out
         }
     }
@@ -221,10 +221,10 @@ public enum DateWords {
     /// "Today", "Tomorrow", "Yesterday", or the day, with its year if that is another one.
     public static func day(_ date: Date, now: Date = Date(), long: Bool = true) -> String {
         let calendar = RegionSettings.store.settings.calendar
-        if calendar.isDate(date, inSameDayAs: now) { return "Today" }
+        if calendar.isDate(date, inSameDayAs: now) { return tr("Today") }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
-        if days == 1 { return "Tomorrow" }
-        if days == -1 { return "Yesterday" }
+        if days == 1 { return tr("Tomorrow") }
+        if days == -1 { return tr("Yesterday") }
         return text(date, (long ? "EEEEdMMMM" : "EEEdMMM") + (calendar.isDate(date, equalTo: now, toGranularity: .year) ? "" : "y"))
     }
 }
@@ -247,7 +247,7 @@ public final class DateField: View {
         self.order = order
         let names = calendar.shortStandaloneMonthSymbols
         fields = NumberFields(order.map { c in
-            switch c { case "d": .init("Day", 1...31, digits: 1); case "m": .init("Month", names); default: .init("Year", 1...9999, digits: 4) }
+            switch c { case "d": .init(tr("Day"), 1...31, digits: 1); case "m": .init(tr("Month"), names); default: .init(tr("Year"), 1...9999, digits: 4) }
         }, values: Self.values(date, order, calendar))
         button = OpenButton()
         super.init()
@@ -313,7 +313,7 @@ public final class DateField: View {
             canvas.draw(.calendar, in: bounds, size: 17, weight: 1.4, isPressed ? theme.text : theme.accent)
             drawFocusRing(canvas)
         }
-        override var accessibility: Accessibility? { var out = Accessibility(.button, label: "Choose a Day"); out.actions = [.press]; return out }
+        override var accessibility: Accessibility? { var out = Accessibility(.button, label: tr("Choose a Day")); out.actions = [.press]; return out }
     }
 }
 
@@ -329,8 +329,8 @@ public final class TimeField: View {
         self.minutes = minutes
         let names = DateFormatter()
         names.locale = RegionSettings.store.settings.locale
-        fields = NumberFields(uses24 ? [.init("Hour", 0...23, after: ":"), .init("Minute", 0...59)]
-            : [.init("Hour", 1...12, digits: 1, after: ":"), .init("Minute", 0...59), .init("Half of the day", [names.amSymbol, names.pmSymbol])], values: Self.values(minutes, uses24))
+        fields = NumberFields(uses24 ? [.init(tr("Hour"), 0...23, after: ":"), .init(tr("Minute"), 0...59)]
+            : [.init(tr("Hour"), 1...12, digits: 1, after: ":"), .init(tr("Minute"), 0...59), .init(tr("Half of the day"), [names.amSymbol, names.pmSymbol])], values: Self.values(minutes, uses24))
         super.init()
         addSubview(fields)
         fields.onChange = { [unowned self] v in

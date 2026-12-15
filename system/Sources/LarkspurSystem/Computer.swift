@@ -14,20 +14,22 @@ public struct Computer {
             }
             return nil
         }
-        system = value(read("/etc/os-release"), "PRETTY_NAME", "=").map { "Based on \($0)" } ?? ""
+        system = value(read("/etc/os-release"), "PRETTY_NAME", "=").map { tr("Based on \($0)") } ?? ""
         let vendor = read("/sys/class/dmi/id/sys_vendor").trimmingCharacters(in: .whitespacesAndNewlines)
         let product = read("/sys/class/dmi/id/product_name").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !product.isEmpty { parts.append(("Model", product.hasPrefix(vendor) ? product : "\(vendor) \(product)")) }
+        if !product.isEmpty { parts.append((tr("Model"), product.hasPrefix(vendor) ? product : "\(vendor) \(product)")) }
         let cores = ProcessInfo.processInfo.processorCount
         let processor = value(read("/proc/cpuinfo"), "model name", ":")
-        parts.append(("Processor", processor ?? "\(cores) cores"))
+        parts.append((tr("Processor"), processor ?? tr("\(cores) cores", one: "\(cores) core", count: cores)))
         let memory = Double(ProcessInfo.processInfo.physicalMemory) / Double(1 << 30)
         // The kernel keeps some for itself; memory is sold in even numbers.
-        parts.append(("Memory", "\(Int((memory / 2).rounded(.up)) * 2) GB"))
-        parts.append(("Graphics", Application.shared.rendererName))
+        let gigabytes = Int((memory / 2).rounded(.up)) * 2
+        parts.append((tr("Memory"), tr("\(gigabytes) GB")))
+        parts.append((tr("Graphics"), Application.shared.rendererName))
         if let disk = try? FileManager.default.attributesOfFileSystem(forPath: "/"), let size = (disk[.systemSize] as? NSNumber)?.doubleValue,
            let free = (disk[.systemFreeSize] as? NSNumber)?.doubleValue {
-            parts.append(("Storage", "\(Int(free / 1e9)) GB free of \(Int(size / 1e9)) GB"))
+            let (left, all) = (Int(free / 1e9), Int(size / 1e9))
+            parts.append((tr("Storage"), tr("\(left) GB free of \(all) GB")))
         }
     }
 }

@@ -80,7 +80,7 @@ public final class FileDialog {
                  [.string(parent), .string(title), .array("{sv}", [entry("handle_token", .string(token))] + options)], timeout: 25) { result in
             guard case .failure(let error) = result else { return }
             answers[token] = nil
-            Alert("The files cannot be shown.", message: error.message, style: .warning).show()
+            Alert(tr("The files cannot be shown."), message: error.message, style: .warning).show()
             done(nil)
         }
     }

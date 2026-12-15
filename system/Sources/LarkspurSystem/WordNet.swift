@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 
 /// English words with what they mean and how they belong together, from WordNet
 /// of Princeton University. Its files are read where they lie, so that nothing
@@ -14,13 +15,13 @@ public final class WordNet {
         case opposite, similar, broader, narrower, part, whole, related
         public var title: String {
             switch self {
-            case .opposite: "Opposite"
-            case .similar: "Similar"
-            case .broader: "A kind of"
-            case .narrower: "Kinds of it"
-            case .part: "Parts"
-            case .whole: "Part of"
-            case .related: "Related"
+            case .opposite: tr("Opposite")
+            case .similar: tr("Similar")
+            case .broader: tr("A kind of")
+            case .narrower: tr("Kinds of it")
+            case .part: tr("Parts")
+            case .whole: tr("Part of")
+            case .related: tr("Related")
             }
         }
         init?(_ sign: Substring) {

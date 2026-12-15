@@ -36,7 +36,7 @@ public class SystemService {
     static func problem(_ result: Result<[BusValue], BusError>) -> String? {
         guard case .failure(let error) = result else { return nil }
         if error.isRefusal { return "" }
-        return error.message.isEmpty ? "The system did not answer." : error.message
+        return error.message.isEmpty ? tr("The system did not answer.") : error.message
     }
 }
 extension BusError {

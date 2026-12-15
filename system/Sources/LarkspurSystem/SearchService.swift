@@ -52,18 +52,18 @@ public enum SearchKind: String, Codable, CaseIterable, Sendable {
     case app, folder, image, movie, music, pdf, document, presentation, spreadsheet, text, code, archive
     public var title: String {
         switch self {
-        case .app: "Apps"
-        case .folder: "Folders"
-        case .image: "Images"
-        case .movie: "Movies"
-        case .music: "Music"
-        case .pdf: "PDF Documents"
-        case .document: "Documents"
-        case .presentation: "Presentations"
-        case .spreadsheet: "Spreadsheets"
-        case .text: "Text"
-        case .code: "Code"
-        case .archive: "Archives"
+        case .app: tr("Apps")
+        case .folder: tr("Folders")
+        case .image: tr("Images")
+        case .movie: tr("Movies")
+        case .music: tr("Music")
+        case .pdf: tr("PDF Documents")
+        case .document: tr("Documents")
+        case .presentation: tr("Presentations")
+        case .spreadsheet: tr("Spreadsheets")
+        case .text: tr("Text")
+        case .code: tr("Code")
+        case .archive: tr("Archives")
         }
     }
     /// For places that the service does not know.

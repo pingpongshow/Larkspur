@@ -78,7 +78,7 @@ public final class LaunchService {
             for kind in app.kinds(known.kind(ofFileNamed:)) { byKind[kind, default: []].append(app.id + ".desktop") }
             for documents in app.documents {
                 for ending in documents.endings where known.kind(ofFileNamed: "a." + ending) == nil {
-                    own.append((documents.kinds.first ?? app.kind(ofEnding: ending), ending, documents.name.isEmpty ? "\(app.name) document" : documents.name))
+                    own.append((documents.kinds.first ?? app.kind(ofEnding: ending), ending, documents.name.isEmpty ? tr("\(app.name) document") : documents.name))
                 }
             }
         }

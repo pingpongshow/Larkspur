@@ -136,7 +136,7 @@ public final class Bluetooth {
         func put(_ question: Question, _ answer: @escaping (String) -> [BusValue]?) {
             guard let onQuestion else { return reply.refuse(refused, "Nobody is there") }
             let path = call.arguments.first?.string ?? "", device = objects[path]?["org.bluez.Device1"]
-            onQuestion(device?["Alias"]?.string ?? device?["Name"]?.string ?? "A device", question) { text in
+            onQuestion(device?["Alias"]?.string ?? device?["Name"]?.string ?? tr("A device"), question) { text in
                 if let text, let values = answer(text) { reply.answer(values) } else { reply.refuse(refused, "The user said no") }
             }
         }
@@ -156,7 +156,7 @@ public final class Bluetooth {
             reply.answer()
             if call.member == "DisplayPinCode" || call.arguments.last?.int == 0 {
                 let path = call.arguments.first?.string ?? ""
-                onQuestion?(objects[path]?["org.bluez.Device1"]?["Alias"]?.string ?? "A device", .type(code(1))) { [self] answer in
+                onQuestion?(objects[path]?["org.bluez.Device1"]?["Alias"]?.string ?? tr("A device"), .type(code(1))) { [self] answer in
                     if answer == nil { Bus.system.call(Self.name, path, "org.bluez.Device1", "CancelPairing") }
                 }
             }
@@ -173,7 +173,7 @@ public final class Bluetooth {
             onQuestionEnd()
             tell()
             if case .failure(let error) = result, !error.name.hasSuffix("AlreadyExists") {
-                return done(error.name.hasSuffix("AuthenticationFailed") ? "The code was not right." : error.name.hasSuffix("AuthenticationCanceled") || error.name.hasSuffix("AuthenticationRejected") ? "" : "It did not answer. Make sure that it is near and ready to be paired.")
+                return done(error.name.hasSuffix("AuthenticationFailed") ? tr("The code was not right.") : error.name.hasSuffix("AuthenticationCanceled") || error.name.hasSuffix("AuthenticationRejected") ? "" : tr("It did not answer. Make sure that it is near and ready to be paired."))
             }
             Bus.system.call(Self.name, device.path, "org.freedesktop.DBus.Properties", "Set", [.string("org.bluez.Device1"), .string("Trusted"), .variant(.bool(true))])
             setConnected(true, device) { _ in }

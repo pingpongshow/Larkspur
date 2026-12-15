@@ -22,11 +22,11 @@ public enum Launcher {
             }
         }
         guard var words = entry.arguments(action?.command, files: files) else {
-            return started(.failure(Failure(message: "Its description is damaged.")))
+            return started(.failure(Failure(message: tr("Its description is damaged."))))
         }
         if entry.needsTerminal {
             guard let terminal = TerminalApp.program ?? ["x-terminal-emulator", "xterm", "foot"].lazy.compactMap(find).first else {
-                return started(.failure(Failure(message: "It needs a terminal, and none is installed.")))
+                return started(.failure(Failure(message: tr("It needs a terminal, and none is installed."))))
             }
             words = [terminal, "-e"] + words
         }
@@ -41,24 +41,24 @@ public enum Launcher {
     /// Its signature is checked first: who made it, and that nothing was changed since.
     private static func ask(about entry: DesktopEntry, _ answered: @escaping (Bool) -> Void) {
         let file = (entry.bundle.isEmpty ? entry.path : entry.bundle) as NSString
-        let place = "It is “\(file.lastPathComponent)” in “\(FileEntry.place(file.deletingLastPathComponent))”."
+        let place = tr("It is “\(file.lastPathComponent)” in “\(FileEntry.place(file.deletingLastPathComponent))”.")
         let id = entry.bundle.isEmpty ? "" : AppBundle(entry.bundle)?.id ?? ""
         Application.shared.loop.inBackground({ entry.bundle.isEmpty ? AppSeal.unsigned : AppSeal.check(entry.bundle, id: id) }) { seal in
             switch seal {
             case .signed(let developer):
-                Alert("“\(entry.name)” is an app from “\(developer)”. Are you sure you want to open it?",
-                      message: "You open it for the first time. Larkspur checked that it comes from this developer and was not changed since. \(place)")
-                    .button("Cancel", role: .cancel) { answered(false) }
-                    .button("Open") { answered(true) }.show()
+                Alert(tr("“\(entry.name)” is an app from “\(developer)”. Are you sure you want to open it?"),
+                      message: tr("You open it for the first time. Larkspur checked that it comes from this developer and was not changed since. \(place)"))
+                    .button(tr("Cancel"), role: .cancel) { answered(false) }
+                    .button(tr("Open")) { answered(true) }.show()
             case .unsigned:
-                Alert("Are you sure you want to open “\(entry.name)”?",
-                      message: "You open this app for the first time, and Larkspur can’t tell who made it. \(place) Apps can read and change all your files, so open it only if you trust where you got it.", style: .warning)
-                    .button("Cancel", role: .cancel) { answered(false) }
-                    .button("Open") { answered(true) }.show()
+                Alert(tr("Are you sure you want to open “\(entry.name)”?"),
+                      message: tr("You open this app for the first time, and Larkspur can’t tell who made it. \(place) Apps can read and change all your files, so open it only if you trust where you got it."), style: .warning)
+                    .button(tr("Cancel"), role: .cancel) { answered(false) }
+                    .button(tr("Open")) { answered(true) }.show()
             case .broken(let reason):
                 // It may have been changed by someone who wants it to do harm.
-                Alert("“\(entry.name)” can’t be opened.", message: "\(reason) \(place) Move it to the Trash, and get it again from its developer.", style: .warning)
-                    .button("OK", role: .cancel) { answered(false) }.show()
+                Alert(tr("“\(entry.name)” can’t be opened."), message: tr("\(reason) \(place) Move it to the Trash, and get it again from its developer."), style: .warning)
+                    .button(tr("OK"), role: .cancel) { answered(false) }.show()
             }
         }
     }
@@ -76,7 +76,7 @@ public enum Launcher {
 
     @discardableResult
     public static func run(_ words: [String], in folder: String = "", _ extra: [String: String] = [:], ended: @escaping () -> Void = {}) -> Result<pid_t, Failure> {
-        guard let program = find(words[0]) else { return .failure(Failure(message: "“\(words[0])” is not installed.")) }
+        guard let program = find(words[0]) else { return .failure(Failure(message: tr("“\(words[0])” is not installed."))) }
         var attributes = posix_spawnattr_t(), actions = posix_spawn_file_actions_t()
         posix_spawnattr_init(&attributes)
         posix_spawn_file_actions_init(&actions)

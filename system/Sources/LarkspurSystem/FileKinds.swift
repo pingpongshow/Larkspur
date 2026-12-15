@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 
 /// What kinds of files there are, from the database that Linux desktops share,
 /// and the names of the icons for them.
@@ -66,7 +67,7 @@ public final class FileKinds: @unchecked Sendable { // Read once, then never cha
     public func description(ofFileNamed name: String) -> String {
         guard let kind = kind(ofFileNamed: name) else {
             let ending = (name as NSString).pathExtension
-            return ending.isEmpty || ending.count > 8 ? "Document" : ending.uppercased() + " file"
+            return ending.isEmpty || ending.count > 8 ? tr("Document") : tr("\(ending.uppercased()) file")
         }
         if let known = Self.lock.withLock({ Self.descriptions[kind] }) { return known }
         var text: String?

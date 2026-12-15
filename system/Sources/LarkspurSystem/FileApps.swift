@@ -98,7 +98,7 @@ public enum FileApps {
             // Addresses go to the app for what they begin with, such as https.
             if !file.hasPrefix("/"), let url = URL(string: file), let scheme = url.scheme?.lowercased(), scheme != "file" {
                 guard let found = app ?? apps(for: "x-scheme-handler/" + scheme).first else {
-                    failed("There is no app to open “\(file)”.", scheme.hasPrefix("http") ? "Install a web browser first." : "Install an app for addresses that begin with “\(scheme)”.")
+                    failed(tr("There is no app to open “\(file)”."), scheme.hasPrefix("http") ? tr("Install a web browser first.") : tr("Install an app for addresses that begin with “\(scheme)”."))
                     continue
                 }
                 groups.append((found, [file]))
@@ -106,11 +106,11 @@ public enum FileApps {
             }
             let file = file.hasPrefix("file:") ? URL(string: file)?.path ?? file : file
             guard FileManager.default.fileExists(atPath: file) else {
-                failed("“\((file as NSString).lastPathComponent)” can’t be opened.", "It can’t be found any more.")
+                failed(tr("“\((file as NSString).lastPathComponent)” can’t be opened."), tr("It can’t be found any more."))
                 continue
             }
             if app == nil, let bundle = AppBundle(file) {
-                if let trouble = bundle.trouble { failed("“\(bundle.name)” can’t be opened.", trouble) } else if let entry = bundle.entry { groups.append((entry, [])) }
+                if let trouble = bundle.trouble { failed(tr("“\(bundle.name)” can’t be opened."), trouble) } else if let entry = bundle.entry { groups.append((entry, [])) }
                 continue
             }
             // What launches an app is not a document.
@@ -119,7 +119,7 @@ public enum FileApps {
                 continue
             }
             guard let found = app ?? apps(for: kind(of: file)).first else {
-                failed("There is no app to open “\((file as NSString).lastPathComponent)”.", "Choose one with Open With, or install an app for this kind of document.")
+                failed(tr("There is no app to open “\((file as NSString).lastPathComponent)”."), tr("Choose one with Open With, or install an app for this kind of document."))
                 continue
             }
             if let i = groups.firstIndex(where: { $0.app.id == found.id && !$0.files.isEmpty }) { groups[i].files.append(file) } else { groups.append((found, [file])) }
@@ -129,7 +129,7 @@ public enum FileApps {
             // Apps that take one file are started once for each.
             let takesAll = app.command.contains("%F") || app.command.contains("%U") || files.count < 2
             for part in takesAll ? [files] : files.map({ [$0] }) {
-                Launcher.open(app, files: part) { if case .failure(let problem) = $0 { failed("“\(app.name)” can’t be opened.", problem.message) } }
+                Launcher.open(app, files: part) { if case .failure(let problem) = $0 { failed(tr("“\(app.name)” can’t be opened."), problem.message) } }
             }
         }
     }

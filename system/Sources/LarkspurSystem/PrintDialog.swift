@@ -22,7 +22,7 @@ public final class PrintDialog {
     private let title: String, source: Source
     private var pages: Int, current: Int
     private let printer = PopUpButton([]), copies = TextField("1"), range: PopUpButton, from: TextField, twoSided = Switch()
-    private let paper = PopUpButton(PaperSize.all.map(\.name)), orientation = PopUpButton(["Portrait", "Landscape"])
+    private let paper = PopUpButton(PaperSize.all.map(\.name)), orientation = PopUpButton([tr("Portrait"), tr("Landscape")])
     private let words = Label("", font: Font(size: 11.5), isSecondary: true, maxLines: 2), go: Button, savePDF: Button
     private let card: Card, some: Row
     private var shown: [Printers.Printer] = [], watching: Observation?
@@ -47,28 +47,28 @@ public final class PrintDialog {
     }
     /// Saves what lays itself out as a PDF document on the usual paper, after asking where.
     public static func saveAsPDF(_ title: String, flowing prepare: @escaping Flowing, on parent: Window) {
-        FileDialog.save("Export as PDF", name: fileName(title), [FileDialog.Kind("PDF Document", ["pdf"])], in: UserFolder.documents.path, on: parent) { [weak parent] answer in
+        FileDialog.save(tr("Export as PDF"), name: fileName(title), [FileDialog.Kind(tr("PDF Document"), ["pdf"])], in: UserFolder.documents.path, on: parent) { [weak parent] answer in
             guard let path = answer?.files.first else { return }
             prepare(PaperSize.usual, false) { pdf, _ in
                 Application.shared.loop.inBackground({ () -> String? in
-                    guard let pdf else { return "The pages could not be made." }
+                    guard let pdf else { return tr("The pages could not be made.") }
                     do { try pdf.write(to: URL(fileURLWithPath: path), options: .atomic); return nil } catch { return error.localizedDescription }
                 }) { problem in
-                    if let problem { Alert("“\(title)” can’t be saved.", message: problem, style: .warning).show(on: parent) }
+                    if let problem { Alert(tr("“\(title)” can’t be saved."), message: problem, style: .warning).show(on: parent) }
                 }
             }
         }
     }
     /// Saves pages as a PDF document without printing, after asking where.
     public static func saveAsPDF(_ pages: PrintPages, on parent: Window) {
-        FileDialog.save("Export as PDF", name: fileName(pages.title), [FileDialog.Kind("PDF Document", ["pdf"])], in: UserFolder.documents.path, on: parent) { [weak parent] answer in
+        FileDialog.save(tr("Export as PDF"), name: fileName(pages.title), [FileDialog.Kind(tr("PDF Document"), ["pdf"])], in: UserFolder.documents.path, on: parent) { [weak parent] answer in
             guard let path = answer?.files.first else { return }
             let pdf = pages.pdf()
             Application.shared.loop.inBackground({ () -> String? in
-                guard let pdf else { return "The pages could not be made." }
+                guard let pdf else { return tr("The pages could not be made.") }
                 do { try pdf.write(to: URL(fileURLWithPath: path), options: .atomic); return nil } catch { return error.localizedDescription }
             }) { problem in
-                if let problem { Alert("“\(pages.title)” can’t be saved.", message: problem, style: .warning).show(on: parent) }
+                if let problem { Alert(tr("“\(pages.title)” can’t be saved."), message: problem, style: .warning).show(on: parent) }
             }
         }
     }
@@ -84,18 +84,18 @@ public final class PrintDialog {
         case .file(let count, _, _, _): pages = max(1, count)
         case .flowing: pages = 1
         }
-        range = PopUpButton(["All", "Current Page", "Some Pages"])
-        from = TextField("1–\(pages)")
-        go = Button("Print", style: .prominent) {}
-        savePDF = Button("Save as PDF…") {}
-        let cancel = Button("Cancel") {}
+        range = PopUpButton([tr("All"), tr("Current Page"), tr("Some Pages")])
+        from = TextField(tr("1–\(pages)"))
+        go = Button(tr("Print"), style: .prominent) {}
+        savePDF = Button(tr("Save as PDF…")) {}
+        let cancel = Button(tr("Cancel")) {}
         (go.isDefault, cancel.isCancel) = (true, true)
-        (printer.accessibilityLabel, copies.accessibilityLabel, range.accessibilityLabel, from.accessibilityLabel, twoSided.accessibilityLabel) = ("Printer", "Copies", "Pages", "Which Pages", "Two-sided")
-        (paper.accessibilityLabel, orientation.accessibilityLabel) = ("Paper Size", "Orientation")
-        some = Row("Which pages", note: "Such as 1–3, 7", Sized(from, Size(130, 28)))
+        (printer.accessibilityLabel, copies.accessibilityLabel, range.accessibilityLabel, from.accessibilityLabel, twoSided.accessibilityLabel) = (tr("Printer"), tr("Copies"), tr("Pages"), tr("Which Pages"), tr("Two-sided"))
+        (paper.accessibilityLabel, orientation.accessibilityLabel) = (tr("Paper Size"), tr("Orientation"))
+        some = Row(tr("Which pages"), note: tr("Such as 1–3, 7"), Sized(from, Size(130, 28)))
         from.isEnabled = false
         card = Card([])
-        let heading = Label("Print “\(title)”", font: Font(size: 13, weight: 700))
+        let heading = Label(tr("Print “\(title)”"), font: Font(size: 13, weight: 700))
         heading.isHeading = true
         let buttons = Stack(.horizontal, spacing: 8, [savePDF, words, cancel, go]).stretching(words)
         let stack = Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [heading, card, buttons])
@@ -105,7 +105,7 @@ public final class PrintDialog {
         } else if case .flowing = source { paper.selected = PaperSize.all.firstIndex(of: PaperSize.usual) ?? 0 }
         card.show(rows)
         let size = Size(480, stack.naturalSize(forWidth: 480).height.rounded(.up))
-        window = Window(title: "Print", size: size, minimumSize: size, kind: .sheet(on: parent))
+        window = Window(title: tr("Print"), size: size, minimumSize: size, kind: .sheet(on: parent))
         window.shouldClose = { false }
         window.content.addSubview(Filling(stack))
         range.onChange = { [unowned self] choice in
@@ -130,9 +130,9 @@ public final class PrintDialog {
     /// New rows each time, for the controls that stay: those leave the rows they were in.
     private var rows: [View] {
         for control: View in [printer, copies, paper, orientation, range, some, twoSided] { control.removeFromSuperview() }
-        var rows: [View] = [Row("Printer", share: 0.6, printer), Row("Copies", Sized(copies, Size(60, 28)))]
-        switch source { case .pages, .flowing: rows += [Row("Paper size", paper), Row("Orientation", orientation)]; case .file: break }
-        if pages > 1 { rows += [Row("Pages", note: "\(pages) in all", range), some, Row("Print on both sides", twoSided)] }
+        var rows: [View] = [Row(tr("Printer"), share: 0.6, printer), Row(tr("Copies"), Sized(copies, Size(60, 28)))]
+        switch source { case .pages, .flowing: rows += [Row(tr("Paper size"), paper), Row(tr("Orientation"), orientation)]; case .file: break }
+        if pages > 1 { rows += [Row(tr("Pages"), note: tr("\(pages) in all"), range), some, Row(tr("Print on both sides"), twoSided)] }
         return rows
     }
     private func showRows() {
@@ -153,7 +153,7 @@ public final class PrintDialog {
                 let before = pages
                 pages = max(1, count)
                 current = min(current, pages)
-                if range.selected != 2 { from.text = "1–\(pages)" }
+                if range.selected != 2 { from.text = tr("1–\(pages)") }
                 isBusy = false
                 if before != pages { showRows() }
             }
@@ -165,7 +165,7 @@ public final class PrintDialog {
         let before = pages
         pages = laid.pageCount
         current = min(current, pages)
-        if range.selected != 2 { from.text = "1–\(pages)" }
+        if range.selected != 2 { from.text = tr("1–\(pages)") }
         if before != pages { showRows() }
         refresh()
     }
@@ -181,23 +181,23 @@ public final class PrintDialog {
         if all != shown || all.isEmpty {
             let id = shown.indices.contains(printer.selected) ? shown[printer.selected].id : nil
             shown = all
-            printer.choices = all.isEmpty ? [Printers.shared.hasLooked ? "No Printer" : "Looking for printers…"] : all.map(\.title)
+            printer.choices = all.isEmpty ? [Printers.shared.hasLooked ? tr("No Printer") : tr("Looking for printers…")] : all.map(\.title)
             printer.selected = all.firstIndex { $0.id == id } ?? all.firstIndex(where: \.isUsual) ?? 0
             printer.superview?.setNeedsLayout()
         }
         printer.isEnabled = !shown.isEmpty
         let hasNone = Printers.shared.hasLooked && shown.isEmpty
-        go.title = hasNone ? "Printers…" : "Print"
+        go.title = hasNone ? tr("Printers…") : tr("Print")
         go.isEnabled = hasNone || !shown.isEmpty && copyCount != nil && chosenPages != nil && !isBusy
         savePDF.isEnabled = !isBusy
-        words.text = isBusy ? "Making the pages…" : hasNone ? "No printer yet: save it as a PDF." : copyCount == nil ? "Copies can be 1 to 999." : chosenPages == nil ? "The pages go from 1 to \(pages)."
+        words.text = isBusy ? tr("Making the pages…") : hasNone ? tr("No printer yet: save it as a PDF.") : copyCount == nil ? tr("Copies can be 1 to 999.") : chosenPages == nil ? tr("The pages go from 1 to \(pages).")
             : shown.indices.contains(printer.selected) ? shown[printer.selected].problem.map { $0 + "." } ?? "" : ""
         window.accessibilityNeedsUpdate()
     }
 
     private func failed(_ why: String, saving: Bool = false) {
         isBusy = false
-        Alert("“\(title)” can’t be \(saving ? "saved" : "printed").", message: why, style: .warning).show(on: window)
+        Alert(saving ? tr("“\(title)” can’t be saved.") : tr("“\(title)” can’t be printed."), message: why, style: .warning).show(on: window)
     }
 
     /// The document as a file of its kind: a PDF, or a picture for a picture.
@@ -221,12 +221,12 @@ public final class PrintDialog {
         if case .flowing = source { media = Self.media(PaperSize.all[paper.selected]) }
         isBusy = true
         make { [self] data, ending in
-            guard let data else { return failed("It could not be read.") }
+            guard let data else { return failed(tr("It could not be read.")) }
             let path = NSTemporaryDirectory() + "larkspur-print-\(getpid())-\(UInt32.random(in: 0 ... .max)).\(ending)"
-            guard FileManager.default.createFile(atPath: path, contents: data, attributes: [.posixPermissions: 0o600]) else { return failed("There is not enough room for it.") }
+            guard FileManager.default.createFile(atPath: path, contents: data, attributes: [.posixPermissions: 0o600]) else { return failed(tr("There is not enough room for it.")) }
             Printers.shared.print(path, on: to, title: title, copies: copyCount, pages: chosenPages, twoSided: isTwoSided, media: media) { [self] problem in
                 unlink(path)
-                if let problem { failed(problem.isEmpty ? "The printer did not accept it." : problem) } else { close() }
+                if let problem { failed(problem.isEmpty ? tr("The printer did not accept it.") : problem) } else { close() }
             }
         }
     }
@@ -235,7 +235,7 @@ public final class PrintDialog {
     private func save() {
         guard !isBusy else { return }
         let name = Self.fileName(title)
-        FileDialog.save("Save as PDF", name: name, [FileDialog.Kind("PDF Document", ["pdf"])], in: UserFolder.documents.path, on: window) { [weak self] answer in
+        FileDialog.save(tr("Save as PDF"), name: name, [FileDialog.Kind(tr("PDF Document"), ["pdf"])], in: UserFolder.documents.path, on: window) { [weak self] answer in
             guard let self, let path = answer?.files.first else { return }
             self.write(to: path)
         }
@@ -243,9 +243,9 @@ public final class PrintDialog {
     private func write(to path: String) {
         isBusy = true
         make { [self] data, ending in
-            guard let data else { return failed("It could not be read.", saving: true) }
+            guard let data else { return failed(tr("It could not be read."), saving: true) }
             let pdf = ending == "pdf" ? data : Self.pictureAsPDF(data, title: title)
-            guard let pdf else { return failed("The picture could not be read.", saving: true) }
+            guard let pdf else { return failed(tr("The picture could not be read."), saving: true) }
             Application.shared.loop.inBackground({ () -> String? in
                 do { try pdf.write(to: URL(fileURLWithPath: path), options: .atomic); return nil } catch { return error.localizedDescription }
             }) { [self] problem in
@@ -278,7 +278,7 @@ public final class PrintDialog {
         var base = title.replacingOccurrences(of: "/", with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
         for ending in [".pdf", ".PDF"] where base.hasSuffix(ending) { base.removeLast(ending.count) }
         if let dot = base.lastIndex(of: "."), base.distance(from: dot, to: base.endIndex) <= 5, dot != base.startIndex { base = String(base[..<dot]) }
-        return (base.isEmpty ? "Untitled" : String(base.prefix(200))) + ".pdf"
+        return (base.isEmpty ? tr("Untitled") : String(base.prefix(200))) + ".pdf"
     }
 
     /// A picture on one page, as large as it fits on the usual paper.

@@ -57,12 +57,12 @@ public struct FileEntry: Equatable, Sendable {
     /// Such as `txt`; empty for a folder.
     public var ending: String { isFolder ? "" : (name as NSString).pathExtension.lowercased() }
     /// What it is, in words, such as “PNG image”.
-    public var kind: String { isStack ? "Stack" : isServer ? "Server" : isDisk ? "Disk" : isBroken ? "Broken link" : isApp ? "App" : isFolder ? "Folder" : FileKinds.shared.description(ofFileNamed: name) }
+    public var kind: String { isStack ? tr("Stack") : isServer ? tr("Server") : isDisk ? tr("Disk") : isBroken ? tr("Broken link") : isApp ? tr("App") : isFolder ? tr("Folder") : FileKinds.shared.description(ofFileNamed: name) }
     /// The folder that it is in.
     public var folder: String { isInstalled ? AppsFolder.folder(of: path) : (path as NSString).deletingLastPathComponent }
     /// A folder in words, from the home folder on.
     public static func place(_ folder: String, home: String = NSHomeDirectory()) -> String {
-        if folder == home { return "Home" }
+        if folder == home { return tr("Home") }
         let rest = folder.hasPrefix(home + "/") ? String(folder.dropFirst(home.count + 1)) : folder
         return rest.split(separator: "/").joined(separator: Theme.isRightToLeft ? " ◂ " : " ▸ ")
     }

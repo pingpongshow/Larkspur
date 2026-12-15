@@ -122,9 +122,9 @@ public final class Printers {
     /// The reasons have fixed names, with how bad it is at the end.
     static func problem(_ reasons: [String]) -> String? {
         let known = [
-            ("media-empty", "It has no paper"), ("media-needed", "It has no paper"), ("media-jam", "Paper is stuck"), ("cover-open", "A cover is open"), ("door-open", "A door is open"),
-            ("toner-empty", "The toner is empty"), ("marker-supply-empty", "The ink is empty"), ("toner-low", "Little toner is left"), ("marker-supply-low", "Little ink is left"), ("media-low", "Little paper is left"),
-            ("offline", "It cannot be reached"), ("timed-out", "It does not answer"), ("connecting-to-device", "Connecting…"),
+            ("media-empty", tr("It has no paper")), ("media-needed", tr("It has no paper")), ("media-jam", tr("Paper is stuck")), ("cover-open", tr("A cover is open")), ("door-open", tr("A door is open")),
+            ("toner-empty", tr("The toner is empty")), ("marker-supply-empty", tr("The ink is empty")), ("toner-low", tr("Little toner is left")), ("marker-supply-low", tr("Little ink is left")), ("media-low", tr("Little paper is left")),
+            ("offline", tr("It cannot be reached")), ("timed-out", tr("It does not answer")), ("connecting-to-device", tr("Connecting…")),
         ]
         return known.first { known in reasons.contains { $0.hasPrefix(known.0) } }?.1
     }
@@ -153,7 +153,7 @@ public final class Printers {
     public func hurry(_ job: Job, _ done: @escaping (String?) -> Void) { run("lp", ["-i", "\(job.printer)-\(job.id)", "-q", "100"], asks: false, done) }
     public func cancel(_ job: Job, _ done: @escaping (String?) -> Void) { run("cancel", ["\(job.printer)-\(job.id)"], asks: false, done) }
     public func printTestPage(_ printer: Printer, _ done: @escaping (String?) -> Void) {
-        run("lp", ["-d", printer.id, "-t", "Test Page", "/usr/share/cups/data/default-testpage.pdf"], asks: false, done)
+        run("lp", ["-d", printer.id, "-t", tr("Test Page"), "/usr/share/cups/data/default-testpage.pdf"], asks: false, done)
     }
 
     /// CUPS has its own copy of the file when `done` runs.
@@ -177,7 +177,7 @@ public final class Printers {
                 var environment = ProcessInfo.processInfo.environment
                 environment["LC_ALL"] = "C.UTF-8"
                 process.environment = environment
-                do { try process.run() } catch { return (127, "This computer has no program for it.") }
+                do { try process.run() } catch { return (127, tr("This computer has no program for it.")) }
                 let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
                 process.waitUntilExit()
                 return (process.terminationStatus, text)
@@ -191,7 +191,7 @@ public final class Printers {
                 if status == 126 { return "" }
             }
             guard status != 0 else { return nil }
-            let line = text.split(separator: "\n").first { !$0.contains("Password for") }.map(String.init) ?? "The printer did not answer."
+            let line = text.split(separator: "\n").first { !$0.contains("Password for") }.map(String.init) ?? tr("The printer did not answer.")
             return line.replacingOccurrences(of: "\(tool): ", with: "")
         }) { [self] problem in
             read()
@@ -200,14 +200,14 @@ public final class Printers {
     }
     /// What CUPS says is for people who know printers from the inside.
     static func reason(_ problem: String) -> String {
-        if problem.contains("required IPP attributes") { return "What answers there is not a printer, or it is too old to work without a driver." }
-        if ["resolve", "connect", "Host is down", "No route", "not exist", "unavailable"].contains(where: { problem.contains($0) }) { return "It does not answer. Make sure that it is on and in the same network." }
+        if problem.contains("required IPP attributes") { return tr("What answers there is not a printer, or it is too old to work without a driver.") }
+        if ["resolve", "connect", "Host is down", "No route", "not exist", "unavailable"].contains(where: { problem.contains($0) }) { return tr("It does not answer. Make sure that it is on and in the same network.") }
         return problem
     }
     /// CUPS allows no spaces and few other characters in its names.
     static func id(for title: String, taken: [String]) -> String {
         var base = String(title.unicodeScalars.map { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "-") ? Character($0) : "_" }.prefix(100))
-        if base.allSatisfy({ $0 == "_" }) { base = "Printer" }
+        if base.allSatisfy({ $0 == "_" }) { base = tr("Printer") }
         return taken.contains(base) ? (2...).lazy.map { "\(base)_\($0)" }.first { !taken.contains($0) }! : base
     }
     /// What was typed for a printer that is not found by itself: an address is

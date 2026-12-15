@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 
 /// What is in a picture's file beside the picture: when and with which camera it
 /// was taken, and which side is up. Saving must not lose that.
@@ -119,7 +120,7 @@ public enum PictureNotes {
         guard let table = table(in: jpeg) else { return [] }
         var out: [(String, String)] = []
         let name = camera(table)
-        if !name.isEmpty { out.append(("Camera", name)) }
+        if !name.isEmpty { out.append((tr("Camera"), name)) }
         let more = table.entry(0x8769).map { table.long($0 + 8) }
         if let more {
             // Such as “2026:08:14 17:03:21”, in the time of where it was taken.
@@ -128,21 +129,21 @@ public enum PictureNotes {
                 if n.count >= 5, (1...12).contains(n[1]), (1...31).contains(n[2]), let date = Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: TimeZone(identifier: "UTC"), year: n[0], month: n[1], day: n[2], hour: n[3], minute: n[4])) {
                     let format = DateFormatter()
                     (format.locale, format.timeZone, format.dateStyle, format.timeStyle) = (RegionSettings.store.settings.locale, TimeZone(identifier: "UTC"), .medium, .short)
-                    out.append(("Taken", format.string(from: date)))
+                    out.append((tr("Taken"), format.string(from: date)))
                 }
             }
-            if let lens = table.text(0xa434, in: more), !lens.isEmpty { out.append(("Lens", lens)) }
+            if let lens = table.text(0xa434, in: more), !lens.isEmpty { out.append((tr("Lens"), lens)) }
             func number(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(0...1))) }
             var how: [String] = []
             if let time = table.ratio(0x829a, in: more), time > 0 { how.append(time < 0.3 ? "1/\(Int((1 / time).rounded())) s" : number(time) + " s") }
             if let stop = table.ratio(0x829d, in: more), stop > 0 { how.append("ƒ/" + number(stop)) }
             if let speed = table.entry(0x8827, in: more), table.short(speed + 8) > 0 { how.append("ISO \(table.short(speed + 8))") }
             if let length = table.ratio(0x920a, in: more), length > 0 { how.append(number(length) + " mm") }
-            if !how.isEmpty { out.append(("Exposure", how.joined(separator: ", "))) }
+            if !how.isEmpty { out.append((tr("Exposure"), how.joined(separator: ", "))) }
         }
         if let place = table.entry(0x8825).map({ table.long($0 + 8) }), let north = table.angle(2, in: place), let east = table.angle(4, in: place) {
             func text(_ value: Double, _ letters: String) -> String { value.formatted(.number.precision(.fractionLength(4))) + "° " + letters }
-            out.append(("Place", text(north, table.text(1, in: place) ?? "N") + ", " + text(east, table.text(3, in: place) ?? "E")))
+            out.append((tr("Place"), text(north, table.text(1, in: place) ?? "N") + ", " + text(east, table.text(3, in: place) ?? "E")))
         }
         return out
     }

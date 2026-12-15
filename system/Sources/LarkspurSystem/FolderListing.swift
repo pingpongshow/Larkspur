@@ -91,8 +91,8 @@ public final class FolderListing {
     public static func read(_ path: String) -> (files: [FileEntry], problem: String?) {
         guard let folder = opendir(path) else {
             let reason = switch errno {
-                case EACCES, EPERM: "You are not allowed to see what is in this folder."
-                case ENOENT: "This folder is no longer there."
+                case EACCES, EPERM: tr("You are not allowed to see what is in this folder.")
+                case ENOENT: tr("This folder is no longer there.")
                 default: String(cString: strerror(errno)) + "."
             }
             return ([], reason)

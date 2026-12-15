@@ -24,7 +24,7 @@ public struct DockSettings: Codable, Equatable {
     }
 
     /// How windows go into the Dock. The window server reads this.
-    public enum Effect: String, Codable, CaseIterable { case genie, scale }
+    public enum Effect: String, Codable, CaseIterable { case lamp, scale }
 
     public static let store = SettingsStore<DockSettings>("dock", initial: .initial())
 
@@ -36,7 +36,7 @@ public struct DockSettings: Codable, Equatable {
     public var magnifiedSize = 112.0
     public var hides = false
     public var bounces = true
-    public var minimizeEffect = Effect.genie
+    public var minimizeEffect = Effect.lamp
     public var showsIndicators = true
     /// Desktop entries, in order.
     public var apps: [String] = []

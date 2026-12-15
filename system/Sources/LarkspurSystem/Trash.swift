@@ -45,17 +45,17 @@ public final class Trash {
 
     /// Asks, and then deletes everything in it for good.
     public func empty() {
-        Alert("Are you sure you want to permanently erase the items in the Trash?", message: "You can’t undo this action.", style: .warning)
-            .button("Empty Trash", role: .destructive) { [self] in
+        Alert(tr("Are you sure you want to permanently erase the items in the Trash?"), message: tr("You can’t undo this action."), style: .warning)
+            .button(tr("Empty Trash"), role: .destructive) { [self] in
                 let folders = folders
                 Application.shared.loop.inBackground({ folders.flatMap(Self.erase) }) { [self] failed in
                     update()
                     if !isFull { Sound.emptyTrash.play() }
                     guard let first = failed.first else { return }
-                    Alert("Some items could not be erased.", message: "“\(first)” may belong to another user, or be in use.", style: .warning).show()
+                    Alert(tr("Some items could not be erased."), message: tr("“\(first)” may belong to another user, or be in use."), style: .warning).show()
                 }
             }
-            .button("Cancel", role: .cancel)
+            .button(tr("Cancel"), role: .cancel)
             .show()
     }
 

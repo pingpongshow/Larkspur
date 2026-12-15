@@ -35,15 +35,15 @@ public final class Battery {
     public var percent: String { "\(Int((level * 100).rounded()))%" }
     public var summary: String {
         switch state {
-        case .full: "Fully Charged"
-        case .waiting: "Plugged in, not charging"
-        case .charging: remaining.map { "\(Self.describe($0)) until full" } ?? "Charging"
-        case .discharging: remaining.map { "\(Self.describe($0)) left" } ?? "On battery"
+        case .full: tr("Fully Charged")
+        case .waiting: tr("Plugged in, not charging")
+        case .charging: remaining.map { tr("\(Self.describe($0)) until full") } ?? tr("Charging")
+        case .discharging: remaining.map { tr("\(Self.describe($0)) left") } ?? tr("On battery")
         }
     }
     static func describe(_ seconds: Double) -> String {
         let minutes = Int((seconds / 60).rounded())
-        return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
+        return minutes < 60 ? tr("\(minutes) min") : tr("\(minutes / 60) h \(minutes % 60) min")
     }
 }
 
@@ -109,9 +109,9 @@ public final class PowerModes {
         case saver = "power-saver", usual = "balanced", fast = "performance"
         public var title: String {
             switch self {
-            case .saver: "Low Power"
-            case .usual: "Automatic"
-            case .fast: "High Power"
+            case .saver: tr("Low Power")
+            case .usual: tr("Automatic")
+            case .fast: tr("High Power")
             }
         }
     }

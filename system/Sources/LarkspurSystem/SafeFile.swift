@@ -1,5 +1,6 @@
 import CFiles
 import Foundation
+import LarkspurKit
 import Glibc
 
 /// Saving that loses nothing.
@@ -32,13 +33,13 @@ public enum SafeFile {
         func fail() -> Problem {
             let code = errno
             let why = switch code {
-            case EACCES, EPERM: "You don’t have permission to change it."
-            case EROFS: "The disk can only be read."
-            case ENOSPC, EDQUOT: "The disk is full."
-            case ENOENT: "The folder “\((folder as NSString).lastPathComponent)” can’t be found."
+            case EACCES, EPERM: tr("You don’t have permission to change it.")
+            case EROFS: tr("The disk can only be read.")
+            case ENOSPC, EDQUOT: tr("The disk is full.")
+            case ENOENT: tr("The folder “\((folder as NSString).lastPathComponent)” can’t be found.")
             default: String(cString: strerror(code)) + "."
             }
-            return Problem(title: "“\(name)” can’t be saved.", message: why)
+            return Problem(title: tr("“\(name)” can’t be saved."), message: why)
         }
         func put(_ fd: Int32) -> Bool {
             let done = data.withUnsafeBytes { bytes in

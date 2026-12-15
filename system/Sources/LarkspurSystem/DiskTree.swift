@@ -118,7 +118,7 @@ public final class DiskTree {
                 if out.number == 0 { out.number = 1 }
             }
             let partName = part?["Name"]?.string ?? ""
-            out.name = !label.isEmpty ? label : !partName.isEmpty ? partName : kind == .part ? "Part \(out.number)" : kind == .unlocked ? "Unlocked Disk" : "Disk"
+            out.name = !label.isEmpty ? label : !partName.isEmpty ? partName : kind == .part ? tr("Part \(out.number)") : kind == .unlocked ? tr("Unlocked Disk") : tr("Disk")
             // Inside of an encrypted one.
             if out.isEncrypted {
                 let open = faces[prefix + "Encrypted"]?.dictionary["CleartextDevice"]?.string ?? "/"
@@ -144,21 +144,21 @@ public final class DiskTree {
                 guard !file.isEmpty, var out = node(path, .image) else { continue }
                 (out.file, out.canEject, out.isExternal) = (file, true, true)
                 out.name = (file as NSString).lastPathComponent
-                out.facts = [("File", file)]
+                out.facts = [(tr("File"), file)]
                 all.append(out)
             } else if !facts.isEmpty, var out = node(path, .drive) {
                 let bus = facts["ConnectionBus"]?.string ?? "", model = facts["Model"]?.string ?? "", vendor = facts["Vendor"]?.string ?? "", removable = facts["Removable"]?.bool == true
                 out.isExternal = ["usb", "sdio", "ieee1394"].contains(bus) || removable
                 out.canEject = facts["Ejectable"]?.bool == true || facts["CanPowerOff"]?.bool == true || removable
                 let title = model.isEmpty || model.lowercased().hasPrefix(vendor.lowercased()) ? model : vendor + " " + model
-                out.name = title.trimmingCharacters(in: .whitespaces).isEmpty ? "\(FileSize.text(out.size)) Disk" : title.trimmingCharacters(in: .whitespaces)
+                out.name = title.trimmingCharacters(in: .whitespaces).isEmpty ? tr("\(FileSize.text(out.size)) Disk") : title.trimmingCharacters(in: .whitespaces)
                 let turns = facts["RotationRate"]?.int ?? -1
-                out.facts = [("Connected by", ["usb": "USB", "sdio": "SD card", "ieee1394": "FireWire"][bus] ?? (path.contains("nvme") ? "NVMe" : objects[drivePath]?.dictionary[prefix + "Drive.Ata"] != nil ? "SATA" : "Inside")),
-                             ("Kind", turns > 0 ? "Hard disk, \(turns) turns a minute" : facts["Optical"]?.bool == true ? "Disc" : turns == 0 ? "Solid state" : ""), ("Serial number", facts["Serial"]?.string ?? ""), ("Firmware", facts["Revision"]?.string ?? "")].filter { !$0.1.isEmpty }
+                out.facts = [(tr("Connected by"), ["usb": "USB", "sdio": tr("SD card"), "ieee1394": "FireWire"][bus] ?? (path.contains("nvme") ? "NVMe" : objects[drivePath]?.dictionary[prefix + "Drive.Ata"] != nil ? "SATA" : tr("Inside"))),
+                             (tr("Kind"), turns > 0 ? tr("Hard disk, \(turns) turns a minute") : facts["Optical"]?.bool == true ? tr("Disc") : turns == 0 ? tr("Solid state") : ""), (tr("Serial number"), facts["Serial"]?.string ?? ""), (tr("Firmware"), facts["Revision"]?.string ?? "")].filter { !$0.1.isEmpty }
                 if let ata = objects[drivePath]?.dictionary[prefix + "Drive.Ata"]?.dictionary, ata["SmartSupported"]?.bool == true, (ata["SmartUpdated"]?.int ?? 0) > 0 {
-                    out.facts.append(("Health", ata["SmartFailing"]?.bool == true ? "About to fail. Copy what is on it." : "Good"))
+                    out.facts.append((tr("Health"), ata["SmartFailing"]?.bool == true ? tr("About to fail. Copy what is on it.") : tr("Good")))
                 } else if let nvme = objects[drivePath]?.dictionary[prefix + "NVMe.Controller"]?.dictionary, (nvme["SmartUpdated"]?.int ?? 0) > 0 {
-                    out.facts.append(("Health", nvme["SmartCriticalWarning"]?.items.isEmpty == false ? "About to fail. Copy what is on it." : "Good"))
+                    out.facts.append((tr("Health"), nvme["SmartCriticalWarning"]?.items.isEmpty == false ? tr("About to fail. Copy what is on it.") : tr("Good")))
                 }
                 all.append(out)
             }

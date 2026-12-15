@@ -6,12 +6,12 @@ public enum StatusPage: String, CaseIterable, Codable {
     case weather, sound, bluetooth, battery, wiFi, control
     public var title: String {
         switch self {
-        case .weather: "Weather"
-        case .sound: "Sound"
-        case .bluetooth: "Bluetooth"
-        case .battery: "Battery"
-        case .wiFi: "Wi-Fi"
-        case .control: "Control Center"
+        case .weather: tr("Weather")
+        case .sound: tr("Sound")
+        case .bluetooth: tr("Bluetooth")
+        case .battery: tr("Battery")
+        case .wiFi: tr("Wi-Fi")
+        case .control: tr("Control Center")
         }
     }
 }

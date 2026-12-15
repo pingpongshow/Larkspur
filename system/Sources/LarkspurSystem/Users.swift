@@ -69,15 +69,15 @@ public final class Users {
     /// Only what the password is turned into leaves this program.
     public func setPassword(_ user: User, _ password: String, _ done: @escaping (String?) -> Void) {
         Self.hash(password) { [self] in
-            guard let hash = $0 else { return done("The password cannot be stored safely on this computer.") }
+            guard let hash = $0 else { return done(tr("The password cannot be stored safely on this computer.")) }
             set(user, "SetPassword", [.string(hash), .string("")], done)
         }
     }
     public func add(name: String, login: String, password: String, isAdministrator: Bool, _ done: @escaping (String?) -> Void) {
         Self.hash(password) { hash in
-            guard let hash else { return done("The password cannot be stored safely on this computer.") }
+            guard let hash else { return done(tr("The password cannot be stored safely on this computer.")) }
             Bus.system.call(Self.service, Self.object, Self.service, "CreateUser", [.string(login), .string(name), .int32(isAdministrator ? 1 : 0)], timeout: 600, canAsk: true) { [self] in
-                guard case .success(let values) = $0, let path = values.first?.string else { return done(SystemService.problem($0) ?? "The system did not answer.") }
+                guard case .success(let values) = $0, let path = values.first?.string else { return done(SystemService.problem($0) ?? tr("The system did not answer.")) }
                 let new = User(path: path, uid: 0, login: login, name: name, isAdministrator: isAdministrator, picture: nil, isMe: false)
                 set(new, "SetPassword", [.string(hash), .string("")], done)
             }
@@ -107,9 +107,9 @@ public final class Users {
     }
     /// What is wrong with a name for an account, or nil.
     public static func problem(login: String, taken: [String]) -> String? {
-        if taken.contains(login) || getpwnam(login) != nil { return "There is already an account with this name." }
+        if taken.contains(login) || getpwnam(login) != nil { return tr("There is already an account with this name.") }
         let isRight = (1...32).contains(login.utf8.count) && login.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95 } && login.first!.isLetter
-        return isRight ? nil : "An account name starts with a small letter and has only small letters, digits, - and _."
+        return isRight ? nil : tr("An account name starts with a small letter and has only small letters, digits, - and _.")
     }
     public static let shortestPassword = 6
 }
@@ -130,13 +130,13 @@ public enum AutomaticLogin {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/pkexec")
             process.arguments = [helper] + (login.map { [$0] } ?? [])
             (process.standardInput, process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, output)
-            do { try process.run() } catch { return "This computer has no program for it." }
+            do { try process.run() } catch { return tr("This computer has no program for it.") }
             let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             process.waitUntilExit()
             switch process.terminationStatus {
             case 0: return nil
             case 126: return ""
-            default: return text.isEmpty ? "The system refused." : text
+            default: return text.isEmpty ? tr("The system refused.") : text
             }
         }, then: done)
     }

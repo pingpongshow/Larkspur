@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 
 /// What is behind all windows. The window server reads this.
 public struct WallpaperSettings: Codable, Equatable {
@@ -6,9 +7,9 @@ public struct WallpaperSettings: Codable, Equatable {
         case fill, fit, center
         public var title: String {
             switch self {
-            case .fill: "Fill Screen"
-            case .fit: "Fit to Screen"
-            case .center: "Center"
+            case .fill: tr("Fill Screen")
+            case .fit: tr("Fit to Screen")
+            case .center: tr("Center")
             }
         }
     }
@@ -32,8 +33,8 @@ public struct WallpaperSettings: Codable, Equatable {
     }
 
     public static let colors: [(name: String, hex: String)] = [
-        ("Midnight", "#2b3a67"), ("Violet", "#5b4bb8"), ("Plum", "#7a3b6b"), ("Coral", "#d9705e"), ("Amber", "#d69a3c"),
-        ("Moss", "#5d7f5a"), ("Teal", "#2f7f86"), ("Sky", "#6ba3d6"), ("Silver", "#a9aeb8"), ("Graphite", "#3a3d45"),
+        (tr("Midnight"), "#2b3a67"), (tr("Violet"), "#5b4bb8"), (tr("Plum"), "#7a3b6b"), (tr("Coral"), "#d9705e"), (tr("Amber"), "#d69a3c"),
+        (tr("Moss"), "#5d7f5a"), (tr("Teal"), "#2f7f86"), (tr("Sky"), "#6ba3d6"), (tr("Silver"), "#a9aeb8"), (tr("Graphite"), "#3a3d45"),
     ]
 
     /// What moves. The window server knows the same endings.

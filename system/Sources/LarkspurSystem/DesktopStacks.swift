@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 
 /// Files of the desktop gathered into piles by what they are, by date or by tag.
 /// Folders, apps and disks stay on their own, as does a pile of one.
@@ -7,10 +8,10 @@ public enum DesktopStacks {
         case kind, modified, created, tags
         public var title: String {
             switch self {
-            case .kind: "Kind"
-            case .modified: "Date Modified"
-            case .created: "Date Created"
-            case .tags: "Tags"
+            case .kind: tr("Kind")
+            case .modified: tr("Date Modified")
+            case .created: tr("Date Created")
+            case .tags: tr("Tags")
             }
         }
     }
@@ -49,7 +50,7 @@ public enum DesktopStacks {
             let kind = kind(of: file)
             return (kind, kind, 0)
         case .tags:
-            guard let tag = file.tags.first else { return ("", "No Tags", 1) }
+            guard let tag = file.tags.first else { return ("", tr("No Tags"), 1) }
             return ("#" + tag, tag, 0)
         case .modified, .created:
             let seconds = key == .modified ? file.modified : (file.created > 0 ? file.created : file.modified)
@@ -61,10 +62,10 @@ public enum DesktopStacks {
     static func period(_ date: Date, now: Date, calendar: Calendar) -> (String, String, Double) {
         let today = calendar.startOfDay(for: now), day = calendar.startOfDay(for: date)
         let days = calendar.dateComponents([.day], from: day, to: today).day ?? 0
-        if days <= 0 { return ("today", "Today", 0) }
-        if days == 1 { return ("yesterday", "Yesterday", 1) }
-        if days <= 7 { return ("week", "Previous 7 Days", 2) }
-        if days <= 30 { return ("month", "Previous 30 Days", 3) }
+        if days <= 0 { return ("today", tr("Today"), 0) }
+        if days == 1 { return ("yesterday", tr("Yesterday"), 1) }
+        if days <= 7 { return ("week", tr("Previous 7 Days"), 2) }
+        if days <= 30 { return ("month", tr("Previous 30 Days"), 3) }
         let year = calendar.component(.year, from: date), month = calendar.component(.month, from: date)
         if year == calendar.component(.year, from: now) {
             return ("\(year)-\(month)", calendar.standaloneMonthSymbols[month - 1], 4 + Double(13 - month) / 100)
@@ -75,16 +76,16 @@ public enum DesktopStacks {
     /// What a file is, as a person would name a pile of them.
     public static func kind(of file: FileEntry) -> String {
         let ending = file.ending, name = file.name.lowercased()
-        if images.contains(ending) { return name.hasPrefix("screenshot") ? "Screenshots" : "Images" }
-        if ending == "pdf" { return "PDF Documents" }
-        if films.contains(ending) { return name.hasPrefix("screen recording") ? "Screen Recordings" : "Movies" }
-        if music.contains(ending) { return "Music" }
-        if tables.contains(ending) { return "Spreadsheets" }
-        if slides.contains(ending) { return "Presentations" }
-        if documents.contains(ending) { return "Documents" }
-        if archives.contains(ending) { return "Archives" }
-        if code.contains(ending) { return "Developer" }
-        return "Other"
+        if images.contains(ending) { return name.hasPrefix("screenshot") ? tr("Screenshots") : tr("Images") }
+        if ending == "pdf" { return tr("PDF Documents") }
+        if films.contains(ending) { return name.hasPrefix("screen recording") ? tr("Screen Recordings") : tr("Movies") }
+        if music.contains(ending) { return tr("Music") }
+        if tables.contains(ending) { return tr("Spreadsheets") }
+        if slides.contains(ending) { return tr("Presentations") }
+        if documents.contains(ending) { return tr("Documents") }
+        if archives.contains(ending) { return tr("Archives") }
+        if code.contains(ending) { return tr("Developer") }
+        return tr("Other")
     }
     private static let images: Set = ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "tif", "tiff", "bmp", "svg", "avif", "jxl", "dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "ico", "psd", "xcf"]
     private static let films: Set = ["mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "ogv", "wmv", "3gp", "ts"]

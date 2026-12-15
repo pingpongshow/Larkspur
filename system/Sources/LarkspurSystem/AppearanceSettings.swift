@@ -8,9 +8,9 @@ public struct AppearanceSettings: Codable, Equatable {
         case light, dark, automatic
         public var title: String {
             switch self {
-            case .light: "Light"
-            case .dark: "Dark"
-            case .automatic: "Automatic"
+            case .light: tr("Light")
+            case .dark: tr("Dark")
+            case .automatic: tr("Automatic")
             }
         }
     }

@@ -25,7 +25,7 @@ public enum FilesApp {
     /// Opens a window with all files that fit.
     public static func search(_ text: String) {
         withToken { token in
-            Bus.session.call(id, path, standard, "ActivateAction", [.string("search"), .array("v", [.variant(.string(text))]), platform(token)], timeout: 15) { report($0, ["Search"]) }
+            Bus.session.call(id, path, standard, "ActivateAction", [.string("search"), .array("v", [.variant(.string(text))]), platform(token)], timeout: 15) { report($0, [tr("Search")]) }
         }
     }
     /// Passes on the right to come to the front.
@@ -37,6 +37,6 @@ public enum FilesApp {
     private static func report(_ result: Result<[BusValue], BusError>, _ files: [String]) {
         guard case .failure(let error) = result else { return }
         let name = files.first.map { ($0 as NSString).lastPathComponent } ?? ""
-        Alert("“\(name)” can’t be shown.", message: error.message, style: .warning).show()
+        Alert(tr("“\(name)” can’t be shown."), message: error.message, style: .warning).show()
     }
 }

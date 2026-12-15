@@ -175,7 +175,7 @@ public final class Network {
         func finish() { left -= 1; if left == 0 { done(links) } }
         for (i, (path, device)) in all.enumerated() {
             let isWiFi = device["DeviceType"]?.int == 2, port = device["Interface"]?.string ?? ""
-            var link = Link(title: isWiFi ? "Wi-Fi" : wired > 1 ? "Ethernet (\(port))" : "Ethernet", isWiFi: isWiFi, state: state(device))
+            var link = Link(title: isWiFi ? tr("Wi-Fi") : wired > 1 ? "Ethernet (\(port))" : "Ethernet", isWiFi: isWiFi, state: state(device))
             link.hardware = device["HwAddress"]?.string ?? ""
             link.device = path
             links.append(link)
@@ -226,7 +226,7 @@ public final class Network {
     private func connection(of device: BusObject, _ then: @escaping (String?) -> Void) {
         if let active = device["ActiveConnection"]?.string, active.count > 1 {
             if let path = actives[active]?["Connection"]?.string, path.count > 1 { return then(path) }
-            Bus.system.call(Self.name, active, "org.freedesktop.DBus.Properties", "Get", [.string(Self.name + ".Connection.Active"), .string("Connection")], starts: false) { result in
+            Bus.system.call(Self.name, active, "org.freedesktop.DBus.Properties", "Get", [.string(Self.name + ".Connection.Active"), .string(tr("Connection"))], starts: false) { result in
                 if case .success(let values) = result, let path = values.first?.string, path.count > 1 { then(path) } else { then(nil) }
             }
         } else { then(device["AvailableConnections"]?.items.first?.string) }
@@ -263,7 +263,7 @@ public final class Network {
     /// Sets them, and uses them at once. `done` gets why not, or nil.
     public func set(_ addresses: Addresses, for link: Link, _ done: @escaping (String?) -> Void) {
         settings(of: link) { [self] found in
-            guard let found, let device = devices[link.device] else { return done("This connection has no settings that can be changed.") }
+            guard let found, let device = devices[link.device] else { return done(tr("This connection has no settings that can be changed.")) }
             let groups = Self.change(found.groups, to: addresses)
             Bus.system.call(Self.name, found.path, Self.name + ".Settings.Connection", "Update", [.array("{sa{sv}}", groups)], timeout: 30, canAsk: true, starts: false) { [self] result in
                 if case .failure(let error) = result { return done(error.message) }
@@ -374,7 +374,7 @@ public final class Network {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/nmcli")
             process.arguments = ["connection", "import", "type", kind, "file", file]
             (process.standardError, process.standardOutput) = (output, FileHandle.nullDevice)
-            do { try process.run() } catch { return "This computer has no program for it." }
+            do { try process.run() } catch { return tr("This computer has no program for it.") }
             let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             process.waitUntilExit()
             return process.terminationStatus == 0 ? nil : text.replacingOccurrences(of: "Error: ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -392,7 +392,7 @@ public final class Network {
     public struct SignIn: Equatable {
         public enum Method: String, CaseIterable, Sendable {
             case peap, ttls, tls
-            public var title: String { switch self { case .peap: "PEAP"; case .ttls: "TTLS"; case .tls: "TLS (certificate)" } }
+            public var title: String { switch self { case .peap: "PEAP"; case .ttls: "TTLS"; case .tls: tr("TLS (certificate)") } }
         }
         public var method = Method.peap
         public var name = "", password = ""
@@ -410,9 +410,9 @@ public final class Network {
 
         /// What is missing, in words; nil when it can be tried.
         public var problem: String? {
-            if name.trimmingCharacters(in: .whitespaces).isEmpty { return "A user name is needed." }
-            if method == .tls ? certificate == nil : password.isEmpty { return method == .tls ? "Your certificate is needed." : "A password is needed." }
-            if authority == nil, domain.trimmingCharacters(in: .whitespaces).isEmpty { return "Choose the network’s certificate, or give its domain, so that no other network can pose as it." }
+            if name.trimmingCharacters(in: .whitespaces).isEmpty { return tr("A user name is needed.") }
+            if method == .tls ? certificate == nil : password.isEmpty { return method == .tls ? tr("Your certificate is needed.") : tr("A password is needed.") }
+            if authority == nil, domain.trimmingCharacters(in: .whitespaces).isEmpty { return tr("Choose the network’s certificate, or give its domain, so that no other network can pose as it.") }
             return nil
         }
         /// As NetworkManager wants them.
@@ -448,11 +448,11 @@ public final class Network {
         connect(wiFi, isNew: password != nil, security, done)
     }
     private func connect(_ wiFi: WiFi, isNew: Bool, _ security: [(String, [(String, BusValue)])], _ done: @escaping (Failure?) -> Void) {
-        guard let device = radios.keys.sorted().first else { return done(.other("There is no Wi-Fi in this computer.")) }
+        guard let device = radios.keys.sorted().first else { return done(.other(tr("There is no Wi-Fi in this computer."))) }
         end(nil)
         let attempt = Attempt(wiFi.ssid, isNew, done)
         self.attempt = attempt
-        attempt.timer = Application.shared.loop.schedule(after: 45) { [unowned self] in end(.other("The network did not answer.")) }
+        attempt.timer = Application.shared.loop.schedule(after: 45) { [unowned self] in end(.other(tr("The network did not answer."))) }
         let started = { [unowned self, unowned attempt] (result: Result<[BusValue], BusError>) in
             switch result {
             case .success(let values): attempt.connection = values.first?.string ?? attempt.connection
@@ -474,11 +474,11 @@ public final class Network {
     }
     /// One that does not tell its name.
     public func joinHidden(_ name: String, password: String?, _ done: @escaping (Failure?) -> Void) {
-        guard let device = radios.keys.sorted().first else { return done(.other("There is no Wi-Fi in this computer.")) }
+        guard let device = radios.keys.sorted().first else { return done(.other(tr("There is no Wi-Fi in this computer."))) }
         end(nil)
         let attempt = Attempt(Data(name.utf8), true, done)
         self.attempt = attempt
-        attempt.timer = Application.shared.loop.schedule(after: 45) { [unowned self] in end(.other("The network did not answer.")) }
+        attempt.timer = Application.shared.loop.schedule(after: 45) { [unowned self] in end(.other(tr("The network did not answer."))) }
         func group(_ name: String, _ values: [(String, BusValue)]) -> BusValue {
             .entry(.string(name), .array("{sv}", values.map { .entry(.string($0.0), .variant($0.1)) }))
         }
@@ -497,7 +497,7 @@ public final class Network {
         if state == 100 { end(nil, isDone: true) }
         // 60: it asks for a password, and nobody but us could give one.
         if state == 60, why == 7 || why == 8 { end(.password) }
-        if state == 120 { end([7, 8, 9, 10, 11].contains(why) ? .password : .other("The connection could not be made.")) }
+        if state == 120 { end([7, 8, 9, 10, 11].contains(why) ? .password : .other(tr("The connection could not be made."))) }
     }
     private func end(_ failure: Failure?, isDone: Bool = false) {
         guard let attempt else { return }

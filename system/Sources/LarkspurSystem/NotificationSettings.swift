@@ -25,10 +25,11 @@ public struct NotificationSettings: Codable, Equatable {
     }
     public mutating func focus(_ on: Bool, until end: Date? = nil) { (isFocused, focusEnds) = (on, on ? end?.timeIntervalSince1970 : nil) }
     public var focusSummary: String {
-        guard isFocused else { return "Off" }
-        guard let end = focusEnds else { return "On" }
+        guard isFocused else { return tr("Off") }
+        guard let end = focusEnds else { return tr("On") }
         let format = RegionSettings.format("jmm")
-        return "Until " + format.string(from: Date(timeIntervalSince1970: end))
+        let time = format.string(from: Date(timeIntervalSince1970: end))
+        return tr("Until \(time)")
     }
     public func style(of app: String) -> Style { apps[app] ?? .banner }
 }

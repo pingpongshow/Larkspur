@@ -56,18 +56,18 @@ public enum Sky: Sendable, Equatable {
     }
     public func title(isDay: Bool) -> String {
         switch self {
-        case .clear: isDay ? "Sunny" : "Clear"
-        case .mostlyClear: isDay ? "Mostly Sunny" : "Mostly Clear"
-        case .partlyCloudy: "Partly Cloudy"
-        case .cloudy: "Cloudy"
-        case .fog: "Fog"
-        case .drizzle: "Drizzle"
-        case .rain: "Rain"
-        case .heavyRain: "Heavy Rain"
-        case .sleet: "Freezing Rain"
-        case .snow: "Snow"
-        case .showers: "Showers"
-        case .thunder: "Thunderstorms"
+        case .clear: isDay ? tr("Sunny") : tr("Clear", context: "weather")
+        case .mostlyClear: isDay ? tr("Mostly Sunny") : tr("Mostly Clear")
+        case .partlyCloudy: tr("Partly Cloudy")
+        case .cloudy: tr("Cloudy")
+        case .fog: tr("Fog")
+        case .drizzle: tr("Drizzle")
+        case .rain: tr("Rain")
+        case .heavyRain: tr("Heavy Rain")
+        case .sleet: tr("Freezing Rain")
+        case .snow: tr("Snow")
+        case .showers: tr("Showers")
+        case .thunder: tr("Thunderstorms")
         case .unknown: ""
         }
     }

@@ -12,7 +12,7 @@ public enum TerminalApp {
     public static func open(in folder: String) {
         Application.shared.activationToken(for: id) { token in
             Bus.session.call(id, path, FilesApp.standard, "Open", [.array("s", [.string(URL(fileURLWithPath: folder).absoluteString)]), FilesApp.platform(token)], timeout: 15) {
-                if case .failure(let error) = $0 { Alert("The terminal can’t be opened.", message: error.message, style: .warning).show() }
+                if case .failure(let error) = $0 { Alert(tr("The terminal can’t be opened."), message: error.message, style: .warning).show() }
             }
         }
     }
