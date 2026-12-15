@@ -48,6 +48,12 @@ final class InfoWindow {
     }
 
     private var content: View?
+    private var seal: AppSeal?, isCheckingSeal = false
+    private func checkSeal(_ app: AppBundle) {
+        guard !isCheckingSeal else { return }
+        isCheckingSeal = true
+        Application.shared.loop.inBackground({ AppSeal.check(app.path, id: app.id) }) { [weak self] in self?.seal = $0; self?.build() }
+    }
     private func build() {
         // While someone types, what they type stays.
         if window.focusedView is TextField, content != nil { return }
@@ -63,6 +69,14 @@ final class InfoWindow {
         if !file.isInstalled { fact("Size", size.map { size in "\(sizeText)" + (size.bytes >= 1000 ? " (\(size.bytes.formatted()) bytes)" : "") + (file.isFolder ? size.count == 1 ? ", 1 item" : ", \(size.count.formatted()) items" : "") } ?? "Calculating…") }
         fact("Where", file.folder)
         if let app, !app.copyright.isEmpty { fact("Copyright", app.copyright) }
+        if let app, !file.isInstalled {
+            switch seal {
+            case .signed(let developer)?: fact("Signed by", developer)
+            case .unsigned?: fact("Signed by", "Nobody")
+            case .broken?: fact("Signed by", "Not valid: changed after signing, or by someone unknown")
+            case nil: fact("Signed by", "Checking…"); checkSeal(app)
+            }
+        }
         if file.isLink { fact("Original", (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) ?? "?") }
         if file.created > 0 { fact("Created", Names.date(file.created)) }
         fact("Modified", Names.date(file.modified))

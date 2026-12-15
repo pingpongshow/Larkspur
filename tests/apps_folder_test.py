@@ -39,6 +39,32 @@ check("it is known from then on", wait(lambda: on_disk(KNOWN + "/com.example.sam
 click(*place("Downloads")); time.sleep(0.4); type_text("sample"); wait(lambda: selected() == ["Sample"]); key(CMD, e.KEY_BACKSPACE); check("while it runs it is not thrown away", asks("because it is open")); key(e.KEY_ENTER); time.sleep(0.5); check("still there", on_disk(sample))
 subprocess.run(["pkill", "-f", r"/Sample\.app/Contents/"]); wait(lambda: not running("Sample"))
 
+# --- Signed by its developer, whom Larkspur vouches for. A key of this test does that here.
+SIGN = os.path.expanduser("~/larkspur/image/signing/larkspur-sign"); KEYS = "/tmp/signing-keys"; AUTHORITY = "/usr/lib/larkspur/developer-key.pem"
+shutil.rmtree(KEYS, ignore_errors=True); os.makedirs(KEYS)
+subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519", "-out", KEYS + "/authority.pem"], check=True)
+subprocess.run(["sudo", "sh", "-c", f"mkdir -p /usr/lib/larkspur && openssl pkey -in {KEYS}/authority.pem -pubout -out {AUTHORITY}"], check=True)
+developer = subprocess.run([SIGN, "key", KEYS + "/developer.pem"], check=True, capture_output=True, text=True).stdout.strip()
+subprocess.run([SIGN, "vouch", KEYS + "/authority.pem", "Example Developer", "example", developer, KEYS + "/vouched"], check=True)
+def signed(name):
+    path = make(name, LOADS); subprocess.run([SIGN, "app", path, KEYS + "/developer.pem", KEYS + "/vouched"], check=True, capture_output=True); return path
+signed("Signed"); altered = signed("Altered")
+with open(glob.glob(altered + "/Contents/Linux-*/*")[0], "ab") as f: f.write(b"\0")
+type_text("signed"); wait(lambda: selected() == ["Signed"]); key(CMD, e.KEY_O)
+check("a signed one says by whom", asks("is an app from “Example Developer”")); settle(); time.sleep(0.3); shot("06a-signed")
+check("and that it was checked", asks("was not changed since")); answer("Open"); check("and opens", wait(lambda: running("Signed"), 10))
+subprocess.run(["pkill", "-f", r"/Signed\.app/Contents/"]); wait(lambda: not running("Signed")); wait(lambda: "front=Files" in mdbg.send("shell")); time.sleep(0.4)
+type_text("altered"); wait(lambda: selected() == ["Altered"]); key(CMD, e.KEY_O)
+check("one changed after it was signed is refused", asks("“Altered” can’t be opened") and asks("changed after it was signed")); settle(); time.sleep(0.3); shot("06b-altered")
+answer("OK"); time.sleep(1); check("and does not run", not running("Altered"))
+time.sleep(0.6); type_text("signed"); wait(lambda: selected() == ["Signed"]); key(CMD, e.KEY_I); wait(lambda: window().get_name() == "Signed Info")
+check("Get Info says who signed it", wait(lambda: any(n.get_name() == "Example Developer" for n in everything(window())), 8)); key(CMD, e.KEY_W); time.sleep(0.4)
+check("nor with a key Larkspur does not know", (subprocess.run(["sudo", "sh", "-c", f"openssl genpkey -algorithm ed25519 | openssl pkey -pubout -out {AUTHORITY}"]), True)[1])
+shutil.rmtree(altered); altered = signed("Altered"); time.sleep(0.6); type_text("altered"); wait(lambda: selected() == ["Altered"]); key(CMD, e.KEY_O); check("is refused too", asks("does not know")); answer("OK"); time.sleep(0.5)
+for name in ("Signed", "Altered"): shutil.rmtree(f"{LOADS}/{name}.app", ignore_errors=True)
+subprocess.run(["sudo", "rm", "-f", AUTHORITY])
+key(CMD, ALT, e.KEY_L); wait(lambda: window().get_name() == "Downloads"); time.sleep(0.5); type_text("sample"); check("the downloads again", wait(lambda: selected() == ["Sample"]), selected()); settle(); time.sleep(0.4)
+
 # --- Installing it
 carry(icon("Sample"), place("Applications")); check("dragging it to Applications installs it", wait(lambda: on_disk(ALL + "/Sample.app/Contents/Info.plist")), names_in(ALL)); settle(); time.sleep(0.5); shutil.rmtree(sample, ignore_errors=True)  # It is on another disk here, so it was copied.
 check("the system knows it", wait(lambda: f"X-Larkspur-Bundle={ALL}/Sample.app" in (open(KNOWN + "/com.example.sample.desktop").read() if on_disk(KNOWN + "/com.example.sample.desktop") else "")))

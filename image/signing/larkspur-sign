@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Signs apps for Larkspur, which checks the signature before an app opens for the first time.
+See system/Sources/LarkspurSystem/AppSeal.swift for what is checked.
+
+  larkspur-sign key KEY.pem
+      Makes a developer's key (Ed25519), and prints its public half for Larkspur to vouch for.
+  larkspur-sign vouch AUTHORITY.pem NAME ID PUBLIC [--until YYYY-MM-DD] FOLDER
+      Larkspur vouches for a developer: FOLDER gets developer.json and developer.sig.
+  larkspur-sign app APP.app KEY.pem FOLDER
+      Signs an app with the developer's key; FOLDER is what `vouch` made. Do it last:
+      any change to the app afterwards breaks the signature.
+
+Needs openssl. Keys stay with their owner; only the public half is given out."""
+import base64, hashlib, json, os, shutil, stat, subprocess, sys, tempfile
+
+SIGNATURE = "Contents/_Signature"
+
+def run(*words, **kw): return subprocess.run(words, check=True, capture_output=True, **kw).stdout
+def sign(key, data):
+    with tempfile.TemporaryDirectory() as d:
+        message = os.path.join(d, "message"); open(message, "wb").write(data)
+        return run("openssl", "pkeyutl", "-sign", "-inkey", key, "-rawin", "-in", message)
+def public(key):
+    # The DER of an Ed25519 public key ends with the 32 bytes of the key itself.
+    return base64.b64encode(run("openssl", "pkey", "-in", key, "-pubout", "-outform", "DER")[-32:]).decode()
+def fail(text): sys.exit("larkspur-sign: " + text)
+
+def make_key(path):
+    if os.path.exists(path): fail(f"{path} is there already")
+    old = os.umask(0o077)
+    try: run("openssl", "genpkey", "-algorithm", "ed25519", "-out", path)
+    finally: os.umask(old)
+    print(public(path))
+
+def vouch(authority, name, ident, key, until, folder):
+    if len(base64.b64decode(key, validate=True)) != 32: fail("that is not the public half of an Ed25519 key")
+    os.makedirs(folder, exist_ok=True)
+    about = {"name": name, "id": ident, "key": key}
+    if until: about["until"] = until + "T00:00:00Z"
+    text = json.dumps(about, indent=2, ensure_ascii=False).encode() + b"\n"
+    open(os.path.join(folder, "developer.json"), "wb").write(text)
+    open(os.path.join(folder, "developer.sig"), "wb").write(sign(authority, text))
+
+def app_id(app):
+    import plistlib
+    with open(os.path.join(app, "Contents/Info.plist"), "rb") as f: return plistlib.load(f)["CFBundleIdentifier"]
+
+def seal(app, key, folder):
+    app = app.rstrip("/")
+    developer = json.load(open(os.path.join(folder, "developer.json")))
+    if developer["key"] != public(key): fail("the key is not the one that was vouched for")
+    files = {}
+    for root, dirs, names in os.walk(app):
+        relative = os.path.relpath(root, app)
+        if relative == SIGNATURE or relative.startswith(SIGNATURE + "/"): continue
+        for name in sorted(names + [d for d in dirs if os.path.islink(os.path.join(root, d))]):
+            path = os.path.join(root, name); inside = os.path.normpath(os.path.join(relative, name))
+            if inside == SIGNATURE: continue
+            info = os.lstat(path)
+            if stat.S_ISLNK(info.st_mode): files[inside] = {"link": os.readlink(path)}
+            elif stat.S_ISREG(info.st_mode):
+                digest = hashlib.sha256()
+                with open(path, "rb") as f:
+                    for block in iter(lambda: f.read(1 << 16), b""): digest.update(block)
+                files[inside] = {"sha256": digest.hexdigest(), "program": bool(info.st_mode & 0o111)}
+            else: fail(f"{inside} is neither a file nor a link")
+    text = json.dumps({"id": app_id(app), "files": files}, indent=1, sort_keys=True).encode() + b"\n"
+    out = os.path.join(app, SIGNATURE)
+    shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
+    open(os.path.join(out, "seal.json"), "wb").write(text)
+    open(os.path.join(out, "seal.sig"), "wb").write(sign(key, text))
+    for name in ("developer.json", "developer.sig"): shutil.copy(os.path.join(folder, name), out)
+    print(f"Signed {os.path.basename(app)} as {developer['name']}: {len(files)} files.")
+
+words = sys.argv[1:]
+try:
+    if words[:1] == ["key"] and len(words) == 2: make_key(words[1])
+    elif words[:1] == ["vouch"] and len(words) in (6, 8):
+        until = None
+        if "--until" in words: i = words.index("--until"); until = words[i + 1]; del words[i:i + 2]
+        vouch(*words[1:5], until, words[5])
+    elif words[:1] == ["app"] and len(words) == 4: seal(*words[1:])
+    else: sys.exit(__doc__)
+except subprocess.CalledProcessError as e: fail(e.stderr.decode().strip() or str(e))
+except (OSError, KeyError, ValueError) as e: fail(str(e))

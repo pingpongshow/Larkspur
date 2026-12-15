@@ -9,7 +9,7 @@ let package = Package(
     dependencies: [.package(name: "LarkspurKit", path: "../kit")],
     targets: [
         .systemLibrary(name: "CSystemd", pkgConfig: "libsystemd"),
-        .target(name: "CFiles", linkerSettings: [.linkedLibrary("crypt")]),
+        .target(name: "CFiles", linkerSettings: [.linkedLibrary("crypt"), .linkedLibrary("crypto")]),
         .systemLibrary(name: "CCups", pkgConfig: "cups"),
         .systemLibrary(name: "CPulse", pkgConfig: "libpulse"),
         .target(name: "CAudio", dependencies: ["CPulse"]),

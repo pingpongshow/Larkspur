@@ -2,6 +2,7 @@
 // return what the system does, with the reason for a failure in errno.
 #pragma once
 #include "lock.h"
+#include "seal.h"
 #include <stddef.h>
 #include <sys/types.h>
 

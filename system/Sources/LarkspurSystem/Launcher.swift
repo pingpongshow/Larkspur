@@ -38,12 +38,29 @@ public enum Launcher {
     }
 
     /// Before an app runs for the first time that neither the system nor a store vouches for.
+    /// Its signature is checked first: who made it, and that nothing was changed since.
     private static func ask(about entry: DesktopEntry, _ answered: @escaping (Bool) -> Void) {
         let file = (entry.bundle.isEmpty ? entry.path : entry.bundle) as NSString
-        Alert("Are you sure you want to open “\(entry.name)”?",
-              message: "You open this app for the first time, and Larkspur can’t tell who made it. It is “\(file.lastPathComponent)” in “\(FileEntry.place(file.deletingLastPathComponent))”. Apps can read and change all your files, so open it only if you trust where you got it.", style: .warning)
-            .button("Cancel", role: .cancel) { answered(false) }
-            .button("Open") { answered(true) }.show()
+        let place = "It is “\(file.lastPathComponent)” in “\(FileEntry.place(file.deletingLastPathComponent))”."
+        let id = entry.bundle.isEmpty ? "" : AppBundle(entry.bundle)?.id ?? ""
+        Application.shared.loop.inBackground({ entry.bundle.isEmpty ? AppSeal.unsigned : AppSeal.check(entry.bundle, id: id) }) { seal in
+            switch seal {
+            case .signed(let developer):
+                Alert("“\(entry.name)” is an app from “\(developer)”. Are you sure you want to open it?",
+                      message: "You open it for the first time. Larkspur checked that it comes from this developer and was not changed since. \(place)")
+                    .button("Cancel", role: .cancel) { answered(false) }
+                    .button("Open") { answered(true) }.show()
+            case .unsigned:
+                Alert("Are you sure you want to open “\(entry.name)”?",
+                      message: "You open this app for the first time, and Larkspur can’t tell who made it. \(place) Apps can read and change all your files, so open it only if you trust where you got it.", style: .warning)
+                    .button("Cancel", role: .cancel) { answered(false) }
+                    .button("Open") { answered(true) }.show()
+            case .broken(let reason):
+                // It may have been changed by someone who wants it to do harm.
+                Alert("“\(entry.name)” can’t be opened.", message: "\(reason) \(place) Move it to the Trash, and get it again from its developer.", style: .warning)
+                    .button("OK", role: .cancel) { answered(false) }.show()
+            }
+        }
     }
 
     /// Opens files with the app for their kind.
