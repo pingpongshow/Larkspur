@@ -176,6 +176,13 @@ final class TerminalWindow {
         Application.shared.loop.schedule(after: 0.05) { [weak session] in session?.engine.clearHistory(); session?.view.update() }
     }
     /// Puts all that can be scrolled to into a file.
+    /// All the text of the tab, in a typeface of fixed width.
+    var printPages: PrintPages {
+        let pages = PrintPages(title: window.title.isEmpty ? "Terminal" : window.title)
+        let text = session.engine.allText.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
+        pages.text(text, font: Font(size: 9, family: TerminalSettings.now.font))
+        return pages
+    }
     func export() {
         let folder = UserFolder.documents.path ?? NSHomeDirectory(), date = DateFormatter()
         date.dateFormat = "yyyy-MM-dd HH.mm.ss"

@@ -93,6 +93,15 @@ final class DictionaryWindow {
     var canGoBack: Bool { !past.isEmpty }
     var canGoForward: Bool { !future.isEmpty }
 
+    /// Makes what is shown again, for paper.
+    private var printable: (() -> Article)?
+    var printPages: PrintPages? {
+        guard let printable else { return nil }
+        let pages = PrintPages(title: word)
+        pages.view { _ in printable() }
+        return pages
+    }
+
     /// Shows what is there about the word.
     func show() {
         let size = DictionarySettings.store.settings.size, onWord: (String) -> Void = { [unowned self] in look(up: $0) }
@@ -104,14 +113,23 @@ final class DictionaryWindow {
         guard !word.isEmpty else { return holder.show(Note("Dictionary", "Type a word, or click any word in a text to look it up.\nEverything is on this computer. Nothing is sent.")) }
         var article: Article?
         var isKnown = false
+        printable = nil
         if let file {
             let texts = file.entries(word)
-            if !texts.isEmpty { article = Article(word, texts: texts, from: file.name, size: size, onWord) }
+            if !texts.isEmpty {
+                article = Article(word, texts: texts, from: file.name, size: size, onWord)
+                let (word, name) = (word, file.name)
+                printable = { Article(word, texts: texts, from: name, size: 11, { _ in }) }
+            }
         } else {
             let entries = WordNet.shared.entries(word)
             isKnown = !entries.isEmpty
-            if isKnown { article = source == .meanings ? Article(entries, size: size, onWord) : Article(thesaurus: entries, size: size, onWord) }
-            if article?.isEmpty == true { article = nil }
+            if isKnown {
+                let isMeanings = source == .meanings
+                article = isMeanings ? Article(entries, size: size, onWord) : Article(thesaurus: entries, size: size, onWord)
+                printable = { isMeanings ? Article(entries, size: 11, { _ in }) : Article(thesaurus: entries, size: 11, { _ in }) }
+            }
+            if article?.isEmpty == true { (article, printable) = (nil, nil) }
         }
         if let article {
             holder.show(article)

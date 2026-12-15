@@ -8,7 +8,9 @@ if Thumbnail.runIfAsked() { exit(0) }
 let app = Application.shared
 app.name = "System Information"
 app.version = "0.1"
-app.mainMenu = Menu([.file([MenuItem("Save Report…", shortcut: Shortcut("s")) { InformationWindow.show(); InformationWindow.current?.saveReport() }]),
+app.mainMenu = Menu([.file([MenuItem("Save Report…", shortcut: Shortcut("s")) { InformationWindow.show(); InformationWindow.current?.saveReport() }, .separator,
+                             MenuItem("Export as PDF…") { InformationWindow.show(); InformationWindow.current?.printReport(saving: true) },
+                             MenuItem("Print…", shortcut: Shortcut("p")) { InformationWindow.show(); InformationWindow.current?.printReport(saving: false) }]),
                      .edit([MenuItem("Copy Chapter", shortcut: Shortcut("c", [.command, .shift])) { InformationWindow.current?.copy() }]),
                      .window([MenuItem("System Information", shortcut: Shortcut("0")) { InformationWindow.show() }])])
 app.onReopen = { InformationWindow.show() }

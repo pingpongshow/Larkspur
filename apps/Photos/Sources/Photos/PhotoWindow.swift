@@ -344,6 +344,19 @@ final class PhotoWindow {
     private var waiting: Observation?
     func askToAdd() { FileDialog.open("Import", kinds: "Photos and Videos", endings: Photo.pictures.union(Photo.films).sorted(), on: window) { [weak self] in self?.add($0) } }
     func askToAddFolder() { FileDialog.openFolder("Import a Folder or Camera", on: window) { [weak self] in self?.add([$0]) } }
+    /// The chosen pictures on paper, each on a page of its own and as large as it fits.
+    func printPages(_ some: [Photo]) -> PrintPages? {
+        let pictures = some.filter { !$0.isFilm }
+        guard !pictures.isEmpty else { return nil }
+        let pages = PrintPages(title: pictures.count == 1 ? pictures[0].name : count(pictures))
+        pages.numbersPages = false
+        for (i, photo) in pictures.enumerated() {
+            if i > 0 { pages.newPage() }
+            // About 300 pixels to an inch on the largest paper.
+            if let image = Image(path: photo.path, fitting: 3600, 3600) { pages.picture(image) } else { pages.text("“\(photo.name)” can’t be read.") }
+        }
+        return pages
+    }
     func export(_ some: [Photo]) {
         guard !some.isEmpty else { return }
         FileDialog.openFolder("Export \(count(some))", on: window) { [weak self] folder in

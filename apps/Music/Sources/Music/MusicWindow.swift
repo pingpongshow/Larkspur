@@ -164,6 +164,20 @@ final class MusicWindow {
     }
     /// The songs in view, if it is songs that are.
     private var list: SongList? { (pages.page as? Headed)?.list ?? (pages.page as? SongList) ?? (pages.page as? ArtistPage)?.songs }
+    /// The songs that are shown, as a list on paper.
+    var printPages: PrintPages {
+        let title = window.title.isEmpty ? place.title : window.title, pages = PrintPages(title: title)
+        pages.heading(title)
+        let songs = songsHere
+        if songs.isEmpty { pages.text("No songs", color: Color(hex: 0x555A62)) }
+        for (i, song) in songs.enumerated() {
+            let length = Int(song.duration.rounded()), time = song.duration > 0 ? "\(length / 60):" + String(format: "%02d", length % 60) : ""
+            let who = [song.artist, song.album].filter { !$0.isEmpty }.joined(separator: " — ")
+            pages.field("\(i + 1)", (song.title.isEmpty ? (song.path as NSString).lastPathComponent : song.title) + (time.isEmpty ? "" : "   " + time) + (who.isEmpty ? "" : "\n" + who), font: Font(size: 10), nameWidth: 34)
+            pages.space(2)
+        }
+        return pages
+    }
     var songsHere: [Song] { list?.songs ?? (pages.page === grid ? shownAlbums.flatMap(\.songs) : []) }
     var selected: [Song] { list?.selected ?? [] }
     private func focusPage() { if let list { list.table.focus() } else { grid.focus() } }

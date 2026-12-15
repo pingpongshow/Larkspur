@@ -143,6 +143,13 @@ final class LogsWindow {
     func only(_ name: String?) { question.name = name; ask() }
     func find() { search.edit() }
     func reload() { ask() }
+    /// The chosen messages, or all that are shown, on paper.
+    var printPages: PrintPages {
+        let rows = chosen.count > 1 ? reports.filter { chosen.contains($0.cursor) } : reports
+        let pages = PrintPages(title: "Messages")
+        pages.text(rows.suffix(20_000).map(\.line).joined(separator: "\n"), font: Font(size: 8, family: "JetBrains Mono"))
+        return pages
+    }
     func keep() {
         let rows = chosen.count > 1 ? reports.filter { chosen.contains($0.cursor) } : reports
         FileDialog.save("Save Messages", name: "Messages.txt", on: window) { [weak self] answer in

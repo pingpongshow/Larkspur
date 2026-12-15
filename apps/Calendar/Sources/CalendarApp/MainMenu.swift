@@ -14,7 +14,9 @@ enum MainMenu {
                 MenuItem("New Subscription…", shortcut: Shortcut("s", [.command, .option]), action: with { Sheets.subscribe($0) }), .separator,
                 MenuItem("Edit Event", shortcut: Shortcut("e"), isEnabled: selected != nil) { if let selected { CalendarWindow.current?.open(selected) } }, .separator,
                 MenuItem("Import…", action: with { Sheets.importFiles($0) }),
-                MenuItem("Export", submenu: Menu(all.map { info in MenuItem(info.name + "…", action: with { Sheets.export(info, $0) }) })),
+                MenuItem("Export", submenu: Menu(all.map { info in MenuItem(info.name + "…", action: with { Sheets.export(info, $0) }) })), .separator,
+                MenuItem("Export as PDF…", action: with { PrintDialog.saveAsPDF($0.printPages(), on: $0.window) }),
+                MenuItem("Print…", shortcut: Shortcut("p"), action: with { PrintDialog.show($0.printPages(), on: $0.window) }),
             ]
         }
         func fillView() -> [MenuItem] {

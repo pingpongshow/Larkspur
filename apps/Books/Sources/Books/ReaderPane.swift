@@ -7,6 +7,8 @@ struct Hit { var spot: Spot, length: Int, words: String, place: String }
 
 /// Shows an open book, one or two pages at a time. Each kind of book has its own.
 class ReaderPane: View {
+    /// Prints what is open, or saves it as a PDF document.
+    func print(on window: Window, saving: Bool) {}
     var onMove: () -> Void = {}, onMenu: () -> Void = {}
     var look: BookSettings.Look { didSet { if look != oldValue { lookChanged() } } }
     var pageTheme: PageTheme { PageTheme.named(look.theme, isDark: Theme.appearance == .dark) }
@@ -164,6 +166,26 @@ final class EpubPane: ReaderPane {
     }
     private var columnHeight: Double { max(80, (bounds.height - Self.margins.top - Self.margins.bottom).rounded(.down)) }
 
+    /// The chapter that is open, on paper in black on white.
+    override func print(on window: Window, saving: Bool) {
+        let i = chapter, path = book.chapters[i].path, book = self.book
+        let pages = PrintPages(title: book.title.isEmpty ? "Book" : book.title)
+        let tallest = pages.setup.content.height
+        pages.view { width in
+            var o = Page.Options()
+            (o.width, o.size, o.family, o.color, o.link, o.margin, o.smallest, o.tallest) = (width, 11, "Noto Serif", Color(0, 0, 0), Color(hex: 0x0A60D8), 0, 7, tallest)
+            o.ignoresColors = true
+            let loader = Page.Loader(picture: { href in
+                let at = Epub.join(path, href)
+                guard let data = book.data(at), let size = PictureSize.of(data) else { return .missing }
+                return .picture(PagePicture((try? PictureFile.read(data, fitting: 2400, 2400).get())?.frames.first?.image, size: size))
+            }, style: { book.text(Epub.join(path, $0)) })
+            let view = PageView()
+            view.show(Page(book.root(i), options: o, loader: loader))
+            return view
+        }
+        if saving { PrintDialog.saveAsPDF(pages, on: window) } else { PrintDialog.show(pages, on: window) }
+    }
     private func laid(_ i: Int) -> Laid {
         if let l = laid[i] { used.removeAll { $0 == i }; used.append(i); return l }
         let t = pageTheme, path = book.chapters[i].path
@@ -335,7 +357,7 @@ final class EpubPane: ReaderPane {
 // MARK: - PDF
 
 final class PDFPane: ReaderPane {
-    private let reader: PageReader, texts: PageReader, info: PDFInfo
+    private let reader: PageReader, texts: PageReader, info: PDFInfo, file: String
     private var at = 0, old: [(Int, Rect)] = []
     private struct Key: Hashable { var page: Int, width: Int }
     private var pictures: [Key: Image] = [:], order: [Key] = [], asked: Set<Key> = []
@@ -348,10 +370,23 @@ final class PDFPane: ReaderPane {
         }
     }
     private init(_ path: String, _ password: String, _ reader: PageReader, _ info: PDFInfo, _ spot: Spot, _ look: BookSettings.Look) {
-        (self.reader, self.info, texts) = (reader, info, PageReader(path))
+        (self.reader, self.info, texts, file) = (reader, info, PageReader(path), path)
         super.init(look)
         texts.ask(["open", password], { _ in true }) { _ in }
         at = min(max(0, spot.chapter), info.pages.count - 1)
+    }
+    /// The document as it is, with the page one is at.
+    override func print(on window: Window, saving: Bool) {
+        let file = self.file, name = (file as NSString).lastPathComponent
+        let read: (@escaping (Data?) -> Void) -> Void = { done in Application.shared.loop.inBackground({ FileManager.default.contents(atPath: file) }, then: done) }
+        if saving {
+            FileDialog.save("Export as PDF", name: name, [FileDialog.Kind("PDF Document", ["pdf"])], on: window) { answer in
+                guard let to = answer?.files.first, to != file else { return }
+                read { data in if let data { try? data.write(to: URL(fileURLWithPath: to), options: .atomic) } }
+            }
+        } else {
+            PrintDialog.show(name, pages: info.pages.count, current: at + 1, ending: "pdf", on: window, read)
+        }
     }
     override var contents: [Entry] { info.outline.compactMap { e in e.page.map { Entry(title: e.title, level: min(e.level, 5), chapter: $0, fragment: nil) } } }
     override func lookChanged() { pictures = [:]; order = []; setNeedsDisplay(); onMove() }

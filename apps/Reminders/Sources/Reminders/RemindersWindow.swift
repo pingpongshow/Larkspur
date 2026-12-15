@@ -55,6 +55,33 @@ final class RemindersWindow {
     // MARK: What is seen
 
     func reload() { todo.reload(); refresh() }
+
+    /// The list as it is shown, on paper: a circle to tick by hand before each.
+    func printPages() -> PrintPages {
+        let title = window.title, pages = PrintPages(title: title)
+        pages.heading(title)
+        let groups = table.groups.filter { !$0.tasks.isEmpty }
+        if groups.isEmpty { pages.text("No reminders", color: Color(hex: 0x555A62)) }
+        for (i, group) in groups.enumerated() {
+            if let name = group.title, !name.isEmpty {
+                if i > 0 { pages.space(10) }
+                pages.text(name, font: Font(size: 12.5, weight: 650))
+                pages.space(4)
+            }
+            let keys = Set(group.tasks.map(\.uid))
+            for task in group.tasks {
+                let indent = task.parent.map { keys.contains($0) } == true ? 22.0 : 0
+                let mark = task.isDone ? "●" : "○", flag = task.isFlagged ? "  ⚑" : "", bang = String(repeating: "!", count: max(0, min(3, task.importance)))
+                pages.text("\(mark)  \(bang.isEmpty ? "" : bang + " ")\(task.title)\(flag)", font: Font(size: 11), indent: indent)
+                var words: [String] = []
+                if !task.notes.isEmpty { words.append(task.notes) }
+                if let due = task.due { words.append(DateWords.day(due) + (task.isDay ? "" : ", " + DateWords.text(due, "jmm"))) }
+                if !words.isEmpty { pages.text(words.joined(separator: "\n"), font: Font(size: 9.5), color: Color(hex: 0x555A62), indent: indent + 17) }
+                pages.space(3)
+            }
+        }
+        return pages
+    }
     func refresh() { refresh(animated: true) }
     func refresh(animated: Bool) {
         if Books.shared.hasLoaded, case .list(let id) = place, Books.shared[id].map({ $0.info.isDeleted }) ?? true { place = .today }

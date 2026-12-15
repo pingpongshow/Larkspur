@@ -91,6 +91,26 @@ final class ContactsWindow {
         if some.count > 1 { pane.show(words: "\(some.count) Contacts") } else if let one = some.first { pane.show(one, self) } else { pane.show(words: "") }
     }
     var selected: [Contact] { selection.compactMap { people[$0] } }
+
+    /// The chosen contacts on paper, one below the other, as on their cards.
+    func printPages() -> PrintPages? {
+        let some = selected.filter { !$0.person.isGroup }
+        guard !some.isEmpty else { return nil }
+        let pages = PrintPages(title: some.count == 1 ? some[0].name : "\(some.count) Contacts")
+        for (i, one) in some.enumerated() {
+            if i > 0 { pages.space(12); pages.line(); pages.space(8) }
+            let p = one.person
+            pages.heading(one.name.isEmpty ? "No Name" : one.name, size: 15)
+            let job = p.isCompany ? p.title : [p.title, p.company].filter { !$0.isEmpty }.joined(separator: ", ")
+            if !job.isEmpty { pages.text(job, font: Font(size: 10.5), color: Color(hex: 0x555A62)); pages.space(6) }
+            for way in p.phones + p.emails { pages.field(way.label, way.value) }
+            for way in p.pages { pages.field(way.label == "other" ? "page" : way.label, way.value) }
+            for place in p.addresses { pages.field(place.label, place.value.lines.joined(separator: "\n")) }
+            if let day = p.birthday { pages.field("birthday", CardView.words(day)) }
+            if !p.note.isEmpty { pages.field("note", p.note) }
+        }
+        return pages
+    }
     func select(_ keys: [String]) {
         guard keys != selection else { return }
         finish()

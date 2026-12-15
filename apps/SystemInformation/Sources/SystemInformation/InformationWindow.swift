@@ -44,6 +44,32 @@ final class InformationWindow {
             if turn == self.turn { holder.show(new, content) }
         }
     }
+    /// Everything about the computer on paper, chapter by chapter.
+    func printReport(saving: Bool) {
+        let inspector = inspector
+        Application.shared.loop.inBackground({ Chapter.groups.flatMap(\.1).map { ($0, inspector.read($0)) } }) { [weak self] all in
+            guard let self else { return }
+            let name = ProcessInfo.processInfo.hostName.split(separator: ".").first.map(String.init) ?? "Computer"
+            let pages = PrintPages(title: name)
+            pages.heading(name, size: 20)
+            for (chapter, content) in all {
+                pages.space(10)
+                pages.text(chapter.title, font: Font(size: 13.5, weight: 700))
+                pages.space(3)
+                switch content {
+                case _ where content.isEmpty: pages.text(chapter.nothing, font: Font(size: 10), color: Color(hex: 0x555A62))
+                case .items(let items):
+                    for item in items {
+                        if !item.title.isEmpty { pages.space(3); pages.text(item.title, font: Font(size: 10.5, weight: 600)) }
+                        for (key, value) in item.facts { pages.field(key, value, font: Font(size: 9.5), nameWidth: 150) }
+                    }
+                case .table(let table):
+                    for row in table.rows { pages.text(row.filter { !$0.isEmpty }.joined(separator: "  ·  "), font: Font(size: 9.5)) }
+                }
+            }
+            if saving { PrintDialog.saveAsPDF(pages, on: window) } else { PrintDialog.show(pages, on: window) }
+        }
+    }
     func saveReport() {
         let name = ProcessInfo.processInfo.hostName.split(separator: ".").first.map(String.init) ?? "Computer"
         FileDialog.save("Save Report", name: "\(name).txt", on: window) { [weak self] answer in

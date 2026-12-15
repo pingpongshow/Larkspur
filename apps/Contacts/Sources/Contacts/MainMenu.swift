@@ -15,7 +15,9 @@ enum MainMenu {
                 MenuItem(isEditing ? "Finish Editing" : "Edit Contact", shortcut: Shortcut("l"), isEnabled: isEditing || can && some.count == 1) { if isEditing { window?.finish() } else { window?.edit() } },
                 MenuItem("Delete Contact…", shortcut: Shortcut(.deleteBackward), isEnabled: can) { window?.delete() }, .separator,
                 MenuItem("Import…", shortcut: Shortcut("o"), action: with { Sheets.importFiles($0) }),
-                MenuItem("Export…", shortcut: Shortcut("e", [.command, .shift]), isEnabled: !some.isEmpty && !isEditing) { if let window { Sheets.export(some, window) } },
+                MenuItem("Export…", shortcut: Shortcut("e", [.command, .shift]), isEnabled: !some.isEmpty && !isEditing) { if let window { Sheets.export(some, window) } }, .separator,
+                MenuItem("Export as PDF…", isEnabled: !isEditing && some.contains { !$0.person.isGroup }) { if let window, let pages = window.printPages() { PrintDialog.saveAsPDF(pages, on: window.window) } },
+                MenuItem("Print…", shortcut: Shortcut("p"), isEnabled: !isEditing && some.contains { !$0.person.isGroup }) { if let window, let pages = window.printPages() { PrintDialog.show(pages, on: window.window) } },
             ]
         }
         func fillView() -> [MenuItem] {

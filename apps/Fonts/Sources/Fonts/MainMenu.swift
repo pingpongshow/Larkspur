@@ -8,9 +8,25 @@ enum MainMenu {
         let window = FontsWindow.current, family = window?.detail?.family
         file.submenu!.items = [MenuItem("Add Fonts…", shortcut: Shortcut("o")) { FontsWindow.show(); FontsWindow.add() }, MenuItem("Show in Files", shortcut: Shortcut("r"), isEnabled: family != nil) { if let family { FilesApp.show([family.main.path]) } }, .separator,
                                MenuItem(family?.isOff == true ? "Turn On" : "Turn Off", isEnabled: family.map { !$0.isNeeded } ?? false) { if let family { window?.toggle(family) } },
-                               MenuItem("Remove…", isEnabled: family?.isOwn == true) { if let family { window?.remove(family) } }]
+                               MenuItem("Remove…", isEnabled: family?.isOwn == true) { if let family { window?.remove(family) } }, .separator,
+                               MenuItem("Export as PDF…", isEnabled: family != nil) { if let window, let family { PrintDialog.saveAsPDF(samples(family), on: window.window) } },
+                               MenuItem("Print…", shortcut: Shortcut("p"), isEnabled: family != nil) { if let window, let family { PrintDialog.show(samples(family), on: window.window) } }]
         edit.submenu!.items = [MenuItem("Find Font", shortcut: Shortcut("f")) { FontsWindow.show(); FontsWindow.current?.find() }]
         view.submenu!.items = [MenuItem("All Fonts", shortcut: Shortcut("[")) { FontsWindow.current?.close() }]
+    }
+    /// Each style of a typeface with the sample text, in several sizes.
+    static func samples(_ family: Family) -> PrintPages {
+        let pages = PrintPages(title: family.name), sample = FontsSettings.store.settings.sample
+        let text = sample.trimmingCharacters(in: .whitespaces).isEmpty ? "The quick brown fox jumps over the lazy dog. 0123456789" : sample
+        pages.heading(family.name, size: 20)
+        let faces = family.faces.sorted { ($0.isSlanted ? 1 : 0, $0.weight) < ($1.isSlanted ? 1 : 0, $1.weight) }
+        for face in faces {
+            guard let file = FontFile(face.path, index: face.index) else { continue }
+            pages.space(8)
+            pages.text(face.style, font: Font(size: 9, weight: 600), color: Color(hex: 0x555A62))
+            for size in [12.0, 18, 28] { pages.text(text, font: Font(file, size: size)) }
+        }
+        return pages
     }
     static func make() -> Menu {
         refresh()

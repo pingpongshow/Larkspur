@@ -12,6 +12,8 @@ enum MainMenu {
                 MenuItem("Open", shortcut: Shortcut(.down), isEnabled: !some.isEmpty) { some.prefix(5).forEach { BookWindow.open($0) } },
                 MenuItem("Show in Files", shortcut: Shortcut("r", [.command, .shift]), isEnabled: w != nil || !some.isEmpty) { FilesApp.show(w.map { [$0.book.path] } ?? some.map(\.path)) },
                 MenuItem("Export Notes…", isEnabled: w?.hasNotes ?? false) { w?.exportNotes() }, .separator,
+                MenuItem("Export as PDF…", isEnabled: w != nil) { if let w { w.pane.print(on: w.window, saving: true) } },
+                MenuItem("Print…", shortcut: Shortcut("p"), isEnabled: w != nil) { if let w { w.pane.print(on: w.window, saving: false) } }, .separator,
                 MenuItem("Move to Trash…", shortcut: Shortcut(.deleteBackward), isEnabled: !some.isEmpty) { l?.trash(some) },
             ]
         }

@@ -577,3 +577,35 @@ public final class Application {
         return p
     }
 }
+
+/// For modal loops, as `NSApplication.runModal` in compat/AppKit: what `run` does,
+/// one turn at a time, inside another turn.
+@_spi(Compat) extension Application {
+    /// Draws what changed, waits for something to happen and handles it.
+    public func runOnce() {
+        menuBar.exportIfChanged()
+        for host in Array(hosts.values) where !host.isClosed {
+            host.drawIfNeeded()
+            if !host.isClosed { (host as? BaseHost)?.updateAccessibility() }
+        }
+        if wl_display_prepare_read(display) != 0 {
+            check(wl_display_dispatch_pending(display))
+            return
+        }
+        var events = Int16(POLLIN)
+        if wl_display_flush(display) < 0 {
+            if errno == EAGAIN { events |= Int16(POLLOUT) } else { connectionLost() }
+        }
+        let ready = loop.wait(display: wl_display_get_fd(display), events: events)
+        if ready & Int16(POLLIN | POLLHUP | POLLERR) != 0 {
+            check(wl_display_read_events(display))
+        } else {
+            wl_display_cancel_read(display)
+        }
+        check(wl_display_dispatch_pending(display))
+        loop.runTimers()
+    }
+    /// Turns until `done` is true or the app quits.
+    public func run(until done: () -> Bool) { while running, !done() { runOnce() } }
+    public var isRunning: Bool { running }
+}

@@ -28,6 +28,9 @@ enum MainMenu {
             .separator,
             item("Export Text…", Shortcut("s")) { window?.export() },
             item("Show Folder in Files", Shortcut("r", shift), if: { window?.session.folder != nil }) { if let folder = window?.session.folder { FilesApp.open([folder]) } },
+            .separator,
+            item("Export as PDF…") { if let window { PrintDialog.saveAsPDF(window.printPages, on: window.window) } },
+            item("Print…", Shortcut("p")) { if let window { PrintDialog.show(window.printPages, on: window.window) } },
         ] }
         let edit = menu(MenuItem.edit) { [
             item("Clear to Start", Shortcut("k")) { window?.clear() },

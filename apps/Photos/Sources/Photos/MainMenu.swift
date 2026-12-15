@@ -14,7 +14,9 @@ enum MainMenu {
                 MenuItem("Import a Folder or Camera…", isEnabled: !isEditing, action: with { $0.askToAddFolder() }),
                 MenuItem("Export…", shortcut: Shortcut("e", [.command, .shift]), isEnabled: !some.isEmpty) { w?.export(some) }, .separator,
                 MenuItem("Show in Files", shortcut: Shortcut("r", [.command, .shift]), isEnabled: !some.isEmpty) { FilesApp.show(some.map(\.path)) },
-                MenuItem("Look for New Photos", isEnabled: !Library.shared.isScanning) { Library.shared.look() },
+                MenuItem("Look for New Photos", isEnabled: !Library.shared.isScanning) { Library.shared.look() }, .separator,
+                MenuItem("Export as PDF…", isEnabled: some.contains { !$0.isFilm }) { if let w, let pages = w.printPages(some) { PrintDialog.saveAsPDF(pages, on: w.window) } },
+                MenuItem("Print…", shortcut: Shortcut("p"), isEnabled: some.contains { !$0.isFilm }) { if let w, let pages = w.printPages(some) { PrintDialog.show(pages, on: w.window) } },
             ]
         }
         func fillView() -> [MenuItem] {

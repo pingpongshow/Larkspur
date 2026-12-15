@@ -15,7 +15,9 @@ enum MainMenu {
                 MenuItem("Show Details", shortcut: Shortcut("i"), isEnabled: can) { if let one = some.first { window?.table.openDetails(one.key) } },
                 MenuItem(!some.isEmpty && some.allSatisfy(\.isFlagged) ? "Remove Flag" : "Flag", shortcut: Shortcut("f", [.command, .shift]), isEnabled: can) { window?.flag(some) }, .separator,
                 MenuItem("Indent", shortcut: Shortcut("]"), isEnabled: can) { window?.table.indent(true) },
-                MenuItem("Outdent", shortcut: Shortcut("["), isEnabled: can) { window?.table.indent(false) },
+                MenuItem("Outdent", shortcut: Shortcut("["), isEnabled: can) { window?.table.indent(false) }, .separator,
+                MenuItem("Export as PDF…", isEnabled: window != nil) { if let window { PrintDialog.saveAsPDF(window.printPages(), on: window.window) } },
+                MenuItem("Print…", shortcut: Shortcut("p"), isEnabled: window != nil) { if let window { PrintDialog.show(window.printPages(), on: window.window) } },
             ]
         }
         func fillView() -> [MenuItem] {

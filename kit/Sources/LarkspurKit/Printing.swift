@@ -115,13 +115,10 @@ public final class PrintPages {
         text(string, font: Font(size: size, weight: 700))
         space(6)
     }
-    /// A line of names and values, such as "From:" and an address, as in a letter.
-    public func field(_ name: String, _ value: String, font: Font = Font(size: 10.5)) {
-        let named = name + "\t" + value
-        let utf16 = Array(named.utf16), cut = name.utf16.count
-        let layout = TextLayout(utf16, [TextLayout.Run(0..<cut, Font(size: font.size, weight: 600, family: font.family), Color(hex: 0x555A62)),
-                                        TextLayout.Run(cut..<utf16.count, font, Color(0, 0, 0, 1))], maxWidth: width)
-        blocks.append(.text(layout, indent: 0))
+    /// A name and its value side by side, such as "From:" and an address in a
+    /// letter. A value of several lines stays in its column.
+    public func field(_ name: String, _ value: String, font: Font = Font(size: 10.5), nameWidth: Double = 72) {
+        blocks.append(.view(FieldRow(name, value, font, nameWidth)))
     }
     /// A view laid out at the width of the paper, as tall as it wants to be.
     public func view(_ view: View) { blocks.append(.view(view)) }
@@ -282,4 +279,31 @@ public final class PrintPages {
 
     /// How many pages it takes.
     public var pageCount: Int { place().count }
+}
+
+/// A name in grey on the left, its value on the right.
+private final class FieldRow: View {
+    private let name: String, value: String, font: Font, nameWidth: Double
+    private var laid: (width: Double, name: TextLayout, value: TextLayout)?
+    init(_ name: String, _ value: String, _ font: Font, _ nameWidth: Double) {
+        (self.name, self.value, self.font, self.nameWidth) = (name, value, font, nameWidth)
+        super.init()
+    }
+    private func lay(_ width: Double) -> (name: TextLayout, value: TextLayout) {
+        if let laid, laid.width == width { return (laid.name, laid.value) }
+        let n = TextLayout(name, font: Font(size: font.size, weight: 600, family: font.family), color: Color(hex: 0x555A62), maxLines: 0, maxWidth: nameWidth - 8)
+        let v = TextLayout(value, font: font, color: Color(0, 0, 0, 1), maxLines: 0, maxWidth: max(20, width - nameWidth))
+        laid = (width, n, v)
+        return (n, v)
+    }
+    override func naturalSize(forWidth width: Double? = nil) -> Size {
+        let w = width ?? frame.width, (n, v) = lay(w)
+        return Size(w, max(n.height, v.height) + 3)
+    }
+    override var printBreaks: [Double] { lay(frame.width).value.lines.map { $0.top + $0.height } }
+    override func draw(_ canvas: Canvas) {
+        let (n, v) = lay(frame.width)
+        canvas.draw(n, at: Point(0, 0))
+        canvas.draw(v, at: Point(nameWidth, 0))
+    }
 }

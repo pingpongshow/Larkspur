@@ -6,7 +6,10 @@ enum MainMenu {
     private static let file = MenuItem.file([]), edit = MenuItem.edit([]), view = MenuItem.view([]), go = MenuItem("Go", submenu: Menu([]))
     static func refresh() {
         let window = DictionaryWindow.current, settings = DictionarySettings.store.settings
-        file.submenu!.items = [MenuItem("Add Dictionary…") { add() }, MenuItem("Show Dictionaries in Files") { try? FileManager.default.createDirectory(atPath: DictionaryFile.folder, withIntermediateDirectories: true); Launcher.openFiles([DictionaryFile.folder]) }]
+        let pages = window?.printPages
+        file.submenu!.items = [MenuItem("Add Dictionary…") { add() }, MenuItem("Show Dictionaries in Files") { try? FileManager.default.createDirectory(atPath: DictionaryFile.folder, withIntermediateDirectories: true); Launcher.openFiles([DictionaryFile.folder]) }, .separator,
+                               MenuItem("Export as PDF…", isEnabled: pages != nil) { if let window, let pages = window.printPages { PrintDialog.saveAsPDF(pages, on: window.window) } },
+                               MenuItem("Print…", shortcut: Shortcut("p"), isEnabled: pages != nil) { if let window, let pages = window.printPages { PrintDialog.show(pages, on: window.window) } }]
         edit.submenu!.items = [MenuItem("Find Word", shortcut: Shortcut("f")) { DictionaryWindow.show(); DictionaryWindow.current?.edit() }]
         func source(_ title: String, _ i: Int, _ source: DictionaryWindow.Source) -> MenuItem {
             MenuItem(title, shortcut: Shortcut(Character("\(i)")), state: window?.source == source ? .on : .off) { DictionaryWindow.show(); DictionaryWindow.current?.look(up: DictionaryWindow.current?.word ?? "", in: source) }

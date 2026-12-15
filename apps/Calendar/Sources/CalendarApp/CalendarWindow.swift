@@ -19,6 +19,8 @@ final class CalendarWindow {
     private var results: ResultList?, editor: EventEditor?, observation: Observation?, minute: EventLoop.Timer?, typing: EventLoop.Timer?
     var card: Popover?
     private var mode: CalendarSettings.Mode { CalendarSettings.now.mode }
+    /// What is shown, on paper.
+    func printPages() -> PrintPages { CalendarPrint.pages(mode: mode, day: day) }
 
     private init() {
         var choose: (Int) -> Void = { _ in }
