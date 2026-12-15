@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import LarkspurKit
+@testable import LarkspurLanguage
 
 /// The translation layer, with catalogs of its own. One at a time: the language is the program's.
 @Suite(.serialized) struct LanguageTests {
