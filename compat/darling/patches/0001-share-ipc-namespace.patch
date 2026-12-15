@@ -1,0 +1,23 @@
+Darling's container shares the user's IPC namespace.
+
+X11 apps draw through shared memory (MIT-SHM), which lives in the IPC namespace. In a
+namespace of its own, Darling's EGL/X11 drawing cannot attach its segments to the X
+server ("Failed to attach to x11 shm") and windows stay black under Xwayland, the
+X server every Wayland desktop uses. The UTS namespace (the host name) stays private.
+
+--- a/src/startup/darling.c
++++ b/src/startup/darling.c
+@@ -789,9 +789,11 @@ pid_t spawnInitProcess(void)
+ 		exit(1);
+ 	}
+ 
+-	if (unshare(CLONE_NEWUTS | CLONE_NEWIPC) != 0)
++	// Not CLONE_NEWIPC: X11 shared memory (MIT-SHM) must reach the X server, which
++	// lives in the user's IPC namespace.
++	if (unshare(CLONE_NEWUTS) != 0)
+ 	{
+-		fprintf(stderr, "Cannot unshare UTS and IPC namespaces to create darling-init: %s\n", strerror(errno));
++		fprintf(stderr, "Cannot unshare the UTS namespace to create darling-init: %s\n", strerror(errno));
+ 		exit(1);
+ 	}
+ 
