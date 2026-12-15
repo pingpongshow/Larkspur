@@ -127,7 +127,9 @@ public final class PrintDialog {
         copies.selectAll()
     }
 
+    /// New rows each time, for the controls that stay: those leave the rows they were in.
     private var rows: [View] {
+        for control: View in [printer, copies, paper, orientation, range, some, twoSided] { control.removeFromSuperview() }
         var rows: [View] = [Row("Printer", share: 0.6, printer), Row("Copies", Sized(copies, Size(60, 28)))]
         switch source { case .pages, .flowing: rows += [Row("Paper size", paper), Row("Orientation", orientation)]; case .file: break }
         if pages > 1 { rows += [Row("Pages", note: "\(pages) in all", range), some, Row("Print on both sides", twoSided)] }
@@ -135,7 +137,8 @@ public final class PrintDialog {
     }
     private func showRows() {
         card.show(rows)
-        guard let stack = window.content.subviews.first else { return }
+        // What is in it says how tall it wants to be; what fills the window, only how tall it is.
+        guard let stack = (window.content.subviews.first as? Filling)?.inner else { return }
         window.resizeContent(to: Size(480, stack.naturalSize(forWidth: 480).height.rounded(.up)))
     }
 
@@ -187,7 +190,7 @@ public final class PrintDialog {
         go.title = hasNone ? "Printers…" : "Print"
         go.isEnabled = hasNone || !shown.isEmpty && copyCount != nil && chosenPages != nil && !isBusy
         savePDF.isEnabled = !isBusy
-        words.text = isBusy ? "Making the pages…" : hasNone ? "No printer yet. It can be saved as a PDF document." : copyCount == nil ? "Copies can be 1 to 999." : chosenPages == nil ? "The pages go from 1 to \(pages)."
+        words.text = isBusy ? "Making the pages…" : hasNone ? "No printer yet: save it as a PDF." : copyCount == nil ? "Copies can be 1 to 999." : chosenPages == nil ? "The pages go from 1 to \(pages)."
             : shown.indices.contains(printer.selected) ? shown[printer.selected].problem.map { $0 + "." } ?? "" : ""
         window.accessibilityNeedsUpdate()
     }

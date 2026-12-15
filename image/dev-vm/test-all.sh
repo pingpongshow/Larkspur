@@ -165,6 +165,7 @@ run "printing from Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Protected.
 run "Print to PDF without a printer" SHELL_BAR=1 FILES=1 ./test.sh print_pdf_test
 run "Print to PDF, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark ./test.sh print_pdf_test print_pdf_dark
 run "Alarms that wake the computer" SHELL_BAR=1 APP="sleep infinity" ./test.sh wake_alarm_test
+run "Printing web pages" SHELL_BAR=1 FILES=1 ./test.sh browser_print_test
 run "screenshots" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png ./test.sh screenshot_test
 run "another app shows the screen" SHELL_BAR=1 CAPTURE=1 APP="sleep infinity" ./test.sh sharing_test
 run "Applications and Utilities" SHELL_BAR=1 FILES=1 FILES_CONFIG=/tmp/shell/config SHELL_ENV="HOME=/tmp/files-home CFFIXED_USER_HOME=/tmp/files-home" ./test.sh apps_folder_test

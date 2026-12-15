@@ -60,7 +60,15 @@ check("with a margin", min(pixels[: 40 * 4]) > 240, min(pixels[:160]))
 
 # Export as PDF from the File menu, on the usual paper, without the dialog.
 OUT2 = H + "/Documents/Long Story 2.pdf"
-click(143, 12); app.pick("Export as PDF…"); app.answer_dialog(OUT2)
+x, y, w, h = app.frames()[-1][:4]; click(x + w / 2, y + 12); wait(lambda: app.title() == "Long Story")
+# From the keyboard: Control-F2 opens the first menu, the menu of Larkspur; then the app's, then File.
+key(CTRL, e.KEY_F2); pump(0.3); key(e.KEY_RIGHT); pump(0.2); key(e.KEY_RIGHT); pump(0.3)
+# The menu bar is the shell's, and so are its open menus.
+shell_app = lambda: next(a for a in children(Atspi.get_desktop(0)) if a.get_name() == "larkspur-shell")
+export = lambda: [n for n in everything(shell_app()) if n.get_name() == "Export as PDF…" and "menu" in role(n)]
+if check("the menu has Export as PDF…", wait(export, 6), [n.get_name() for n in everything(shell_app()) if "menu" in role(n)][:30]):
+    shot("3-menu"); export()[-1].do_action(0); pump(0.3)
+app.answer_dialog(OUT2)
 check("exported", wait(lambda: os.path.exists(OUT2) and os.path.getsize(OUT2) > 1000, 20), os.listdir(H + "/Documents"))
 check("the same pages", pdf_pages(pdf_info(OUT2)) == upright and "Paragraph 200 of the story" in pdf_text(OUT2), pdf_info(OUT2))
 check("nothing is left behind", not [f for f in os.listdir("/tmp") if f.startswith("larkspur-print")], os.listdir("/tmp"))
