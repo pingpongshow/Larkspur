@@ -6,6 +6,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
+app.name = tr("Terminal")
 app.version = "0.1"
 app.mainMenu = MainMenu.make()
 app.dockMenu = Menu([MenuItem("New Window") { TerminalWindow.open(Job(folder: TerminalWindow.nextFolder)) }])

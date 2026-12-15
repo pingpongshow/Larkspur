@@ -17,7 +17,7 @@ if words.first == "--automatic" {
     exit(1)
 }
 let app = Application.shared
-app.name = "Software"
+app.name = tr("Software")
 app.version = "0.1"
 app.loop.acceptPosts()
 app.mainMenu = MainMenu.make()

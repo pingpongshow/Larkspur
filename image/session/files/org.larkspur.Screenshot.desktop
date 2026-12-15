@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Screenshot
+Name[de]=Bildschirmfoto
+Name[fr]=Capture d’écran
+Name[es]=Captura de pantalla
 GenericName=Screen Capture
+GenericName[de]=Bildschirmaufnahme
+GenericName[fr]=Capture d’écran
+GenericName[es]=Captura de pantalla
 Comment=Take pictures and films of the screen
+Comment[de]=Bilder und Filme vom Bildschirm aufnehmen
+Comment[fr]=Prendre des images et des vidéos de l’écran
+Comment[es]=Haz imágenes y vídeos de la pantalla
 Keywords=screen;capture;picture;snapshot;record;film;video;print;
+Keywords[de]=Bildschirm;Aufnahme;Bild;Bildschirmfoto;aufnehmen;Video;screen;capture;picture;snapshot;record;film;video;print;
+Keywords[fr]=écran;capture;image;enregistrer;vidéo;screen;capture;picture;snapshot;record;film;video;print;
+Keywords[es]=pantalla;captura;imagen;grabar;vídeo;screen;capture;picture;snapshot;record;film;video;print;
 Exec=@bin@/Screenshot
 Icon=org.larkspur.Screenshot
 Categories=System;Utility;

@@ -162,7 +162,7 @@ final class Pill: View {
                 canvas.draw(sign, at: Point(0, (bounds.height - sign.height) / 2))
             }
         }
-        override var accessibility: Accessibility? { isCapsLocked ? Accessibility(.label, value: "Caps Lock is on") : nil }
+        override var accessibility: Accessibility? { isCapsLocked ? Accessibility(.label, value: tr("Caps Lock is on")) : nil }
     }
 }
 
@@ -170,7 +170,7 @@ final class Pill: View {
 final class LockView: View {
     private let date = Writing(size: 20, weight: 600, opacity: 0.94), time = Writing(size: 104, weight: 600, opacity: 0.94, isHeading: true)
     private let portrait: Portrait, name = Writing(size: 17, weight: 600, isHeading: true), remark = Writing(size: 12.5, isAnnounced: true)
-    private let pill = Pill("Enter Password", label: "Password", isSecure: true), login = Pill("Enter Name", label: "Account name", isSecure: false)
+    private let pill = Pill(tr("Enter Password"), label: tr("Password"), isSecure: true), login = Pill(tr("Enter Name"), label: tr("Account name"), isSecure: false)
     private let status = StatusRow()
     private var others: [PersonButton] = [], powers: [RoundButton] = []
     private let isLogin: Bool
@@ -199,7 +199,7 @@ final class LockView: View {
     func show(_ person: Person, others people: [Person]) {
         portrait.person = person
         name.text = person.title
-        pill.field.placeholder = person.needsPassword ? "Enter Password" : "Press Return"
+        pill.field.placeholder = person.needsPassword ? tr("Enter Password") : tr("Press Return")
         arrange()
         guard people != others.map(\.person) else { return }
         others.forEach { $0.removeFromSuperview() }
@@ -347,7 +347,7 @@ final class BatteryView: View {
     override func draw(_ canvas: Canvas) {
         BatteryGlyph.draw(canvas, at: Point(Theme.isRightToLeft ? BatteryGlyph.tip : bounds.width - Self.drawing, (bounds.height - BatteryGlyph.size.height) / 2), Color(1, 1, 1))
     }
-    override var accessibility: Accessibility? { Accessibility(.label, value: "Battery \(Battery.shared.percent), \(Battery.shared.summary)") }
+    override var accessibility: Accessibility? { Accessibility(.label, value: tr("Battery \(Battery.shared.percent), \(Battery.shared.summary)")) }
 }
 
 /// Says which layout the keyboard has. A click takes the next one.
@@ -373,7 +373,7 @@ final class LayoutButton: PressControl {
         drawFocusRing(canvas)
     }
     override var accessibility: Accessibility? {
-        var out = Accessibility(.button, label: "Keyboard layout: \(name)")
+        var out = Accessibility(.button, label: tr("Keyboard layout: \(name)"))
         out.actions = [.press]
         return out
     }

@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Calendar
+Name[de]=Kalender
+Name[fr]=Calendrier
+Name[es]=Calendario
 GenericName=Calendar
+GenericName[de]=Kalender
+GenericName[fr]=Calendrier
+GenericName[es]=Calendario
 Comment=Events, and calendars to share
+Comment[de]=Termine und Kalender zum Teilen
+Comment[fr]=Événements et calendriers à partager
+Comment[es]=Eventos y calendarios para compartir
 Keywords=event;appointment;date;meeting;agenda;schedule;birthday;holiday;ics;
+Keywords[de]=Ereignis;Termin;Datum;Besprechung;Agenda;Zeitplan;Geburtstag;Feiertag;event;appointment;date;meeting;agenda;schedule;birthday;holiday;ics;
+Keywords[fr]=événement;rendez-vous;date;réunion;agenda;planning;anniversaire;jour férié;event;appointment;date;meeting;agenda;schedule;birthday;holiday;ics;
+Keywords[es]=evento;cita;fecha;reunión;agenda;horario;cumpleaños;festivo;event;appointment;date;meeting;agenda;schedule;birthday;holiday;ics;
 Exec=@bin@/Calendar %U
 Icon=org.larkspur.Calendar
 Categories=Office;Calendar;
@@ -14,4 +26,7 @@ Actions=new;
 
 [Desktop Action new]
 Name=New Event
+Name[de]=Neues Ereignis
+Name[fr]=Nouvel événement
+Name[es]=Nuevo evento
 Exec=@bin@/Calendar --new

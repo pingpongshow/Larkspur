@@ -1,8 +1,14 @@
 [Desktop Entry]
 Type=Application
 Name=Software
+Name[de]=Software
+Name[fr]=Logiciels
+Name[es]=Software
 GenericName=App Store
 Comment=Find and install apps
+Comment[de]=Apps finden und installieren
+Comment[fr]=Trouver et installer des apps
+Comment[es]=Busca e instala apps
 Exec=@bin@/Software %u
 Icon=org.larkspur.Software
 Categories=System;

@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Mail
+Name[de]=Mail
+Name[fr]=Mail
+Name[es]=Mail
 GenericName=Email
+GenericName[de]=E-Mail
+GenericName[fr]=E-mail
+GenericName[es]=Correo electrónico
 Comment=Read and write email
+Comment[de]=E-Mails lesen und schreiben
+Comment[fr]=Lire et écrire des e-mails
+Comment[es]=Lee y escribe correo electrónico
 Keywords=email;e-mail;inbox;message;imap;letter;
+Keywords[de]=E-Mail;Posteingang;Nachricht;Brief;email;e-mail;inbox;message;imap;letter;
+Keywords[fr]=e-mail;courriel;boîte de réception;message;lettre;email;e-mail;inbox;message;imap;letter;
+Keywords[es]=correo;email;bandeja de entrada;mensaje;carta;email;e-mail;inbox;message;imap;letter;
 Exec=@bin@/Mail %U
 Icon=org.larkspur.Mail
 Categories=Network;Office;Email;
@@ -14,4 +26,7 @@ Actions=new;
 
 [Desktop Action new]
 Name=New Message
+Name[de]=Neue E-Mail
+Name[fr]=Nouveau message
+Name[es]=Nuevo mensaje
 Exec=@bin@/Mail --new

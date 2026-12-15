@@ -1,8 +1,17 @@
 [Desktop Entry]
 Type=Application
 Name=Install Larkspur
+Name[de]=Larkspur installieren
+Name[fr]=Installer Larkspur
+Name[es]=Instalar Larkspur
 Comment=Put Larkspur on a disk of this computer
+Comment[de]=Larkspur auf ein Laufwerk dieses Computers bringen
+Comment[fr]=Installer Larkspur sur un disque de cet ordinateur
+Comment[es]=Pon Larkspur en un disco de este ordenador
 Keywords=install;setup;disk;
+Keywords[de]=installieren;einrichten;Laufwerk;install;setup;disk;
+Keywords[fr]=installer;configurer;disque;install;setup;disk;
+Keywords[es]=instalar;configurar;disco;install;setup;disk;
 Exec=@bin@/Installer
 Icon=org.larkspur.Installer
 Categories=System;

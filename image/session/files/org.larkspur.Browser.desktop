@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Browser
+Name[de]=Browser
+Name[fr]=Navigateur
+Name[es]=Navegador
 GenericName=Web Browser
+GenericName[de]=Webbrowser
+GenericName[fr]=Navigateur web
+GenericName[es]=Navegador web
 Comment=Look at web pages
+Comment[de]=Webseiten ansehen
+Comment[fr]=Consulter des pages web
+Comment[es]=Visita páginas web
 Keywords=web;internet;www;page;site;search;bookmarks;tabs;private;
+Keywords[de]=Internet;Seite;Webseite;Suche;Lesezeichen;Tabs;privat;web;internet;www;page;site;search;bookmarks;tabs;private;
+Keywords[fr]=internet;page;site;recherche;signets;onglets;privé;web;internet;www;page;site;search;bookmarks;tabs;private;
+Keywords[es]=internet;página;sitio;buscar;marcadores;pestañas;privado;web;internet;www;page;site;search;bookmarks;tabs;private;
 Exec=@bin@/Browser %U
 Icon=org.larkspur.Browser
 Categories=Network;WebBrowser;
@@ -14,8 +26,14 @@ StartupNotify=true
 
 [Desktop Action new-window]
 Name=New Window
+Name[de]=Neues Fenster
+Name[fr]=Nouvelle fenêtre
+Name[es]=Nueva ventana
 Exec=@bin@/Browser --new-window
 
 [Desktop Action new-private-window]
 Name=New Private Window
+Name[de]=Neues privates Fenster
+Name[fr]=Nouvelle fenêtre privée
+Name[es]=Nueva ventana privada
 Exec=@bin@/Browser --private-window

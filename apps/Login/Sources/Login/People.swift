@@ -18,7 +18,7 @@ struct Person: Equatable {
         (self.login, self.name, self.picture, self.uid, self.needsPassword) = (login, name, picture, uid, needsPassword)
     }
     /// Somebody who is not in the list and types their name.
-    static let other = Person(login: "", name: "Other…", picture: nil, uid: -1)
+    static let other = Person(login: "", name: tr("Other…"), picture: nil, uid: -1)
     var isOther: Bool { uid < 0 }
 
     /// Those for the login screen: whoever was there last comes first.

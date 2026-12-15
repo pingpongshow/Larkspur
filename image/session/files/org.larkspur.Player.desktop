@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Player
+Name[de]=Player
+Name[fr]=Lecteur
+Name[es]=Reproductor
 GenericName=Film Player
+GenericName[de]=Videoplayer
+GenericName[fr]=Lecteur vidéo
+GenericName[es]=Reproductor de vídeo
 Comment=Watch films and listen to music
+Comment[de]=Filme ansehen und Musik hören
+Comment[fr]=Regarder des films et écouter de la musique
+Comment[es]=Mira películas y escucha música
 Keywords=video;movie;film;audio;music;media;play;trim;subtitles;
+Keywords[de]=Video;Film;Audio;Musik;Medien;abspielen;kürzen;Untertitel;video;movie;film;audio;music;media;play;trim;subtitles;
+Keywords[fr]=vidéo;film;audio;musique;média;lire;couper;sous-titres;video;movie;film;audio;music;media;play;trim;subtitles;
+Keywords[es]=vídeo;película;audio;música;multimedia;reproducir;recortar;subtítulos;video;movie;film;audio;music;media;play;trim;subtitles;
 Exec=@bin@/Player %U
 Icon=org.larkspur.Player
 Categories=AudioVideo;Video;Player;

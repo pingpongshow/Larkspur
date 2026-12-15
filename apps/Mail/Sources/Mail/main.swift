@@ -9,7 +9,7 @@ if Thumbnail.runIfAsked() { exit(0) }
 
 signal(SIGPIPE, SIG_IGN)
 let app = Application.shared
-app.name = "Mail"
+app.name = tr("Mail")
 app.version = "0.1"
 app.staysWithoutWindows = true
 app.loop.acceptPosts()

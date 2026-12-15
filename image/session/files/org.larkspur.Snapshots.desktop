@@ -1,8 +1,17 @@
 [Desktop Entry]
 Type=Application
 Name=Snapshots
+Name[de]=Schnappschüsse
+Name[fr]=Instantanés
+Name[es]=Instantáneas
 GenericName=File History
+GenericName[de]=Dateiversionen
+GenericName[fr]=Historique des fichiers
+GenericName[es]=Historial de archivos
 Comment=Go back to how your files were
+Comment[de]=Zu früheren Ständen Ihrer Dateien zurückkehren
+Comment[fr]=Revenir à l’état précédent de vos fichiers
+Comment[es]=Vuelve a como estaban tus archivos
 Exec=@bin@/Snapshots
 Icon=org.larkspur.Snapshots
 Categories=System;Utility;

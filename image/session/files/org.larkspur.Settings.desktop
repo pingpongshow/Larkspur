@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Settings
+Name[de]=Einstellungen
+Name[fr]=Réglages
+Name[es]=Ajustes
 GenericName=System Settings
+GenericName[de]=Systemeinstellungen
+GenericName[fr]=Réglages du système
+GenericName[es]=Ajustes del sistema
 Comment=Change how this computer looks and works
+Comment[de]=Ändern, wie dieser Computer aussieht und funktioniert
+Comment[fr]=Modifier l’apparence et le fonctionnement de cet ordinateur
+Comment[es]=Cambia el aspecto y el funcionamiento de este ordenador
 Keywords=preferences;options;configuration;control;system;
+Keywords[de]=Einstellungen;Optionen;Konfiguration;Systemsteuerung;System;preferences;options;configuration;control;system;
+Keywords[fr]=préférences;options;configuration;panneau de configuration;système;preferences;options;configuration;control;system;
+Keywords[es]=preferencias;opciones;configuración;panel de control;sistema;preferences;options;configuration;control;system;
 Exec=@bin@/Settings
 Icon=org.larkspur.Settings
 Categories=System;Settings;

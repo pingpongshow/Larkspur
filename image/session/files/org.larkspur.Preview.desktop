@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Preview
+Name[de]=Vorschau
+Name[fr]=Aperçu
+Name[es]=Vista previa
 GenericName=Picture and PDF Viewer
+GenericName[de]=Bild- und PDF-Betrachter
+GenericName[fr]=Visionneuse d’images et de PDF
+GenericName[es]=Visor de imágenes y PDF
 Comment=Look at pictures and PDF documents, and mark them
+Comment[de]=Bilder und PDF-Dokumente ansehen und markieren
+Comment[fr]=Consulter des images et des documents PDF, et les annoter
+Comment[es]=Consulta imágenes y documentos PDF, y márcalos
 Keywords=image;photo;picture;pdf;document;viewer;annotate;crop;
+Keywords[de]=Bild;Foto;PDF;Dokument;Betrachter;markieren;zuschneiden;image;photo;picture;pdf;document;viewer;annotate;crop;
+Keywords[fr]=image;photo;PDF;document;visionneuse;annoter;recadrer;image;photo;picture;pdf;document;viewer;annotate;crop;
+Keywords[es]=imagen;foto;PDF;documento;visor;anotar;recortar;image;photo;picture;pdf;document;viewer;annotate;crop;
 Exec=@bin@/Preview %F
 Icon=org.larkspur.Preview
 Categories=Graphics;Viewer;

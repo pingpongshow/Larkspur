@@ -34,11 +34,11 @@ RUST = ["server/src"]
 # Calls whose text nobody sees in the interface: logs, checks, names for programs.
 SKIP_CALLS = {
     "print", "debugPrint", "fatalError", "precondition", "preconditionFailure", "assert", "assertionFailure",
-    "NSLog", "log", "Log", "logger", "debug", "warn", "warning", "trace", "note", "say", ".log", ".debug", ".info", ".notice",
+    "NSLog", "log", "Log", "logger", "debug", "warn", "trace", "say", ".log", ".debug", ".info", ".notice",
     ".warning", ".error", ".fault", ".trace", "URL", "URLComponents", ".call", ".get", ".set", ".property",
     ".hasPrefix", ".hasSuffix", ".contains", ".replacingOccurrences", ".components", ".split", ".range", ".firstRange",
     ".trimmingCharacters", "CharacterSet", ".appendingPathComponent", ".appending", "Selector", "NSPredicate", "Symbol",
-    ".environment", "getenv", "setenv", "unsetenv", "Process", "run", "exec", "shell", "command", ".write", "fputs", "write",
+    ".environment", "getenv", "setenv", "unsetenv", "Process", "run", "exec", "shell", ".write", "fputs", "write",
     "Notification.Name", "DateFormatter", ".format", "format", "RegionSettings.format", "String(format", "Regex", "NSRegularExpression",
     "Bus", "Variant", ".signal", ".emit", ".method", "Interface", "DBus", "sql", "execute", "prepare", ".query", "query",
     "UTType", "Font", "FontFile", "Color", "Image", "Icon", "AppIcon", "TimeZone", "Locale", "Calendar.Identifier",
@@ -85,7 +85,7 @@ def prose(t):
     if re.search(r"\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE|WHERE|PRAGMA)\b", p): return False
     if " " not in p and re.search(r"\{\d+\}", t) and re.fullmatch(r"[a-z]{2,}", p): return True
     if " " not in p:
-        return bool(re.fullmatch(r"[A-Z][a-z’']+[.…:?!]?|[A-Z][a-z]+[A-Z]?[a-z]*…", p))
+        return bool(re.fullmatch(r"[A-Z][a-z’']+(-[A-Za-z]+)*[.…:?!]?|[A-Z][a-z]+[A-Z]?[a-z]*…", p))
     words = p.split()
     if all(re.fullmatch(r"[a-z0-9_.:/-]+", w) for w in words) and any("_" in w or "." in w or ":" in w for w in words): return False
     return True
@@ -118,12 +118,18 @@ def classify(src, lit):
 def marked_key(src, lit):
     """For the first argument of tr(), its key and whether it has plural forms."""
     if lit.call[1] is not None or lit.call[2] != 0: return None
-    rest = src[lit.end:lit.end + 400]
+    # the rest of this call, up to its closing parenthesis
+    depth, i = 1, lit.end
+    while i < len(src) and depth:
+        c = src[i]
+        if c == '"':
+            _, i = S._string(src, i); continue
+        if c == "(": depth += 1
+        elif c == ")": depth -= 1
+        i += 1
+    rest = src[lit.end:i]
     plural = bool(re.match(r"\s*,\s*one\s*:", rest))
-    ctx = re.search(r'\bcontext:\s*"([^"]*)"', rest.split("\n")[0])
-    if ctx and plural:
-        # the context belongs to this call only if it comes before the call closes
-        pass
+    ctx = re.search(r'\bcontext:\s*"([^"]*)"', rest)
     key = lit.text
     if ctx: key = f"[{ctx.group(1)}] " + key
     return key, plural
@@ -227,6 +233,7 @@ def check(verbose=False):
         for mod in sorted(set(used) | files):
             cat = load_catalog(lang, mod)
             for key, (rel, line, plural) in sorted(used.get(mod, {}).items()):
+                if key not in cat and mod != "server" and key in load_catalog(lang, "LarkspurKit"): continue  # the kit's own, found at run time
                 if key not in cat:
                     problems.append(f"{rel}:{line}: missing in {lang}/{mod}.json: {json.dumps(key, ensure_ascii=False)}"); continue
                 value = cat[key]

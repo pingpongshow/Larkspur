@@ -8,7 +8,7 @@ if Thumbnail.runIfAsked() { exit(0) }
 // Pictures and films of the screen. The window server starts this when the user
 // asks for one, with a connection that no other program gets.
 let app = Application.shared
-app.name = "Screenshot"
+app.name = tr("Screenshot")
 app.staysOpen = true
 app.loop.acceptPosts()
 let connection = Connection()

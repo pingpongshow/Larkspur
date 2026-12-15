@@ -6,6 +6,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
+app.name = tr("Files")
 app.version = "0.1"
 // It stays, as the one that shows files for all other apps.
 app.staysWithoutWindows = true

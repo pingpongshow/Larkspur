@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=System Information
+Name[de]=Systeminformationen
+Name[fr]=Informations système
+Name[es]=Información del sistema
 GenericName=Hardware Information
+GenericName[de]=Hardwareinformationen
+GenericName[fr]=Informations sur le matériel
+GenericName[es]=Información del hardware
 Comment=Everything about the hardware and the system
+Comment[de]=Alles über die Hardware und das System
+Comment[fr]=Tout sur le matériel et le système
+Comment[es]=Todo sobre el hardware y el sistema
 Keywords=hardware;computer;processor;memory;disk;usb;pci;graphics;battery;temperature;driver;serial;
+Keywords[de]=Hardware;Computer;Prozessor;Arbeitsspeicher;Laufwerk;Grafik;Batterie;Temperatur;Treiber;Seriennummer;hardware;computer;processor;memory;disk;usb;pci;graphics;battery;temperature;driver;serial;
+Keywords[fr]=matériel;ordinateur;processeur;mémoire;disque;graphisme;batterie;température;pilote;numéro de série;hardware;computer;processor;memory;disk;usb;pci;graphics;battery;temperature;driver;serial;
+Keywords[es]=hardware;ordenador;procesador;memoria;disco;gráficos;batería;temperatura;controlador;número de serie;hardware;computer;processor;memory;disk;usb;pci;graphics;battery;temperature;driver;serial;
 Exec=@bin@/SystemInformation
 Icon=org.larkspur.SystemInformation
 Categories=System;

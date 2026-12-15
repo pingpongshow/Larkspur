@@ -6,7 +6,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
-app.name = "Logs"
+app.name = tr("Logs")
 app.version = "0.1"
 let view = MenuItem.view([]), edit = MenuItem.edit([MenuItem("Find Message", shortcut: Shortcut("f")) { LogsWindow.show(); LogsWindow.current?.find() }])
 view.submenu!.willOpen = { $0.items = viewItems() }

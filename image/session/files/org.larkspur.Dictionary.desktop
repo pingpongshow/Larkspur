@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Dictionary
+Name[de]=Wörterbuch
+Name[fr]=Dictionnaire
+Name[es]=Diccionario
 GenericName=Dictionary
+GenericName[de]=Wörterbuch
+GenericName[fr]=Dictionnaire
+GenericName[es]=Diccionario
 Comment=See what words mean, and which others mean the same
+Comment[de]=Sehen, was Wörter bedeuten und welche anderen dasselbe bedeuten
+Comment[fr]=Voir ce que veulent dire les mots, et lesquels veulent dire la même chose
+Comment[es]=Consulta qué significan las palabras y cuáles significan lo mismo
 Keywords=word;definition;meaning;thesaurus;synonym;antonym;translate;spelling;
+Keywords[de]=Wort;Definition;Bedeutung;Thesaurus;Synonym;Antonym;übersetzen;Rechtschreibung;word;definition;meaning;thesaurus;synonym;antonym;translate;spelling;
+Keywords[fr]=mot;définition;sens;thésaurus;synonyme;antonyme;traduire;orthographe;word;definition;meaning;thesaurus;synonym;antonym;translate;spelling;
+Keywords[es]=palabra;definición;significado;tesauro;sinónimo;antónimo;traducir;ortografía;word;definition;meaning;thesaurus;synonym;antonym;translate;spelling;
 Exec=@bin@/Dictionary %u
 Icon=org.larkspur.Dictionary
 Categories=Office;Dictionary;

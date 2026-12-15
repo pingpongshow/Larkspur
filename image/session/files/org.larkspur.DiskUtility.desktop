@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Disk Utility
+Name[de]=Laufwerksverwaltung
+Name[fr]=Gestionnaire de disques
+Name[es]=Gestor de discos
 GenericName=Disks
+GenericName[de]=Laufwerke
+GenericName[fr]=Disques
+GenericName[es]=Discos
 Comment=Erase, divide, check and encrypt disks
+Comment[de]=Laufwerke löschen, aufteilen, prüfen und verschlüsseln
+Comment[fr]=Effacer, partitionner, vérifier et chiffrer des disques
+Comment[es]=Borra, divide, comprueba y cifra discos
 Keywords=disk;format;erase;partition;usb;stick;encrypt;repair;image;iso;drive;
+Keywords[de]=Laufwerk;formatieren;löschen;Partition;USB-Stick;verschlüsseln;reparieren;Abbild;Festplatte;disk;format;erase;partition;usb;stick;encrypt;repair;image;iso;drive;
+Keywords[fr]=disque;formater;effacer;partition;clé USB;chiffrer;réparer;image;disk;format;erase;partition;usb;stick;encrypt;repair;image;iso;drive;
+Keywords[es]=disco;formatear;borrar;partición;memoria USB;cifrar;reparar;imagen;unidad;disk;format;erase;partition;usb;stick;encrypt;repair;image;iso;drive;
 Exec=@bin@/DiskUtility %F
 Icon=org.larkspur.DiskUtility
 Categories=System;

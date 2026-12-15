@@ -6,7 +6,7 @@ signal(SIGPIPE, SIG_IGN)
 // Pictures are read by a process of its own, which is this program too.
 if Thumbnail.runIfAsked() { exit(0) }
 let app = Application.shared
-app.name = "Photos"
+app.name = tr("Photos")
 app.version = "0.1"
 app.loop.acceptPosts()
 app.mainMenu = MainMenu.make()

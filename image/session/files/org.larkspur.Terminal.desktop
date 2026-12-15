@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Terminal
+Name[de]=Terminal
+Name[fr]=Terminal
+Name[es]=Terminal
 GenericName=Terminal
+GenericName[de]=Terminal
+GenericName[fr]=Terminal
+GenericName[es]=Terminal
 Comment=Type commands to Linux
+Comment[de]=Befehle an Linux eingeben
+Comment[fr]=Saisir des commandes pour Linux
+Comment[es]=Escribe órdenes para Linux
 Keywords=shell;prompt;command;commandline;console;bash;
+Keywords[de]=Shell;Eingabeaufforderung;Befehl;Befehlszeile;Konsole;shell;prompt;command;commandline;console;bash;
+Keywords[fr]=shell;invite;commande;ligne de commande;console;shell;prompt;command;commandline;console;bash;
+Keywords[es]=shell;intérprete;orden;línea de órdenes;consola;shell;prompt;command;commandline;console;bash;
 Exec=@bin@/Terminal
 Icon=org.larkspur.Terminal
 Categories=System;TerminalEmulator;
@@ -14,4 +26,7 @@ Actions=new-window;
 
 [Desktop Action new-window]
 Name=New Window
+Name[de]=Neues Fenster
+Name[fr]=Nouvelle fenêtre
+Name[es]=Nueva ventana
 Exec=@bin@/Terminal --new-window

@@ -40,7 +40,7 @@ final class LockScreen {
         covers.removeAll { $0.cover.isClosed }
         for screen in app.screens where !covers.contains(where: { $0.cover.screen === screen }) {
             let view = LockView(person, isLogin: connection.isLogin, powers: connection.isLogin ? powers() : [])
-            guard let cover = ScreenCover(connection.isLogin ? "Login" : "Lock Screen", on: screen, content: view) else { continue }
+            guard let cover = ScreenCover(connection.isLogin ? tr("Login") : tr("Lock Screen"), on: screen, content: view) else { continue }
             view.cover = cover
             view.onSubmit = { [unowned self] in check($0, $1) }
             view.onChoose = { [unowned self] in choose($0) }
@@ -57,9 +57,9 @@ final class LockScreen {
     private func moveKeyboard(to cover: ScreenCover) { covers.forEach { $0.view.setHasKeyboard($0.cover === cover) } }
 
     private func powers() -> [RoundButton] {
-        [RoundButton("Sleep", .moon) { [unowned self] in power("Suspend") },
-         RoundButton("Restart", .restart) { [unowned self] in power("Reboot") },
-         RoundButton("Shut Down", .power) { [unowned self] in power("PowerOff") }]
+        [RoundButton(tr("Sleep"), .moon) { [unowned self] in power("Suspend") },
+         RoundButton(tr("Restart"), .restart) { [unowned self] in power("Reboot") },
+         RoundButton(tr("Shut Down"), .power) { [unowned self] in power("PowerOff") }]
     }
     private func power(_ what: String) {
         let (name, path, interface) = Self.logind
@@ -131,7 +131,7 @@ final class LockScreen {
                 isDone = true
                 if connection.isLogin { LastLogin.name = login }
                 connection.unlock()
-            case .wrong(let remark): refuse(remark ?? (connection.isLogin && person.isOther ? "The name or the password is wrong." : "The password is wrong."))
+            case .wrong(let remark): refuse(remark ?? (connection.isLogin && person.isOther ? tr("The name or the password is wrong.") : tr("The password is wrong.")))
             case .impossible(let reason): refuse(reason)
             }
         }

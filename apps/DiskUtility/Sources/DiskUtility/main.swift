@@ -6,7 +6,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
-app.name = "Disk Utility"
+app.name = tr("Disk Utility")
 app.version = "0.1"
 app.mainMenu = MainMenu.make()
 app.onReopen = { DiskWindow.show() }

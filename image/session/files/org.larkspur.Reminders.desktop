@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Reminders
+Name[de]=Erinnerungen
+Name[fr]=Rappels
+Name[es]=Recordatorios
 GenericName=Reminders
+GenericName[de]=Erinnerungen
+GenericName[fr]=Rappels
+GenericName[es]=Recordatorios
 Comment=Lists of what is to be done, and when
+Comment[de]=Listen mit dem, was zu tun ist, und wann
+Comment[fr]=Des listes de ce qu’il faut faire, et quand
+Comment[es]=Listas de lo que hay que hacer, y cuándo
 Keywords=task;todo;to-do;list;reminder;due;shopping;
+Keywords[de]=Aufgabe;To-do;Liste;Erinnerung;fällig;Einkaufen;task;todo;to-do;list;reminder;due;shopping;
+Keywords[fr]=tâche;à faire;liste;rappel;échéance;courses;task;todo;to-do;list;reminder;due;shopping;
+Keywords[es]=tarea;pendiente;lista;recordatorio;vencimiento;compras;task;todo;to-do;list;reminder;due;shopping;
 Exec=@bin@/Reminders
 Icon=org.larkspur.Reminders
 Categories=Office;ProjectManagement;
@@ -13,4 +25,7 @@ Actions=new;
 
 [Desktop Action new]
 Name=New Reminder
+Name[de]=Neue Erinnerung
+Name[fr]=Nouveau rappel
+Name[es]=Nuevo recordatorio
 Exec=@bin@/Reminders --new

@@ -125,11 +125,11 @@ enum BasicMenus {
             MenuItem(title, shortcut: shortcut) { [weak app] in app?.perform(command) }
         }
         return Menu((items.isEmpty ? [] : items + [.separator]) + [
-            command("Hide \(app.name)", Shortcut("h"), .hide),
-            command("Hide Others", Shortcut("h", [.command, .option]), .hideOthers),
-            command("Show All", nil, .showAll),
+            command(tr("Hide \(app.name)"), Shortcut("h"), .hide),
+            command(tr("Hide Others"), Shortcut("h", [.command, .option]), .hideOthers),
+            command(tr("Show All"), nil, .showAll),
             .separator,
-            command("Quit \(app.name)", Shortcut("q"), .quit),
+            command(tr("Quit \(app.name)"), Shortcut("q"), .quit),
         ])
     }
 

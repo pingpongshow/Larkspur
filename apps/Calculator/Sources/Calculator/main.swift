@@ -6,7 +6,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
-app.name = "Calculator"
+app.name = tr("Calculator")
 app.version = "0.1"
 app.mainMenu = MainMenu.make()
 app.onReopen = { CalculatorWindow.show() }

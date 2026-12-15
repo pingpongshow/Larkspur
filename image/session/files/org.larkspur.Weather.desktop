@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Weather
+Name[de]=Wetter
+Name[fr]=Météo
+Name[es]=Tiempo
 GenericName=Weather
+GenericName[de]=Wetter
+GenericName[fr]=Météo
+GenericName[es]=Tiempo
 Comment=See the weather of the next hours and days
+Comment[de]=Das Wetter der nächsten Stunden und Tage sehen
+Comment[fr]=Voir la météo des prochaines heures et des prochains jours
+Comment[es]=Consulta el tiempo de las próximas horas y días
 Keywords=forecast;temperature;rain;snow;wind;sun;sunrise;sunset;air;quality;humidity;
+Keywords[de]=Vorhersage;Temperatur;Regen;Schnee;Wind;Sonne;Sonnenaufgang;Sonnenuntergang;Luftqualität;Luftfeuchtigkeit;forecast;temperature;rain;snow;wind;sun;sunrise;sunset;air;quality;humidity;
+Keywords[fr]=prévisions;température;pluie;neige;vent;soleil;lever du soleil;coucher du soleil;qualité de l’air;humidité;forecast;temperature;rain;snow;wind;sun;sunrise;sunset;air;quality;humidity;
+Keywords[es]=previsión;temperatura;lluvia;nieve;viento;sol;amanecer;atardecer;calidad del aire;humedad;forecast;temperature;rain;snow;wind;sun;sunrise;sunset;air;quality;humidity;
 Exec=@bin@/Weather
 Icon=org.larkspur.Weather
 Categories=Utility;

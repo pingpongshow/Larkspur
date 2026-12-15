@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Books
+Name[de]=Bücher
+Name[fr]=Livres
+Name[es]=Libros
 GenericName=Book Reader
+GenericName[de]=E-Book-Reader
+GenericName[fr]=Lecteur de livres
+GenericName[es]=Lector de libros
 Comment=Read EPUB books and PDF files, with bookmarks and notes
+Comment[de]=EPUB-Bücher und PDF-Dateien lesen, mit Lesezeichen und Notizen
+Comment[fr]=Lire des livres EPUB et des fichiers PDF, avec signets et notes
+Comment[es]=Lee libros EPUB y archivos PDF, con marcadores y notas
 Keywords=epub;ebook;read;library;novel;notes;
+Keywords[de]=E-Book;lesen;Bibliothek;Roman;Notizen;epub;ebook;read;library;novel;notes;
+Keywords[fr]=livre numérique;lire;bibliothèque;roman;notes;epub;ebook;read;library;novel;notes;
+Keywords[es]=libro electrónico;leer;biblioteca;novela;notas;epub;ebook;read;library;novel;notes;
 Exec=@bin@/Books %F
 Icon=org.larkspur.Books
 Categories=Office;Viewer;Literature;

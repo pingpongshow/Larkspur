@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Activity Monitor
+Name[de]=Aktivitätsmonitor
+Name[fr]=Moniteur d’activité
+Name[es]=Monitor de actividad
 GenericName=System Monitor
+GenericName[de]=Systemmonitor
+GenericName[fr]=Moniteur système
+GenericName[es]=Monitor del sistema
 Comment=See what runs on the computer and what it needs
+Comment[de]=Sehen, was auf dem Computer läuft und was es braucht
+Comment[fr]=Voir ce qui s’exécute sur l’ordinateur et ce que cela consomme
+Comment[es]=Ve qué se ejecuta en el ordenador y qué necesita
 Keywords=process;task;manager;cpu;memory;disk;network;energy;quit;kill;
+Keywords[de]=Prozess;Aufgabe;Prozessor;Arbeitsspeicher;Laufwerk;Netzwerk;Energie;beenden;process;task;manager;cpu;memory;disk;network;energy;quit;kill;
+Keywords[fr]=processus;tâche;gestionnaire;processeur;mémoire;disque;réseau;énergie;quitter;process;task;manager;cpu;memory;disk;network;energy;quit;kill;
+Keywords[es]=proceso;tarea;administrador;procesador;memoria;disco;red;energía;salir;process;task;manager;cpu;memory;disk;network;energy;quit;kill;
 Exec=@bin@/ActivityMonitor
 Icon=org.larkspur.ActivityMonitor
 Categories=System;Monitor;

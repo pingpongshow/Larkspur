@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Contacts
+Name[de]=Kontakte
+Name[fr]=Contacts
+Name[es]=Contactos
 GenericName=Contacts
+GenericName[de]=Kontakte
+GenericName[fr]=Contacts
+GenericName[es]=Contactos
 Comment=People, with their addresses and numbers
+Comment[de]=Personen mit ihren Adressen und Nummern
+Comment[fr]=Des personnes, avec leurs adresses et numéros
+Comment[es]=Personas, con sus direcciones y números
 Keywords=address;book;people;phone;email;birthday;vcard;vcf;
+Keywords[de]=Adresse;Adressbuch;Personen;Telefon;E-Mail;Geburtstag;address;book;people;phone;email;birthday;vcard;vcf;
+Keywords[fr]=adresse;carnet;personnes;téléphone;e-mail;anniversaire;address;book;people;phone;email;birthday;vcard;vcf;
+Keywords[es]=dirección;libreta;personas;teléfono;correo;cumpleaños;address;book;people;phone;email;birthday;vcard;vcf;
 Exec=@bin@/Contacts %F
 Icon=org.larkspur.Contacts
 Categories=Office;ContactManagement;
@@ -14,4 +26,7 @@ Actions=new;
 
 [Desktop Action new]
 Name=New Contact
+Name[de]=Neuer Kontakt
+Name[fr]=Nouveau contact
+Name[es]=Nuevo contacto
 Exec=@bin@/Contacts --new

@@ -1,5 +1,6 @@
 import CPam
 import Foundation
+import LarkspurKit
 
 /// What became of a password.
 enum Answer: Equatable {
@@ -31,7 +32,7 @@ struct SessionGate: Gate {
         switch cp_check(Self.service, login, password, &message, message.count) {
         case 0: return .right
         case 1: return .wrong(Self.plain(String(cString: message)))
-        default: return .impossible("Passwords cannot be checked right now.")
+        default: return .impossible(tr("Passwords cannot be checked right now."))
         }
     }
     static func plain(_ text: String) -> String? {
@@ -46,7 +47,7 @@ struct LoginGate: Gate {
     let socket: String, command: [String]
 
     func check(_ login: String, _ password: String) -> Answer {
-        guard let line = Line(socket) else { return .impossible("Nobody can log in right now. Restart the computer.") }
+        guard let line = Line(socket) else { return .impossible(tr("Nobody can log in right now. Restart the computer.")) }
         do {
             var answer = try line.ask(["type": "create_session", "username": login]), asked = false, remark: String?
             while true {
@@ -60,7 +61,7 @@ struct LoginGate: Gate {
                     let text = answer["auth_message"] as? String
                     switch answer["auth_message_type"] as? String {
                     case "secret", "visible":
-                        if asked { throw Line.Trouble.refused("This account needs more than a password.") }
+                        if asked { throw Line.Trouble.refused(tr("This account needs more than a password.")) }
                         asked = true
                         answer = try line.ask(["type": "post_auth_message_response", "response": password])
                     default:
@@ -71,14 +72,14 @@ struct LoginGate: Gate {
                     // Otherwise it would go on waiting for this session.
                     _ = try? line.ask(["type": "cancel_session"])
                     if answer["error_type"] as? String == "auth_error" { return .wrong(remark) }
-                    return .impossible(answer["description"] as? String ?? "The system refused.")
+                    return .impossible(answer["description"] as? String ?? tr("The system refused."))
                 default: throw Line.Trouble.silent
                 }
             }
         } catch Line.Trouble.refused(let why) {
             _ = try? line.ask(["type": "cancel_session"])
-            return .impossible(why ?? "The session cannot start.")
-        } catch { return .impossible("The login service does not answer.") }
+            return .impossible(why ?? tr("The session cannot start."))
+        } catch { return .impossible(tr("The login service does not answer.")) }
     }
 
     /// Messages in JSON, each with its length before it.

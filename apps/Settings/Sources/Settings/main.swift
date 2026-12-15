@@ -6,6 +6,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
+app.name = tr("Settings")
 app.version = "0.1"
 app.mainMenu = MainMenu.make()
 app.onReopen = { SettingsWindow.open(nil) }

@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Calculator
+Name[de]=Rechner
+Name[fr]=Calculatrice
+Name[es]=Calculadora
 GenericName=Calculator
+GenericName[de]=Rechner
+GenericName[fr]=Calculatrice
+GenericName[es]=Calculadora
 Comment=Work out sums, convert units and currencies
+Comment[de]=Rechnen, Einheiten und Währungen umrechnen
+Comment[fr]=Faire des calculs, convertir des unités et des devises
+Comment[es]=Haz cálculos y convierte unidades y divisas
 Keywords=calculate;math;sum;scientific;programmer;hex;binary;convert;units;currency;percent;
+Keywords[de]=rechnen;Mathematik;Summe;wissenschaftlich;Programmierer;hexadezimal;binär;umrechnen;Einheiten;Währung;Prozent;calculate;math;sum;scientific;programmer;hex;binary;convert;units;currency;percent;
+Keywords[fr]=calculer;maths;somme;scientifique;programmeur;hexadécimal;binaire;convertir;unités;devise;pourcentage;calculate;math;sum;scientific;programmer;hex;binary;convert;units;currency;percent;
+Keywords[es]=calcular;matemáticas;suma;científica;programador;hexadecimal;binario;convertir;unidades;divisa;porcentaje;calculate;math;sum;scientific;programmer;hex;binary;convert;units;currency;percent;
 Exec=@bin@/Calculator
 Icon=org.larkspur.Calculator
 Categories=Utility;Calculator;

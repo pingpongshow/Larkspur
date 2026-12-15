@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Print Center
+Name[de]=Druckzentrale
+Name[fr]=Centre d’impression
+Name[es]=Centro de impresión
 GenericName=Print Queue
+GenericName[de]=Druckwarteschlange
+GenericName[fr]=File d’attente d’impression
+GenericName[es]=Cola de impresión
 Comment=What is being printed
+Comment[de]=Was gerade gedruckt wird
+Comment[fr]=Ce qui est en cours d’impression
+Comment[es]=Lo que se está imprimiendo
 Keywords=print;printer;queue;job;paper;
+Keywords[de]=drucken;Drucker;Warteschlange;Auftrag;Papier;print;printer;queue;job;paper;
+Keywords[fr]=imprimer;imprimante;file d’attente;tâche;papier;print;printer;queue;job;paper;
+Keywords[es]=imprimir;impresora;cola;trabajo;papel;print;printer;queue;job;paper;
 Exec=@bin@/PrintCenter
 Icon=org.larkspur.PrintCenter
 Categories=System;

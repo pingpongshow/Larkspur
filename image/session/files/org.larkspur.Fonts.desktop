@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Fonts
+Name[de]=Schriften
+Name[fr]=Polices
+Name[es]=Tipos de letra
 GenericName=Fonts
+GenericName[de]=Schriften
+GenericName[fr]=Polices
+GenericName[es]=Tipos de letra
 Comment=See, add and turn off typefaces
+Comment[de]=Schriften ansehen, hinzufügen und deaktivieren
+Comment[fr]=Voir, ajouter et désactiver des polices
+Comment[es]=Ve, añade y desactiva tipos de letra
 Keywords=font;typeface;letters;characters;symbols;install;
+Keywords[de]=Schrift;Schriftart;Buchstaben;Zeichen;Symbole;installieren;font;typeface;letters;characters;symbols;install;
+Keywords[fr]=police;caractères;lettres;symboles;installer;font;typeface;letters;characters;symbols;install;
+Keywords[es]=fuente;tipo de letra;letras;caracteres;símbolos;instalar;font;typeface;letters;characters;symbols;install;
 Exec=@bin@/Fonts %F
 Icon=org.larkspur.Fonts
 Categories=Utility;

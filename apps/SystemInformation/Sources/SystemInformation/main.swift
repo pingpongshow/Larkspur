@@ -6,7 +6,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
-app.name = "System Information"
+app.name = tr("System Information")
 app.version = "0.1"
 app.mainMenu = Menu([.file([MenuItem("Save Report…", shortcut: Shortcut("s")) { InformationWindow.show(); InformationWindow.current?.saveReport() }, .separator,
                              MenuItem("Export as PDF…") { InformationWindow.show(); InformationWindow.current?.printReport(saving: true) },

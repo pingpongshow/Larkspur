@@ -1,6 +1,15 @@
 # Literals that look like text but are never shown to people: names for programs,
 # log lines, test data and the like. languages_check.py skips them. By module.
 
+[Hello]
+"Hello, Larkspur"
+"It's alive."
+"Office affine waffle · مرحبا · Привет · 你好"
+"Password"
+"Spring"
+"Spring ({0})"
+"Your name"
+
 [LarkspurBooks]
 ""
 "Larkspur: {0}"
@@ -515,6 +524,25 @@
 "Redo"
 "The page is gone"
 "Undo"
+
+[Login]
+""
+"Reboot"
+"Suspend"
+
+[Materials]
+"Documents"
+"Downloads"
+"Get Info"
+"Move what is behind"
+"Music"
+"New Folder"
+"Pattern"
+"Pictures"
+"Quick Preview"
+"Recents"
+"The quick brown fox jumps over the lazy dog. 0123456789"
+"Type here"
 
 [larkspur_books]
 "Larkspur Books"

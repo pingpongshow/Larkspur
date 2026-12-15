@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Music
+Name[de]=Musik
+Name[fr]=Musique
+Name[es]=Música
 GenericName=Music Player
+GenericName[de]=Musikplayer
+GenericName[fr]=Lecteur de musique
+GenericName[es]=Reproductor de música
 Comment=Listen to the music on this computer
+Comment[de]=Die Musik auf diesem Computer hören
+Comment[fr]=Écouter la musique de cet ordinateur
+Comment[es]=Escucha la música de este ordenador
 Keywords=audio;song;album;artist;playlist;mp3;flac;
+Keywords[de]=Audio;Titel;Lied;Album;Künstler;Wiedergabeliste;audio;song;album;artist;playlist;mp3;flac;
+Keywords[fr]=audio;morceau;chanson;album;artiste;liste de lecture;audio;song;album;artist;playlist;mp3;flac;
+Keywords[es]=audio;canción;álbum;artista;lista de reproducción;audio;song;album;artist;playlist;mp3;flac;
 Exec=@bin@/Music %F
 Icon=org.larkspur.Music
 Categories=AudioVideo;Audio;Player;

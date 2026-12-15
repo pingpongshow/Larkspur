@@ -9,7 +9,7 @@ if Thumbnail.runIfAsked() { exit(0) }
 //   --welcome   is what the stick starts with: to try Larkspur, or to install it.
 //               Ends when the user wants to try it, and the desktop follows.
 let app = Application.shared
-app.name = "Install Larkspur"
+app.name = tr("Install Larkspur")
 app.version = "0.1"
 app.mainMenu = Menu([.file([]), .window([])])
 let isWelcome = CommandLine.arguments.contains("--welcome")

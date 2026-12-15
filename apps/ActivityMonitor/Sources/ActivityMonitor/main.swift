@@ -6,7 +6,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
-app.name = "Activity Monitor"
+app.name = tr("Activity Monitor")
 app.version = "0.1"
 app.mainMenu = MainMenu.make()
 app.onReopen = { MonitorWindow.show() }

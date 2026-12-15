@@ -7,7 +7,7 @@ if Thumbnail.runIfAsked() { exit(0) }
 
 signal(SIGPIPE, SIG_IGN)
 let app = Application.shared
-app.name = "Books"
+app.name = tr("Books")
 app.version = "0.1"
 app.loop.acceptPosts()
 app.mainMenu = MainMenu.make()

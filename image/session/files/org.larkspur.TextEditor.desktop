@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Text Editor
+Name[de]=Texteditor
+Name[fr]=Éditeur de texte
+Name[es]=Editor de texto
 GenericName=Text Editor
+GenericName[de]=Texteditor
+GenericName[fr]=Éditeur de texte
+GenericName[es]=Editor de texto
 Comment=Write and change plain text
+Comment[de]=Reinen Text schreiben und ändern
+Comment[fr]=Écrire et modifier du texte brut
+Comment[es]=Escribe y cambia texto sin formato
 Keywords=text;notes;edit;notepad;txt;code;
+Keywords[de]=Text;Notizen;bearbeiten;Editor;Code;text;notes;edit;notepad;txt;code;
+Keywords[fr]=texte;notes;éditer;bloc-notes;code;text;notes;edit;notepad;txt;code;
+Keywords[es]=texto;notas;editar;bloc de notas;código;text;notes;edit;notepad;txt;code;
 Exec=@bin@/TextEditor %F
 Icon=org.larkspur.TextEditor
 Categories=Utility;TextEditor;
@@ -14,4 +26,7 @@ Actions=new-document;
 
 [Desktop Action new-document]
 Name=New Document
+Name[de]=Neues Dokument
+Name[fr]=Nouveau document
+Name[es]=Nuevo documento
 Exec=@bin@/TextEditor --new

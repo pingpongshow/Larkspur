@@ -7,7 +7,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
-app.name = "Contacts"
+app.name = tr("Contacts")
 app.version = "0.1"
 app.staysWithoutWindows = true
 app.loop.acceptPosts()

@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Photos
+Name[de]=Fotos
+Name[fr]=Photos
+Name[es]=Fotos
 GenericName=Photo Library
+GenericName[de]=Fotomediathek
+GenericName[fr]=Photothèque
+GenericName[es]=Fototeca
 Comment=See, sort and correct your photos and videos
+Comment[de]=Ihre Fotos und Videos ansehen, ordnen und korrigieren
+Comment[fr]=Voir, trier et corriger vos photos et vidéos
+Comment[es]=Ve, ordena y corrige tus fotos y vídeos
 Keywords=pictures;images;camera;album;video;slideshow;
+Keywords[de]=Bilder;Kamera;Album;Video;Diashow;pictures;images;camera;album;video;slideshow;
+Keywords[fr]=images;appareil photo;album;vidéo;diaporama;pictures;images;camera;album;video;slideshow;
+Keywords[es]=imágenes;cámara;álbum;vídeo;pase de diapositivas;pictures;images;camera;album;video;slideshow;
 Exec=@bin@/Photos %F
 Icon=org.larkspur.Photos
 Categories=Graphics;Photography;

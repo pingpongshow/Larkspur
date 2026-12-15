@@ -6,7 +6,7 @@ import LarkspurSystem
 if Thumbnail.runIfAsked() { exit(0) }
 
 let app = Application.shared
-app.name = "Print Center"
+app.name = tr("Print Center")
 app.version = "0.1"
 app.mainMenu = MainMenu.make()
 app.onReopen = { PrintWindow.show() }

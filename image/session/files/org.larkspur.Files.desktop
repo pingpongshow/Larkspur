@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Files
+Name[de]=Dateien
+Name[fr]=Fichiers
+Name[es]=Archivos
 GenericName=File Manager
+GenericName[de]=Dateimanager
+GenericName[fr]=Gestionnaire de fichiers
+GenericName[es]=Gestor de archivos
 Comment=Find, organise and share files
-Keywords=folder;manager;explore;disk;finder;
+Comment[de]=Dateien finden, ordnen und teilen
+Comment[fr]=Trouver, organiser et partager des fichiers
+Comment[es]=Busca, organiza y comparte archivos
+Keywords=folder;manager;explore;disk;
+Keywords[de]=Ordner;Verwaltung;durchsuchen;Laufwerk;folder;manager;explore;disk;
+Keywords[fr]=dossier;gestionnaire;explorer;disque;folder;manager;explore;disk;
+Keywords[es]=carpeta;gestor;explorar;disco;folder;manager;explore;disk;
 Exec=@bin@/Files %U
 Icon=org.larkspur.Files
 Categories=System;FileTools;FileManager;
@@ -14,4 +26,7 @@ Actions=new-window;
 
 [Desktop Action new-window]
 Name=New Window
+Name[de]=Neues Fenster
+Name[fr]=Nouvelle fenêtre
+Name[es]=Nueva ventana
 Exec=@bin@/Files --new-window

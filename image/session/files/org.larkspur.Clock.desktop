@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Clock
+Name[de]=Uhr
+Name[fr]=Horloge
+Name[es]=Reloj
 GenericName=Clock
+GenericName[de]=Uhr
+GenericName[fr]=Horloge
+GenericName[es]=Reloj
 Comment=World clock, alarms, stopwatch and timers
+Comment[de]=Weltuhr, Wecker, Stoppuhr und Timer
+Comment[fr]=Horloge mondiale, alarmes, chronomètre et minuteurs
+Comment[es]=Reloj mundial, alarmas, cronómetro y temporizadores
 Keywords=time;alarm;timer;stopwatch;countdown;world;wake;
+Keywords[de]=Zeit;Wecker;Timer;Stoppuhr;Countdown;Welt;wecken;time;alarm;timer;stopwatch;countdown;world;wake;
+Keywords[fr]=heure;alarme;minuteur;chronomètre;compte à rebours;monde;réveil;time;alarm;timer;stopwatch;countdown;world;wake;
+Keywords[es]=hora;alarma;temporizador;cronómetro;cuenta atrás;mundo;despertador;time;alarm;timer;stopwatch;countdown;world;wake;
 Exec=@bin@/Clock
 Icon=org.larkspur.Clock
 Categories=Utility;Clock;
@@ -13,12 +25,21 @@ Actions=alarms;stopwatch;timers;
 
 [Desktop Action alarms]
 Name=Alarms
+Name[de]=Wecker
+Name[fr]=Alarmes
+Name[es]=Alarmas
 Exec=@bin@/Clock alarms
 
 [Desktop Action stopwatch]
 Name=Stopwatch
+Name[de]=Stoppuhr
+Name[fr]=Chronomètre
+Name[es]=Cronómetro
 Exec=@bin@/Clock stopwatch
 
 [Desktop Action timers]
 Name=Timers
+Name[de]=Timer
+Name[fr]=Minuteurs
+Name[es]=Temporizadores
 Exec=@bin@/Clock timers

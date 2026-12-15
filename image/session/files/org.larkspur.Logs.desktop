@@ -1,9 +1,21 @@
 [Desktop Entry]
 Type=Application
 Name=Logs
+Name[de]=Protokolle
+Name[fr]=Journaux
+Name[es]=Registros
 GenericName=System Messages
+GenericName[de]=Systemmeldungen
+GenericName[fr]=Messages système
+GenericName[es]=Mensajes del sistema
 Comment=What the system and the apps have reported
+Comment[de]=Was das System und die Apps gemeldet haben
+Comment[fr]=Ce que le système et les apps ont signalé
+Comment[es]=Lo que han comunicado el sistema y las apps
 Keywords=log;console;journal;error;crash;message;debug;
+Keywords[de]=Protokoll;Konsole;Journal;Fehler;Absturz;Meldung;log;console;journal;error;crash;message;debug;
+Keywords[fr]=journal;console;erreur;plantage;message;débogage;log;console;journal;error;crash;message;debug;
+Keywords[es]=registro;consola;diario;error;fallo;mensaje;depuración;log;console;journal;error;crash;message;debug;
 Exec=@bin@/Logs
 Icon=org.larkspur.Logs
 Categories=System;

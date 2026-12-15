@@ -5,7 +5,7 @@ import LarkspurSystem
 signal(SIGPIPE, SIG_IGN)
 let app = Application.shared
 var hasRestored = false
-app.name = "Browser"
+app.name = tr("Browser")
 app.version = "0.1"
 app.loop.acceptPosts()
 app.mainMenu = MainMenu.make()

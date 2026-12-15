@@ -6,7 +6,7 @@ import LarkspurSystem
 //   Snapshots [FOLDER or FILE]
 if Thumbnail.runIfAsked() { exit(0) }
 let app = Application.shared
-app.name = "Snapshots"
+app.name = tr("Snapshots")
 app.version = "0.1"
 app.onSettings = { SettingsWindow.show() }
 func fileItems() -> [MenuItem] {
