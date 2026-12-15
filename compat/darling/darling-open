@@ -1,13 +1,18 @@
 #!/bin/bash
-# darling-open APP.app [ARGUMENT...]: opens a Mac app bundle (Contents/MacOS) through Darling.
+# darling-open [--executable NAME] APP.app [ARGUMENT...]: opens a Mac app bundle (Contents/MacOS)
+# through Darling. Larkspur gives the name of the program in it, which it has read already;
+# without it, Info.plist is read here, which needs Python.
 # Inside Darling the Linux files are at /Volumes/SystemRoot, so the program is started by a
 # path relative to its folder, which Darling's shell keeps. Its windows reach the session
 # through X11 (xwayland-satellite); docs/phase5.md says what works.
 set -euo pipefail
-app=$(realpath "${1:?usage: darling-open APP.app [ARGUMENT...]}"); shift
+exe=
+if [ "${1:-}" = --executable ]; then exe=${2:?}; shift 2; fi
+app=$(realpath "${1:?usage: darling-open [--executable NAME] APP.app [ARGUMENT...]}"); shift
 command -v darling >/dev/null || { echo "Darling is not installed" >&2; exit 2; }
 [ "$(uname -m)" = x86_64 ] || { echo "Darling runs Intel Mac programs on x86-64 only" >&2; exit 2; }
-exe=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleExecutable"])' "$app/Contents/Info.plist")
+[ -n "$exe" ] || exe=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleExecutable"])' "$app/Contents/Info.plist")
+case $exe in */*|.|..|"") echo "No Mac program in $app" >&2; exit 2;; esac
 [ -x "$app/Contents/MacOS/$exe" ] || { echo "No Mac program in $app" >&2; exit 2; }
 cd "$(dirname "$app")"
 exec darling shell "./$(basename "$app")/Contents/MacOS/$exe" "$@"

@@ -16,6 +16,14 @@ public struct AppBundle: Equatable, Sendable {
     public private(set) var executable = ""
     /// The program for this computer, or why there is none.
     public private(set) var program: Result<String, Problem> = .failure(.noProgram)
+    /// An app for Intel Macs, which Darling runs: `program` starts it, and this is the Mac's program in it.
+    public private(set) var macProgram: String?
+    /// What opens Mac apps, where Darling is installed: only on PCs, as Darling runs Intel programs.
+    public static var macOpener: String? {
+        guard processor == "x86_64", access("/usr/bin/darling", X_OK) == 0 else { return nil }
+        let opener = "/usr/lib/larkspur/bin/darling-open"
+        return access(opener, X_OK) == 0 ? opener : nil
+    }
     /// The path of a picture.
     public private(set) var icon = ""
     public private(set) var documents: [Documents] = [], schemes: [String] = [], keywords: [String] = []
@@ -65,7 +73,12 @@ public struct AppBundle: Equatable, Sendable {
             let places = ["Linux-" + Self.processor, "Linux"].map { "\(path)/Contents/\($0)/\(executable)" }
             if let found = places.first(where: { access($0, X_OK) == 0 }) { program = .success(found) } else {
                 let inside = (try? FileManager.default.contentsOfDirectory(atPath: path + "/Contents")) ?? []
-                program = .failure(inside.contains { $0.hasPrefix("Linux-") } ? .otherProcessor : inside.contains("MacOS") ? .forMac : .noProgram)
+                let mac = "\(path)/Contents/MacOS/\(executable)"
+                if !inside.contains(where: { $0.hasPrefix("Linux-") }), access(mac, X_OK) == 0, let opener = Self.macOpener {
+                    (program, macProgram) = (.success(opener), mac)
+                } else {
+                    program = .failure(inside.contains { $0.hasPrefix("Linux-") } ? .otherProcessor : inside.contains("MacOS") ? .forMac : .noProgram)
+                }
             }
         }
 
@@ -113,7 +126,10 @@ public struct AppBundle: Equatable, Sendable {
         let program = (try? program.get()) ?? "", opens = kinds(known)
         // First the quotes of a command, then those of a line in such a file.
         let quoted = program.reduce(into: "") { if "\"`$\\".contains($1) { $0.append("\\") }; $0.append($1 == "%" ? "%%" : String($1)) }
-        var lines = ["[Desktop Entry]", "Type=Application", "Name=" + escaped(name), "Exec=\"\(escaped(quoted))\"" + (opens.isEmpty ? "" : schemes.isEmpty ? " %F" : " %U"),
+        // A Mac app is opened by what runs it, with the app.
+        func argument(_ text: String) -> String { " \"" + escaped(text.reduce(into: "") { if "\"`$\\".contains($1) { $0.append("\\") }; $0.append($1 == "%" ? "%%" : String($1)) }) + "\"" }
+        let bundle = macProgram == nil ? "" : " --executable" + argument(executable) + argument(path)
+        var lines = ["[Desktop Entry]", "Type=Application", "Name=" + escaped(name), "Exec=\"\(escaped(quoted))\"" + bundle + (opens.isEmpty ? "" : schemes.isEmpty ? " %F" : " %U"),
                      "StartupWMClass=" + escaped(executable), "X-Larkspur-Bundle=" + escaped(path)]
         if !icon.isEmpty { lines.append("Icon=" + escaped(icon)) }
         if !keywords.isEmpty { lines.append("Keywords=" + keywords.map { escaped($0.replacingOccurrences(of: ";", with: " ")) }.joined(separator: ";") + ";") }
@@ -137,7 +153,9 @@ public struct AppBundle: Equatable, Sendable {
     public var trouble: String? {
         guard case .failure(let problem) = program else { return nil }
         return switch problem {
-        case .forMac: "It was made for the Mac. Larkspur can’t run apps for the Mac yet."
+        case .forMac: Self.processor == "x86_64"
+            ? "It was made for the Mac. Apps for Intel Macs open with Darling, which is not installed. Some work with it; most don’t yet."
+            : "It was made for the Mac. Darling, which opens some of those, runs only on PCs with Intel or AMD processors."
         case .otherProcessor: "It was made for another kind of processor."
         case .noProgram: "It is damaged or incomplete."
         }
@@ -146,7 +164,8 @@ public struct AppBundle: Equatable, Sendable {
     /// makes an app can choose it, as with a date that comes with a download.
     var fingerprint: String? {
         var info = stat()
-        guard case .success(let program) = program, stat(program, &info) == 0 else { return nil }
+        // Of a Mac app, its own program: what opens it is the same for all.
+        guard case .success(let opener) = program, stat(macProgram ?? opener, &info) == 0 else { return nil }
         return "\(id) \(info.st_ino) \(info.st_size) \(info.st_ctim.tv_sec).\(info.st_ctim.tv_nsec)"
     }
 }

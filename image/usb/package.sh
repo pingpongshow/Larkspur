@@ -114,6 +114,8 @@ install -Dm644 $src/image/wake/larkspur-wake.service $pkg/usr/lib/systemd/system
 install -Dm644 $src/image/wake/org.larkspur.Wake1.service $pkg/usr/share/dbus-1/system-services/org.larkspur.Wake1.service
 install -Dm644 $src/image/wake/org.larkspur.Wake1.conf $pkg/usr/share/dbus-1/system.d/org.larkspur.Wake1.conf
 install -Dm644 $src/image/wake/larkspur-wake.sysusers $pkg/usr/lib/sysusers.d/larkspur-wake.conf
+# Opens apps for Intel Macs where Darling is installed, see compat/darling and docs/phase5.md.
+install -Dm755 $src/compat/darling/darling-open $lib/bin/darling-open
 # The firewall, see services/firewall. It is there from the start of the computer.
 install -Dm644 $src/image/firewall/larkspur-firewall.service $pkg/usr/lib/systemd/system/larkspur-firewall.service
 install -Dm644 $src/image/firewall/org.larkspur.Firewall1.service $pkg/usr/share/dbus-1/system-services/org.larkspur.Firewall1.service

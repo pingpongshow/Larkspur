@@ -52,7 +52,14 @@ import Testing
         #expect(AppBundle(outside)?.program == .failure(.noProgram))
     }
     @Test func whyItCannotRun() throws {
-        #expect(AppBundle(try make("Mac", ["CFBundleExecutable": "run"], program: "MacOS/run"))?.trouble?.contains("Mac") == true)
+        // Where Darling opens it, it opens; elsewhere it is said why not.
+        let mac = try #require(AppBundle(try make("Mac", ["CFBundleExecutable": "run"], program: "MacOS/run")))
+        if let opener = AppBundle.macOpener {
+            #expect(mac.program == .success(opener) && mac.trouble == nil)
+            #expect(mac.entry?.arguments() == [opener, "--executable", "run", folder + "/Mac.app"])
+        } else {
+            #expect(mac.trouble?.contains("Mac") == true && mac.macProgram == nil)
+        }
         #expect(AppBundle(try make("Other", ["CFBundleExecutable": "run"], program: "Linux-m68k/run"))?.trouble?.contains("processor") == true)
         #expect(AppBundle(try make("None", [:], program: nil))?.trouble?.contains("damaged") == true)
         try Data("nonsense".utf8).write(to: URL(fileURLWithPath: try make("Broken", [:]) + "/Contents/Info.plist"))
