@@ -31,17 +31,17 @@ final class UpdateNotices {
         let version = String(s.version.prefix(40)), returned = String(s.returned.prefix(40))
         if !returned.isEmpty, told.settings.returned != returned {
             told.change { $0.returned = returned }
-            tell("The update didn’t work", "Larkspur \(returned) did not start, so the version before came back. Your files are as they were.")
+            tell(tr("The update didn’t work"), tr("Larkspur \(returned) did not start, so the version before came back. Your files are as they were."))
         } else if s.kind == "ready", told.settings.ready != version {
             told.change { $0.ready = version }
-            tell("Larkspur \(version) is installed", "It is used after the next restart.")
+            tell(tr("Larkspur \(version) is installed"), tr("It is used after the next restart."))
         } else if s.kind == "available", told.settings.available != version {
             told.change { $0.available = version }
-            tell("An update is available", "Larkspur \(version) can be installed while you go on working.")
+            tell(tr("An update is available"), tr("Larkspur \(version) can be installed while you go on working."))
         }
     }
     private func tell(_ title: String, _ body: String) {
         if let last { Notifications.shared.dismiss(last) }
-        last = Notifications.shared.post(title, body, app: SettingsApp.id, name: "Software Update", onPress: { SettingsApp.open(.update) })
+        last = Notifications.shared.post(title, body, app: SettingsApp.id, name: tr("Software Update"), onPress: { SettingsApp.open(.update) })
     }
 }

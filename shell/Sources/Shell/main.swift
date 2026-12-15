@@ -19,9 +19,9 @@ let dock = Dock(server)
 let switcher = Switcher(server)
 let search = SearchPanel(server)
 Launcher.special["org.larkspur.Screenshot"] = { server.showCapturePanel() }
-let missionControl = MissionControl(server)
-missionControl.measure = { menuBar.measure($0) }
-missionControl.announce = { menuBar.announce($0) }
+let overviewScreen = OverviewScreen(server)
+overviewScreen.measure = { menuBar.measure($0) }
+overviewScreen.announce = { menuBar.announce($0) }
 Notifications.shared.openApp = { id in
     guard !id.isEmpty else { return }
     if let app = server.apps.first(where: { $0.id == id }) ?? server.apps.first(where: { $0.id.lowercased() == id.lowercased() }) { return app.perform(.activate) }
@@ -48,13 +48,13 @@ LaunchService.shared.start()
 server.onChange = {
     menuBar.refresh()
     dock.refresh()
-    missionControl.refresh()
+    overviewScreen.refresh()
 }
 app.onScreensChange = {
     menuBar.updateScreens()
     dock.updateScreens()
     search.updateScreens()
-    missionControl.refresh()
+    overviewScreen.refresh()
 }
 Theme.onChange = {
     menuBar.themeChanged()

@@ -18,15 +18,19 @@ final class SystemMenu {
         case logOut = ""
         var title: String {
             switch self {
-            case .sleep: "Sleep"
-            case .restart: "Restart"
-            case .shutDown: "Shut Down"
-            case .logOut: "Log Out"
+            case .sleep: tr("Sleep")
+            case .restart: tr("Restart")
+            case .shutDown: tr("Shut Down")
+            case .logOut: tr("Log Out")
             }
         }
         var question: (title: String, message: String) {
-            self == .logOut ? ("Are you sure you want to quit all apps and log out now?", "If you do nothing, you will be logged out in 60 seconds.")
-                : ("Are you sure you want to \(title.lowercased()) your computer now?", "If you do nothing, the computer will \(title.lowercased()) in 60 seconds.")
+            switch self {
+            case .logOut: (tr("Are you sure you want to quit all apps and log out now?"), tr("If you do nothing, you will be logged out in 60 seconds."))
+            case .restart: (tr("Are you sure you want to restart your computer now?"), tr("If you do nothing, the computer will restart in 60 seconds."))
+            case .shutDown: (tr("Are you sure you want to shut down your computer now?"), tr("If you do nothing, the computer will shut down in 60 seconds."))
+            case .sleep: (tr("Are you sure you want to sleep your computer now?"), tr("If you do nothing, the computer will sleep in 60 seconds."))
+            }
         }
     }
     private static let logind = ("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager")
@@ -51,20 +55,20 @@ final class SystemMenu {
             MenuItem(title, isEnabled: can.contains(power), action: action)
         }
         menu.items = [
-            MenuItem("About This Computer") { [unowned self] in showAbout() },
+            MenuItem(tr("About This Computer")) { [unowned self] in showAbout() },
             .separator,
-            MenuItem("Settings…") { SettingsApp.open() },
+            MenuItem(tr("Settings…")) { SettingsApp.open() },
             .separator,
-            MenuItem("Recent Items", submenu: RecentItems.menu(server)),
+            MenuItem(tr("Recent Items"), submenu: RecentItems.menu(server)),
             .separator,
-            MenuItem("Force Quit…", shortcut: Shortcut(.escape, [.command, .option])) { [unowned self] in showForceQuit() },
+            MenuItem(tr("Force Quit…"), shortcut: Shortcut(.escape, [.command, .option])) { [unowned self] in showForceQuit() },
             .separator,
-            item(.sleep, "Sleep") { [unowned self] in carryOut(.sleep) },
-            item(.restart, "Restart…") { [unowned self] in ask(.restart) },
-            item(.shutDown, "Shut Down…") { [unowned self] in ask(.shutDown) },
+            item(.sleep, tr("Sleep")) { [unowned self] in carryOut(.sleep) },
+            item(.restart, tr("Restart…")) { [unowned self] in ask(.restart) },
+            item(.shutDown, tr("Shut Down…")) { [unowned self] in ask(.shutDown) },
             .separator,
-            MenuItem("Lock Screen", shortcut: KeyboardSettings.store.settings.shortcut(for: .lock), isEnabled: server.canLock) { [unowned self] in server.lock() },
-            MenuItem("Log Out \(Self.me)…", shortcut: KeyboardSettings.store.settings.shortcut(for: .logOut)) { [unowned self] in logOut() },
+            MenuItem(tr("Lock Screen", context: "action"), shortcut: KeyboardSettings.store.settings.shortcut(for: .lock), isEnabled: server.canLock) { [unowned self] in server.lock() },
+            MenuItem(tr("Log Out \(Self.me)…"), shortcut: KeyboardSettings.store.settings.shortcut(for: .logOut)) { [unowned self] in logOut() },
         ]
     }
 
@@ -82,16 +86,16 @@ final class SystemMenu {
         }
         // About has a window of its own here.
         return SettingsApp.Page.allCases.filter { $0 != .about }.map { page in
-            SystemAction(title: page.title, symbol: page.symbol, keywords: page.keywords + ["Settings", "Preferences"]) { SettingsApp.open(page) }
+            SystemAction(title: page.title, symbol: page.symbol, keywords: page.keywords + [tr("Settings"), tr("Preferences")]) { SettingsApp.open(page) }
         } + [
-            SystemAction(title: "Do Not Disturb", symbol: .moon, keywords: ["Focus", "Notifications", "Quiet"]) { Notifications.shared.setFocused(!Notifications.shared.isFocused) },
-            SystemAction(title: "About This Computer", symbol: .computer, keywords: ["System Information", "Version", "Memory", "Processor"]) { [unowned self] in showAbout() },
-            SystemAction(title: "Force Quit", symbol: .cross, keywords: ["Kill", "Not Responding"]) { [unowned self] in showForceQuit() },
-        ] + power(.sleep, .moon, ["Suspend", "Standby"]) { [unowned self] in carryOut(.sleep) }
-            + power(.restart, .restart, ["Reboot"]) { [unowned self] in ask(.restart) }
-            + power(.shutDown, .power, ["Power Off", "Turn Off"]) { [unowned self] in ask(.shutDown) }
-            + (server.canLock ? [SystemAction(title: "Lock Screen", symbol: .lock, keywords: ["Password", "Away"]) { [unowned self] in server.lock() }] : [])
-            + [SystemAction(title: "Log Out", symbol: .user, keywords: ["Sign Out", "Leave", "End Session"]) { [unowned self] in logOut() }]
+            SystemAction(title: tr("Do Not Disturb"), symbol: .moon, keywords: [tr("Focus"), tr("Notifications"), tr("Quiet")]) { Notifications.shared.setFocused(!Notifications.shared.isFocused) },
+            SystemAction(title: tr("About This Computer"), symbol: .computer, keywords: [tr("System Information"), tr("Version"), tr("Memory"), tr("Processor")]) { [unowned self] in showAbout() },
+            SystemAction(title: tr("Force Quit"), symbol: .cross, keywords: [tr("Kill"), tr("Not Responding")]) { [unowned self] in showForceQuit() },
+        ] + power(.sleep, .moon, [tr("Suspend"), tr("Standby")]) { [unowned self] in carryOut(.sleep) }
+            + power(.restart, .restart, [tr("Reboot")]) { [unowned self] in ask(.restart) }
+            + power(.shutDown, .power, [tr("Power Off"), tr("Turn Off")]) { [unowned self] in ask(.shutDown) }
+            + (server.canLock ? [SystemAction(title: tr("Lock Screen", context: "action"), symbol: .lock, keywords: [tr("Password"), tr("Away")]) { [unowned self] in server.lock() }] : [])
+            + [SystemAction(title: tr("Log Out"), symbol: .user, keywords: [tr("Sign Out"), tr("Leave"), tr("End Session")]) { [unowned self] in logOut() }]
     }
 
     // MARK: Power
@@ -110,7 +114,13 @@ final class SystemMenu {
         let (name, path, interface) = Self.logind
         Bus.system.call(name, path, interface, power.rawValue, [.bool(true)], timeout: 60, canAsk: true) { result in
             guard case .failure(let error) = result else { return }
-            Alert("The computer could not \(power.title.lowercased()).", message: error.message, style: .warning).show()
+            let problem = switch power {
+            case .sleep: tr("The computer could not sleep.")
+            case .restart: tr("The computer could not restart.")
+            case .shutDown: tr("The computer could not shut down.")
+            case .logOut: tr("The computer could not log out.")
+            }
+            Alert(problem, message: error.message, style: .warning).show()
         }
     }
 
@@ -120,7 +130,7 @@ final class SystemMenu {
         let alert = Alert(power.question.title, message: power.question.message)
         var timer: EventLoop.Timer?
         alert.button(power.title) { [unowned self] in timer?.cancel(); end(power) }
-        alert.button("Cancel", role: .cancel) { timer?.cancel() }
+        alert.button(tr("Cancel"), role: .cancel) { timer?.cancel() }
         let window = alert.show()
         question = window
         timer = Application.shared.loop.schedule(after: 60) { [unowned self, weak window] in
@@ -149,9 +159,15 @@ final class SystemMenu {
             ending.timer?.cancel()
             self.ending = nil
             guard let app = left.first else { return carryOut(power) }
-            Alert("\(power.title) was interrupted.", message: "“\(app.name)” did not quit. Quit it yourself, or try again.", style: .warning)
-                .button("Try Again") { [unowned self] in end(power) }
-                .button("Cancel", role: .cancel)
+            let title = switch power {
+            case .sleep: tr("Sleep was interrupted.")
+            case .restart: tr("Restart was interrupted.")
+            case .shutDown: tr("Shut Down was interrupted.")
+            case .logOut: tr("Log Out was interrupted.")
+            }
+            Alert(title, message: tr("“\(app.name)” did not quit. Quit it yourself, or try again."), style: .warning)
+                .button(tr("Try Again")) { [unowned self] in end(power) }
+                .button(tr("Cancel"), role: .cancel)
                 .show()
         }
     }
@@ -170,12 +186,12 @@ final class SystemMenu {
             views.append(FactRow(left, right))
         }
         let facts = views[views.count - 1]
-        views.append(Stack(.horizontal, [Spacer(), Button("More Info…") { Notifications.shared.openApp("org.larkspur.SystemInformation") }, Spacer()]))
+        views.append(Stack(.horizontal, [Spacer(), Button(tr("More Info…")) { Notifications.shared.openApp("org.larkspur.SystemInformation") }, Spacer()]))
         let stack = Stack(.vertical, spacing: 8, insets: Insets(top: 20, left: 24, bottom: 24, right: 24), alignment: .fill, views).spacing(2, after: name)
             .spacing(20, after: views[2]).spacing(20, after: facts)
         let width = 340.0
         let size = Size(width, stack.naturalSize(forWidth: width).height.rounded(.up))
-        let window = Window(title: "About This Computer", size: size, minimumSize: size)
+        let window = Window(title: tr("About This Computer"), size: size, minimumSize: size)
         stack.frame = Rect(size: size)
         window.content.addSubview(stack)
         aboutWindow = window
@@ -220,16 +236,17 @@ final class ForceQuitWindow {
         if let window { return window.activate() }
         let table = TableView(list: 0, style: .plain) { [unowned self] row in
             guard apps.indices.contains(row) else { return "" }
-            return apps[row].name + (apps[row].isBusy ? " (not responding)" : "")
+            let name = apps[row].name
+            return apps[row].isBusy ? tr("\(name) (not responding)") : name
         }
-        let text = Label("If an app does not respond for a while, select it and click Force Quit.", font: Font(size: 12), maxLines: 0)
-        let button = Button("Force Quit", style: .prominent) { [unowned self] in confirm() }
+        let text = Label(tr("If an app does not respond for a while, select it and click Force Quit."), font: Font(size: 12), maxLines: 0)
+        let button = Button(tr("Force Quit"), style: .prominent) { [unowned self] in confirm() }
         button.isDefault = true
         (self.table, self.button) = (table, button)
         let row = Stack(.horizontal, [Spacer(), button])
         let size = Size(340, 300)
         let stack = Stack(.vertical, spacing: 12, insets: Insets(16), alignment: .fill, [text, table, row]).stretching(table)
-        let window = Window(title: "Force Quit", size: size, minimumSize: size)
+        let window = Window(title: tr("Force Quit"), size: size, minimumSize: size)
         stack.frame = Rect(size: size)
         window.content.addSubview(stack)
         self.window = window
@@ -260,9 +277,9 @@ final class ForceQuitWindow {
 
     private func confirm() {
         guard let app = selectedApp else { return }
-        Alert("Do you want to force “\(app.name)” to quit?", message: "You will lose any unsaved changes.", style: .warning)
-            .button("Force Quit") { [weak app] in app?.perform(.forceQuit) }
-            .button("Cancel", role: .cancel)
+        Alert(tr("Do you want to force “\(app.name)” to quit?"), message: tr("You will lose any unsaved changes."), style: .warning)
+            .button(tr("Force Quit")) { [weak app] in app?.perform(.forceQuit) }
+            .button(tr("Cancel"), role: .cancel)
             .show(on: window)
     }
 }

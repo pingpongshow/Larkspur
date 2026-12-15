@@ -48,7 +48,7 @@ final class MenuBar {
         for screen in screens where !bars.contains(where: { $0.bar.screen === screen }) {
             let view = BarView()
             view.status.time = clock.text
-            guard let bar = ScreenBar("Menu Bar", on: screen, height: Self.height, content: view) else { continue }
+            guard let bar = ScreenBar(tr("Menu Bar"), on: screen, height: Self.height, content: view) else { continue }
             view.menus.prepare = { [unowned self] in prepare($0, $1) }
             view.menus.didClose = { [unowned self] in if let i = sourceIndex($0) { source?.menus.didClose(i) } }
             bars.append((bar, view))
@@ -106,7 +106,7 @@ final class MenuBar {
     func refresh() {
         updateSource()
         system.update()
-        var entries = [MenuBarView.Entry("System", symbol: .larkspur, menu: system.menu)]
+        var entries = [MenuBarView.Entry(tr("System"), symbol: .larkspur, menu: system.menu)]
         if let app = server.current, let source = source?.menus {
             source.rules = KeyboardSettings.store.settings.rules(for: app.id)
             var menus = source.menus
@@ -122,9 +122,9 @@ final class MenuBar {
                     if menu.items.last?.isSeparator == true { menu.items.removeLast() }
                 }
                 let has = { (title: String) in menus.contains { $0.title == title } }
-                if !has("Window") {
-                    let window = ("Window", BasicMenus.window(app, server.window, withFullscreen: self.source?.key != .basic(ObjectIdentifier(app))))
-                    menus.insert(window, at: menus.last?.title == "Help" ? menus.count - 1 : menus.count)
+                if !has(tr("Window")) {
+                    let window = (tr("Window"), BasicMenus.window(app, server.window, withFullscreen: self.source?.key != .basic(ObjectIdentifier(app))))
+                    menus.insert(window, at: [tr("Help"), tr("Help")].contains(menus.last?.title ?? "") ? menus.count - 1 : menus.count)
                 }
                 menus.insert((app.name, BasicMenus.app(app, source.appItems)), at: 0)
             }

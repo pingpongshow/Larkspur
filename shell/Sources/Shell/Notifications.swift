@@ -244,7 +244,7 @@ final class Notifications {
         func item(_ title: String, _ style: NotificationSettings.Style) -> MenuItem {
             MenuItem(title, state: now == style ? .on : .off) { [unowned self] in setStyle(style, of: app) }
         }
-        return Menu([.heading("Notifications of \(notice.appName)"), item("Show Banners", .banner), item("Deliver Quietly", .quiet), item("Turn Off", .off)])
+        return Menu([.heading(tr("Notifications of \(notice.appName)")), item(tr("Show Banners"), .banner), item(tr("Deliver Quietly"), .quiet), item(tr("Turn Off"), .off)])
     }
 
     // MARK: Do Not Disturb
@@ -266,11 +266,11 @@ final class Notifications {
         let calendar = Calendar.current, now = Date()
         let tomorrow = calendar.nextDate(after: now, matching: DateComponents(hour: 7), matchingPolicy: .nextTime)
         let evening = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: now).flatMap { $0.timeIntervalSince(now) > 1800 ? $0 : nil }
-        var items = [MenuItem("On", state: isFocused && store.settings.focusEnds == nil ? .on : .off) { [unowned self] in setFocused(true) },
-                     MenuItem("For 1 Hour") { [unowned self] in setFocused(true, until: Date().addingTimeInterval(3600)) }]
-        if let evening { items.append(MenuItem("Until This Evening") { [unowned self] in setFocused(true, until: evening) }) }
-        items.append(MenuItem("Until Tomorrow Morning") { [unowned self] in setFocused(true, until: tomorrow) })
-        if isFocused { items += [.separator, MenuItem("Turn Off") { [unowned self] in setFocused(false) }] }
+        var items = [MenuItem(tr("On"), state: isFocused && store.settings.focusEnds == nil ? .on : .off) { [unowned self] in setFocused(true) },
+                     MenuItem(tr("For 1 Hour")) { [unowned self] in setFocused(true, until: Date().addingTimeInterval(3600)) }]
+        if let evening { items.append(MenuItem(tr("Until This Evening")) { [unowned self] in setFocused(true, until: evening) }) }
+        items.append(MenuItem(tr("Until Tomorrow Morning")) { [unowned self] in setFocused(true, until: tomorrow) })
+        if isFocused { items += [.separator, MenuItem(tr("Turn Off")) { [unowned self] in setFocused(false) }] }
         return Menu(items)
     }
     var focusSummary: String { store.settings.focusSummary }

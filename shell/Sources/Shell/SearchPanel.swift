@@ -25,7 +25,7 @@ final class SearchPanel {
         guard let screen = Application.shared.screens.first(where: { $0.name == server.screen }) ?? Application.shared.screens.first else { return }
         let (width, scale) = measure(screen), height = screen.pixels.height > 0 ? screen.pixels.height / scale : 800
         let top = (height * 0.2).rounded(), view = SearchView(room: Size(width, height - top), scale: scale)
-        guard let panel = ScreenPanel("Search", on: screen, size: view.size, fromTop: top - SearchView.margin, content: view) else { return }
+        guard let panel = ScreenPanel(tr("Search"), on: screen, size: view.size, fromTop: top - SearchView.margin, content: view) else { return }
         (self.panel, self.view) = (panel, view)
         view.onBody = { [weak panel] in panel?.touchable = [$0] }
         view.onText = { [unowned self] in model.find($0) }
@@ -65,7 +65,7 @@ final class SearchView: View {
     /// Around the panel, for its shadow.
     static let margin = 48.0
     private static let width = 660.0, fieldHeight = 58.0
-    let field = TextField(placeholder: "Search", font: Font(size: 23), isPlain: true)
+    let field = TextField(placeholder: tr("Search"), font: Font(size: 23), isPlain: true)
     private let background = MaterialView(.menu), glass = Glass(), list = SearchList(), scroller: ScrollView, rest = Rest()
     private let full: Double
     private var height: Spring
@@ -81,7 +81,7 @@ final class SearchView: View {
         list.scale = scale
         super.init()
         background.cornerRadius = 24
-        field.accessibilityLabel = "Search"
+        field.accessibilityLabel = tr("Search")
         addSubview(background)
         for view in [glass, rest, field, scroller] as [View] { background.addSubview(view) }
         field.onChange = { [unowned self] in onText($0); updateRest() }
@@ -319,5 +319,5 @@ final class SearchList: View {
         }
         override func accessibilityPress() { if let hit { list.onOpen(hit, false) } }
     }
-    override var accessibility: Accessibility? { Accessibility(.list, label: "Results") }
+    override var accessibility: Accessibility? { Accessibility(.list, label: tr("Results")) }
 }

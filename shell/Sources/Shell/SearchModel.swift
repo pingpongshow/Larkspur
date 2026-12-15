@@ -14,17 +14,17 @@ struct SearchHit {
         case top, apps, settings, words, folders, documents, images, movies, music, others, more
         var title: String {
             switch self {
-            case .top: "Top Hit"
-            case .apps: "Apps"
-            case .settings: "System"
-            case .words: "Dictionary"
-            case .folders: "Folders"
-            case .documents: "Documents"
-            case .images: "Images"
-            case .movies: "Movies"
-            case .music: "Music"
-            case .others: "Other Files"
-            case .more: "More"
+            case .top: tr("Top Hit")
+            case .apps: tr("Apps")
+            case .settings: tr("System")
+            case .words: tr("Dictionary")
+            case .folders: tr("Folders")
+            case .documents: tr("Documents")
+            case .images: tr("Images")
+            case .movies: tr("Movies")
+            case .music: tr("Music")
+            case .others: tr("Other Files")
+            case .more: tr("More")
             }
         }
         /// No kind of thing pushes the others out of sight.
@@ -155,7 +155,7 @@ final class SearchModel {
             guard let score = Self.score(app.name, text) ?? byWord else { return nil }
             return SearchHit(id: app.id, title: app.name, detail: app.comment, picture: .subject(.app(id: app.id, icon: app.icon, name: app.name)), section: .apps,
                              score: score + 20 * memory.settings.habit(app.id, now: now)) {
-                Launcher.open(app) { if case .failure(let problem) = $0 { Alert("“\(app.name)” can’t be opened.", message: problem.message, style: .warning).show() } }
+                Launcher.open(app) { if case .failure(let problem) = $0 { Alert(tr("“\(app.name)” can’t be opened."), message: problem.message, style: .warning).show() } }
             }
         }
     }
@@ -193,16 +193,16 @@ final class SearchModel {
     private func defined() -> [SearchHit] {
         guard text.count > 2, text.count < 40, text.allSatisfy({ $0.isLetter || $0 == " " || $0 == "-" || $0 == "'" }), let entry = WordNet.shared.entries(text).first, let sense = entry.senses.first else { return [] }
         let word = text
-        return [SearchHit(id: "", title: "\(entry.word) — \(entry.kind.title)", detail: sense.definition, picture: .subject(.app(id: "org.larkspur.Dictionary", icon: "org.larkspur.Dictionary", name: "Dictionary")), section: .words,
+        return [SearchHit(id: "", title: tr("\(entry.word) — \(entry.kind.title)"), detail: sense.definition, picture: .subject(.app(id: "org.larkspur.Dictionary", icon: "org.larkspur.Dictionary", name: tr("Dictionary"))), section: .words,
                           open: { LookUp.show(word) }, isAnswer: true)]
     }
     private func inFiles() -> SearchHit {
         let text = text
-        return SearchHit(id: "", title: "Show All in Files", picture: .subject(.app(id: FilesApp.id, icon: FilesApp.id, name: "Files")), section: .more, open: { FilesApp.search(text) }, isAnswer: true)
+        return SearchHit(id: "", title: tr("Show All in Files"), picture: .subject(.app(id: FilesApp.id, icon: FilesApp.id, name: tr("Files"))), section: .more, open: { FilesApp.search(text) }, isAnswer: true)
     }
     private func web() -> SearchHit {
         let text = text
-        return SearchHit(id: "", title: "Search the Web for “\(text)”", picture: .symbol(.search, isQuiet: false), section: .more, open: {
+        return SearchHit(id: "", title: tr("Search the Web for “\(text)”"), picture: .symbol(.search, isQuiet: false), section: .more, open: {
             var address = URLComponents(string: "https://duckduckgo.com/")!
             address.queryItems = [URLQueryItem(name: "q", value: text)]
             // A plus sign would be read as a space.

@@ -623,7 +623,7 @@ private final class LooseView: View {
             guard leaves else { return }
             let pill = Rect((bounds.width - 62) / 2, 2, 62, 20)
             canvas.fill(pill, radius: 10, Color(0, 0, 0, 0.72))
-            text.draw("Remove", in: pill, font: Font(size: 11, weight: 600), color: Color(1, 1, 1), alignment: .center, on: canvas)
+            text.draw(tr("Remove"), in: pill, font: Font(size: 11, weight: 600), color: Color(1, 1, 1), alignment: .center, on: canvas)
         }
     }
 }

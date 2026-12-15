@@ -31,7 +31,7 @@ final class Banners {
         let (width, scale) = measure(screen), height = screen.pixels.height > 0 ? screen.pixels.height / scale : 800
         let view = BannersView(width: min(BannersView.width, width), scale: scale)
         let size = Size(view.width, min(640, height - MenuBar.height))
-        guard let panel = ScreenPanel("Notifications", atEndOf: screen, size: size, fromTop: MenuBar.height, content: view) else { return false }
+        guard let panel = ScreenPanel(tr("Notifications"), atEndOf: screen, size: size, fromTop: MenuBar.height, content: view) else { return false }
         (self.panel, self.view) = (panel, view)
         panel.touchable = []
         view.onAreas = { [weak panel] in panel?.touchable = $0 }
@@ -180,5 +180,5 @@ final class BannersView: View {
             canvas.shadow(r.offsetBy(0, 5), radius: 16, blur: 18, Color(0, 0, 0, 0.26))
         }
     }
-    override var accessibility: Accessibility? { Accessibility(.list, label: "Notifications") }
+    override var accessibility: Accessibility? { Accessibility(.list, label: tr("Notifications")) }
 }

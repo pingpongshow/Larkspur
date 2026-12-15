@@ -236,7 +236,7 @@ final class DockItem: View {
         var more: [String] = []
         switch key {
         case .app: if !running.isEmpty { more.append("running") }
-        case .window: more.append("minimized window")
+        case .window: more.append(tr("minimized window"))
         case .stack: more.append("folder")
         default: break
         }

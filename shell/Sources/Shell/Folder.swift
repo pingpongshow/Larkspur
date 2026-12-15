@@ -88,14 +88,14 @@ enum FolderMenu {
             let item: MenuItem
             if file.isFolder {
                 // What is in it is only read when it opens.
-                let inner = Menu([MenuItem("Empty Folder", isEnabled: false) {}])
+                let inner = Menu([MenuItem(tr("Empty Folder"), isEnabled: false) {}])
                 inner.willOpen = { fill($0, file.path, order) }
                 item = MenuItem(file.name, submenu: inner)
             } else { item = MenuItem(file.name) { Launcher.openFiles([file.path]) } }
             item.image = Icons.shared.image(file.subject, pixels: 64) { [weak item] in item?.image = $0 }
             return item
         }
-        if files.isEmpty { menu.items = [MenuItem("Empty Folder", isEnabled: false) {}] }
-        menu.items += [.separator, MenuItem(files.count > most ? "\(files.count - most) More in Files…" : "Open in Files") { Launcher.openFiles([path]) }]
+        if files.isEmpty { menu.items = [MenuItem(tr("Empty Folder"), isEnabled: false) {}] }
+        menu.items += [.separator, MenuItem(files.count > most ? tr("\(files.count - most) More in Files…") : tr("Open in Files")) { Launcher.openFiles([path]) }]
     }
 }

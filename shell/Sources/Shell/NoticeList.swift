@@ -6,7 +6,7 @@ import LarkspurSystem
 final class NoticeList: View {
     static let width = 372.0
     private let notifications = Notifications.shared
-    private let day = Label("", font: Font(size: 20, weight: 700)), focus = RoundButton(.moon, "Do Not Disturb")
+    private let day = Label("", font: Font(size: 20, weight: 700)), focus = RoundButton(.moon, tr("Do Not Disturb"))
     private let calendar = MonthView(), list = List(), scroller: ScrollView
     private let scale: Double
     private var timer: EventLoop.Timer?
@@ -52,7 +52,7 @@ final class NoticeList: View {
         var scale = 2.0, onReply: (TextField) -> Void = { _ in }
         private struct Group { var app: String, heading: Heading, cards: [NoticeCard], more: More? }
         private var groups: [Group] = [], open: Set<String> = []
-        private let none = Label("No Notifications", font: Font(size: 14), isSecondary: true, alignment: .center), all = TextButton("Clear All")
+        private let none = Label(tr("No Notifications"), font: Font(size: 14), isSecondary: true, alignment: .center), all = TextButton(tr("Clear All"))
         private static let few = 3
 
         override init(frame: Rect = Rect(0, 0, 0, 0)) {
@@ -92,7 +92,7 @@ final class NoticeList: View {
                 addSubview(heading)
                 var more: More?
                 if !isOpen {
-                    more = More("\(theirs.count - Self.few) more") { [unowned self] in open.insert(app); show(Notifications.shared.notices) }
+                    more = More(tr("\(theirs.count - Self.few) more")) { [unowned self] in open.insert(app); show(Notifications.shared.notices) }
                     addSubview(more!)
                 }
                 return Group(app: app, heading: heading, cards: cards, more: more)
@@ -127,12 +127,12 @@ final class NoticeList: View {
         }
         override func naturalSize(forWidth width: Double? = nil) -> Size { let width = width ?? 360; return Size(width, place(width) { _, _ in }) }
         override func layout() { _ = place(bounds.width) { $0.frame = $1 } }
-        override var accessibility: Accessibility? { Accessibility(.list, label: "Notifications") }
+        override var accessibility: Accessibility? { Accessibility(.list, label: tr("Notifications")) }
     }
 
     /// The name of an app, with a button for all it said.
     private final class Heading: View {
-        private let name: Label, clear = TextButton("Clear"), menuOf: () -> Menu
+        private let name: Label, clear = TextButton(tr("Clear")), menuOf: () -> Menu
         init(_ notice: Notice, _ scale: Double) {
             name = Label(notice.appName, font: Font(size: 13, weight: 600), isSecondary: true)
             menuOf = { Notifications.shared.menu(for: notice) }
@@ -140,7 +140,7 @@ final class NoticeList: View {
             name.isHeading = true
             addSubview(name)
             addSubview(clear)
-            clear.accessibilityLabel = "Clear \(notice.appName)"
+            clear.accessibilityLabel = tr("Clear \(notice.appName)")
             let app = notice.app
             clear.action = { Notifications.shared.dismissAll(of: app) }
         }
@@ -224,7 +224,7 @@ final class RoundButton: PressControl {
 /// The days of a month.
 final class MonthView: View {
     private var shown = DateComponents(), today = DateComponents()
-    private let title = Label("", font: Font(size: 13, weight: 600)), back = RoundButton(.back, "Previous Month", isPlain: true), forward = RoundButton(.forward, "Next Month", isPlain: true)
+    private let title = Label("", font: Font(size: 13, weight: 600)), back = RoundButton(.back, tr("Previous Month"), isPlain: true), forward = RoundButton(.forward, tr("Next Month"), isPlain: true)
     private var cells: [[String]] = [], marked: (Int, Int)?, names: [String] = []
     private var cache: [CachedText] = Array(repeating: CachedText(), count: 49)
     private static let row = 24.0

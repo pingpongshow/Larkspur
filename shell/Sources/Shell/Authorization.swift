@@ -76,14 +76,14 @@ final class Authorization {
     /// makers. These are the ones that people meet.
     static func question(for action: String) -> String? {
         let known = [
-            ("org.freedesktop.timedate1.set-timezone", "change the time zone"), ("org.freedesktop.timedate1.", "change the clock"),
-            ("org.freedesktop.hostname1.", "rename this computer"), ("org.freedesktop.locale1.", "change the language of this computer"),
-            ("org.freedesktop.accounts.change-own-", "change your account"), ("org.freedesktop.accounts.", "change the users of this computer"),
-            ("org.larkspur.login.automatic", "change who is logged in automatically"),
-            ("org.freedesktop.NetworkManager.", "change the network settings"), ("org.freedesktop.udisks2.", "change a disk"),
-            ("org.freedesktop.login1.reboot", "restart although others use this computer"), ("org.freedesktop.login1.power-off", "shut down although others use this computer"),
+            ("org.freedesktop.timedate1.set-timezone", tr("A password is needed to change the time zone.")), ("org.freedesktop.timedate1.", tr("A password is needed to change the clock.")),
+            ("org.freedesktop.hostname1.", tr("A password is needed to rename this computer.")), ("org.freedesktop.locale1.", tr("A password is needed to change the language of this computer.")),
+            ("org.freedesktop.accounts.change-own-", tr("A password is needed to change your account.")), ("org.freedesktop.accounts.", tr("A password is needed to change the users of this computer.")),
+            ("org.larkspur.login.automatic", tr("A password is needed to change who is logged in automatically.")),
+            ("org.freedesktop.NetworkManager.", tr("A password is needed to change the network settings.")), ("org.freedesktop.udisks2.", tr("A password is needed to change a disk.")),
+            ("org.freedesktop.login1.reboot", tr("A password is needed to restart although others use this computer.")), ("org.freedesktop.login1.power-off", tr("A password is needed to shut down although others use this computer.")),
         ]
-        return known.first { action.hasPrefix($0.0) }.map { "A password is needed to \($0.1)." }
+        return known.first { action.hasPrefix($0.0) }?.1
     }
 
     /// One question at a time.
@@ -108,7 +108,7 @@ final class Authorization {
 private final class PasswordPrompt {
     private let message: String, cookie: String, people: [Authorization.Person], done: (Bool) -> Void
     private var window: Window?, checker: PasswordChecker?, person: Authorization.Person, isOver = false
-    private let field = TextField(placeholder: "Password", isSecure: true)
+    private let field = TextField(placeholder: tr("Password"), isSecure: true)
     private var alert: Alert!
 
     init(_ message: String, cookie: String, people: [Authorization.Person], _ done: @escaping (Bool) -> Void) {
@@ -116,7 +116,7 @@ private final class PasswordPrompt {
     }
     func show() {
         alert = Alert(message, message: hint, style: .locked)
-        field.accessibilityLabel = "Password"
+        field.accessibilityLabel = tr("Password")
         if people.count > 1 {
             let who = PopUpButton(people.map(\.name), selected: 0) { [unowned self] i in
                 person = people[i]
@@ -124,15 +124,15 @@ private final class PasswordPrompt {
                 alert.setMessage(hint)
                 window?.focus(field)
             }
-            who.accessibilityLabel = "Administrator"
+            who.accessibilityLabel = tr("Administrator")
             alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [who, field])
         } else { alert.extra = field }
-        alert.button("Allow", staysOpen: true) { [unowned self] in check() }
-        alert.button("Cancel", role: .cancel) { [unowned self] in end(false) }
+        alert.button(tr("Allow"), staysOpen: true) { [unowned self] in check() }
+        alert.button(tr("Cancel"), role: .cancel) { [unowned self] in end(false) }
         window = alert.show()
         window?.focus(field)
     }
-    private var hint: String { person.login == NSUserName() ? "Enter your password to allow this." : "Enter the password of \(person.name) to allow this." }
+    private var hint: String { person.login == NSUserName() ? tr("Enter your password to allow this.") : tr("Enter the password of \(person.name) to allow this.") }
 
     private func check() {
         guard checker == nil else { return }
@@ -146,7 +146,7 @@ private final class PasswordPrompt {
             case .wrong(let reason):
                 setBusy(false)
                 field.text = ""
-                alert.setMessage(reason ?? "The password is not right. Try again.")
+                alert.setMessage(reason ?? tr("The password is not right. Try again."))
                 Sound.alert()
                 window?.focus(field)
             }
@@ -205,7 +205,7 @@ final class PasswordChecker {
         process.executableURL = URL(fileURLWithPath: helper)
         process.arguments = [login]
         (process.standardInput, process.standardOutput, process.standardError) = (input, output, FileHandle.nullDevice)
-        guard (try? process.run()) != nil else { end(.wrong("Passwords cannot be checked on this computer.")); return }
+        guard (try? process.run()) != nil else { end(.wrong(tr("Passwords cannot be checked on this computer."))); return }
         Application.shared.loop.whenReadable(output.fileHandleForReading.fileDescriptor) { [weak self] in self?.read() }
         send(cookie)
     }
@@ -220,7 +220,7 @@ final class PasswordChecker {
             buffer.removeSubrange(buffer.startIndex...i)
             switch Line(line) {
             // A second question, for a new password or a code, has no answer here.
-            case .question: if let password { self.password = nil; send(password) } else { end(.wrong("This account needs more than a password.")) }
+            case .question: if let password { self.password = nil; send(password) } else { end(.wrong(tr("This account needs more than a password."))) }
             case .remark(let text): reason = text
             case .success: end(.right)
             case .failure: end(.wrong(reason))

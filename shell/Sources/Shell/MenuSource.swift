@@ -77,45 +77,45 @@ enum BasicMenus {
         func key(_ title: String, _ shortcut: Shortcut) -> MenuItem {
             MenuItem(title, shortcut: shortcut, isEnabled: window.exists) { [weak app] in app?.press(shortcut) }
         }
-        let close = MenuItem("Close Window", shortcut: app.kind == .browser ? Shortcut("w", [.command, .shift]) : Shortcut("w"),
+        let close = MenuItem(tr("Close Window"), shortcut: app.kind == .browser ? Shortcut("w", [.command, .shift]) : Shortcut("w"),
                              isEnabled: window.canClose) { [weak app] in app?.perform(.closeWindow) }
-        let larger = key("Make Text Bigger", Shortcut("+")), smaller = key("Make Text Smaller", Shortcut("-"))
-        let actual = key("Actual Size", Shortcut("0"))
+        let larger = key(tr("Make Text Bigger"), Shortcut("+")), smaller = key(tr("Make Text Smaller"), Shortcut("-"))
+        let actual = key(tr("Actual Size"), Shortcut("0"))
         switch app.kind {
         case .raw: return []
         case .browser:
             return [
-                ("File", Menu([key("New Tab", Shortcut("t")), key("New Window", Shortcut("n")), key("Open File…", Shortcut("o")), .separator,
-                               key("Close Tab", Shortcut("w")), close, key("Save Page As…", Shortcut("s")), .separator, key("Print…", Shortcut("p"))])),
-                ("Edit", edit(key, find: true)),
-                ("View", Menu([key("Reload Page", Shortcut("r")), .separator, actual, key("Zoom In", Shortcut("+")), key("Zoom Out", Shortcut("-")),
+                (tr("File"), Menu([key(tr("New Tab"), Shortcut("t")), key(tr("New Window"), Shortcut("n")), key(tr("Open File…"), Shortcut("o")), .separator,
+                               key(tr("Close Tab"), Shortcut("w")), close, key(tr("Save Page As…"), Shortcut("s")), .separator, key(tr("Print…"), Shortcut("p"))])),
+                (tr("Edit"), edit(key, find: true)),
+                (tr("View"), Menu([key(tr("Reload Page"), Shortcut("r")), .separator, actual, key(tr("Zoom In"), Shortcut("+")), key(tr("Zoom Out"), Shortcut("-")),
                                .separator, fullscreen(app, window)])),
-                ("History", Menu([key("Back", Shortcut("[")), key("Forward", Shortcut("]"))])),
+                (tr("History"), Menu([key(tr("Back"), Shortcut("[")), key(tr("Forward"), Shortcut("]"))])),
             ]
         case .terminal:
             return [
-                ("Shell", Menu([key("New Window", Shortcut("n")), .separator, close])),
-                ("Edit", Menu([key("Copy", Shortcut("c")), key("Paste", Shortcut("v")), .separator, key("Find…", Shortcut("f"))])),
-                ("View", Menu([actual, larger, smaller, .separator, fullscreen(app, window)])),
+                (tr("Shell"), Menu([key(tr("New Window"), Shortcut("n")), .separator, close])),
+                (tr("Edit"), Menu([key(tr("Copy"), Shortcut("c")), key(tr("Paste"), Shortcut("v")), .separator, key(tr("Find…"), Shortcut("f"))])),
+                (tr("View"), Menu([actual, larger, smaller, .separator, fullscreen(app, window)])),
             ]
         default:
             return [
-                ("File", Menu([key("New", Shortcut("n")), key("Open…", Shortcut("o")), .separator, close, key("Save", Shortcut("s")),
-                               key("Save As…", Shortcut("s", [.command, .shift])), .separator, key("Print…", Shortcut("p"))])),
-                ("Edit", edit(key, find: true)),
-                ("View", Menu([fullscreen(app, window)])),
+                (tr("File"), Menu([key(tr("New"), Shortcut("n")), key(tr("Open…"), Shortcut("o")), .separator, close, key(tr("Save"), Shortcut("s")),
+                               key(tr("Save As…"), Shortcut("s", [.command, .shift])), .separator, key(tr("Print…"), Shortcut("p"))])),
+                (tr("Edit"), edit(key, find: true)),
+                (tr("View"), Menu([fullscreen(app, window)])),
             ]
         }
     }
 
     private static func edit(_ key: (String, Shortcut) -> MenuItem, find: Bool) -> Menu {
-        Menu([key("Undo", Shortcut("z")), key("Redo", Shortcut("z", [.command, .shift])), .separator,
-              key("Cut", Shortcut("x")), key("Copy", Shortcut("c")), key("Paste", Shortcut("v")), key("Select All", Shortcut("a")),
-              .separator, key("Find…", Shortcut("f"))])
+        Menu([key(tr("Undo"), Shortcut("z")), key(tr("Redo"), Shortcut("z", [.command, .shift])), .separator,
+              key(tr("Cut"), Shortcut("x")), key(tr("Copy"), Shortcut("c")), key(tr("Paste"), Shortcut("v")), key(tr("Select All"), Shortcut("a")),
+              .separator, key(tr("Find…"), Shortcut("f"))])
     }
 
     static func fullscreen(_ app: RunningApp, _ window: WindowServer.Window) -> MenuItem {
-        MenuItem(window.isFullscreen ? "Exit Full Screen" : "Enter Full Screen", shortcut: Shortcut("f", [.command, .control]),
+        MenuItem(window.isFullscreen ? tr("Exit Full Screen") : tr("Enter Full Screen"), shortcut: Shortcut("f", [.command, .control]),
                  isEnabled: window.canZoom) { [weak app] in app?.perform(.fullscreen) }
     }
 
@@ -135,11 +135,11 @@ enum BasicMenus {
 
     static func window(_ app: RunningApp, _ window: WindowServer.Window, withFullscreen: Bool) -> Menu {
         Menu([
-            MenuItem("Minimize", shortcut: Shortcut("m"), isEnabled: window.canMinimize) { [weak app] in app?.perform(.minimize) },
-            MenuItem("Zoom", isEnabled: window.canZoom && !window.isFullscreen) { [weak app] in app?.perform(.zoom) },
+            MenuItem(tr("Minimize"), shortcut: Shortcut("m"), isEnabled: window.canMinimize) { [weak app] in app?.perform(.minimize) },
+            MenuItem(tr("Zoom"), isEnabled: window.canZoom && !window.isFullscreen) { [weak app] in app?.perform(.zoom) },
         ] + (withFullscreen ? [fullscreen(app, window)] : []) + [
             .separator,
-            MenuItem("Bring All to Front") { [weak app] in app?.perform(.bringAllToFront) },
+            MenuItem(tr("Bring All to Front")) { [weak app] in app?.perform(.bringAllToFront) },
         ])
     }
 }

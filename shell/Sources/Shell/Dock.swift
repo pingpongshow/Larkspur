@@ -144,7 +144,7 @@ final class Dock: DockActions {
                 item.subject = files.first ?? .file(path: path, isFolder: true, changed: 0)
                 item.pile = Array(files.dropFirst())
             case .trash:
-                item.title = "Trash"
+                item.title = tr("Trash")
                 item.subject = .trash(isFull: Trash.shared.isFull)
             case .divider, .gap: break
             }
@@ -201,7 +201,7 @@ final class Dock: DockActions {
             case .failure(let failure):
                 launches[key] = nil
                 refresh()
-                Alert("“\(entry.name)” can’t be opened.", message: failure.message, style: .warning).show()
+                Alert(tr("“\(entry.name)” can’t be opened."), message: failure.message, style: .warning).show()
             }
         } ended: { [weak self] in self?.launches[key]?.ended = EventLoop.now }
         refresh()
@@ -300,19 +300,19 @@ final class Dock: DockActions {
         switch item.key {
         case .trash:
             if let open = files.first(where: { AppBundle.isBundle($0) && AppBundle.isRunning($0) }) {
-                Alert("“\(AppBundle(open)?.name ?? (open as NSString).lastPathComponent)” can’t be moved to the Trash because it is open.", message: "Quit the app first, then try again.", style: .warning).show()
+                Alert(tr("“\(AppBundle(open)?.name ?? (open as NSString).lastPathComponent)” can’t be moved to the Trash because it is open."), message: tr("Quit the app first, then try again."), style: .warning).show()
                 return
             }
             Trash.shared.put(files) { failed in
                 if failed.count < files.count { Sound.moveToTrash.play() }
                 guard let first = failed.first else { return }
-                Alert("Some items could not be moved to the Trash.", message: "“\(URL(fileURLWithPath: first).lastPathComponent)” may belong to another user, be part of the system, or be on a disk without a Trash.", style: .warning).show()
+                Alert(tr("Some items could not be moved to the Trash."), message: tr("“\(URL(fileURLWithPath: first).lastPathComponent)” may belong to another user, be part of the system, or be on a disk without a Trash."), style: .warning).show()
             }
         case .app: if let entry = item.entry { launch(entry, files: files) }
         case .stack(let path):
             Application.shared.loop.inBackground({ FolderContents.move(files, to: path) }) { failed in
                 guard let first = failed.first else { return }
-                Alert("Some items could not be moved.", message: "“\(URL(fileURLWithPath: first).lastPathComponent)” could not be moved to “\(FileManager.default.displayName(atPath: path))”.", style: .warning).show()
+                Alert(tr("Some items could not be moved."), message: tr("“\(URL(fileURLWithPath: first).lastPathComponent)” could not be moved to “\(FileManager.default.displayName(atPath: path))”."), style: .warning).show()
             }
         default: break
         }
@@ -352,11 +352,11 @@ final class Dock: DockActions {
         switch item.key {
         case .app: appMenu(item)
         case .window:
-            Menu([MenuItem("Open") { item.minimized?.activate() }])
+            Menu([MenuItem(tr("Open")) { item.minimized?.activate() }])
         case .stack: item.stack.map { stackMenu($0, item) } ?? Menu()
         case .trash:
-            Menu([MenuItem("Open") { [unowned self] in press(item, []) }, .separator,
-                  MenuItem("Empty Trash", isEnabled: Trash.shared.isFull) { Trash.shared.empty() }])
+            Menu([MenuItem(tr("Open")) { [unowned self] in press(item, []) }, .separator,
+                  MenuItem(tr("Empty Trash"), isEnabled: Trash.shared.isFull) { Trash.shared.empty() }])
         case .divider: dockMenu()
         case .gap: Menu()
         }
@@ -381,22 +381,22 @@ final class Dock: DockActions {
             section(entry.actions.map { action in MenuItem(action.name) { [unowned self] in launch(entry, action: action) } })
         }
         if case .app(let id) = item.key {
-            let keeps = item.isKept ? MenuItem("Remove from Dock") { [unowned self] in remove(item.key) }
-                : MenuItem("Keep in Dock", isEnabled: DesktopEntry.find(id) != nil) { [unowned self] in keep(item) }
+            let keeps = item.isKept ? MenuItem(tr("Remove from Dock")) { [unowned self] in remove(item.key) }
+                : MenuItem(tr("Keep in Dock"), isEnabled: DesktopEntry.find(id) != nil) { [unowned self] in keep(item) }
             let file = item.entry.map { $0.bundle.isEmpty ? $0.path : $0.bundle } ?? ""
             let opens = LoginItems.contains(id)
-            let login = MenuItem("Open at Login", isEnabled: item.entry != nil, state: opens ? .on : .off) { if opens { LoginItems.remove(id) } else if let entry = item.entry { LoginItems.add(entry) } }
-            section([MenuItem("Options", submenu: Menu([keeps, login, MenuItem("Show in Files", isEnabled: !file.isEmpty) { FilesApp.show([file]) }]))])
+            let login = MenuItem(tr("Open at Login"), isEnabled: item.entry != nil, state: opens ? .on : .off) { if opens { LoginItems.remove(id) } else if let entry = item.entry { LoginItems.add(entry) } }
+            section([MenuItem(tr("Options"), submenu: Menu([keeps, login, MenuItem(tr("Show in Files"), isEnabled: !file.isEmpty) { FilesApp.show([file]) }]))])
         }
         guard let app else {
-            section([MenuItem("Open", isEnabled: item.entry != nil) { [unowned self] in press(item, []) }])
+            section([MenuItem(tr("Open"), isEnabled: item.entry != nil) { [unowned self] in press(item, []) }])
             return Menu(out)
         }
-        if item.running.contains(where: \.isBusy) { section([MenuItem("App Not Responding", isEnabled: false) {}]) }
+        if item.running.contains(where: \.isBusy) { section([MenuItem(tr("App Not Responding"), isEnabled: false) {}]) }
         let all = item.running, isHidden = all.allSatisfy(\.isHidden)
-        var last = [MenuItem(isHidden ? "Show" : "Hide") { isHidden ? app.perform(.activate) : all.forEach { $0.perform(.hide) } }]
-        if all.contains(where: \.isBusy) { last.append(MenuItem("Force Quit") { all.forEach { $0.perform(.forceQuit) } }) }
-        else if !app.alwaysRuns { last.append(MenuItem("Quit") { all.forEach { $0.perform(.quit) } }) }
+        var last = [MenuItem(isHidden ? tr("Show") : tr("Hide")) { isHidden ? app.perform(.activate) : all.forEach { $0.perform(.hide) } }]
+        if all.contains(where: \.isBusy) { last.append(MenuItem(tr("Force Quit")) { all.forEach { $0.perform(.forceQuit) } }) }
+        else if !app.alwaysRuns { last.append(MenuItem(tr("Quit")) { all.forEach { $0.perform(.quit) } }) }
         section(last)
         return Menu(out)
     }
@@ -409,11 +409,11 @@ final class Dock: DockActions {
                 }
             }
         }
-        return Menu([.heading("Sort by")] + choices([("Name", .name), ("Date Added", .added), ("Date Modified", .modified), ("Kind", .kind)], \.order)
-            + [.heading("Display as")] + choices([("Folder", .folder), ("Stack", .stack)], \.display)
-            + [.heading("View content as")] + choices([("Fan", .fan), ("Grid", .grid), ("List", .list), ("Automatic", .automatic)], \.style)
-            + [.separator, MenuItem("Options", submenu: Menu([MenuItem("Remove from Dock") { [unowned self] in remove(item.key) }])),
-               .separator, MenuItem("Open “\(item.title)”") { Launcher.openFiles([stack.path]) }])
+        return Menu([.heading(tr("Sort by"))] + choices([(tr("Name"), .name), (tr("Date Added"), .added), (tr("Date Modified"), .modified), (tr("Kind"), .kind)], \.order)
+            + [.heading(tr("Display as"))] + choices([(tr("Folder"), .folder), (tr("Stack"), .stack)], \.display)
+            + [.heading(tr("View content as"))] + choices([(tr("Fan"), .fan), (tr("Grid"), .grid), (tr("List"), .list), (tr("Automatic"), .automatic)], \.style)
+            + [.separator, MenuItem(tr("Options"), submenu: Menu([MenuItem(tr("Remove from Dock")) { [unowned self] in remove(item.key) }])),
+               .separator, MenuItem(tr("Open “\(item.title)”")) { Launcher.openFiles([stack.path]) }])
     }
 
     private func dockMenu() -> Menu {
@@ -422,11 +422,11 @@ final class Dock: DockActions {
             MenuItem(name, state: now.edge == edge ? .on : .off) { [unowned self] in store.change { $0.edge = edge } }
         }
         return Menu([
-            MenuItem(now.hides ? "Turn Hiding Off" : "Turn Hiding On", shortcut: Shortcut("d", [.option, .command])) { [unowned self] in store.change { $0.hides.toggle() } },
-            MenuItem(now.magnifies ? "Turn Magnification Off" : "Turn Magnification On") { [unowned self] in store.change { $0.magnifies.toggle() } },
-            MenuItem("Position on Screen", submenu: Menu([place("Left", .left), place("Bottom", .bottom), place("Right", .right)])),
+            MenuItem(now.hides ? tr("Turn Hiding Off") : tr("Turn Hiding On"), shortcut: Shortcut("d", [.option, .command])) { [unowned self] in store.change { $0.hides.toggle() } },
+            MenuItem(now.magnifies ? tr("Turn Magnification Off") : tr("Turn Magnification On")) { [unowned self] in store.change { $0.magnifies.toggle() } },
+            MenuItem(tr("Position on Screen"), submenu: Menu([place(tr("Left"), .left), place(tr("Bottom"), .bottom), place(tr("Right"), .right)])),
             .separator,
-            MenuItem("Dock Settings…") { [unowned self] in showSettings() },
+            MenuItem(tr("Dock Settings…")) { [unowned self] in showSettings() },
         ])
     }
 

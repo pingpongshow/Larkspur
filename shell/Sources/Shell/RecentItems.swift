@@ -36,12 +36,12 @@ enum RecentItems {
         let apps = RecentApps.store.settings.apps.compactMap(DesktopEntry.find).prefix(most).map { entry in
             item(entry.name, .app(id: entry.id, icon: entry.icon, name: entry.name)) {
                 if let running = server.apps.first(where: { $0.id == entry.id }) { return running.perform(.activate) }
-                Launcher.open(entry) { if case .failure(let failure) = $0 { Alert("“\(entry.name)” can’t be opened.", message: failure.message, style: .warning).show() } }
+                Launcher.open(entry) { if case .failure(let failure) = $0 { Alert(tr("“\(entry.name)” can’t be opened."), message: failure.message, style: .warning).show() } }
             }
         }
         let files = Recents.read().prefix(most).map { file in item(file.name, file.subject) { Launcher.openFiles([file.path]) } }
-        guard !apps.isEmpty || !files.isEmpty else { return [MenuItem("No Recent Items", isEnabled: false) {}] }
-        return (apps.isEmpty ? [] : [.heading("Apps")] + apps + [.separator]) + (files.isEmpty ? [] : [.heading("Documents")] + files + [.separator])
-            + [MenuItem("Clear Menu") { RecentApps.store.change { $0.apps = [] }; Recents.clear() }]
+        guard !apps.isEmpty || !files.isEmpty else { return [MenuItem(tr("No Recent Items"), isEnabled: false) {}] }
+        return (apps.isEmpty ? [] : [.heading(tr("Apps"))] + apps + [.separator]) + (files.isEmpty ? [] : [.heading(tr("Documents"))] + files + [.separator])
+            + [MenuItem(tr("Clear Menu")) { RecentApps.store.change { $0.apps = [] }; Recents.clear() }]
     }
 }

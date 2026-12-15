@@ -73,7 +73,7 @@ class ControlPage: View, PanelContent {
         title.isHeading = true
         let row = Stack(.horizontal, spacing: 8, [])
         if let onBack {
-            let back = RoundButton(.back, "Back", isPlain: true)
+            let back = RoundButton(.back, tr("Back"), isPlain: true)
             back.action = onBack
             row.addSubview(back)
         }
@@ -160,16 +160,16 @@ final class LevelRow: View {
 
 enum StatusText {
     static func wiFi(_ network: Network) -> String {
-        if network.isWiFiBlocked { return "Turned off by a switch" }
-        guard network.isWiFiOn else { return "Off" }
-        if network.wiFiState == .connecting { return "Connecting…" }
-        guard let now = network.currentWiFi else { return "Not connected" }
-        return network.needsSignIn ? "\(now.name), sign in needed" : now.name
+        if network.isWiFiBlocked { return tr("Turned off by a switch") }
+        guard network.isWiFiOn else { return tr("Off") }
+        if network.wiFiState == .connecting { return tr("Connecting…") }
+        guard let now = network.currentWiFi else { return tr("Not connected") }
+        return network.needsSignIn ? tr("\(now.name), sign in needed") : now.name
     }
     static func bluetooth(_ bluetooth: Bluetooth) -> String {
-        guard bluetooth.isOn else { return "Off" }
+        guard bluetooth.isOn else { return tr("Off") }
         let connected = bluetooth.devices.filter(\.isConnected)
-        return connected.isEmpty ? "On" : connected.count == 1 ? connected[0].name : "\(connected.count) devices"
+        return connected.isEmpty ? tr("On") : connected.count == 1 ? connected[0].name : tr("\(connected.count) devices", one: "\(connected.count) device", count: connected.count)
     }
 }
 
@@ -180,11 +180,11 @@ final class SoundPage: ControlPage {
     private var volume: LevelRow!, lists = Stack(.vertical, spacing: 2)
     private var shown: [Audio.Device] = []
     override func build() {
-        addTitle("Sound")
-        volume = LevelRow("Volume", .speakerEmpty, .speaker, audio.output?.loudness ?? 0) { [unowned self] in if let output = audio.output { audio.setVolume($0, of: output) } }
+        addTitle(tr("Sound"))
+        volume = LevelRow(tr("Volume"), .speakerEmpty, .speaker, audio.output?.loudness ?? 0) { [unowned self] in if let output = audio.output { audio.setVolume($0, of: output) } }
         stack.addSubview(volume)
         stack.addSubview(lists)
-        addSettings("Sound Settings…", .sound)
+        addSettings(tr("Sound Settings…"), .sound)
         watch(audio.observe { [unowned self] in refresh() })
     }
     override func refresh() {
@@ -209,9 +209,9 @@ final class SoundPage: ControlPage {
                 lists.addSubview(ChoiceRow(device.title, symbol: symbol, isChosen: device.name == current) { [unowned self] in audio.use(device) })
             }
         }
-        add("Output", audio.outputs, audio.output?.name)
-        add("Input", audio.inputs, audio.input?.name)
-        if shown.isEmpty { lists.addSubview(Label("No sound devices were found.", font: Font(size: 13), isSecondary: true)) }
+        add(tr("Output"), audio.outputs, audio.output?.name)
+        add(tr("Input"), audio.inputs, audio.input?.name)
+        if shown.isEmpty { lists.addSubview(Label(tr("No sound devices were found."), font: Font(size: 13), isSecondary: true)) }
     }
 }
 
@@ -223,25 +223,25 @@ final class BatteryPage: ControlPage {
     private let percent = Label("", font: Font(size: 13), isSecondary: true), list = Stack(.vertical, spacing: 2), hungry = Stack(.vertical, spacing: 2)
     private var shownModes: [PowerModes.Mode] = [], shownMode: PowerModes.Mode?, watcher: HungryApps?
     override func build() {
-        addTitle("Battery", percent)
+        addTitle(tr("Battery"), percent)
         stack.addSubview(Stack(.vertical, spacing: 3, [source, status]))
         for part in [list, hungry] { part.isHidden = true; stack.addSubview(part) }
         stack.addSubview(Line())
-        addSettings("Battery Settings…", .battery)
+        addSettings(tr("Battery Settings…"), .battery)
         watch(battery.observe { [unowned self] in refresh() })
         watch(modes.observe { [unowned self] in refresh() })
         watcher = HungryApps { [unowned self] in show($0) }
     }
     override func refresh() {
         percent.text = battery.percent
-        source.text = "Power Source: " + (battery.isPluggedIn ? "Power Adapter" : "Battery")
+        source.text = battery.isPluggedIn ? tr("Power Source: Power Adapter") : tr("Power Source: Battery")
         status.text = battery.summary
         guard modes.all != shownModes || modes.current != shownMode else { return }
         (shownModes, shownMode) = (modes.all, modes.current)
         list.subviews.forEach { $0.removeFromSuperview() }
         list.isHidden = shownModes.isEmpty
         list.addSubview(Line())
-        list.addSubview(heading("Energy Mode"))
+        list.addSubview(heading(tr("Energy Mode")))
         // The usual one first.
         for mode in shownModes.sorted(by: { a, _ in a == .usual }) {
             list.addSubview(ChoiceRow(mode.title, isChosen: mode == shownMode, drawing: { Self.draw(mode, $0, $1, $2) }) { [unowned self] in modes.use(mode) })
@@ -261,7 +261,7 @@ final class BatteryPage: ControlPage {
         hungry.subviews.forEach { $0.removeFromSuperview() }
         hungry.isHidden = false
         hungry.addSubview(Line())
-        hungry.addSubview(heading(apps.isEmpty ? "No Apps Using Significant Energy" : "Using Significant Energy"))
+        hungry.addSubview(heading(apps.isEmpty ? tr("No Apps Using Significant Energy") : tr("Using Significant Energy")))
         for app in apps {
             let entry = DesktopEntry.find(app.id), icon = AppIcon(.app(id: entry?.id ?? app.id, icon: entry?.icon ?? app.id, name: app.name))
             let row = ChoiceRow(app.name, drawing: { canvas, r, _ in icon.draw(canvas, r) }) { [unowned self] in center.leave { app.perform(.activate) } }
@@ -334,10 +334,10 @@ final class BluetoothPage: ControlPage {
     private var toggle: Switch!, shown: [Bluetooth.Device]?, busy: Set<String> = []
     override func build() {
         toggle = Switch(isOn: bluetooth.isOn) { [unowned self] in bluetooth.set(on: $0) }
-        addTitle("Bluetooth", toggle)
+        addTitle(tr("Bluetooth"), toggle)
         stack.addSubview(list)
         stack.addSubview(problem)
-        addSettings("Bluetooth Settings…", .bluetooth)
+        addSettings(tr("Bluetooth Settings…"), .bluetooth)
         watch(bluetooth.observe { [unowned self] in refresh() })
     }
     override func refresh() {
@@ -359,17 +359,17 @@ final class BluetoothPage: ControlPage {
             case .other: .bluetooth
             }
             let isBusy = busy.contains(device.path), charge = device.battery.map { " \(Int(($0 * 100).rounded()))%" } ?? ""
-            let detail = isBusy ? "Connecting…" : device.isConnected ? (charge.isEmpty ? "Connected" : charge) : ""
+            let detail = isBusy ? tr("Connecting…") : device.isConnected ? (charge.isEmpty ? tr("Connected") : charge) : ""
             list.addSubview(ChoiceRow(device.name, detail: detail, symbol: symbol, isChosen: device.isConnected, isBusy: isBusy) { [unowned self] in
                 problem.text = ""
                 bluetooth.setConnected(!device.isConnected, device) { [weak self] error in
                     guard let self, error != nil else { return }
-                    problem.text = "“\(device.name)” did not answer. Make sure that it is turned on and near."
+                    problem.text = tr("“\(device.name)” did not answer. Make sure that it is turned on and near.")
                     refresh()
                 }
             })
         }
-        if devices.isEmpty { list.addSubview(Label(bluetooth.isOn ? "No devices are paired with this computer." : "Bluetooth is off.", font: Font(size: 13), isSecondary: true)) }
+        if devices.isEmpty { list.addSubview(Label(bluetooth.isOn ? tr("No devices are paired with this computer.") : tr("Bluetooth is off."), font: Font(size: 13), isSecondary: true)) }
         list.setNeedsLayout()
     }
 }
@@ -388,7 +388,7 @@ final class WiFiPage: ControlPage {
 
     override func build() {
         toggle = Switch(isOn: network.isWiFiOn) { [unowned self] in network.setWiFi(on: $0) }
-        addTitle("Wi-Fi", toggle)
+        addTitle(tr("Wi-Fi"), toggle)
         let holder = Limited(scroller, list, most: 380)
         stack.addSubview(holder)
         watch(network.observe { [unowned self] in refresh() })
@@ -414,7 +414,7 @@ final class WiFiPage: ControlPage {
         var rows: [View] = []
         func add(_ wiFi: Network.WiFi) {
             let isJoining = joining == wiFi.name || wiFi.isCurrent && state == .connecting
-            let row = ChoiceRow(wiFi.name, detail: isJoining ? "Connecting…" : "", isChosen: wiFi.isCurrent && state == .connected, isBusy: isJoining,
+            let row = ChoiceRow(wiFi.name, detail: isJoining ? tr("Connecting…") : "", isChosen: wiFi.isCurrent && state == .connected, isBusy: isJoining,
                                 trailing: wiFi.security == .open ? nil : .lock, drawing: { WiFiGlyph.draw($0, $1, strength: wiFi.strength, $2) }) { [unowned self] in choose(wiFi) }
             row.menuOf = { [unowned self] in menu(of: wiFi) }
             rows.append(row)
@@ -422,9 +422,9 @@ final class WiFiPage: ControlPage {
             if problem?.name == wiFi.name { rows.append(Stack(.vertical, insets: Insets(top: 0, left: 42, bottom: 8, right: 6), [Label(problem!.text, font: Font(size: 12), isSecondary: true, maxLines: 3)])) }
         }
         let known = all.filter { $0.isCurrent || $0.isKnown }, others = all.filter { !$0.isCurrent && !$0.isKnown }
-        if !known.isEmpty { rows.append(heading("Known Networks")); known.forEach(add) }
-        if !others.isEmpty { rows.append(heading(known.isEmpty ? "Networks" : "Other Networks")); others.forEach(add) }
-        if all.isEmpty { rows.append(Label(network.isWiFiBlocked ? "A switch at this computer turns Wi-Fi off." : isOn ? "Looking for networks…" : "Wi-Fi is off.", font: Font(size: 13), isSecondary: true, maxLines: 2)) }
+        if !known.isEmpty { rows.append(heading(tr("Known Networks"))); known.forEach(add) }
+        if !others.isEmpty { rows.append(heading(known.isEmpty ? tr("Networks") : tr("Other Networks"))); others.forEach(add) }
+        if all.isEmpty { rows.append(Label(network.isWiFiBlocked ? tr("A switch at this computer turns Wi-Fi off.") : isOn ? tr("Looking for networks…") : tr("Wi-Fi is off."), font: Font(size: 13), isSecondary: true, maxLines: 2)) }
         list.show(rows)
         stack.setNeedsLayout()
     }
@@ -434,7 +434,7 @@ final class WiFiPage: ControlPage {
         if wiFi.isCurrent { return fill() }
         if wiFi.isKnown || wiFi.security == .open { return join(wiFi, nil) }
         if wiFi.security == .enterprise {
-            problem = (wiFi.name, "This network needs a name and a certificate, which cannot be entered here yet.")
+            problem = (wiFi.name, tr("This network needs a name and a certificate, which cannot be entered here yet."))
             return fill()
         }
         asking = asking == wiFi.name ? nil : wiFi.name
@@ -442,9 +442,9 @@ final class WiFiPage: ControlPage {
         if let field { center.focus(field) }
     }
     private func passwordRow(_ wiFi: Network.WiFi) -> View {
-        let field = TextField(placeholder: "Password", isSecure: true)
-        field.accessibilityLabel = "Password for \(wiFi.name)"
-        let button = Button("Join", style: .prominent) { [unowned self, unowned field] in join(wiFi, field.text) }
+        let field = TextField(placeholder: tr("Password"), isSecure: true)
+        field.accessibilityLabel = tr("Password for \(wiFi.name)")
+        let button = Button(tr("Join"), style: .prominent) { [unowned self, unowned field] in join(wiFi, field.text) }
         button.isEnabled = false
         field.onChange = { [unowned button] in button.isEnabled = Self.isPossible($0) }
         field.onSubmit = { [unowned self] text in
@@ -468,7 +468,7 @@ final class WiFiPage: ControlPage {
             case nil: break
             case .password:
                 asking = wiFi.name
-                problem = (wiFi.name, "The password is not right.")
+                problem = (wiFi.name, tr("The password is not right."))
             case .other(let text): problem = (wiFi.name, text)
             }
             let now = (network.isWiFiOn ? network.wiFis : [], network.isWiFiOn, network.wiFiState)
@@ -479,8 +479,8 @@ final class WiFiPage: ControlPage {
     }
     private func menu(of wiFi: Network.WiFi) -> Menu? {
         var items: [MenuItem] = []
-        if wiFi.isCurrent { items.append(MenuItem("Disconnect") { [unowned self] in network.leave() }) }
-        if wiFi.isKnown { items.append(MenuItem("Forget This Network") { [unowned self] in network.forget(wiFi) }) }
+        if wiFi.isCurrent { items.append(MenuItem(tr("Disconnect")) { [unowned self] in network.leave() }) }
+        if wiFi.isKnown { items.append(MenuItem(tr("Forget This Network")) { [unowned self] in network.forget(wiFi) }) }
         return items.isEmpty ? nil : Menu(items)
     }
 

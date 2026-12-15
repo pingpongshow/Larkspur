@@ -32,7 +32,7 @@ final class RunningApp {
         if let entry = DesktopEntry.find(id) { return entry.name }
         // The last part of a name such as org.example.Photos.
         let last = id.split(separator: ".").last.map(String.init) ?? id
-        return last.isEmpty ? "App" : last.prefix(1).uppercased() + last.dropFirst()
+        return last.isEmpty ? tr("App") : last.prefix(1).uppercased() + last.dropFirst()
     }
     /// The shell itself, which has windows now and then.
     fileprivate(set) var isShell = false

@@ -37,11 +37,11 @@ final class WeatherPage: ControlPage {
             stack.addSubview(Stack(.vertical, spacing: 2, others.map(row)))
         }
         stack.addSubview(Line())
-        let add = TextButton("Add Place…"), unit = TextButton(new.fahrenheit ? "Use °C" : "Use °F")
+        let add = TextButton(tr("Add Place…")), unit = TextButton(new.fahrenheit ? tr("Use °C") : tr("Use °F"))
         add.isEnabled = places.count < WeatherSettings.most
         add.action = { [unowned self] in isAdding = true; refresh(); if let field { center.focus(field) } }
         unit.action = { [unowned self] in store.change { $0.unit = new.fahrenheit ? .celsius : .fahrenheit } }
-        let open = TextButton("Open Weather")
+        let open = TextButton(tr("Open Weather"))
         open.action = { [unowned self] in center.leave { Notifications.shared.openApp("org.larkspur.Weather") } }
         open.isHidden = DesktopEntry.find("org.larkspur.Weather") == nil
         stack.addSubview(Stack(.horizontal, spacing: 14, [open, add, unit, Spacer()]))
@@ -50,7 +50,7 @@ final class WeatherPage: ControlPage {
     }
     /// The service asks to be named.
     private func credit() -> View {
-        let link = TextButton("Weather data by \(Weather.source)")
+        let link = TextButton(tr("Weather data by \(Weather.source)"))
         link.action = { [unowned self] in center.leave { Launcher.run(["xdg-open", Weather.address]) } }
         return Stack(.horizontal, [link, Spacer()])
     }
@@ -65,8 +65,8 @@ final class WeatherPage: ControlPage {
     }
     private func menu(of place: Place) -> Menu {
         let isFirst = store.settings.places.first == place
-        return Menu([MenuItem("Show in Menu Bar", state: isFirst ? .on : .off) { [unowned self] in store.change { s in s.places.removeAll { $0 == place }; s.places.insert(place, at: 0) } },
-                     .separator, MenuItem("Remove “\(place.name)”") { [unowned self] in store.change { s in s.places.removeAll { $0 == place } } }])
+        return Menu([MenuItem(tr("Show in Menu Bar"), state: isFirst ? .on : .off) { [unowned self] in store.change { s in s.places.removeAll { $0 == place }; s.places.insert(place, at: 0) } },
+                     .separator, MenuItem(tr("Remove “\(place.name)”")) { [unowned self] in store.change { s in s.places.removeAll { $0 == place } } }])
     }
 
     private func show(_ place: Place) {
@@ -75,7 +75,7 @@ final class WeatherPage: ControlPage {
         head.menuOf = { [unowned self] in menu(of: place) }
         stack.addSubview(head)
         guard let forecast else {
-            stack.addSubview(Label(weather.hasFailed ? "The weather is not available right now. Check the connection to the internet." : "Asking for the weather…", font: Font(size: 13), isSecondary: true, maxLines: 3))
+            stack.addSubview(Label(weather.hasFailed ? tr("The weather is not available right now. Check the connection to the internet.") : tr("Asking for the weather…"), font: Font(size: 13), isSecondary: true, maxLines: 3))
             return
         }
         for warning in forecast.warnings.prefix(3) { stack.addSubview(WarningRow(warning)) }
@@ -88,14 +88,14 @@ final class WeatherPage: ControlPage {
     // MARK: Choosing a place
 
     private func askForPlace(isFirst: Bool) {
-        if isFirst { addTitle("Weather") } else {
-            let title = Label("Add Place", font: Font(size: 15, weight: 700)), back = RoundButton(.back, "Back", isPlain: true)
+        if isFirst { addTitle(tr("Weather")) } else {
+            let title = Label(tr("Add Place"), font: Font(size: 15, weight: 700)), back = RoundButton(.back, tr("Back"), isPlain: true)
             title.isHeading = true
             back.action = { [unowned self] in stopAdding() }
             stack.addSubview(Stack(.horizontal, spacing: 8, [back, title, Spacer()]))
         }
-        let field = TextField(placeholder: "City"), found = Stack(.vertical, spacing: 2)
-        field.accessibilityLabel = "City"
+        let field = TextField(placeholder: tr("City")), found = Stack(.vertical, spacing: 2)
+        field.accessibilityLabel = tr("City")
         field.onChange = { [unowned self] text in
             search?.cancel()
             // Not for each letter, but once the hand rests.
@@ -107,7 +107,7 @@ final class WeatherPage: ControlPage {
         stack.addSubview(field)
         stack.addSubview(found)
         if isFirst {
-            stack.addSubview(Label("Choose a place to see its weather here. What you type and where the place is goes to \(Weather.source), which tells the weather. Before that, nothing is sent.", font: Font(size: 12), isSecondary: true, maxLines: 6))
+            stack.addSubview(Label(tr("Choose a place to see its weather here. What you type and where the place is goes to \(Weather.source), which tells the weather. Before that, nothing is sent."), font: Font(size: 12), isSecondary: true, maxLines: 6))
         }
         stack.addSubview(credit())
         stack.setNeedsLayout()
@@ -128,8 +128,8 @@ final class WeatherPage: ControlPage {
                         self.weather.refresh(all: true)
                     })
                 }
-                if places.isEmpty, text.trimmingCharacters(in: .whitespaces).count > 1 { found.addSubview(Label("No place with this name was found.", font: Font(size: 13), isSecondary: true)) }
-            } else { found.addSubview(Label("Nobody answered. Check the connection to the internet.", font: Font(size: 13), isSecondary: true, maxLines: 2)) }
+                if places.isEmpty, text.trimmingCharacters(in: .whitespaces).count > 1 { found.addSubview(Label(tr("No place with this name was found."), font: Font(size: 13), isSecondary: true)) }
+            } else { found.addSubview(Label(tr("Nobody answered. Check the connection to the internet."), font: Font(size: 13), isSecondary: true, maxLines: 2)) }
             stack.setNeedsLayout()
         }
     }
@@ -210,7 +210,7 @@ private final class HoursView: View {
             if isWet { texts[i].2.draw("\(chance)%", in: Rect(r.x, 39, step, 12), font: Font(size: 9.5, weight: 600), color: Color(hex: 0x4FB4F7), alignment: .center, on: canvas) }
             texts[i].1.draw(weather.text(degrees), in: Rect(r.x, 52, step, 17), font: Font(size: 13, weight: 500), color: theme.text, alignment: .center, on: canvas)
         }
-        column(0, "Now", forecast.sky, forecast.isDay, forecast.degrees, 0)
+        column(0, tr("Now"), forecast.sky, forecast.isDay, forecast.degrees, 0)
         for (i, hour) in hours.enumerated() { column(i + 1, name(hour), hour.sky, hour.isDay, hour.degrees, hour.chance) }
     }
     override var accessibility: Accessibility? {
@@ -252,6 +252,6 @@ private final class DaysView: View {
         }
     }
     override var accessibility: Accessibility? {
-        Accessibility(.label, value: days.map { "\(name($0)): \($0.sky.title(isDay: true)), \(Weather.shared.text($0.low)) to \(Weather.shared.text($0.high))" }.joined(separator: "; "))
+        Accessibility(.label, value: days.map { tr("\(name($0)): \($0.sky.title(isDay: true)), \(Weather.shared.text($0.low)) to \(Weather.shared.text($0.high))") }.joined(separator: "; "))
     }
 }

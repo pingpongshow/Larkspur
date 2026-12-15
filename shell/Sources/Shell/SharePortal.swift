@@ -27,7 +27,7 @@ final class SharePortal {
         Bus.session.offer(Self.toolPath) { [unowned self] in fromTool($0, $1) }
         Bus.session.claim(Self.portal)
     }
-    private static func name(_ app: String) -> String { app.isEmpty ? "An app" : DesktopEntry.find(app)?.name ?? app }
+    private static func name(_ app: String) -> String { app.isEmpty ? tr("An app") : DesktopEntry.find(app)?.name ?? app }
     private static let nothing = BusValue.array("{sv}", [])
 
     // MARK: Apps
@@ -162,8 +162,8 @@ final class SharePortal {
         }
         // What an app writes there itself is shown as its words, below ours.
         let alert = Alert(String((a[3].string ?? "").prefix(200)), message: [subtitle, body].filter { !$0.isEmpty }.joined(separator: "\n\n").prefix(600).description)
-        alert.button(label("grant_label", "Allow"), role: .permission) { answer(true) }
-        alert.button(label("deny_label", "Don’t Allow"), role: .cancel) { answer(false) }
+        alert.button(label("grant_label", tr("Allow")), role: .permission) { answer(true) }
+        alert.button(label("deny_label", tr("Don’t Allow")), role: .cancel) { answer(false) }
         let window = alert.show()
         questions[handle] = window
         closable(handle) { [weak self] in self?.questions[handle]?.close(); answer(false) }

@@ -42,7 +42,7 @@ final class Switcher {
         guard server.switcher.chosen != nil, panel == nil else { return }
         view.removeFromSuperview()
         view.forgetMouse()
-        panel = ScreenPanel("App Switcher", on: screen, size: view.wanted, content: view)
+        panel = ScreenPanel(tr("App Switcher"), on: screen, size: view.wanted, content: view)
         panel?.touchable = [view.body]
         panel?.show()
     }
@@ -172,6 +172,6 @@ final class SwitcherView: View {
         override func mouseUp(_ event: MouseEvent) {
             if let i = layoutNow.index(at: event.location) { onPoint(entries[i].app, true) }
         }
-        override var accessibility: Accessibility? { Accessibility(.list, label: "Apps") }
+        override var accessibility: Accessibility? { Accessibility(.list, label: tr("Apps")) }
     }
 }

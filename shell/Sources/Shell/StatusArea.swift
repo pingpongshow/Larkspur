@@ -106,7 +106,7 @@ final class StatusArea {
             let items = server.layouts.enumerated().map { i, layout in
                 MenuItem(layout.title, state: i == server.layout ? .on : .off) { [unowned self] in server.useLayout(i) }
             }
-            Menu(items + [.separator, MenuItem("Keyboard Settings…") { SettingsApp.open(.keyboard) }])
+            Menu(items + [.separator, MenuItem(tr("Keyboard Settings…")) { SettingsApp.open(.keyboard) }])
                 .open(hangingFrom: anchor) { [weak self, weak view] in self?.ended(part, view) }
         case .page(let page): show(ControlCenter(page), page.title, ControlCenter.width, part, view, bar)
         case .clock:
@@ -114,7 +114,7 @@ final class StatusArea {
             let new = NoticeList(scale: measure(bar.screen).scale)
             list = new
             new.onReply = { [unowned self] in panel?.focus($0) }
-            show(new, "Notification Center", NoticeList.width, part, view, bar)
+            show(new, tr("Notification Center"), NoticeList.width, part, view, bar)
         }
     }
     private func show(_ content: View, _ title: String, _ width: Double, _ part: StatusView.Part, _ view: StatusView, _ bar: ScreenBar) {
@@ -147,14 +147,14 @@ final class StatusArea {
         if case .tray(let item) = part { return tray.showMenu(item, from: anchor, onClose: done) }
         // What belongs into the menu bar.
         let settings = store.settings
-        var items = [MenuItem.heading("Show in Menu Bar")]
+        var items = [MenuItem.heading(tr("Show in Menu Bar"))]
         for page in StatusPage.allCases where page != .control && exists(page) {
             items.append(MenuItem(page.title, state: settings.shows(page) ? .on : .off) { [unowned self] in
                 store.change { $0.shown[page.rawValue] = settings.shows(page) == StatusSettings.isUsual(page) ? !settings.shows(page) : nil }
             })
         }
-        if exists(.battery) { items += [.separator, MenuItem("Battery Percentage", state: settings.showsPercent ? .on : .off) { [unowned self] in store.change { $0.showsPercent.toggle() } }] }
-        items += [.separator, MenuItem("Menu Bar Settings…") { SettingsApp.open(.menuBar) }]
+        if exists(.battery) { items += [.separator, MenuItem(tr("Battery Percentage"), state: settings.showsPercent ? .on : .off) { [unowned self] in store.change { $0.showsPercent.toggle() } }] }
+        items += [.separator, MenuItem(tr("Menu Bar Settings…")) { SettingsApp.open(.menuBar) }]
         Menu(items).open(hangingFrom: anchor, onClose: done)
     }
 
@@ -177,8 +177,9 @@ final class StatusArea {
         guard battery.exists, battery.state == .discharging else { warned = 1; return }
         guard let limit = [0.05, 0.1, 0.2].first(where: { battery.level <= $0 }), limit < warned else { return }
         warned = limit
-        Notifications.shared.post("Low Battery", "\(battery.percent) left. \(limit > 0.1 ? "Connect the power adapter soon." : "Connect the power adapter, or the computer will turn off.")",
-                                  app: "org.larkspur.Battery", name: "Battery", icon: "battery-low", urgency: limit > 0.1 ? .normal : .critical)
+        let percent = battery.percent
+        Notifications.shared.post(tr("Low Battery"), limit > 0.1 ? tr("\(percent) left. Connect the power adapter soon.") : tr("\(percent) left. Connect the power adapter, or the computer will turn off."),
+                                  app: "org.larkspur.Battery", name: tr("Battery"), icon: "battery-low", urgency: limit > 0.1 ? .normal : .critical)
     }
 }
 
@@ -240,7 +241,7 @@ final class StatusView: View {
         guard let i = items.firstIndex(where: { $0 === item }) else { return }
         onFocus(items[(i + step + items.count) % items.count])
     }
-    override var accessibility: Accessibility? { Accessibility(.toolbar, label: "Status") }
+    override var accessibility: Accessibility? { Accessibility(.toolbar, label: tr("Status")) }
 
     final class Item: Control {
         let part: Part
@@ -355,9 +356,9 @@ final class StatusView: View {
         private var label: String {
             switch part {
             case .tray(let item): item.title
-            case .recording: "Stop Screen Recording"
-            case .focus: "Do Not Disturb"
-            case .layout: "Keyboard Layout"
+            case .recording: tr("Stop Screen Recording")
+            case .focus: tr("Do Not Disturb")
+            case .layout: tr("Keyboard Layout")
             case .page(let page): page.title
             case .clock: bar.time
             }
@@ -369,7 +370,7 @@ final class StatusView: View {
             case .page(.battery): "\(Battery.shared.percent), \(Battery.shared.summary)"
             case .page(.weather): now.map { "\(Weather.shared.places[0].name), \(degrees), \($0.sky.title(isDay: $0.isDay))" } ?? ""
             case .page(.sound): "\(Int(((Audio.shared.output?.loudness ?? 0) * 100).rounded()))%"
-            case .page(.control): Audio.shared.isRecording ? "An app uses the microphone" : ""
+            case .page(.control): Audio.shared.isRecording ? tr("An app uses the microphone") : ""
             case .focus: Notifications.shared.focusSummary
             case .layout: bar.layoutName?.title ?? ""
             default: ""

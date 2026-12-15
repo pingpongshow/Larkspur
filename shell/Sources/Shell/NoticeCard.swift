@@ -56,7 +56,7 @@ final class NoticeCard: Control {
         image = Icons.shared.image(new.subject, pixels: pixels) { [weak self] in self?.image = $0; self?.content.setNeedsDisplay() } ?? image
         buttons.forEach { $0.removeFromSuperview() }
         buttons = new.buttons.map { action in Button(action.title) { [unowned self] in Notifications.shared.choose(notice, action) } }
-        if let reply = new.reply, !isReplying { buttons.append(Button(reply.title.isEmpty ? "Reply" : reply.title) { [unowned self] in startReply() }) }
+        if let reply = new.reply, !isReplying { buttons.append(Button(reply.title.isEmpty ? tr("Reply") : reply.title) { [unowned self] in startReply() }) }
         buttons.forEach(content.addSubview)
         updateExpansion()
         setNeedsLayout()
@@ -68,7 +68,7 @@ final class NoticeCard: Control {
     static func ago(_ date: Date, now: Date = Date()) -> String {
         let minutes = Int(now.timeIntervalSince(date) / 60)
         if minutes < 1 { return "now" }
-        if minutes < 60 { return "\(minutes) min ago" }
+        if minutes < 60 { return tr("\(minutes) min ago") }
         let format = RegionSettings.format(Calendar.current.isDate(date, inSameDayAs: now) ? "jmm" : minutes < 6 * 24 * 60 ? "EEEjmm" : "dMMM")
         return format.string(from: date)
     }
@@ -144,10 +144,10 @@ final class NoticeCard: Control {
 
     private func startReply() {
         guard !isReplying else { return }
-        let field = TextField(placeholder: "Reply")
+        let field = TextField(placeholder: tr("Reply"))
         isReplying = true
         self.field = field
-        field.accessibilityLabel = "Reply"
+        field.accessibilityLabel = tr("Reply")
         field.onSubmit = { [unowned self] text in
             if !text.isEmpty { Notifications.shared.reply(notice, text) }
             return true
@@ -264,7 +264,7 @@ final class NoticeCard: Control {
             canvas.draw(.cross, in: r, size: 13, weight: 1.4, theme.text.opacity(0.8))
         }
         override var accessibility: Accessibility? {
-            var out = Accessibility(.button, label: "Close")
+            var out = Accessibility(.button, label: tr("Close"))
             out.actions = [.press]
             return out
         }

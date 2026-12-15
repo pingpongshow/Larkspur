@@ -19,11 +19,11 @@ final class TrayItems {
         var id: String { text("Id") }
         var title: String {
             let tip = object["ToolTip"]?.items ?? []
-            return [text("Title"), tip.count > 2 ? NoticeText.plain(tip[2].string ?? "", most: 100) : "", id].first { !$0.isEmpty } ?? "App"
+            return [text("Title"), tip.count > 2 ? NoticeText.plain(tip[2].string ?? "", most: 100) : "", id].first { !$0.isEmpty } ?? tr("App")
         }
         /// One that has nothing to say stays out of sight.
-        var isShown: Bool { object.exists && text("Status") != "Passive" && image != nil }
-        fileprivate var needsAttention: Bool { text("Status") == "NeedsAttention" }
+        var isShown: Bool { object.exists && text(tr("Status")) != "Passive" && image != nil }
+        fileprivate var needsAttention: Bool { text(tr("Status")) == "NeedsAttention" }
     }
     private static let name = "org.kde.StatusNotifierWatcher", path = "/StatusNotifierWatcher", itemInterface = "org.kde.StatusNotifierItem"
     private(set) var items: [Item] = []
