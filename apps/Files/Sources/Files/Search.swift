@@ -75,21 +75,21 @@ enum FileWalk {
 final class SearchBar: View {
     static let height = 40.0
     var onChange: ((inout Search) -> Void) -> Void = { _ in }
-    private let label = Label("Search in:", font: Font(size: 12), isSecondary: true)
+    private let label = Label(tr("Search in:"), font: Font(size: 12), isSecondary: true)
     private var places: SegmentedControl?, shown: [String] = []
     private let kinds: PopUpButton
 
     init() {
-        kinds = PopUpButton(["All Kinds"] + SearchKind.allCases.map(\.title))
+        kinds = PopUpButton([tr("All Kinds")] + SearchKind.allCases.map(\.title))
         super.init()
-        kinds.accessibilityLabel = "Kind"
+        kinds.accessibilityLabel = tr("Kind")
         kinds.onChange = { [unowned self] i in onChange { $0.kind = i == 0 ? nil : SearchKind.allCases[i - 1] } }
         addSubview(label)
         addSubview(kinds)
     }
     func show(_ search: Search) {
         kinds.selected = search.kind.flatMap { SearchKind.allCases.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
-        let titles = ["Home"] + (search.folder.flatMap { $0 == Place.home ? nil : ["“\(Place.folder($0).title)”"] } ?? [])
+        let titles = [tr("Home")] + (search.folder.flatMap { $0 == Place.home ? nil : ["“\(Place.folder($0).title)”"] } ?? [])
         if titles != shown {
             shown = titles
             places?.removeFromSuperview()
@@ -98,9 +98,9 @@ final class SearchBar: View {
                 onChange { $0.isHere = i == 1 }
                 if let folder = search.folder, Search.isKnown(folder) { FilesSettings.change { $0.searchesFolder = i == 1 } }
             }
-            places?.accessibilityLabel = "Where"
+            places?.accessibilityLabel = tr("Where")
             if let places { addSubview(places) }
-            label.text = titles.count < 2 ? "Search in Home" : "Search in:"
+            label.text = titles.count < 2 ? tr("Search in Home") : tr("Search in:")
         }
         places?.select(search.isHere ? 1 : 0)
         setNeedsLayout()

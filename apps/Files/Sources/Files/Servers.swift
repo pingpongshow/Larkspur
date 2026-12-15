@@ -37,7 +37,7 @@ final class Servers {
             text += String(decoding: buffer[..<n], as: UTF8.self)
             answer()
         }
-        do { try process.run() } catch { loop.stopReading(reader); return fail("The system’s service for servers is missing.") }
+        do { try process.run() } catch { loop.stopReading(reader); return fail(tr("The system’s service for servers is missing.")) }
         // Only the other side keeps it open now.
         try? output.fileHandleForWriting.close()
     }
@@ -63,25 +63,25 @@ final class Servers {
         } else { choose(line, send) }
     }
     private func ask(isWrong: Bool, _ go: @escaping () -> Void) {
-        let name = TextField(user.isEmpty ? NSUserName() : user, placeholder: "Name"), secret = TextField(placeholder: "Password", isSecure: true)
+        let name = TextField(user.isEmpty ? NSUserName() : user, placeholder: tr("Name")), secret = TextField(placeholder: tr("Password"), isSecure: true)
         let host = URL(string: address)?.host ?? address
-        let alert = Alert(isWrong ? "The name or password was not right." : "Enter your name and password for “\(host)”.")
+        let alert = Alert(isWrong ? tr("The name or password was not right.") : tr("Enter your name and password for “\(host)”."))
         alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [name, secret])
-        alert.button("Connect") { [self] in
+        alert.button(tr("Connect")) { [self] in
             let parts = name.text.split(separator: "\\", maxSplits: 1).map(String.init)
             (domain, user) = parts.count == 2 ? (parts[0], parts[1]) : ("WORKGROUP", name.text)
             (password, isKnown) = (secret.text, true)
             go()
         }
-        alert.button("Cancel", role: .cancel) { [self] in stop() }
+        alert.button(tr("Cancel"), role: .cancel) { [self] in stop() }
         let shown = alert.show(on: Operations.usable(window))
         shown.focus(secret)
     }
     /// Such as whether to trust a computer that is not known yet.
     private func choose(_ line: String, _ send: @escaping (String) -> Void) {
-        Alert("Are you sure you want to connect to “\(URL(string: address)?.host ?? address)”?", message: "Its identity can’t be verified.", style: .warning)
-            .button("Cancel", role: .cancel) { [self] in stop() }
-            .button("Connect") { send("1") }.show(on: Operations.usable(window))
+        Alert(tr("Are you sure you want to connect to “\(URL(string: address)?.host ?? address)”?"), message: tr("Its identity can’t be verified."), style: .warning)
+            .button(tr("Cancel"), role: .cancel) { [self] in stop() }
+            .button(tr("Connect")) { send("1") }.show(on: Operations.usable(window))
     }
     private func stop() {
         guard !wasStopped, Self.active.contains(where: { $0 === self }) else { return }
@@ -116,16 +116,16 @@ final class Servers {
             let names = (found ?? []).compactMap { one in (one["standard::target-uri"].flatMap { URL(string: $0)?.path.split(separator: "/").first.map(String.init) } ?? one["standard::display-name"]) }
                 .filter { !$0.hasSuffix("$") }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             let host = URL(string: address)?.host ?? address
-            guard !names.isEmpty else { return fail(found == nil ? "" : "“\(host)” shares no folders with you.") }
+            guard !names.isEmpty else { return fail(found == nil ? "" : tr("“\(host)” shares no folders with you.")) }
             if names.count == 1 { return go(on: names[0]) }
             var chosen = names[0]
             let list = TableView(list: names.count, symbol: { _ in .folder }) { names[$0] }
-            list.accessibilityLabel = "Folders"
+            list.accessibilityLabel = tr("Folders")
             list.selectedRows = [0]
-            let alert = Alert("Which folder of “\(host)” do you want to open?")
+            let alert = Alert(tr("Which folder of “\(host)” do you want to open?"))
             alert.extra = Boxed(list, height: Double(min(6, max(3, names.count))) * 24 + 12)
-            alert.button("Open") { [self] in go(on: chosen) }
-            alert.button("Cancel", role: .cancel) { [self] in stop() }
+            alert.button(tr("Open")) { [self] in go(on: chosen) }
+            alert.button(tr("Cancel"), role: .cancel) { [self] in stop() }
             let shown = alert.show(on: Operations.usable(window))
             list.onSelect = { rows in if let row = rows.first { chosen = names[row] } }
             list.onOpen = { [self, unowned shown] row in shown.close(); go(on: names[row]) }
@@ -164,7 +164,7 @@ final class Servers {
     }
     private func fail(_ reason: String) {
         end()
-        Alert("There was a problem connecting to “\(URL(string: address)?.host ?? address)”.", message: reason.isEmpty ? "The server may not exist, or it may be off. Check the name and your network, and try again." : reason, style: .warning)
+        Alert(tr("There was a problem connecting to “\(URL(string: address)?.host ?? address)”."), message: reason.isEmpty ? tr("The server may not exist, or it may be off. Check the name and your network, and try again.") : reason, style: .warning)
             .show(on: Operations.usable(window))
         done(nil)
     }
@@ -190,7 +190,7 @@ final class Servers {
                 return done(path)
             }
             if tries > 0 { Application.shared.loop.schedule(after: 0.3) { [self] in find(tries: tries - 1) } }
-            else { fail("It is connected, but its files can’t be shown.") }
+            else { fail(tr("It is connected, but its files can’t be shown.")) }
         }
     }
 
@@ -204,7 +204,7 @@ final class Servers {
             process.waitUntilExit()
             return process.terminationStatus == 0
         }) { worked in
-            if !worked { Alert("“\(name)” can’t be disconnected.", message: "Files on it may be in use. Close them and try again.", style: .warning).show(on: Operations.usable(window)) }
+            if !worked { Alert(tr("“\(name)” can’t be disconnected."), message: tr("Files on it may be in use. Close them and try again."), style: .warning).show(on: Operations.usable(window)) }
         }
     }
 

@@ -19,7 +19,7 @@ protocol ItemsOwner: AnyObject {
     func goUp(from view: ItemsView)
     func rename(_ file: FileEntry, to name: String)
     func menu(for files: [FileEntry], in view: ItemsView) -> Menu
-    func quickLook()
+    func quickPreview()
     /// Returns whether there was something to leave.
     func escape(in view: ItemsView) -> Bool
     func perform(_ command: EditCommand, in view: ItemsView)
@@ -441,7 +441,7 @@ class ItemsView: View {
         guard selection.count == 1, let path = selection.first, let i = places[path], renaming == nil, owner != nil, path != "/", !items[i].file.isDisk, !items[i].file.isStack, !items[i].file.isStack, !items[i].file.isInstalled else { return }
         scroll(to: i)
         let file = items[i].file, field = TextField(file.title)
-        field.accessibilityLabel = "Name"
+        field.accessibilityLabel = tr("Name")
         field.onSubmit = { [unowned self] _ in endRenaming(keep: true); return true }
         field.onCancel = { [unowned self] in endRenaming(keep: false); return true }
         // A click anywhere else takes the new name.
@@ -525,7 +525,7 @@ class ItemsView: View {
         // The button of the window is meant then.
         case (.returnKey, []) where owner?.isChoosing == true: return false
         case (.returnKey, []): if !event.isRepeat { beginRenaming() }; return true
-        case (.space, []) where typed.text.isEmpty || EventLoop.now - typed.time > 1: if !event.isRepeat { owner?.quickLook() }; return true
+        case (.space, []) where typed.text.isEmpty || EventLoop.now - typed.time > 1: if !event.isRepeat { owner?.quickPreview() }; return true
         case (.escape, []): return owner?.escape(in: self) ?? false
         case (.escape, _), (.tab, _): return false
         default:
@@ -559,7 +559,7 @@ class ItemsView: View {
     // MARK: Accessibility
 
     override var accessibility: Accessibility? {
-        var element = Accessibility(.list, label: accessibilityLabel ?? "Files")
+        var element = Accessibility(.list, label: accessibilityLabel ?? tr("Files"))
         element.allowsMultipleSelection = true
         return element
     }

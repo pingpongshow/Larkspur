@@ -73,7 +73,7 @@ final class Disks {
             let mounts = (system["MountPoints"]?.plain.items ?? []).map { bytes($0) }
             let label = [block["HintName"]?.string, block["IdLabel"]?.string].compactMap { $0 }.first { !$0.isEmpty }
             let size = Int64(block["Size"]?.int ?? 0)
-            return Disk(object: path, drive: drivePath, name: label ?? "\(FileSize.text(size)) Disk", mount: mounts.first,
+            return Disk(object: path, drive: drivePath, name: label ?? tr("\(FileSize.text(size)) Disk"), mount: mounts.first,
                         canEject: drive["Removable"]?.bool == true || drive["Ejectable"]?.bool == true || drive["CanPowerOff"]?.bool == true || mounts.first != nil,
                         image: image(of: path, objects) ?? "")
         }.sorted { ($0.name, $0.object) < ($1.name, $1.object) }
@@ -90,13 +90,13 @@ final class Disks {
     static let remoteFolder = (ProcessInfo.processInfo.environment["XDG_RUNTIME_DIR"] ?? "/run/user/\(getuid())") + "/gvfs"
     private static func remote() -> [Disk] {
         ((try? FileManager.default.contentsOfDirectory(atPath: remoteFolder)) ?? []).sorted().map { entry in
-            // Such as `smb-share:server=192.0.2.1,share=music`.
+            // Such as `smb-share:server=192.168.1.5,share=music`.
             let facts = Dictionary(entry.drop { $0 != ":" }.dropFirst().split(separator: ",").map { pair -> (String, String) in
                 let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
                 return (parts.first ?? "", (parts.count > 1 ? parts[1] : "").removingPercentEncoding ?? "")
             }) { a, _ in a }
-            let server = facts["server"] ?? facts["host"] ?? "Server"
-            return Disk(name: facts["share"].map { "\($0) on \(server)" } ?? server, mount: remoteFolder + "/" + entry, canEject: true, isRemote: true)
+            let server = facts["server"] ?? facts["host"] ?? tr("Server")
+            return Disk(name: facts["share"].map { tr("\($0) on \(server)") } ?? server, mount: remoteFolder + "/" + entry, canEject: true, isRemote: true)
         }
     }
 
@@ -133,9 +133,9 @@ final class Disks {
             Bus.system.call(Self.service, part.object, Self.prefix + "Filesystem", "Unmount", [.array("{sv}", [])], timeout: 120, canAsk: true) { result in
                 if case .failure(let error) = result {
                     if error.name.hasSuffix("DeviceBusy") {
-                        Alert("“\(disk.name)” wasn’t ejected because one or more apps may be using it.", message: "Quit apps that have files of this disk open, and try again.", style: .warning)
+                        Alert(tr("“\(disk.name)” wasn’t ejected because one or more apps may be using it."), message: tr("Quit apps that have files of this disk open, and try again."), style: .warning)
                             .show(on: Operations.usable(window))
-                    } else { Self.tell("“\(disk.name)” can’t be ejected.", error, window) }
+                    } else { Self.tell(tr("“\(disk.name)” can’t be ejected."), error, window) }
                     return
                 }
                 next(rest.dropFirst())

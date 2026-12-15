@@ -169,13 +169,13 @@ final class RowsView: ItemsView {
         case name, folder, modified, created, size, kind, tags
         var title: String {
             switch self {
-            case .name: "Name"
-            case .modified: "Date Modified"
-            case .created: "Date Created"
-            case .size: "Size"
-            case .kind: "Kind"
-            case .tags: "Tags"
-            case .folder: "Where"
+            case .name: tr("Name")
+            case .modified: tr("Date Modified")
+            case .created: tr("Date Created")
+            case .size: tr("Size")
+            case .kind: tr("Kind")
+            case .tags: tr("Tags")
+            case .folder: tr("Where")
             }
         }
         var key: FileOrder.Key { FileOrder.Key(rawValue: rawValue)! }

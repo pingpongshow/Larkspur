@@ -47,9 +47,9 @@ final class Sidebar: View {
         init(_ browser: Browser) { self.browser = browser; super.init() }
 
         func reload() {
-            var entries: [Entry] = [.heading("Favorites")] + FilesSettings.favoritePlaces.map { .place($0, isFavorite: true) }
-            entries += [.heading("Locations"), .place(.folder("/"), isFavorite: false)] + Disks.shared.all.map { .disk($0) } + [.place(.trash, isFavorite: false)]
-            entries += [.heading("Tags")] + FileTags.usual.map { .place(.tag($0), isFavorite: false) }
+            var entries: [Entry] = [.heading(tr("Favorites"))] + FilesSettings.favoritePlaces.map { .place($0, isFavorite: true) }
+            entries += [.heading(tr("Locations")), .place(.folder("/"), isFavorite: false)] + Disks.shared.all.map { .disk($0) } + [.place(.trash, isFavorite: false)]
+            entries += [.heading(tr("Tags"))] + FileTags.usual.map { .place(.tag($0), isFavorite: false) }
             guard entries != rows.map(\.entry) else { return update() }
             for row in rows { row.removeFromSuperview() }
             rows = entries.map { Row(self, $0) }
@@ -70,7 +70,7 @@ final class Sidebar: View {
             }
             if let gap { line.frame = Rect(12, rows[gap].frame.y - 3, bounds.width - 20, 6) }
         }
-        override var accessibility: Accessibility? { Accessibility(.list, label: "Places") }
+        override var accessibility: Accessibility? { Accessibility(.list, label: tr("Places")) }
         func row(at p: Point) -> Row? { rows.first { $0.frame.contains(p) } }
 
         // MARK: Dropping
@@ -79,7 +79,7 @@ final class Sidebar: View {
         func isTarget(_ row: Row) -> Bool { target === row }
         override var acceptsMouse: Bool { true }
         override var dropCanCopyOrMove: Bool { target != nil }
-        private var favorites: Range<Int> { 1..<(rows.firstIndex { $0.entry == .heading("Locations") } ?? 1) }
+        private var favorites: Range<Int> { 1..<(rows.firstIndex { $0.entry == .heading(tr("Locations")) } ?? 1) }
 
         override func dropMoved(_ drop: Drop) -> Drop.Operation {
             guard drop.hasFiles, let row = row(at: drop.location), let index = rows.firstIndex(where: { $0 === row }) else { clear(); return .none }
@@ -198,19 +198,19 @@ final class Sidebar: View {
         }
         override func menu(for event: MouseEvent) -> Menu? {
             var items: [MenuItem] = []
-            if let place = entry.place { items.append(MenuItem("Open in New Window") { Browser.open(place) }) }
+            if let place = entry.place { items.append(MenuItem(tr("Open in New Window")) { Browser.open(place) }) }
             switch entry {
             case .heading: return nil
             case .disk(let disk):
-                if disk.mount == nil { items.append(MenuItem("Open") { [self] in open() }) }
-                else if disk.canEject { items.append(MenuItem("Eject “\(disk.name)”") { [window] in Disks.shared.eject(disk, on: window) }) }
+                if disk.mount == nil { items.append(MenuItem(tr("Open")) { [self] in open() }) }
+                else if disk.canEject { items.append(MenuItem(tr("Eject “\(disk.name)”")) { [window] in Disks.shared.eject(disk, on: window) }) }
             case .place(.trash, _): items += [.separator, MenuItem("Empty Trash…", isEnabled: Trash.shared.isFull) { Trash.shared.empty() }]
             case .place(let place, true):
                 if let path = place.folder {
-                    items.append(MenuItem("Show in Enclosing Folder") { [browser = list.browser] in browser.show([path]) })
-                    items.append(MenuItem("Get Info") { InfoWindow.show([path]) })
+                    items.append(MenuItem(tr("Show in Enclosing Folder")) { [browser = list.browser] in browser.show([path]) })
+                    items.append(MenuItem(tr("Get Info")) { InfoWindow.show([path]) })
                 }
-                items += [.separator, MenuItem("Remove from Sidebar") { FilesSettings.change { $0.favorites = FilesSettings.favoritePlaces.filter { $0 != place } } }]
+                items += [.separator, MenuItem(tr("Remove from Sidebar")) { FilesSettings.change { $0.favorites = FilesSettings.favoritePlaces.filter { $0 != place } } }]
             case .place: break
             }
             return Menu(items)

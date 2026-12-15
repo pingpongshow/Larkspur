@@ -9,7 +9,7 @@ struct PathMatches: Equatable {
         /// From the top down, without the top itself unless it is all there is.
         var parts: [String] {
             let parts = path.split(separator: "/").map(String.init)
-            return parts.isEmpty ? ["Computer"] : parts
+            return parts.isEmpty ? [tr("Computer")] : parts
         }
         /// As it is written in the field.
         var text: String { PathMatches.short(path) + (isFolder && path != "/" ? "/" : "") }
@@ -68,7 +68,7 @@ enum GoToFolder {
         let visited = VisitedFolders.store.settings.folders.filter { FileManager.default.fileExists(atPath: $0) }
         let first = start ?? visited.first.map { PathMatches.short($0) } ?? (browser?.folder).map { PathMatches.short($0) } ?? "~"
         let page = GoToPage(first, visited: visited)
-        let window = Window(title: "Go to Folder", size: GoToPage.size, minimumSize: GoToPage.size, kind: browser.map { .sheet(on: $0.window) } ?? .alert)
+        let window = Window(title: tr("Go to Folder"), size: GoToPage.size, minimumSize: GoToPage.size, kind: browser.map { .sheet(on: $0.window) } ?? .alert)
         page.onClose = { [unowned window] in window.close() }
         page.onGo = { [unowned window] path in
             guard let file = FileEntry(path) else { return Sound.alert() }
@@ -97,11 +97,11 @@ final class GoToPage: View {
     private var found = PathMatches(), foundFor: String?, attempt = 0
 
     init(_ text: String, visited: [String]) {
-        field = TextField(text, placeholder: "Go to Folder", font: Font(size: 15), isPlain: true)
+        field = TextField(text, placeholder: tr("Go to Folder"), font: Font(size: 15), isPlain: true)
         self.visited = visited
         scroller = ScrollView(list)
         super.init()
-        field.accessibilityLabel = "Folder Path"
+        field.accessibilityLabel = tr("Folder Path")
         for view in [field, clear, heading, scroller] as [View] { addSubview(view) }
         field.onChange = { [unowned self] _ in look() }
         field.onKey = { [unowned self] in key($0) }
@@ -123,13 +123,13 @@ final class GoToPage: View {
         let mine = attempt
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
             (found, foundFor) = (PathMatches(all: visited.map { .init(path: $0, isFolder: true) }), text)
-            return showFound(visited.isEmpty ? "" : "Recent Folders:")
+            return showFound(visited.isEmpty ? "" : tr("Recent Folders:"))
         }
         // Folders of other computers may take their time.
         Application.shared.loop.inBackground({ PathMatches.find(text) }) { [weak self] new in
             guard let self, mine == attempt else { return }
             (found, foundFor) = (new, text)
-            showFound(new.all.isEmpty ? "There is no such folder." : "Go to:")
+            showFound(new.all.isEmpty ? tr("There is no such folder.") : tr("Go to:"))
         }
     }
     private func showFound(_ title: String) {
@@ -188,7 +188,7 @@ final class GoToPage: View {
             canvas.draw(.cross, in: r, size: 9, weight: 2.6, theme.windowBackground)
         }
         override var accessibility: Accessibility? {
-            var out = Accessibility(.button, label: "Clear")
+            var out = Accessibility(.button, label: tr("Clear"))
             out.actions = [.press]
             return out
         }
@@ -226,7 +226,7 @@ final class GoToPage: View {
         }
         override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? GoToPage.size.width, Double(rows.count) * GoToPage.rowHeight + 8) }
         override func layout() { for (i, row) in rows.enumerated() { row.frame = Rect(10, Double(i) * GoToPage.rowHeight, bounds.width - 20, GoToPage.rowHeight) } }
-        override var accessibility: Accessibility? { Accessibility(.list, label: "Folders") }
+        override var accessibility: Accessibility? { Accessibility(.list, label: tr("Folders")) }
     }
 
     private final class PathRow: PressControl {

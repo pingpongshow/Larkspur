@@ -101,6 +101,8 @@ def classify(src, lit):
     line_start = src.rfind("\n", 0, start) + 1
     before = src[line_start:start]
     after = src[lit.end:src.find("\n", lit.end) if src.find("\n", lit.end) >= 0 else len(src)]
+    # A line that says so in its comment, such as one with the names of methods of a service.
+    if re.search(r"//.*\bnever shown\b", after): return "skip"
     if re.search(r"(==|!=|~=)\s*$", before) or re.match(r"\s*(==|!=)", after): return "skip"
     if re.match(r"^\s*case\b[^:]*$", before) or re.match(r"^\s*(case|,)\b", before) and re.match(r"\s*[:,]", after) and "?" not in before: return "skip"
     if re.match(r"\s*:(?!:)", after) and re.search(r"(^|[\[,(])\s*$", before): return "skip"  # a key of a dictionary
@@ -264,6 +266,8 @@ def check(verbose=False):
                         problems.append(f"{lang}: {json.dumps(key, ensure_ascii=False)} is {json.dumps(other[1], ensure_ascii=False)} in {other[0]} but {json.dumps(value, ensure_ascii=False)} in {mod}")
                     seen[lang].setdefault(key, (mod, value))
             for key in sorted(set(cat) - set(used.get(mod, {}))):
+                # A program may say a text of the kit its own way, as French elides "À propos d’…".
+                if mod != "LarkspurKit" and key in load_catalog(lang, "LarkspurKit"): continue
                 if not key.startswith("@"):
                     problems.append(f"{lang}/{mod}.json: not used any more: {json.dumps(key, ensure_ascii=False)}")
     stale = {e for e in untranslated if e not in exempt_used and (e[0], e[1]) not in exempt_used}

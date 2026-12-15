@@ -13,8 +13,8 @@ enum Place: Hashable, Codable {
     /// What the order is called in which the files are found, if that says something.
     var ownOrder: String? {
         switch self {
-        case .recents: "Last Opened"
-        case .search: "Relevance"
+        case .recents: tr("Last Opened")
+        case .search: tr("Relevance")
         default: nil
         }
     }
@@ -22,16 +22,16 @@ enum Place: Hashable, Codable {
     var isGathered: Bool { switch self { case .recents, .tag, .search: true; default: false } }
     var title: String {
         switch self {
-        case .folder("/"): "Computer"
+        case .folder("/"): tr("Computer")
         case .folder(let path):
             if let disk = Disks.shared.name(of: path) { disk }
             // Apps have names of their own.
             else if path.hasSuffix(".app") || path.hasSuffix(".desktop"), let file = FileEntry(path) { file.title }
             else { (path as NSString).lastPathComponent }
-        case .recents: "Recents"
-        case .trash: "Trash"
+        case .recents: tr("Recents")
+        case .trash: tr("Trash")
         case .tag(let name): name
-        case .search(let search): search.words.isEmpty ? "Search" : "Search for “\(search.words)”"
+        case .search(let search): search.words.isEmpty ? tr("Search") : tr("Search for “\(search.words)”")
         }
     }
     var symbol: Symbol {

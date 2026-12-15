@@ -46,15 +46,15 @@ final class ArchiveWork: Worker, @unchecked Sendable { // `lock` guards what bot
         var out = FileWork.Progress()
         out.isPreparing = false
         // How large it gets is not known before.
-        out.current = "Working…"
-        if case .pack = task, let size = FileEntry(growing)?.size, size > 0 { out.current = FileSize.text(size) + " so far" }
+        out.current = tr("Working…")
+        if case .pack = task, let size = FileEntry(growing)?.size, size > 0 { out.current = tr("\(FileSize.text(size)) so far") }
         return out
     }
     func stop() { lock.withLock { isStopped = true; process?.terminate() } }
 
     /// Not for the main thread.
     func run() -> Outcome {
-        guard let program = Self.program else { return .failed("“bsdtar” is not installed.") }
+        guard let program = Self.program else { return .failed(tr("“bsdtar” is not installed.")) }
         switch task {
         case .pack(let files, let to):
             var words = ["--format", "zip", "--no-xattrs", "--no-acls", "-c", "-f", growing, "-s", ",^\\./,,S"]
@@ -71,7 +71,7 @@ final class ArchiveWork: Worker, @unchecked Sendable { // `lock` guards what bot
             // Notes of other systems that mean nothing here.
             try? FileManager.default.removeItem(atPath: growing + "/__MACOSX")
             let names = ((try? FileManager.default.contentsOfDirectory(atPath: growing)) ?? []).filter { $0 != ".DS_Store" }
-            guard !names.isEmpty else { clear(); return .failed("There is nothing in it.") }
+            guard !names.isEmpty else { clear(); return .failed(tr("There is nothing in it.")) }
             let folder = (file as NSString).deletingLastPathComponent, own = (file as NSString).lastPathComponent
             // One thing comes out as it is, several in a folder with the name of the archive.
             let from = names.count == 1 ? growing + "/" + names[0] : growing
@@ -83,11 +83,11 @@ final class ArchiveWork: Worker, @unchecked Sendable { // `lock` guards what bot
             return .made(path)
         }
     }
-    private static func reason() -> String { errno == EACCES || errno == EPERM || errno == EROFS ? "You are not allowed to change this folder." : String(cString: strerror(errno)) + "." }
+    private static func reason() -> String { errno == EACCES || errno == EPERM || errno == EROFS ? tr("You are not allowed to change this folder.") : String(cString: strerror(errno)) + "." }
 
     /// Returns what went wrong, if anything did.
     private func call(_ program: String, _ words: [String]) -> Outcome? {
-        guard let setsid = Launcher.find("setsid") else { return .failed("“setsid” is not installed.") }
+        guard let setsid = Launcher.find("setsid") else { return .failed(tr("“setsid” is not installed.")) }
         let process = Process(), errors = Pipe(), input = Pipe()
         process.executableURL = URL(fileURLWithPath: setsid)
         process.arguments = ["-w", program] + words
@@ -98,7 +98,7 @@ final class ArchiveWork: Worker, @unchecked Sendable { // `lock` guards what bot
             self.process = process
             return true
         }
-        guard hasStarted else { return lock.withLock { isStopped } ? .stopped : .failed("“bsdtar” could not be started.") }
+        guard hasStarted else { return lock.withLock { isStopped } ? .stopped : .failed(tr("“bsdtar” could not be started.")) }
         // Asked for once, or not at all; with none it finds it empty and gives up.
         if let password { try? input.fileHandleForWriting.write(contentsOf: Data((password + "\n").utf8)) }
         try? input.fileHandleForWriting.close()
@@ -111,9 +111,9 @@ final class ArchiveWork: Worker, @unchecked Sendable { // `lock` guards what bot
         guard process.terminationStatus != 0 else { return nil }
         let words = text.lowercased()
         if words.contains("passphrase") || words.contains("decryption") { return .needsPassword(wasWrong: password != nil) }
-        if words.contains("encrypt") { return .failed("It is encrypted in a way that is not supported.") }
-        if words.contains("no space") { return .failed("There is not enough room on the disk.") }
-        if words.contains("permission denied") { return .failed("You are not allowed to read all of it, or to change this folder.") }
-        return .failed("It is damaged, or not of a known kind.")
+        if words.contains("encrypt") { return .failed(tr("It is encrypted in a way that is not supported.")) }
+        if words.contains("no space") { return .failed(tr("There is not enough room on the disk.")) }
+        if words.contains("permission denied") { return .failed(tr("You are not allowed to read all of it, or to change this folder.")) }
+        return .failed(tr("It is damaged, or not of a known kind."))
     }
 }

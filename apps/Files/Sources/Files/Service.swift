@@ -18,9 +18,10 @@ enum Service {
         let here = FileManager.default.currentDirectoryPath
         let addresses = places.map { $0.contains("://") ? $0 : URL(fileURLWithPath: $0, relativeTo: URL(fileURLWithPath: here)).absoluteString }
         let token = ProcessInfo.processInfo.environment["XDG_ACTIVATION_TOKEN"], platform = FilesApp.platform(token)
+        // The names of methods, which are never shown.
         let (member, arguments): (String, [BusValue]) = inBackground ? ("ActivateAction", [.string("wait"), .array("v", []), platform])
             : inNewWindow ? ("ActivateAction", [.string("new-window"), .array("v", []), platform])
-            : addresses.isEmpty ? ("Activate", [platform]) : ("Open", [.array("s", addresses.map { .string($0) }), platform])
+            : addresses.isEmpty ? ("Activate", [platform]) : ("Open", [.array("s", addresses.map { .string($0) }), platform])  // never shown
         // Not one that is only about to start: that would be this one.
         Bus.session.call(name, path, FilesApp.standard, member, arguments, starts: false) { result in
             if case .success = result { return Application.shared.quit() }
@@ -86,7 +87,7 @@ enum Service {
                 if Trash.shared.contains(path) { show(.trash, token) }
                 else if FileEntry(path)?.isFolder == true { show(.folder(path), token) }
                 else if FileEntry(path) != nil { show(.folder((path as NSString).deletingLastPathComponent), selecting: [path], token) }
-                else { Alert("“\((path as NSString).lastPathComponent)” can’t be found.", style: .warning).show() }
+                else { Alert(tr("“\((path as NSString).lastPathComponent)” can’t be found."), style: .warning).show() }
             } else if address.contains("://") {
                 Servers.connect(address, on: nil) { if let path = $0 { show(.folder(path), token) } }
             }

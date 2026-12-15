@@ -14,8 +14,8 @@ app.mainMenu = MainMenu.make()
 app.onReopen = { if Browser.all.isEmpty { Browser.open(.folder(Place.home)) } }
 app.shouldQuit = {
     guard Operations.shared.isWorking else { return true }
-    Alert("Files are still being copied or moved.", message: "If you quit now, what is not finished yet stays where it was.", style: .warning)
-        .button("Continue", role: .cancel).button("Quit", role: .destructive) { app.quit() }.show()
+    Alert(tr("Files are still being copied or moved."), message: tr("If you quit now, what is not finished yet stays where it was."), style: .warning)
+        .button(tr("Continue"), role: .cancel).button(tr("Quit"), role: .destructive) { app.quit() }.show()
     return false
 }
 FilesSettings.store.onChange = Browser.settingsChanged

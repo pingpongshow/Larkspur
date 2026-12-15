@@ -17,7 +17,7 @@ final class InfoWindow {
     }
     private init(_ file: FileEntry) {
         (self.file, path, identity) = (file, file.path, Self.identity(of: file.path))
-        window = Window(title: "\(Place.folder(file.path).title) Info", size: Size(300, 560), minimumSize: Size(280, 300))
+        window = Window(title: tr("\(Place.folder(file.path).title) Info"), size: Size(300, 560), minimumSize: Size(280, 300))
         window.onClose = { [unowned self] in Self.all[path] = nil }
         measure()
         build()
@@ -39,7 +39,7 @@ final class InfoWindow {
         Self.all[path] = nil
         path = folder + "/" + name
         Self.all[path] = self
-        window.title = "\(Place.folder(path).title) Info"
+        window.title = tr("\(Place.folder(path).title) Info")
     }
     private func measure() {
         guard !file.hasSize, !file.isInstalled else { size = (file.size, 0); return }
@@ -60,35 +60,39 @@ final class InfoWindow {
         let title = Label(Place.folder(path).title, font: Font(size: 14, weight: 700), maxLines: 2)
         let sizeText = size.map { FileSize.text($0.bytes) } ?? "--"
         let icon = BigIcon(file)
-        let head = Stack(.horizontal, spacing: 12, [Sized(icon, Size(48, 48)), Stack(.vertical, spacing: 2, [title, Label("Modified: \(Names.date(file.modified))", font: Font(size: 11), isSecondary: true)])])
-        var views: [View] = [head.stretching(head.subviews[1]), Rule(), TagRow(file) { [weak self] in self?.setTags($0) }, Rule(), heading("General")]
+        let head = Stack(.horizontal, spacing: 12, [Sized(icon, Size(48, 48)), Stack(.vertical, spacing: 2, [title, Label(tr("Modified: \(Names.date(file.modified))"), font: Font(size: 11), isSecondary: true)])])
+        var views: [View] = [head.stretching(head.subviews[1]), Rule(), TagRow(file) { [weak self] in self?.setTags($0) }, Rule(), heading(tr("General"))]
         func fact(_ name: String, _ value: String) { views.append(Fact(name, value)) }
-        fact("Kind", file.kind)
+        fact(tr("Kind"), file.kind)
         let app = file.isApp ? AppBundle(path) : nil
-        if let app, !app.version.isEmpty { fact("Version", app.version) }
-        if !file.isInstalled { fact("Size", size.map { size in "\(sizeText)" + (size.bytes >= 1000 ? " (\(size.bytes.formatted()) bytes)" : "") + (file.isFolder ? size.count == 1 ? ", 1 item" : ", \(size.count.formatted()) items" : "") } ?? "Calculating…") }
-        fact("Where", file.folder)
-        if let app, !app.copyright.isEmpty { fact("Copyright", app.copyright) }
+        if let app, !app.version.isEmpty { fact(tr("Version"), app.version) }
+        if !file.isInstalled { fact(tr("Size"), size.map { size in
+            let (bytes, n) = (size.bytes.formatted(), size.count)
+            let exact = size.bytes >= 1000 ? tr("\(sizeText) (\(bytes) bytes)") : sizeText
+            return file.isFolder ? tr("\(exact), \(n.formatted()) items", one: "\(exact), \(n.formatted()) item", count: n) : exact
+        } ?? tr("Calculating…")) }
+        fact(tr("Where"), file.folder)
+        if let app, !app.copyright.isEmpty { fact(tr("Copyright"), app.copyright) }
         if let app, !file.isInstalled {
             switch seal {
-            case .signed(let developer)?: fact("Signed by", developer)
-            case .unsigned?: fact("Signed by", "Nobody")
-            case .broken?: fact("Signed by", "Not valid: changed after signing, or by someone unknown")
-            case nil: fact("Signed by", "Checking…"); checkSeal(app)
+            case .signed(let developer)?: fact(tr("Signed by"), developer)
+            case .unsigned?: fact(tr("Signed by"), tr("Nobody"))
+            case .broken?: fact(tr("Signed by"), tr("Not valid: changed after signing, or by someone unknown"))
+            case nil: fact("Signed by", tr("Checking…")); checkSeal(app)
             }
         }
-        if file.isLink { fact("Original", (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) ?? "?") }
-        if file.created > 0 { fact("Created", Names.date(file.created)) }
-        fact("Modified", Names.date(file.modified))
+        if file.isLink { fact(tr("Original"), (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) ?? "?") }
+        if file.created > 0 { fact(tr("Created"), Names.date(file.created)) }
+        fact(tr("Modified"), Names.date(file.modified))
         var space = statvfs()
         if path == "/" || Disks.shared.name(of: path) != nil, statvfs(path, &space) == 0 {
-            fact("Capacity", FileSize.text(Int64(clamping: UInt64(space.f_blocks) * UInt64(space.f_frsize))))
-            fact("Available", FileSize.text(Int64(clamping: UInt64(space.f_bavail) * UInt64(space.f_frsize))))
+            fact(tr("Capacity"), FileSize.text(Int64(clamping: UInt64(space.f_blocks) * UInt64(space.f_frsize))))
+            fact(tr("Available"), FileSize.text(Int64(clamping: UInt64(space.f_bavail) * UInt64(space.f_frsize))))
         }
         if path != "/", !file.isInstalled {
-            views += [Rule(), heading("Name & Extension")]
+            views += [Rule(), heading(tr("Name & Extension"))]
             let name = TextField(file.name)
-            name.accessibilityLabel = "Name"
+            name.accessibilityLabel = tr("Name")
             name.onSubmit = { [weak self] new in
                 guard let self, new != file.name, !new.isEmpty else { return true }
                 Operations.shared.rename(file, to: new, on: window)
@@ -112,15 +116,15 @@ final class InfoWindow {
 
     private func openWith() -> [View] {
         let kind = FileApps.kind(of: path), apps = FileApps.apps(for: kind)
-        guard !apps.isEmpty else { return [Rule(), heading("Open With"), Label("No app for this kind of document is installed.", font: Font(size: 11), isSecondary: true, maxLines: 2)] }
+        guard !apps.isEmpty else { return [Rule(), heading(tr("Open With")), Label(tr("No app for this kind of document is installed."), font: Font(size: 11), isSecondary: true, maxLines: 2)] }
         let choice = PopUpButton(apps.map(\.name)) { [weak self] chosen in
             guard let self else { return }
             // Linux keeps this for a kind of document, not for a single one.
             do { try FileApps.setDefault(apps[chosen], for: kind) }
-            catch { Alert("The app can’t be changed.", message: error.localizedDescription, style: .warning).show(on: window) }
+            catch { Alert(tr("The app can’t be changed."), message: error.localizedDescription, style: .warning).show(on: window) }
         }
-        choice.accessibilityLabel = "Open with"
-        return [Rule(), heading("Open With"), choice, Label("Used for all documents of the kind “\(file.kind)”.", font: Font(size: 11), isSecondary: true, maxLines: 2)]
+        choice.accessibilityLabel = tr("Open with")
+        return [Rule(), heading(tr("Open With")), choice, Label(tr("Used for all documents of the kind “\(file.kind)”."), font: Font(size: 11), isSecondary: true, maxLines: 2)]
     }
 
     private func permissions() -> [View] {
@@ -129,9 +133,9 @@ final class InfoWindow {
         let isMine = info.st_uid == getuid()
         let owner = getpwuid(info.st_uid).map { String(cString: $0.pointee.pw_name) } ?? "\(info.st_uid)"
         let group = getgrgid(info.st_gid).map { String(cString: $0.pointee.gr_name) } ?? "\(info.st_gid)"
-        var views: [View] = [Rule(), heading("Sharing & Permissions")]
+        var views: [View] = [Rule(), heading(tr("Sharing & Permissions"))]
         for (name, shift) in [(isMine ? "\(owner) (Me)" : owner, mode_t(6)), (group, 3), ("everyone", 0)] {
-            let bits = info.st_mode >> shift & 7, choices = ["Read & Write", "Read only", "Write only", "No Access"]
+            let bits = info.st_mode >> shift & 7, choices = [tr("Read & Write"), tr("Read only"), tr("Write only"), tr("No Access")]
             let now = bits & 6 == 6 ? 0 : bits & 4 != 0 ? 1 : bits & 2 != 0 ? 2 : 3
             let popup = PopUpButton(choices, selected: now) { [weak self] in self?.setRights([6, 4, 2, 0][$0], shift) }
             popup.isEnabled = isMine
@@ -140,7 +144,7 @@ final class InfoWindow {
             views.append(Stack(.horizontal, spacing: 8, [label, Sized(popup, Size(130, 26))]).stretching(label))
         }
         if file.hasSize, isMine {
-            let run = Checkbox("Can be run as a program", state: info.st_mode & 0o111 != 0 ? .on : .off) { [path] isOn in
+            let run = Checkbox(tr("Can be run as a program"), state: info.st_mode & 0o111 != 0 ? .on : .off) { [path] isOn in
                 var info = stat()
                 guard stat(path, &info) == 0 else { return }
                 // For those who may read it.
@@ -156,7 +160,7 @@ final class InfoWindow {
         // A folder that may be read may also be entered.
         let enter: mode_t = file.isFolder ? (bits & 4 != 0 ? 1 : 0) : info.st_mode >> shift & 1
         if chmod(path, info.st_mode & 0o7777 & ~(7 << shift) | (bits | enter) << shift) != 0 {
-            Alert("The permissions can’t be changed.", message: String(cString: strerror(errno)) + ".", style: .warning).show(on: window)
+            Alert(tr("The permissions can’t be changed."), message: String(cString: strerror(errno)) + ".", style: .warning).show(on: window)
             build()
         }
     }
@@ -167,8 +171,8 @@ final class InfoWindow {
             super.init()
             let others = file.tags.filter { !FileTags.usual.contains($0) }
             for tag in FileTags.usual { addSubview(Dot(tag, file.tags.contains(tag)) { change(file.tags.contains(tag) ? file.tags.filter { $0 != tag } : file.tags + [tag]) }) }
-            let field = TextField(others.joined(separator: ", "), placeholder: "Add other tags…")
-            field.accessibilityLabel = "Other Tags"
+            let field = TextField(others.joined(separator: ", "), placeholder: tr("Add other tags…"))
+            field.accessibilityLabel = tr("Other Tags")
             field.onSubmit = { text in
                 change(file.tags.filter(FileTags.usual.contains) + text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
                 return true

@@ -46,7 +46,7 @@ final class PathBar: View {
         canvas.fill(bounds, theme.windowBackground)
         canvas.fill(Rect(0, 0, bounds.width, 1), theme.separator)
     }
-    override var accessibility: Accessibility? { Accessibility(.list, label: "Path") }
+    override var accessibility: Accessibility? { Accessibility(.list, label: tr("Path")) }
 
     private final class Part: View {
         private unowned let bar: PathBar
@@ -89,8 +89,8 @@ final class PathBar: View {
             if FileEntry(path)?.isFolder == true { bar.owner?.go(to: .folder(path)) } else { bar.owner?.show([path]) }
         }
         override func menu(for event: MouseEvent) -> Menu? {
-            Menu([MenuItem("Open") { [self] in open() }, MenuItem("Open in New Window") { [path] in if FileEntry(path)?.isFolder == true { Browser.open(.folder(path)) } else { Browser.open(.folder(AppsFolder.folder(of: path)), selecting: [path]) } },
-                  .separator, MenuItem("Copy “\(title)” as Pathname") { [path] in Clipboard.shared.copy(path) }, MenuItem("Get Info") { [path] in InfoWindow.show([path]) }])
+            Menu([MenuItem(tr("Open")) { [self] in open() }, MenuItem(tr("Open in New Window")) { [path] in if FileEntry(path)?.isFolder == true { Browser.open(.folder(path)) } else { Browser.open(.folder(AppsFolder.folder(of: path)), selecting: [path]) } },
+                  .separator, MenuItem(tr("Copy “\(title)” as Pathname")) { [path] in Clipboard.shared.copy(path) }, MenuItem(tr("Get Info")) { [path] in InfoWindow.show([path]) }])
         }
         // Files can be put into any of the folders.
         override var dropCanCopyOrMove: Bool { true }
@@ -121,7 +121,7 @@ final class StatusBar: View {
         // Equal steps look equal, whether the icons are small or large.
         slider = Slider(log2(FilesSettings.now.iconSize), in: 5...8) { new in FilesSettings.change { $0.iconSize = (exp2(new) / 2).rounded() * 2 } }
         super.init()
-        slider.accessibilityLabel = "Icon Size"
+        slider.accessibilityLabel = tr("Icon Size")
         addSubview(label)
         addSubview(slider)
     }
@@ -129,15 +129,17 @@ final class StatusBar: View {
         slider.isHidden = !showsSlider
         let size = log2(FilesSettings.now.iconSize)
         if abs(slider.value - size) > 0.05 { slider.set(size) }
-        var text = count == 1 ? "1 item" : "\(count.formatted()) items"
+        let all = count.formatted(), chosen = selection.count.formatted()
+        var text = tr("\(all) items", one: "\(all) item", count: count)
         if !selection.isEmpty {
-            text = "\(selection.count.formatted()) of \(count.formatted()) selected"
+            text = tr("\(chosen) of \(all) selected", one: "\(chosen) of \(all) selected", count: selection.count)
             let files = selection.filter(\.hasSize)
             if !files.isEmpty { text += ", " + FileSize.text(files.reduce(0) { $0 + $1.size }) }
         }
         var space = statvfs()
         if let folder, statvfs(folder, &space) == 0, space.f_blocks > 0 {
-            text += ", \(FileSize.text(Int64(clamping: UInt64(space.f_bavail) * UInt64(space.f_frsize)))) available"
+            let free = FileSize.text(Int64(clamping: UInt64(space.f_bavail) * UInt64(space.f_frsize)))
+            text += ", " + tr("\(free) available", context: "space")
         }
         label.text = text
     }

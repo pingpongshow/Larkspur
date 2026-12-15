@@ -1,6 +1,20 @@
 # Literals that look like text but are never shown to people: names for programs,
 # log lines, test data and the like. languages_check.py skips them. By module.
 
+[Files]
+""
+"."
+":"
+"Activate"
+"Block"
+"Drive"
+"Filesystem"
+"Loop"
+"Mounted"
+"Partition"
+"Unmounted"
+"smb://"
+
 [Hello]
 "Hello, Larkspur"
 "It's alive."
