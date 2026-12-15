@@ -11,6 +11,8 @@
 # or the x86 VM; the app goes to OUTPUT-FOLDER, by default ~/compat/apps.
 # Variables: LARKSPUR (the repository, by default the one this script is in),
 # SOURCES (where app sources are kept, ~/compat/src), WORK (~/compat/build).
+# To build for PCs in the arm64 VM, as image/x86-64/build.sh does: SWIFT_SDK=larkspur-x86-64
+# and SYSROOT=~/x86-64/root (the system it builds against).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo=${LARKSPUR:-$(cd "$here/../.." && pwd)}
@@ -20,7 +22,13 @@ NAME= REPO= COMMIT= SOURCE= ID= PLIST= PROJECT= VERSION=1.0 EXCLUDE= RESOURCES= 
 . "$conf"
 swift=${SWIFT:-$(command -v swift || echo /opt/swift/usr/bin/swift)}
 sources=${SOURCES:-$HOME/compat/src}; work=${WORK:-$HOME/compat/build}/$port
-export PKG_CONFIG_PATH=/opt/larkspur/lib/pkgconfig:/usr/lib/larkspur/webkit/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
+SWIFT_SDK=${SWIFT_SDK:-} SYSROOT=${SYSROOT:-}
+# Folders the caller names come first.
+export PKG_CONFIG_PATH=${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$SYSROOT/opt/larkspur/lib/pkgconfig:$SYSROOT/usr/lib/larkspur/webkit/lib/pkgconfig
+case ${SWIFT_SDK:-$(uname -m)} in *x86-64*|*x86_64*) arch=x86_64 triple=x86_64-unknown-linux-gnu ;; *) arch=aarch64 triple=aarch64-unknown-linux-gnu ;; esac
+# For another processor, every library comes from the system built for it, never this one's.
+[ -z "$SYSROOT" ] || export PKG_CONFIG_SYSROOT_DIR=$SYSROOT PKG_CONFIG_LIBDIR=$SYSROOT/usr/lib/$arch-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig
+sdk_args=(); [ -z "$SWIFT_SDK" ] || sdk_args=(--swift-sdk "$SWIFT_SDK" --scratch-path "$work/pkg/.build-$arch")
 
 # A repository's source at a commit, into a folder.
 checkout() { # REPOSITORY COMMIT FOLDER
@@ -70,12 +78,12 @@ let package = Package(
     swiftLanguageModes: [.v5]
 )
 SWIFT
-(cd "$pkg" && "$swift" build -c release 2>&1 | grep -E "error|warning: unre|Compiling|Build complete" | grep -v "^ *|" | sed "s|$pkg/||" | tail -60; exit "${PIPESTATUS[0]}")
+(cd "$pkg" && "$swift" build -c release "${sdk_args[@]}" 2>&1 | grep -E "error|warning: unre|Compiling|Build complete" | grep -v "^ *|" | sed "s|$pkg/||" | tail -60; exit "${PIPESTATUS[0]}")
 
 # The bundle.
-case $(uname -m) in aarch64|arm64) arch=aarch64 ;; *) arch=x86_64 ;; esac
 app="$out/$NAME.app"; mkdir -p "$app/Contents/Linux-$arch" "$app/Contents/Resources"
-install -m755 "$pkg/.build/release/$NAME" "$app/Contents/Linux-$arch/$NAME"
+built="$pkg/.build/release/$NAME"; [ -z "$SWIFT_SDK" ] || built="$pkg/.build-$arch/$triple/release/$NAME"
+install -m755 "$built" "$app/Contents/Linux-$arch/$NAME"
 # Larkspur's libraries and the Swift runtime where Larkspur keeps them (image/x86-64/build.sh).
 runtime=$(readlink -f "$(dirname "$(readlink -f "$swift")")/../lib/swift/linux")
 patchelf --set-rpath "\$ORIGIN/../Libraries:/opt/larkspur/lib:/usr/lib/larkspur/lib:$runtime" "$app/Contents/Linux-$arch/$NAME"

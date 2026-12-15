@@ -252,6 +252,8 @@ Three levels, from most to least achievable:
 
 **Decision gate after 1.0:** pick five real Mac apps, spend a fixed eight weeks on a Darling display backend, then decide. If none is usable, stay with levels 1 and 2 and contribute upstream.
 
+*Status, 2026-12-15:* the five apps were tried ([docs/phase5.md](docs/phase5.md)). Darling's AppKit draws simple Objective-C programs in the Larkspur desktop through X11, after a fix to its IPC namespace. All five real apps fail for reasons a display backend would not fix: storyboards (three), a menu-bar-only app (one) and Darling's macOS 11 Swift runtime (one). The native Wayland backend is therefore not built, and the tagged Darling release is x86-64 only.
+
 ## 9. Roadmap
 
 Estimates assume one full-time experienced developer with AI assistance. They are judgment calls, not commitments. Part-time work stretches them proportionally.
@@ -343,6 +345,8 @@ Work through these in order; each one is needed by the next.
 7. **Public beta** with at least 20 testers on the supported laptops.
 
 ### Phase 5: Mac apps
+
+*Status: Level 1 is done: five real open-source Mac apps build from their own source on LarkspurKit, four of them unchanged, and pass session tests on arm64. Level 2 runs Intel Mac command-line programs through Darling on x86-64. Level 3 shows simple AppKit programs in the desktop through Darling and X11, but none of five real apps is usable, so the gate below says to stay with Levels 1 and 2 for now. See [docs/phase5.md](docs/phase5.md).*
 
 Section 8 describes the levels and the decision gate. Source ports come first, because they also test how close LarkspurKit is to what Mac developers know.
 
