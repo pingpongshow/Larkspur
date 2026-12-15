@@ -16,6 +16,8 @@ cmp -s ~/build/graphics/liblarkspur-graphics.so /opt/larkspur/lib/liblarkspur-gr
 bash kit/build-accesskit.sh
 bash terminal/build.sh
 bash services/pages/build.sh
+bash services/wake/build.sh
+bash services/firewall/build.sh
 bash server/build-x11-helper.sh
 (cd server && cargo build -q 2>&1)
 (cd services/search && cargo build -q --release 2>&1)

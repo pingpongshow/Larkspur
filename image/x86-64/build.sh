@@ -70,9 +70,9 @@ SYSROOT=$root TARGET=$TRIPLE OUT=$base/build/terminal CARGO_TARGET_X86_64_UNKNOW
 
 echo "== Helper for X11 apps"
 # Systems made before it was needed lack these.
-[ -e $root/usr/include/xcb/xcb_cursor.h ] && [ -e $root/usr/include/sqlite3.h ] && [ -e $root/usr/include/x86_64-linux-gnu/curl/curl.h ] && [ -e $root/usr/include/pulse/pulseaudio.h ] && [ -e $root/usr/include/pipewire-0.3/pipewire/pipewire.h ] && [ -e $root/usr/include/flatpak/flatpak.h ] && [ -e $root/usr/include/x86_64-linux-gnu/libavformat/avformat.h ] && [ -e $root/usr/include/cups/cups.h ] && [ -e $root/usr/include/security/pam_appl.h ] && [ -e $root/usr/include/poppler/glib/poppler.h ] && [ -e $root/usr/include/gdk-pixbuf-2.0/gdk-pixbuf/gdk-pixbuf.h ] || {
+[ -e $root/usr/include/xcb/xcb_cursor.h ] && [ -e $root/usr/include/sqlite3.h ] && [ -e $root/usr/include/x86_64-linux-gnu/curl/curl.h ] && [ -e $root/usr/include/pulse/pulseaudio.h ] && [ -e $root/usr/include/pipewire-0.3/pipewire/pipewire.h ] && [ -e $root/usr/include/flatpak/flatpak.h ] && [ -e $root/usr/include/x86_64-linux-gnu/libavformat/avformat.h ] && [ -e $root/usr/include/cups/cups.h ] && [ -e $root/usr/include/security/pam_appl.h ] && [ -e $root/usr/include/poppler/glib/poppler.h ] && [ -e $root/usr/include/gdk-pixbuf-2.0/gdk-pixbuf/gdk-pixbuf.h ] && [ -e $root/usr/include/nftables/libnftables.h ] || {
   sudo cp /etc/resolv.conf $root/etc/resolv.conf
-  sudo chroot $root sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends libxcb1-dev libxcb-cursor-dev libsqlite3-dev libcurl4-openssl-dev libpipewire-0.3-dev libflatpak-dev libpulse-dev libcups2-dev libpam0g-dev libpoppler-glib-dev libgdk-pixbuf-2.0-dev libavformat-dev libavcodec-dev libavfilter-dev libswscale-dev libswresample-dev libavutil-dev' >$base/apt.log 2>&1 || { tail $base/apt.log; exit 1; }
+  sudo chroot $root sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends libxcb1-dev libxcb-cursor-dev libsqlite3-dev libcurl4-openssl-dev libpipewire-0.3-dev libflatpak-dev libpulse-dev libcups2-dev libpam0g-dev libpoppler-glib-dev libgdk-pixbuf-2.0-dev libavformat-dev libavcodec-dev libavfilter-dev libswscale-dev libswresample-dev libavutil-dev libnftables-dev' >$base/apt.log 2>&1 || { tail $base/apt.log; exit 1; }
 }
 SYSROOT=$root TARGET=$TRIPLE bash $src/server/build-x11-helper.sh
 
@@ -87,6 +87,8 @@ fi
 
 echo "== Readers of documents and pictures"
 SYSROOT=$root TARGET=x86_64-linux-gnu bash $src/services/pages/build.sh
+SYSROOT=$root TARGET=x86_64-linux-gnu bash $src/services/wake/build.sh
+SYSROOT=$root TARGET=x86_64-linux-gnu bash $src/services/firewall/build.sh
 
 echo "== Toolkit and apps"
 export PKG_CONFIG_PATH=$root/opt/larkspur/lib/pkgconfig

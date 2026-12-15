@@ -47,6 +47,7 @@ run "session, 1x" ./test.sh
 ./ssh.sh 'python3 ~/larkspur/tests/search_test.py --large' | grep -E "^FAIL|PASSED|FAILED" || failed=1
 export SKIP_BUILD=1
 ./ssh.sh '~/build/graphics/graphics-test | tail -1' || failed=1
+echo "== firewall"; ./ssh.sh 'python3 larkspur/tests/firewall_test.py | grep -E "^FAIL|PASSED|FAILED"; [ ${PIPESTATUS[0]} = 0 ]' </dev/null || failed=1
 run "session, busy CPU" LOAD=1 ./test.sh session_test load
 run "session, 4K at 2x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh session_test hidpi
 run "session, 4K at 1.5x" LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=1.5 ./test.sh session_test fractional
@@ -142,6 +143,7 @@ run "Files" SHELL_BAR=1 FILES=1 ./test.sh files_test
 run "Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh files_test files_dark
 run "files on the desktop" SHELL_BAR=1 DESKTOP=1 APP="$menus" ./test.sh desktop_test
 run "files on the desktop, 4K at 2x, dark" SHELL_BAR=1 DESKTOP=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh desktop_test desktop_dark
+run "stacks on the desktop" SHELL_BAR=1 DESKTOP=1 APP="$menus" ./test.sh desktop_stacks_test
 run "Files with other apps" SHELL_BAR=1 FILES=1 ./test.sh files_system_test
 run "Files: disks and servers" SHELL_BAR=1 FILES=1 ./test.sh files_places_test
 run "Files: Go to Folder" SHELL_BAR=1 FILES=1 ./test.sh go_to_folder_test
@@ -160,6 +162,9 @@ run "Text Editor, 4K at 2x, dark" SHELL_BAR=1 EDITOR_HOME=1 LARKSPUR_APPEARANCE=
 run "Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf ./test.sh preview_test
 run "Preview, 4K at 2x, dark" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Guide.pdf LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh preview_test preview_dark
 run "printing from Preview" SHELL_BAR=1 PREVIEW_HOME=1 ARGS=Documents/Protected.pdf ./test.sh preview_print_test
+run "Print to PDF without a printer" SHELL_BAR=1 FILES=1 ./test.sh print_pdf_test
+run "Print to PDF, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark ./test.sh print_pdf_test print_pdf_dark
+run "Alarms that wake the computer" SHELL_BAR=1 APP="sleep infinity" ./test.sh wake_alarm_test
 run "screenshots" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png ./test.sh screenshot_test
 run "another app shows the screen" SHELL_BAR=1 CAPTURE=1 APP="sleep infinity" ./test.sh sharing_test
 run "Applications and Utilities" SHELL_BAR=1 FILES=1 FILES_CONFIG=/tmp/shell/config SHELL_ENV="HOME=/tmp/files-home CFFIXED_USER_HOME=/tmp/files-home" ./test.sh apps_folder_test
@@ -202,6 +207,7 @@ run "Snapshots" SHELL_BAR=1 FILES=1 APP="sleep infinity" ./test.sh snapshots_tes
 ./ssh.sh "[ -d /usr/lib/larkspur/webkit ]" </dev/null && {
   ./swift.sh web test | grep -E "Test run|✘|error:"; ./swift.sh apps/Browser test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "BROWSER: UNIT TESTS FAILED"; failed=1; }
   run "Browser" SHELL_BAR=1 APP="sleep infinity" ./test.sh web_browser_test
+  run "Browser extensions" SHELL_BAR=1 APP="sleep infinity" ./test.sh browser_extensions_test
   run "Browser and the system" SHELL_BAR=1 STATUS=1 APP="sleep infinity" ./test.sh web_system_test
   run "Browser, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh web_browser_test browser_dark
 }

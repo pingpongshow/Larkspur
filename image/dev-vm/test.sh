@@ -3,6 +3,8 @@
 #   test.sh [TEST] [LABEL]   TEST is a file in tests/, by default session_test
 # LOAD=1 keeps every CPU busy meanwhile. SKIP_BUILD=1 uses the last build.
 # Variables for run-server.sh work here too. LARKSPUR_SOFTWARE=1 tests drawing without a GPU.
+# One test at a time: they share the screen of the VM. Others wait their turn.
+[ -n "$LARKSPUR_TEST_LOCKED" ] || exec env LARKSPUR_TEST_LOCKED=1 lockf -t 7200 /tmp/larkspur-vm-test.lock "$0" "$@"
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/vm.sh"; test=${1:-session_test}; out="$VM_DIR/.local/shots/${2:-$test}"; mkdir -p "$out"
 if [ -z "$SKIP_BUILD" ]; then
   log=$("$here/build.sh") || { echo "$log" | tail -40; echo "BUILD FAILED, nothing was tested"; exit 1; }

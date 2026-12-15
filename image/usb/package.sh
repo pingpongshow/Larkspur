@@ -26,7 +26,7 @@ pkg=$work/larkspur lib=$work/larkspur/usr/lib/larkspur
 mkdir -p $lib/bin $lib/lib $pkg/DEBIAN $out
 
 install -m755 $server $shell $search $books $lib/bin/
-install -m755 $root/opt/larkspur/bin/{xwayland-satellite,larkspur-pages,larkspur-picture} $lib/bin/
+install -m755 $root/opt/larkspur/bin/{xwayland-satellite,larkspur-pages,larkspur-picture,larkspur-wake,larkspur-firewall} $lib/bin/
 for app in Files Terminal TextEditor Preview Screenshot ActivityMonitor Calculator Clock Calendar Reminders Contacts Browser Player Music Photos Books Mail Snapshots Software Weather Dictionary Fonts SystemInformation DiskUtility Logs PrintCenter Settings Login Installer Hello Materials Gallery; do install -m755 $(app $app) $lib/bin/; done
 install -m755 $(dirname $(app Installer))/larkspur-{install,disk,update} $lib/bin/
 install -m755 $(dirname $(app Snapshots))/larkspur-snapshots $lib/bin/
@@ -109,6 +109,19 @@ fill org.larkspur.Search.service $pkg/usr/share/dbus-1/services/org.larkspur.Sea
 fill larkspur-search.service $pkg/usr/lib/systemd/user/larkspur-search.service
 install -Dm644 $src/image/session/60-larkspur.conf $pkg/usr/lib/sysctl.d/60-larkspur.conf
 install -Dm644 $src/image/session/larkspur-tmpfiles.conf $pkg/usr/lib/tmpfiles.d/larkspur.conf
+# Alarms that wake the computer, see services/wake.
+install -Dm644 $src/image/wake/larkspur-wake.service $pkg/usr/lib/systemd/system/larkspur-wake.service
+install -Dm644 $src/image/wake/org.larkspur.Wake1.service $pkg/usr/share/dbus-1/system-services/org.larkspur.Wake1.service
+install -Dm644 $src/image/wake/org.larkspur.Wake1.conf $pkg/usr/share/dbus-1/system.d/org.larkspur.Wake1.conf
+install -Dm644 $src/image/wake/larkspur-wake.sysusers $pkg/usr/lib/sysusers.d/larkspur-wake.conf
+# The firewall, see services/firewall. It is there from the start of the computer.
+install -Dm644 $src/image/firewall/larkspur-firewall.service $pkg/usr/lib/systemd/system/larkspur-firewall.service
+install -Dm644 $src/image/firewall/org.larkspur.Firewall1.service $pkg/usr/share/dbus-1/system-services/org.larkspur.Firewall1.service
+install -Dm644 $src/image/firewall/org.larkspur.Firewall1.conf $pkg/usr/share/dbus-1/system.d/org.larkspur.Firewall1.conf
+install -Dm644 $src/image/firewall/larkspur-firewall.sysusers $pkg/usr/lib/sysusers.d/larkspur-firewall.conf
+install -Dm644 $src/image/firewall/org.larkspur.firewall.policy $pkg/usr/share/polkit-1/actions/org.larkspur.firewall.policy
+mkdir -p $pkg/usr/lib/systemd/system/sysinit.target.wants
+ln -s ../larkspur-firewall.service $pkg/usr/lib/systemd/system/sysinit.target.wants/
 mkdir -p $pkg/usr/lib/systemd/user/larkspur-session.target.wants
 for service in files search clock books; do ln -s ../larkspur-$service.service $pkg/usr/lib/systemd/user/larkspur-session.target.wants/; done
 ln -s ../larkspur-apps.timer $pkg/usr/lib/systemd/user/larkspur-session.target.wants/
@@ -127,7 +140,7 @@ install -Dm644 $root/opt/larkspur/skia/LICENSE $pkg/usr/share/doc/larkspur/skia-
 install -Dm644 $root/opt/larkspur/share/doc/accesskit/LICENSE-MIT $pkg/usr/share/doc/larkspur/accesskit-license
 install -Dm644 $root/opt/larkspur/share/doc/xwayland-satellite/LICENSE $pkg/usr/share/doc/larkspur/xwayland-satellite-license
 
-programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-books,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Calendar,Reminders,Contacts,Browser,Player,Music,Photos,Books,Mail,Snapshots,Software,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,larkspur-update,larkspur-snapshots,larkspur-apps,Hello,Materials,Gallery} $lib/lib/*)
+programs=($lib/bin/{larkspur-server,larkspur-shell,larkspur-books,larkspur-search,xwayland-satellite,larkspur-pages,larkspur-picture,larkspur-wake,larkspur-firewall,Files,Terminal,TextEditor,Preview,Screenshot,ActivityMonitor,Calculator,Clock,Calendar,Reminders,Contacts,Browser,Player,Music,Photos,Books,Mail,Snapshots,Software,Weather,Dictionary,Fonts,SystemInformation,DiskUtility,Logs,PrintCenter,Settings,Login,Installer,larkspur-install,larkspur-disk,larkspur-update,larkspur-snapshots,larkspur-apps,Hello,Materials,Gallery} $lib/lib/*)
 for f in ${programs[@]}; do
   readelf -h $f | grep -q $machine || { echo "$f is not for $arch"; exit 1; }
 done
@@ -152,7 +165,7 @@ Architecture: $debian
 Section: x11
 Priority: optional
 Maintainer: Larkspur <larkspur@localhost>
-Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, fonts-jetbrains-mono, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, sudo, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, qpdf, ffmpeg, libarchive-tools, mesa-va-drivers$video, curl, ca-certificates, heif-gdk-pixbuf, libavif-gdk-pixbuf, libjxl-gdk-pixbuf, cups-client, wordnet-base, pci.ids, usb.ids, systemd-coredump, gnome-keyring, libpam-gnome-keyring, libsecret-tools, btrfs-progs, exfatprogs, ntfs-3g, dosfstools, cryptsetup-bin, libpam-systemd, greetd, accountsservice, polkitd, pkexec, wayvnc, openssh-client
+Depends: $depends, libdbusmenu-gtk3-4, libegl1, libgles2, libgl1-mesa-dri, fonts-inter, fonts-noto-core, fonts-jetbrains-mono, xkb-data, dbus-user-session, at-spi2-core, xwayland, librsvg2-2, pipewire-audio, wireplumber, libcanberra0, libcanberra-pulse, sound-theme-freedesktop, libglib2.0-bin, xdg-desktop-portal-gtk, xdg-utils, desktop-file-utils, shared-mime-info, sudo, udisks2, gvfs, gvfs-backends, gvfs-fuse, poppler-utils, ffmpegthumbnailer, libgdk-pixbuf2.0-bin, qpdf, ffmpeg, libarchive-tools, mesa-va-drivers$video, curl, ca-certificates, heif-gdk-pixbuf, libavif-gdk-pixbuf, libjxl-gdk-pixbuf, cups-client, wordnet-base, pci.ids, usb.ids, systemd-coredump, gnome-keyring, libpam-gnome-keyring, libsecret-tools, btrfs-progs, exfatprogs, ntfs-3g, dosfstools, cryptsetup-bin, libpam-systemd, greetd, accountsservice, polkitd, pkexec, wayvnc, openssh-client, libnftables1
 Recommends: qt6-xdgdesktopportal-platformtheme, qt5-xdgdesktopportal-platformtheme
 Description: Larkspur desktop
  Window server, toolkit and first apps.
@@ -167,6 +180,9 @@ update-alternatives --install /usr/bin/x-www-browser x-www-browser /usr/lib/lark
 # For apps that are one folder. Who may administer the computer may put them there.
 # They are the user's, so they stay when this package goes.
 for folder in /Applications /Applications/Utilities; do [ -d $folder ] || install -d -m2775 -g sudo $folder; done
+# The user that wakes the computer for alarms, before the bus reads who may have its name.
+systemd-sysusers larkspur-wake.conf larkspur-firewall.conf
+systemctl reload dbus.service 2>/dev/null || true
 C
 cat >$pkg/DEBIAN/prerm <<'C'
 #!/bin/sh
