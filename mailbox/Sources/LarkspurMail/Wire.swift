@@ -1,5 +1,6 @@
 import CCurl
 import Foundation
+import LarkspurLanguage
 
 /// What went wrong with a server, in words for the user.
 public struct MailProblem: Error, Equatable, Sendable {
@@ -28,8 +29,8 @@ enum Curl {
     private static let start: Void = { curl_global_init(Int(CURL_GLOBAL_DEFAULT)) }()
     static func open(_ url: String, _ server: Server, _ password: String) throws -> UnsafeMutableRawPointer {
         _ = start
-        guard server.safety != .none || server.isHere else { throw MailProblem(.unsafe, "The connection to “\(server.host)” would not be protected.") }
-        guard let c = curl_easy_init() else { throw MailProblem(.other, "There is not enough memory.") }
+        guard server.safety != .none || server.isHere else { throw MailProblem(.unsafe, tr("The connection to “\(server.host)” would not be protected.")) }
+        guard let c = curl_easy_init() else { throw MailProblem(.other, tr("There is not enough memory.")) }
         lk_set_text(c, CURLOPT_URL, url)
         lk_set_text(c, CURLOPT_PROTOCOLS_STR, "imap,imaps,smtp,smtps")
         lk_set_long(c, CURLOPT_NOSIGNAL, 1)
@@ -42,13 +43,13 @@ enum Curl {
     }
     static func problem(_ code: CURLcode, _ host: String, said: String = "") -> MailProblem {
         switch code {
-        case CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_RESOLVE_PROXY: MailProblem(.offline, "“\(host)” can’t be found.")
-        case CURLE_COULDNT_CONNECT, CURLE_OPERATION_TIMEDOUT, CURLE_GOT_NOTHING, CURLE_SEND_ERROR, CURLE_RECV_ERROR: MailProblem(.offline, "“\(host)” does not answer.")
-        case CURLE_PEER_FAILED_VERIFICATION, CURLE_SSL_CONNECT_ERROR, CURLE_SSL_CERTPROBLEM, CURLE_SSL_ISSUER_ERROR: MailProblem(.unsafe, "The connection to “\(host)” is not safe: its certificate is not valid.")
-        case CURLE_USE_SSL_FAILED: MailProblem(.unsafe, "“\(host)” does not offer a protected connection.")
-        case CURLE_LOGIN_DENIED, CURLE_REMOTE_ACCESS_DENIED, CURLE_AUTH_ERROR: MailProblem(.password, "“\(host)” does not accept the name or the password.")
-        case CURLE_WEIRD_SERVER_REPLY: MailProblem(.other, "“\(host)” is no mail server.")
-        default: MailProblem(.other, said.isEmpty ? "“\(host)” can’t be reached." : "“\(host)” says: \(said)")
+        case CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_RESOLVE_PROXY: MailProblem(.offline, tr("“\(host)” can’t be found."))
+        case CURLE_COULDNT_CONNECT, CURLE_OPERATION_TIMEDOUT, CURLE_GOT_NOTHING, CURLE_SEND_ERROR, CURLE_RECV_ERROR: MailProblem(.offline, tr("“\(host)” does not answer."))
+        case CURLE_PEER_FAILED_VERIFICATION, CURLE_SSL_CONNECT_ERROR, CURLE_SSL_CERTPROBLEM, CURLE_SSL_ISSUER_ERROR: MailProblem(.unsafe, tr("The connection to “\(host)” is not safe: its certificate is not valid."))
+        case CURLE_USE_SSL_FAILED: MailProblem(.unsafe, tr("“\(host)” does not offer a protected connection."))
+        case CURLE_LOGIN_DENIED, CURLE_REMOTE_ACCESS_DENIED, CURLE_AUTH_ERROR: MailProblem(.password, tr("“\(host)” does not accept the name or the password."))
+        case CURLE_WEIRD_SERVER_REPLY: MailProblem(.other, tr("“\(host)” is no mail server."))
+        default: MailProblem(.other, said.isEmpty ? tr("“\(host)” can’t be reached.") : tr("“\(host)” says: \(said)"))
         }
     }
 }
@@ -66,7 +67,7 @@ public final class CurlWire: Wire {
         var ends: [Int32] = [-1, -1]
         guard code == CURLE_OK, lk_get_socket(curl, &socket) == CURLE_OK, socket >= 0, pipe(&ends) == 0 else {
             curl_easy_cleanup(curl)
-            throw code == CURLE_OK ? MailProblem(.other, "“\(host)” can’t be reached.") : Curl.problem(code, host)
+            throw code == CURLE_OK ? MailProblem(.other, tr("“\(host)” can’t be reached.")) : Curl.problem(code, host)
         }
         for f in ends { _ = fcntl(f, F_SETFD, FD_CLOEXEC); _ = fcntl(f, F_SETFL, O_NONBLOCK) }
         alarm = ends
@@ -78,7 +79,7 @@ public final class CurlWire: Wire {
         var p = [pollfd(fd: socket, events: events, revents: 0), pollfd(fd: hearsAlarm ? alarm[0] : -1, events: Int16(POLLIN), revents: 0)]
         let n = poll(&p, 2, Int32(min(seconds, 86400) * 1000))
         if n == 0 { return nil }
-        if n < 0 { if errno == EINTR { return false }; throw MailProblem(.offline, "The connection to “\(host)” was lost.") }
+        if n < 0 { if errno == EINTR { return false }; throw MailProblem(.offline, tr("The connection to “\(host)” was lost.")) }
         if p[1].revents != 0 { var b = [UInt8](repeating: 0, count: 64); while read(alarm[0], &b, 64) > 0 {}; return true }
         return false
     }
@@ -87,8 +88,8 @@ public final class CurlWire: Wire {
         while at < data.count {
             var n = 0
             let code = data.withUnsafeBytes { curl_easy_send(curl, $0.baseAddress! + at, data.count - at, &n) }
-            if code == CURLE_AGAIN { if try wait(Int16(POLLOUT), 60, hearsAlarm: false) == nil { throw MailProblem(.offline, "“\(host)” does not answer.") }; continue }
-            guard code == CURLE_OK else { throw MailProblem(.offline, "The connection to “\(host)” was lost.") }
+            if code == CURLE_AGAIN { if try wait(Int16(POLLOUT), 60, hearsAlarm: false) == nil { throw MailProblem(.offline, tr("“\(host)” does not answer.")) }; continue }
+            guard code == CURLE_OK else { throw MailProblem(.offline, tr("The connection to “\(host)” was lost.")) }
             at += n
         }
     }
@@ -98,8 +99,8 @@ public final class CurlWire: Wire {
         while true {
             var n = 0
             let code = curl_easy_recv(curl, &buffer, buffer.count, &n)
-            if code == CURLE_OK { guard n > 0 else { throw MailProblem(.offline, "“\(host)” ended the connection.") }; return Data(buffer[..<n]) }
-            guard code == CURLE_AGAIN else { throw MailProblem(.offline, "The connection to “\(host)” was lost.") }
+            if code == CURLE_OK { guard n > 0 else { throw MailProblem(.offline, tr("“\(host)” ended the connection.")) }; return Data(buffer[..<n]) }
+            guard code == CURLE_AGAIN else { throw MailProblem(.offline, tr("The connection to “\(host)” was lost.")) }
             guard let isWoken = try wait(Int16(POLLIN), seconds, hearsAlarm: hearsAlarm) else { return nil }
             if isWoken { return Data() }
         }
@@ -131,7 +132,7 @@ public enum Smtp {
         let c = try Curl.open(server.address("smtp") + "localhost", server, password)
         defer { curl_easy_cleanup(c) }
         func safe(_ a: String) -> Bool { Address(email: a).isValid }
-        guard safe(from), !to.isEmpty, to.allSatisfy(safe) else { throw MailProblem(.refused, "An address is not written correctly.") }
+        guard safe(from), !to.isEmpty, to.allSatisfy(safe) else { throw MailProblem(.refused, tr("An address is not written correctly.")) }
         var list: UnsafeMutablePointer<curl_slist>?
         defer { curl_slist_free_all(list) }
         for a in to { list = curl_slist_append(list, "<\(a)>") }
@@ -158,7 +159,7 @@ public enum Smtp {
         let last = String(decoding: said as Data, as: UTF8.self).split(whereSeparator: \.isNewline).last.map { $0.drop { $0.isNumber || $0 == " " || $0 == "-" || $0 == "." } }.map(String.init) ?? ""
         // 5xx will not change by trying again.
         if code == CURLE_SEND_ERROR || code == CURLE_RECV_ERROR || code == CURLE_LOGIN_DENIED && status / 100 == 5 || code == CURLE_SEND_FAIL_REWIND || code == CURLE_WEIRD_SERVER_REPLY, status >= 500, status != 530, status != 534, status != 535 {
-            throw MailProblem(.refused, "“\(server.host)” did not take the message: \(last)")
+            throw MailProblem(.refused, tr("“\(server.host)” did not take the message: \(last)"))
         }
         throw Curl.problem(code, server.host, said: last)
     }

@@ -57,10 +57,10 @@ final class Keeper {
             if again { again = false; run(after: 1) }
         }
     }
-    private static func words(_ error: Error) -> String { (error as? SyncProblem)?.message ?? "The calendars can’t be written to the disk." }
+    private static func words(_ error: Error) -> String { (error as? SyncProblem)?.message ?? tr("The calendars can’t be written to the disk.") }
     /// Returns what went wrong. One bad book does not keep the others from going on.
     private static func sync(_ account: Account, _ storage: Storage) -> String? {
-        guard let password = Keyring.password(of: account.id) else { return "The password is missing. Enter it again." }
+        guard let password = Keyring.password(of: account.id) else { return tr("The password is missing. Enter it again.") }
         let sync = Sync(storage, Dav(CurlTransport(user: account.user, password: password)))
         do { try sync.books(account) } catch { return words(error) }
         var problem: String?
@@ -110,17 +110,18 @@ final class Teller {
     }
     static func words(_ due: Due, now: Date = Date()) -> String {
         let calendar = RegionSettings.store.settings.calendar
-        let day = calendar.isDate(due.start, inSameDayAs: now) ? "Today" : calendar.isDateInTomorrow(due.start) ? "Tomorrow" : calendar.isDateInYesterday(due.start) ? "Yesterday" : RegionSettings.format("EEEEdMMMM").string(from: due.start)
+        let day = calendar.isDate(due.start, inSameDayAs: now) ? tr("Today") : calendar.isDateInTomorrow(due.start) ? tr("Tomorrow") : calendar.isDateInYesterday(due.start) ? tr("Yesterday") : RegionSettings.format("EEEEdMMMM").string(from: due.start)
         let time = RegionSettings.format("jmm")
-        let when = due.isDay ? day : due.kind == .task || due.end <= due.start ? "\(day) at \(time.string(from: due.start))" : "\(day), \(time.string(from: due.start)) – \(time.string(from: due.end))"
+        let (from, to) = (time.string(from: due.start), time.string(from: due.end))
+        let when = due.isDay ? day : due.kind == .task || due.end <= due.start ? tr("\(day) at \(from)") : "\(day), \(from) – \(to)"
         return due.place.isEmpty ? when : when + "\n" + due.place.components(separatedBy: "\n")[0]
     }
     private func tell(_ due: Due) {
-        let (app, name) = due.kind == .task ? ("org.larkspur.Reminders", "Reminders") : ("org.larkspur.Calendar", "Calendar")
-        let actions = ["default", "Open"] + (due.kind == .task ? ["done", "Done", "snooze", "In an Hour"] : ["snooze", "Snooze"])
+        let (app, name) = due.kind == .task ? ("org.larkspur.Reminders", tr("Reminders")) : ("org.larkspur.Calendar", tr("Calendar"))
+        let actions = ["default", tr("Open")] + (due.kind == .task ? ["done", tr("Done"), "snooze", tr("In an Hour")] : ["snooze", tr("Snooze")])
         let hints: [BusValue] = [.entry(.string("desktop-entry"), .variant(.string(app))), .entry(.string("urgency"), .variant(.byte(2))), .entry(.string("category"), .variant(.string("calendar")))]
         Bus.session.call(Self.notices.0, Self.notices.1, Self.notices.0, "Notify",
-                         [.string(name), .uint32(0), .string(app), .string(due.title.isEmpty ? due.kind == .task ? "Reminder" : "Event" : due.title), .string(Self.words(due)), .array("s", actions.map(BusValue.string)), .array("{sv}", hints), .int32(0)]) { [self] result in
+                         [.string(name), .uint32(0), .string(app), .string(due.title.isEmpty ? due.kind == .task ? tr("Reminder") : tr("Event") : due.title), .string(Self.words(due)), .array("s", actions.map(BusValue.string)), .array("{sv}", hints), .int32(0)]) { [self] result in
             if case .success(let values) = result, let id = values.first?.int { told[id] = due }
         }
     }

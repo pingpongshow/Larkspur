@@ -179,16 +179,16 @@ open class PageView: View {
         let p = toPage(event.location), o = page.offset(at: p)
         var items: [MenuItem] = []
         if isInside(event.location), let l = page.link(at: p)?.address {
-            items += [MenuItem("Open Link") { [weak self] in self?.onLink(l) }, MenuItem("Copy Link") { Clipboard.shared.copy(l) }, .separator]
+            items += [MenuItem(tr("Open Link")) { [weak self] in self?.onLink(l) }, MenuItem(tr("Copy Link")) { Clipboard.shared.copy(l) }, .separator]
         }
         if !selection.contains(o), page.isOnText(p) { select(word(at: o)) }
         if !selection.isEmpty {
             let r = selection, text = page.string(r)
             if let l = LookUp.item(for: text) { items += [l, .separator] }
-            items += [MenuItem("Copy", shortcut: Shortcut("c")) { Clipboard.shared.copy(text) }]
+            items += [MenuItem(tr("Copy"), shortcut: Shortcut("c")) { Clipboard.shared.copy(text) }]
             items += extraItems(r)
         }
-        items.append(MenuItem("Select All", shortcut: Shortcut("a")) { [weak self] in self?.perform(.selectAll) })
+        items.append(MenuItem(tr("Select All"), shortcut: Shortcut("a")) { [weak self] in self?.perform(.selectAll) })
         return Menu(items)
     }
 
@@ -210,7 +210,7 @@ open class PageView: View {
     }
     private var said: [Said]?
     /// Screen readers hear this before the text.
-    public var title = "Page"
+    public var title = tr("Page")
     open override var accessibility: Accessibility? { Accessibility(.group, label: title) }
     open override func layout() {
         guard said == nil, let page else { return }
@@ -252,7 +252,7 @@ extension Page {
                 if links.count == 1, links[0].r.count >= s.utf16.count { out.append((.link, s, t.rect, links[0].a, nil)); continue }
                 out.append((t.paragraph.isHeading ? .heading : .text, s, t.rect, nil, t.start..<t.start + t.length))
                 for l in links { let w = string(l.r).trimmingCharacters(in: .whitespacesAndNewlines); if !w.isEmpty, let r = rects(for: l.r).first { out.append((.link, w, r, l.a, nil)) } }
-            case .picture(let r, let p, _, let link): if !p.alternative.isEmpty || link != nil { out.append((link == nil ? .picture : .link, p.alternative.isEmpty ? "Picture" : p.alternative, r, link, nil)) }
+            case .picture(let r, let p, _, let link): if !p.alternative.isEmpty || link != nil { out.append((link == nil ? .picture : .link, p.alternative.isEmpty ? tr("Picture") : p.alternative, r, link, nil)) }
             default: break
             }
         }

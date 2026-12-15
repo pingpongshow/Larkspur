@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 #if canImport(FoundationXML)
 import FoundationXML
 #endif
@@ -38,7 +39,7 @@ public final class CurlTransport: Transport {
         return answer
     }
     private func run(_ request: WebRequest) throws -> WebAnswer {
-        guard let program = ["/usr/bin/curl", "/bin/curl"].first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { throw SyncProblem(.other, "The program “curl” is missing.") }
+        guard let program = ["/usr/bin/curl", "/bin/curl"].first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { throw SyncProblem(.other, tr("The program “curl” is missing.")) }
         var config = ["url = " + Self.quoted(request.url), "request = " + Self.quoted(request.method)]
         if !user.isEmpty { config.append("user = " + Self.quoted(user + ":" + password)) }
         config += request.headers.map { "header = " + Self.quoted("\($0.0): \($0.1)") }
@@ -47,21 +48,21 @@ public final class CurlTransport: Transport {
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = ["-q", "-sS", "-i", "-K", "-", "--proto", "=https,http", "--proto-redir", "=https", "--location", "--max-redirs", "5", "--connect-timeout", "20", "--max-time", "120", "--max-filesize", "100000000", "--compressed", "-A", "Larkspur", "-H", "Expect:", isDigest ? "--digest" : "--basic"]
         (process.standardInput, process.standardOutput, process.standardError) = (input, output, errors)
-        do { try process.run() } catch { throw SyncProblem(.other, "The program “curl” can’t be started.") }
+        do { try process.run() } catch { throw SyncProblem(.other, tr("The program “curl” can’t be started.")) }
         // Both sides may have much to say, so neither waits for the other.
         let text = Data(config.joined(separator: "\n").utf8)
         DispatchQueue.global().async { try? input.fileHandleForWriting.write(contentsOf: text); try? input.fileHandleForWriting.close() }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        let host = URL(string: request.url)?.host ?? "the server"
+        let host = URL(string: request.url)?.host ?? tr("the server")
         switch process.terminationStatus {
         case 0: break
-        case 6: throw SyncProblem(.offline, "“\(host)” can’t be found.")
-        case 5, 7, 28, 52, 55, 56: throw SyncProblem(.offline, "“\(host)” does not answer.")
-        case 35, 51, 58, 60, 77, 83: throw SyncProblem(.unsafe, "The connection to “\(host)” is not safe: its certificate is not valid.")
-        default: throw SyncProblem(.other, "“\(host)” can’t be reached.")
+        case 6: throw SyncProblem(.offline, tr("“\(host)” can’t be found."))
+        case 5, 7, 28, 52, 55, 56: throw SyncProblem(.offline, tr("“\(host)” does not answer."))
+        case 35, 51, 58, 60, 77, 83: throw SyncProblem(.unsafe, tr("The connection to “\(host)” is not safe: its certificate is not valid."))
+        default: throw SyncProblem(.other, tr("“\(host)” can’t be reached."))
         }
-        guard let answer = Self.parse(data, url: request.url) else { throw SyncProblem(.server, "“\(host)” gave an answer that makes no sense.") }
+        guard let answer = Self.parse(data, url: request.url) else { throw SyncProblem(.server, tr("“\(host)” gave an answer that makes no sense.")) }
         return answer
     }
     /// The last of the answers: before it there may be some that led elsewhere.
@@ -141,12 +142,12 @@ public struct Dav {
         let answer = try transport.send(WebRequest(method: method, url: url, headers: (isXML ? [("Content-Type", "application/xml; charset=utf-8")] : []) + headers, body: isXML ? "<?xml version=\"1.0\" encoding=\"utf-8\"?>" + body : body))
         guard !(200..<300).contains(answer.status), !allowing.contains(answer.status) else { return answer }
         switch answer.status {
-        case 401: throw SyncProblem(.password, "The name or the password is not right.")
-        case 403: throw SyncProblem(.server, "The server does not allow this.")
-        case 404, 410: throw SyncProblem(.server, "The server does not have it any more.")
-        case 429, 503: throw SyncProblem(.offline, "The server is too busy at the moment.")
-        case 507: throw SyncProblem(.server, "The server has no room left.")
-        default: throw SyncProblem(.server, "The server reports a problem (\(answer.status)).")
+        case 401: throw SyncProblem(.password, tr("The name or the password is not right."))
+        case 403: throw SyncProblem(.server, tr("The server does not allow this."))
+        case 404, 410: throw SyncProblem(.server, tr("The server does not have it any more."))
+        case 429, 503: throw SyncProblem(.offline, tr("The server is too busy at the moment."))
+        case 507: throw SyncProblem(.server, tr("The server has no room left."))
+        default: throw SyncProblem(.server, tr("The server reports a problem (\(answer.status))."))
         }
     }
     static func read(_ answer: WebAnswer) -> [Entry] {
@@ -160,7 +161,7 @@ public struct Dav {
     }
     func properties(_ url: String, depth: Int, _ names: String) throws -> [Entry] {
         let answer = try ask("PROPFIND", url, "<d:propfind \(Self.spaces)><d:prop>\(names)</d:prop></d:propfind>", [("Depth", String(depth))])
-        guard answer.status == 207 else { throw SyncProblem(.server, "This server has no calendars or contacts.") }
+        guard answer.status == 207 else { throw SyncProblem(.server, tr("This server has no calendars or contacts.")) }
         return Self.read(answer)
     }
 
@@ -168,8 +169,8 @@ public struct Dav {
 
     /// The servers of those who are known by the address alone.
     static let known: [String: (calendars: String, contacts: String)] = {
-        let icloud = ("https://caldav.icloud.com/", "https://contacts.icloud.com/"), fastmail = ("https://caldav.fastmail.com/", "https://carddav.fastmail.com/"), yahoo = ("https://caldav.calendar.yahoo.com/", "https://carddav.address.yahoo.com/")
-        return ["icloud.com": icloud, "me.com": icloud, "mac.com": icloud, "fastmail.com": fastmail, "fastmail.fm": fastmail, "yahoo.com": yahoo, "mailbox.org": ("https://dav.mailbox.org/", "https://dav.mailbox.org/"),
+        let fastmail = ("https://caldav.fastmail.com/", "https://carddav.fastmail.com/"), yahoo = ("https://caldav.calendar.yahoo.com/", "https://carddav.address.yahoo.com/")
+        return ["fastmail.com": fastmail, "fastmail.fm": fastmail, "yahoo.com": yahoo, "mailbox.org": ("https://dav.mailbox.org/", "https://dav.mailbox.org/"),
                 "posteo.de": ("https://posteo.de:8443/", "https://posteo.de:8843/"), "gmx.net": ("https://caldav.gmx.net/", "https://carddav.gmx.net/"), "gmx.de": ("https://caldav.gmx.net/", "https://carddav.gmx.net/"), "web.de": ("https://caldav.web.de/", "https://carddav.web.de/")]
     }()
     static func starts(_ address: String, user: String, isContacts: Bool) -> [String] {
@@ -187,9 +188,9 @@ public struct Dav {
     /// All calendars or address books of a user.
     public func find(_ address: String, user: String, isContacts: Bool) throws -> (home: String, books: [Found]) {
         let domain = (address.isEmpty ? user.split(separator: "@").last.map(String.init) ?? "" : address).lowercased()
-        if ["gmail.com", "googlemail.com", "google.com"].contains(where: domain.hasSuffix) { throw SyncProblem(.other, "Google does not let other programs in with a password.") }
+        if ["gmail.com", "googlemail.com", "google.com"].contains(where: domain.hasSuffix) { throw SyncProblem(.other, tr("Google does not let other programs in with a password.")) }
         let set = isContacts ? "addressbook-home-set" : "calendar-home-set", prefix = isContacts ? "r" : "c"
-        var last = SyncProblem(.server, "There are no \(isContacts ? "contacts" : "calendars") at this address.")
+        var last = SyncProblem(.server, isContacts ? tr("There are no contacts at this address.") : tr("There are no calendars at this address."))
         for start in Self.starts(address, user: user, isContacts: isContacts) {
             do {
                 let wanted = "<d:current-user-principal/><d:resourcetype/><\(prefix):\(set)/>"

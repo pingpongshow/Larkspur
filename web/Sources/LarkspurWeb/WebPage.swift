@@ -297,8 +297,8 @@ public final class WebPage {
     }
 }
 
-/// What pages may not load, such as what follows the user. In the form that Safari's content
-/// blockers have.
+/// What pages may not load, such as what follows the user. In the JSON form of WebKit's
+/// content blockers.
 public final class WebRules {
     let handle: OpaquePointer
     public let name: String

@@ -157,7 +157,7 @@ final class SyncTests {
     }
     @Test func names() {
         #expect(Storage.name("../../etc/passwd", ".ics") == Storage.name("../../etc/passwd", ".ics") && !Storage.name("../../etc/passwd", ".ics").contains("/") && !Storage.name(".hidden", ".ics").hasPrefix("."))
-        #expect(Dav.starts("me.example", user: "", isContacts: false).first == "https://me.example/.well-known/caldav" && Dav.starts("", user: "a@icloud.com", isContacts: true) == ["https://contacts.icloud.com/"])
+        #expect(Dav.starts("me.example", user: "", isContacts: false).first == "https://me.example/.well-known/caldav" && Dav.starts("", user: "a@fastmail.com", isContacts: true) == ["https://carddav.fastmail.com/"])
         #expect(Dav.color("#abc") == "#AABBCC" && Dav.color("red") == nil)
     }
     @Test func answers() {

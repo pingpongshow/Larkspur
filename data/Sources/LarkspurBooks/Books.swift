@@ -78,7 +78,7 @@ public final class Books {
         edits += 1
         do { try body() } catch {
             if isTogether { hasFailed = true; return }
-            Alert("This can’t be saved.", message: "The disk may be full, or the folder of your calendars can’t be written to.", style: .warning).show()
+            Alert(tr("This can’t be saved."), message: tr("The disk may be full, or the folder of your calendars can’t be written to."), style: .warning).show()
         }
         if isTogether { return }
         observers.tell()
@@ -180,9 +180,9 @@ public enum Accounts {
                 } catch let one as SyncProblem { if problem == nil || one.kind != .server { problem = one } } catch {}
             }
             // A server may well have only one of them.
-            if account.calendars == nil, account.contacts == nil { return .failure(problem ?? SyncProblem(.server, "There is nothing at this address.")) }
+            if account.calendars == nil, account.contacts == nil { return .failure(problem ?? SyncProblem(.server, tr("There is nothing at this address."))) }
             if problem?.kind == .password { return .failure(problem!) }
-            guard Keyring.keep(password, of: account.id, name: "Larkspur: \(account.name)") else { return .failure(SyncProblem(.other, "The password can’t be kept, as the keyring did not open.")) }
+            guard Keyring.keep(password, of: account.id, name: "Larkspur: \(account.name)") else { return .failure(SyncProblem(.other, tr("The password can’t be kept, as the keyring did not open."))) }
             return .success(account)
         }) { result in
             switch result {
@@ -201,7 +201,7 @@ public enum Accounts {
         Application.shared.loop.inBackground({ () -> SyncProblem? in
             let dav = Dav(CurlTransport(user: account.user, password: password))
             do { _ = try dav.list(account.calendars ?? account.contacts ?? account.server, isContacts: account.calendars == nil) } catch let problem as SyncProblem { return problem } catch {}
-            return Keyring.keep(password, of: account.id, name: "Larkspur: \(account.name)") ? nil : SyncProblem(.other, "The password can’t be kept, as the keyring did not open.")
+            return Keyring.keep(password, of: account.id, name: "Larkspur: \(account.name)") ? nil : SyncProblem(.other, tr("The password can’t be kept, as the keyring did not open."))
         }) { problem in
             if problem == nil { AccountSettings.store.change { $0.problems[account.id] = nil }; Books.shared.refresh() }
             done(problem)
@@ -218,7 +218,7 @@ public enum Accounts {
             return done(nil)
         }
         Application.shared.loop.inBackground({ () -> Result<String, SyncProblem> in
-            guard let password = Keyring.password(of: account.id) else { return .failure(SyncProblem(.password, "The password is missing. Enter it again.")) }
+            guard let password = Keyring.password(of: account.id) else { return .failure(SyncProblem(.password, tr("The password is missing. Enter it again."))) }
             do { return .success(try Dav(CurlTransport(user: account.user, password: password)).find(account.server, user: account.user, isContacts: isContacts).home) } catch {
                 return .failure(error as? SyncProblem ?? SyncProblem(.other, error.localizedDescription))
             }

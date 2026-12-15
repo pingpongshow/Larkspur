@@ -80,7 +80,7 @@ public final class WebSession {
     private func heard(_ handle: OpaquePointer, _ news: cw_download_news, _ name: String?) {
         switch news {
         case CW_DOWNLOAD_STARTS:
-            let new = WebDownload(handle, name: name ?? "Download")
+            let new = WebDownload(handle, name: name ?? tr("Download"))
             downloads[handle] = new
             onDownload(new)
         case CW_DOWNLOAD_GROWS: downloads[handle]?.grow()

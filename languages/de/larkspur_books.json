@@ -1,0 +1,16 @@
+{
+  "Calendar": "Kalender",
+  "Done": "Fertig",
+  "Event": "Ereignis",
+  "In an Hour": "In einer Stunde",
+  "Open": "Öffnen",
+  "Reminder": "Erinnerung",
+  "Reminders": "Erinnerungen",
+  "Snooze": "Schlummern",
+  "The calendars can’t be written to the disk.": "Die Kalender können nicht auf das Laufwerk geschrieben werden.",
+  "The password is missing. Enter it again.": "Das Passwort fehlt. Geben Sie es erneut ein.",
+  "Today": "Heute",
+  "Tomorrow": "Morgen",
+  "Yesterday": "Gestern",
+  "{0} at {1}": "{0} um {1}"
+}

@@ -100,15 +100,15 @@ struct EntryTests {
 }
 
 struct PersonTests {
-    private let apple = "BEGIN:VCARD\nVERSION:3.0\nN:Doe;Jane;;Dr.;\nFN:Dr. Jane Doe\nORG:Acme\\, Inc.;Lab\nitem1.TEL;type=pref:+1 (555) 010-99\nitem1.X-ABLabel:Boat\nTEL;type=CELL;type=VOICE:0170 12\nADR;type=HOME:;;1 Main St;Springfield;IL;62701;USA\nBDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12\nX-KEEP:me\nUID:u1\nEND:VCARD"
+    private let labelled = "BEGIN:VCARD\nVERSION:3.0\nN:Doe;Jane;;Dr.;\nFN:Dr. Jane Doe\nORG:Acme\\, Inc.;Lab\nitem1.TEL;type=pref:+1 (555) 010-99\nitem1.X-ABLabel:Boat\nTEL;type=CELL;type=VOICE:0170 12\nADR;type=HOME:;;1 Main St;Springfield;IL;62701;USA\nBDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12\nX-KEEP:me\nUID:u1\nEND:VCARD"
     @Test func reading() throws {
-        let jane = try #require(Person.all(in: apple).first)
+        let jane = try #require(Person.all(in: labelled).first)
         #expect(jane.name == "Dr. Jane Doe" && jane.company == "Acme, Inc." && jane.initials == "JD" && jane.key() == "Doe Jane" && jane.birthday == Person.Day(month: 4, day: 12))
         #expect(jane.phones.map(\.label) == ["Boat", "mobile"] && jane.addresses[0].value.lines == ["1 Main St", "Springfield, IL 62701", "USA"])
         #expect(jane.matches("jan 55501") && jane.matches("SPRINGF") && !jane.matches("jane x"))
     }
     @Test func changing() throws {
-        var jane = try #require(Person.all(in: apple).first)
+        var jane = try #require(Person.all(in: labelled).first)
         jane.given = "Zoë"
         jane.phones[0].value = "1"
         jane.phones.append(.init("Cabin", "2; 3"))

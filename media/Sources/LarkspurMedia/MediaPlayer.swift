@@ -122,7 +122,7 @@ open class FilmView: View {
         super.init()
         clipsToBounds = true
         player.onNews = { [weak self] in self?.look() }
-        accessibilityLabel = "Film"
+        accessibilityLabel = tr("Film")
     }
     /// Without a picture, such as after another file was opened.
     public func clear() { picture = nil; words = ""; setNeedsDisplay() }

@@ -8,7 +8,7 @@ let package = Package(
     products: [.library(name: "LarkspurData", targets: ["LarkspurData"]), .library(name: "LarkspurBooks", targets: ["LarkspurBooks"])],
     dependencies: [.package(name: "LarkspurKit", path: "../kit"), .package(name: "LarkspurSystem", path: "../system")],
     targets: [
-        .target(name: "LarkspurData"),
+        .target(name: "LarkspurData", dependencies: [.product(name: "LarkspurLanguage", package: "LarkspurKit")]),
         // For the apps: the books as they are now, and changing them.
         .target(name: "LarkspurBooks", dependencies: ["LarkspurData", "LarkspurKit", "LarkspurSystem"]),
         // Keeps them the same as on the servers, and tells what is due.

@@ -302,5 +302,5 @@ open class WebPageView: View, TextInputClient {
     }
     public var caretRect: Rect { typing.map { Rect($0.x, $0.y, $0.width, $0.height) } ?? Rect(0, 0, 0, 0) }
 
-    open override var accessibility: Accessibility? { Accessibility(.group, label: page?.title ?? "Web Page") }
+    open override var accessibility: Accessibility? { Accessibility(.group, label: page?.title ?? tr("Web Page")) }
 }

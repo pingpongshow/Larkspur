@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// Keeps one account the same here and on its server, on a thread of its own. Whatever is changed here
 /// is written down first, and told to the server when there is one.
@@ -37,7 +38,7 @@ public final class Engine: @unchecked Sendable {
         let isThere = wire != nil
         if isThere { asks.append((work, done)) }
         gate.unlock()
-        if isThere { wake() } else { done(MailProblem(.offline, "There is no connection to “\(account.imap.host)”.")) }
+        if isThere { wake() } else { done(MailProblem(.offline, tr("There is no connection to “\(account.imap.host)”."))) }
     }
     /// Takes a message back that has not gone yet.
     public func takeBack(_ sending: Int) -> Bool { gate.lock(); defer { gate.unlock() }; return sendingNow != sending && store.endSending(sending) }
@@ -60,7 +61,7 @@ public final class Engine: @unchecked Sendable {
             do {
                 try sendDue()
                 set(.connecting)
-                guard let key = password() else { throw MailProblem(.password, "The password is missing. Enter it again.") }
+                guard let key = password() else { throw MailProblem(.password, tr("The password is missing. Enter it again.")) }
                 let w = try CurlWire(account.imap, password: key)
                 gate.lock(); wire = w; gate.unlock()
                 let i = try Imap(w)
@@ -68,7 +69,7 @@ public final class Engine: @unchecked Sendable {
                 pause = 10
                 try stay(i)
             } catch {
-                let p = error as? MailProblem ?? MailProblem(.other, "The mail can’t be written to the disk.")
+                let p = error as? MailProblem ?? MailProblem(.other, tr("The mail can’t be written to the disk."))
                 gate.lock(); wire = nil; let left = asks; asks = []; gate.unlock()
                 for a in left { a.1(p) }
                 if !stopped { set(.problem(p)) }
@@ -160,7 +161,7 @@ public final class Engine: @unchecked Sendable {
         let gone = had.filter { !now.contains($0.key) }.map(\.value.id)
         store.forget(gone)
         let new = there.filter { had[$0] == nil }.sorted(by: >)
-        if new.count > 100 { set(.busy("Getting messages…")) }
+        if new.count > 100 { set(.busy(tr("Getting messages…"))) }
         var arrived: [Int] = [], at = 0
         while at < new.count {
             let some = Array(new[at..<min(new.count, at + (at == 0 ? 50 : 200))])
@@ -212,7 +213,7 @@ public final class Engine: @unchecked Sendable {
                 while !stopped {
                     let some = store.missing(box.id, body: body, since: since, upTo: size, limit: count + skipped.count).filter { !skipped.contains($0.id) }.prefix(count)
                     if some.isEmpty { break }
-                    set(.busy("Getting messages…"))
+                    set(.busy(tr("Getting messages…")))
                     try fill(imap, box, Array(some), first: first)
                     try serve(imap)
                     if !store.jobs(account.id).isEmpty { try work(imap) }

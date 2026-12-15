@@ -13,22 +13,22 @@ public final class RepeatEditor {
     public private(set) var rows: [View] = []
     private enum Choice: Equatable { case never, rule(Repeat), custom }
     private var choices: [Choice] = [], isCustom = false
-    private let main = PopUpButton([]), unit = PopUpButton(["days", "weeks", "months", "years"]), every: NumberFields, on = PopUpButton([]), ends = PopUpButton(["Never", "On a Day", "After"])
-    private let times: NumberFields, timesWord = Label("times"), until: DateField
+    private let main = PopUpButton([]), unit = PopUpButton([tr("days", one: "day", count: 2), tr("weeks", one: "week", count: 2), tr("months", one: "month", count: 2), tr("years", one: "year", count: 2)]), every: NumberFields, on = PopUpButton([]), ends = PopUpButton([tr("Never"), tr("On a Day"), tr("After", context: "repeat")])
+    private let times: NumberFields, timesWord = Label(tr("times", context: "repeat")), until: DateField
     private var mainRow: Row!, everyRow: Row!, onRow: Row!, endRow: Row!, countRow: Row!, untilRow: Row!, daysRow: Row?
     private static let units = Repeat.Often.allCases
 
     public init(_ rule: Repeat?, start: Moment) {
         (self.rule, self.start) = (rule, start)
-        every = NumberFields([.init("Every", 1...999, digits: 1)], values: [rule?.every ?? 1])
-        times = NumberFields([.init("Times", 1...999, digits: 1)], values: [rule?.count ?? 10])
+        every = NumberFields([.init(tr("Every", context: "repeat"), 1...999, digits: 1)], values: [rule?.every ?? 1])
+        times = NumberFields([.init(tr("Times", context: "repeat"), 1...999, digits: 1)], values: [rule?.count ?? 10])
         until = DateField(rule?.until?.date() ?? start.date().addingTimeInterval(30 * 86400))
-        mainRow = Row("Repeat", main)
-        everyRow = Row("Every", every, unit)
-        onRow = Row("On", on)
-        endRow = Row("Ends", ends)
-        countRow = Row("Ends after", times, timesWord)
-        untilRow = Row("Last day", until)
+        mainRow = Row(tr("Repeat"), main)
+        everyRow = Row(tr("Every", context: "repeat"), every, unit)
+        onRow = Row(tr("On", context: "repeat"), on)
+        endRow = Row(tr("Ends"), ends)
+        countRow = Row(tr("Ends after"), times, timesWord)
+        untilRow = Row(tr("Last day"), until)
         main.onChange = { [unowned self] i in
             switch choices[i] {
             case .never: (self.rule, isCustom) = (nil, false)
@@ -86,20 +86,20 @@ public final class RepeatEditor {
     private func changed(_ others: Bool) { update(); onChange(); if others { onRows() } }
     private func update() {
         choices = [.never] + Self.simple.map(Choice.rule)
-        var titles = ["Never", "Every Day", "Every Week", "Every 2 Weeks", "Every Month", "Every Year"], chosen = 0
+        var titles = [tr("Never"), tr("Every Day"), tr("Every Week"), tr("Every 2 Weeks"), tr("Every Month"), tr("Every Year")], chosen = 0
         if let rule, !isCustom {
             if let i = Self.simple.firstIndex(of: Self.bare(rule)) { chosen = i + 1 } else { choices.append(.rule(rule)); titles.append(rule.words(from: start)); chosen = titles.count - 1 }
         }
         choices.append(.custom)
-        titles.append("Custom…")
-        if isCustom { chosen = titles.count - 1; titles[chosen] = "Custom" }
+        titles.append(tr("Custom…"))
+        if isCustom { chosen = titles.count - 1; titles[chosen] = tr("Custom") }
         (main.choices, main.selected) = (titles, chosen)
         mainRow.setNote(isCustom ? rule?.words(from: start) ?? "" : "")
         rows = [mainRow]
         guard let rule else { return }
         if isCustom {
             every.set([rule.every])
-            unit.choices = ["day", "week", "month", "year"].map { rule.every == 1 ? $0 : $0 + "s" }
+            unit.choices = [tr("days", one: "day", count: rule.every), tr("weeks", one: "week", count: rule.every), tr("months", one: "month", count: rule.every), tr("years", one: "year", count: rule.every)]
             unit.selected = Self.units.firstIndex(of: rule.often)!
             rows.append(everyRow)
             if rule.often == .weekly {
@@ -110,13 +110,14 @@ public final class RepeatEditor {
                         self.rule?.firstWeekday = calendar.firstWeekday
                         changed(false)
                     }
-                    daysRow = Row("On", days)
+                    daysRow = Row(tr("On", context: "repeat"), days)
                 }
                 rows.append(daysRow!)
             } else { daysRow = nil }
             if rule.often == .monthly {
                 let name = RegionSettings.store.settings.calendar.standaloneWeekdaySymbols[place(false).day - 1]
-                on.choices = ["Day \(start.day)", "The \(Repeat.places[place(false).which]!) \(name)", "The last \(name)", "The last day"]
+                let which = Repeat.place(place(false).which)
+                on.choices = [tr("Day \(start.day)", context: "month"), tr("The \(which) \(name)", context: "month"), tr("The last \(name)", context: "month"), tr("The last day", context: "month")]
                 on.selected = rule.days == [-1] ? 3 : rule.weekdays.isEmpty ? 0 : rule.weekdays == [place(false)] ? 1 : 2
                 rows.append(onRow)
             }
@@ -137,13 +138,13 @@ public final class AlertEditor {
     private let titles: [String], most: Int, isEarly: Bool
     private var buttons: [PopUpButton] = [], all: [Row] = []
     /// `isEarly`: what is at the time itself needs no alert, so only those before it are offered.
-    public init(_ alerts: [Component.Alert], isDay: Bool, titles: [String] = ["Alert", "Second alert", "Third alert"], isEarly: Bool = false) {
+    public init(_ alerts: [Component.Alert], isDay: Bool, titles: [String] = [tr("Alert", context: "event"), tr("Second alert"), tr("Third alert")], isEarly: Bool = false) {
         (self.alerts, self.isDay, self.titles, most, self.isEarly) = (alerts, isDay, titles, titles.count, isEarly)
         for i in 0..<max(most, alerts.count) {
             let button = PopUpButton([])
             button.onChange = { [unowned self] n in choose(i, n) }
             buttons.append(button)
-            all.append(Row(i < most ? titles[i] : "Alert", button))
+            all.append(Row(i < most ? titles[i] : tr("Alert"), button))
         }
         update()
     }
@@ -165,7 +166,7 @@ public final class AlertEditor {
         rows = Array(all[..<count])
         for i in 0..<count {
             let some = choices(i)
-            buttons[i].choices = ["None"] + some.map { $0.words(isDay: isDay) }
+            buttons[i].choices = [tr("None")] + some.map { $0.words(isDay: isDay) }
             buttons[i].selected = i < alerts.count ? some.firstIndex(of: alerts[i])! + 1 : 0
         }
     }
@@ -180,7 +181,7 @@ public final class ColorPicker: View {
         super.init()
         var all = BookInfo.colors
         let own = Color(color)
-        if let own, !all.contains(where: { Color($0.color) == own }) { all.append(("Own Color", color)) }
+        if let own, !all.contains(where: { Color($0.color) == own }) { all.append((tr("Own Color"), color)) }
         dots = all.map { one in Dot(one.name, Color(one.color)!, Color(one.color) == own) { [unowned self] dot in
             self.color = one.color
             for other in dots { other.isOn = other === dot }
@@ -190,7 +191,7 @@ public final class ColorPicker: View {
     }
     public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(Double(dots.count) * 24 - 2, 24) }
     public override func layout() { for (i, dot) in dots.enumerated() { dot.frame = Rect(Double(Theme.isRightToLeft ? dots.count - 1 - i : i) * 24, (bounds.height - 22) / 2, 22, 22) } }
-    public override var accessibility: Accessibility? { Accessibility(.radioGroup, label: "Color") }
+    public override var accessibility: Accessibility? { Accessibility(.radioGroup, label: tr("Color")) }
     private final class Dot: PressControl {
         private let name: String, color: Color, action: (Dot) -> Void
         var isOn: Bool { didSet { if isOn != oldValue { setNeedsDisplay(); accessibilityChanged() } } }
@@ -227,16 +228,16 @@ public final class ColorDot: View {
 /// Makes a calendar, a list or an address book, or changes its name and colour.
 public enum BookSheet {
     public static func show(_ kind: BookInfo.Kind, _ old: BookInfo? = nil, on window: Window, _ done: @escaping (BookInfo) -> Void = { _ in }) {
-        let word = kind == .events ? "Calendar" : kind == .tasks ? "List" : "Address Book"
-        let name = TextField(old?.name ?? "", placeholder: "Name"), colors = ColorPicker(old?.color ?? BookInfo.colors[Books.shared.books(kind).count % BookInfo.colors.count].color)
+        let title = kind == .events ? tr("New Calendar") : kind == .tasks ? tr("New List") : tr("New Address Book")
+        let name = TextField(old?.name ?? "", placeholder: tr("Name")), colors = ColorPicker(old?.color ?? BookInfo.colors[Books.shared.books(kind).count % BookInfo.colors.count].color)
         let accounts = AccountSettings.store.settings.accounts.filter { kind == .people ? $0.contacts != nil : $0.calendars != nil }
-        let place = PopUpButton(["This Computer"] + accounts.map(\.name))
-        name.accessibilityLabel = "Name"
-        place.accessibilityLabel = "Keep it on"
+        let place = PopUpButton([tr("This Computer")] + accounts.map(\.name))
+        name.accessibilityLabel = tr("Name")
+        place.accessibilityLabel = tr("Keep it on")
         var rows: [View] = [name]
         if kind != .people { rows.append(Stack(.horizontal, [Spacer(), colors, Spacer()])) }
         if old == nil, !accounts.isEmpty { rows.append(place) }
-        let alert = Alert(old == nil ? "New \(word)" : "Change “\(old!.name)”")
+        let alert = Alert(old == nil ? title : tr("Change “\(old!.name)”"))
         alert.extra = Stack(.vertical, spacing: 12, alignment: .fill, rows)
         let save = {
             let text = name.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -250,18 +251,21 @@ public enum BookSheet {
             Books.shared.save(info)
             done(info)
         }
-        alert.button(old == nil ? "Create" : "Save") { save() }.button("Cancel", role: .cancel)
+        alert.button(old == nil ? tr("Create") : tr("Save")) { save() }.button(tr("Cancel"), role: .cancel)
         name.onChange = { [weak alert] text in alert?.setReady(!text.allSatisfy(\.isWhitespace)) }
         alert.show(on: window)
         alert.setReady(old != nil)
     }
     public static func delete(_ info: BookInfo, _ kind: BookInfo.Kind, on window: Window) {
         let count = Books.shared[info.id]?.items.count ?? 0
-        let things = kind == .events ? ("event", "events") : kind == .tasks ? ("reminder", "reminders") : ("contact", "contacts")
-        let what = count == 0 ? "There is nothing in it." : count == 1 ? "The \(things.0) in it is deleted, too." : "The \(count) \(things.1) in it are deleted, too."
-        let place = info.subscription != nil ? "It stays where it comes from, and you can subscribe again." : what + (info.account != nil ? " It goes away on the server and on your other devices." : "") + " This can’t be undone."
-        Alert(info.subscription != nil ? "Unsubscribe from “\(info.name)”?" : "Delete “\(info.name)”?", message: place, style: .warning)
-            .button(info.subscription != nil ? "Unsubscribe" : "Delete", role: .destructive) { Books.shared.delete(info) }
-            .button("Cancel", role: .cancel).show(on: window)
+        let what = count == 0 ? tr("There is nothing in it.")
+            : kind == .events ? tr("The \(count) events in it are deleted, too.", one: "The event in it is deleted, too.", count: count)
+            : kind == .tasks ? tr("The \(count) reminders in it are deleted, too.", one: "The reminder in it is deleted, too.", count: count)
+            : tr("The \(count) contacts in it are deleted, too.", one: "The contact in it is deleted, too.", count: count)
+        let place = info.subscription != nil ? tr("It stays where it comes from, and you can subscribe again.")
+            : what + (info.account != nil ? " " + tr("It goes away on the server and on your other devices.") : "") + " " + tr("This can’t be undone.")
+        Alert(info.subscription != nil ? tr("Unsubscribe from “\(info.name)”?") : tr("Delete “\(info.name)”?"), message: place, style: .warning)
+            .button(info.subscription != nil ? tr("Unsubscribe") : tr("Delete"), role: .destructive) { Books.shared.delete(info) }
+            .button(tr("Cancel"), role: .cancel).show(on: window)
     }
 }

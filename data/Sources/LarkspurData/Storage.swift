@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// A calendar, a list of reminders or an address book.
 public struct BookInfo: Codable, Equatable, Identifiable, Sendable {
@@ -158,8 +159,8 @@ public struct Storage: Sendable {
     /// What a new user starts with.
     public func prepare() throws {
         guard ids().isEmpty else { return }
-        try save(BookInfo("Home", [.events], color: "#3B82F6"))
-        try save(BookInfo("Reminders", [.tasks], color: "#F59E0B"))
-        try save(BookInfo("Contacts", [.people], color: "#8B5CF6"))
+        try save(BookInfo(tr("Home", context: "calendar"), [.events], color: "#3B82F6"))
+        try save(BookInfo(tr("Reminders"), [.tasks], color: "#F59E0B"))
+        try save(BookInfo(tr("Contacts"), [.people], color: "#8B5CF6"))
     }
 }

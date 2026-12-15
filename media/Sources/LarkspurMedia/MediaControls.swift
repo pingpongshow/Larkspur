@@ -41,7 +41,7 @@ public final class GlyphButton: PressControl {
     public override var accessibility: Accessibility? {
         var element = Accessibility(.button, label: label)
         (element.isEnabled, element.actions) = (isEnabled, [.press])
-        if isOn { element.description = "On" }
+        if isOn { element.description = tr("On") }
         return element
     }
     public override func draw(_ canvas: Canvas) {
@@ -78,7 +78,7 @@ public final class TimeLine: Control {
     public private(set) var slidingTo: Double?
     private static let font = Font(size: 11, weight: 500), side = 52.0
 
-    public init(isOnFilm: Bool = false) { self.isOnFilm = isOnFilm; super.init(); accessibilityLabel = "Position" }
+    public init(isOnFilm: Bool = false) { self.isOnFilm = isOnFilm; super.init(); accessibilityLabel = tr("Position") }
     public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 240, 20) }
     private var side: Double { duration >= 3600 ? 60 : Self.side - 8 }
     /// Films run from left to right everywhere.
@@ -134,7 +134,7 @@ public final class TimeLine: Control {
     public override func draw(_ canvas: Canvas) {
         let ink = isOnFilm ? Color(1, 1, 1) : theme.text, weak = ink.opacity(isOnFilm ? 0.85 : 0.6), line = track, end = x(position)
         texts[0].draw(clockTime(position, like: duration), in: Rect(0, 0, side - 8, bounds.height), font: Self.font, color: weak, alignment: .trailing, on: canvas)
-        let last = duration <= 0 ? "Live" : countsDown ? "−" + clockTime(duration - position.rounded(.down), like: duration) : clockTime(duration)
+        let last = duration <= 0 ? tr("Live") : countsDown ? "−" + clockTime(duration - position.rounded(.down), like: duration) : clockTime(duration)
         texts[1].draw(last, in: Rect(line.x + line.width + 8, 0, side - 8, bounds.height), font: Self.font, color: weak, on: canvas)
         canvas.fill(line, radius: 2, ink.opacity(0.28))
         canvas.fill(Rect(line.x, line.y, max(0, end - line.x), line.height), radius: 2, ink.opacity(0.95))
@@ -155,7 +155,7 @@ public final class VolumeLine: Control {
     public init(_ value: Double, isOnFilm: Bool = false, onChange: @escaping (Double) -> Void) {
         (self.value, self.isOnFilm, self.onChange) = (value, isOnFilm, onChange)
         super.init()
-        accessibilityLabel = "Volume"
+        accessibilityLabel = tr("Volume")
     }
     public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 80, 20) }
     private func set(_ new: Double) { let v = min(max(new, 0), 1); if v != value { value = v; onChange(v) } }

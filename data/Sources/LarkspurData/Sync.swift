@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// Somebody's account on a server. The password is kept elsewhere.
 public struct Account: Codable, Equatable, Identifiable, Sendable {
@@ -146,7 +147,7 @@ public struct Sync {
         guard let address = book.subscription else { return false }
         let url = address.lowercased().hasPrefix("webcal") ? "https" + address.drop { $0 != ":" } : address
         let answer = try Dav(transport).ask("GET", url)
-        guard let file = Component.parse(String(decoding: answer.body, as: UTF8.self)).first(where: { $0.name == "VCALENDAR" }) else { throw SyncProblem(.server, "There is no calendar at this address.") }
+        guard let file = Component.parse(String(decoding: answer.body, as: UTF8.self)).first(where: { $0.name == "VCALENDAR" }) else { throw SyncProblem(.server, tr("There is no calendar at this address.")) }
         var left = Set(storage.names(book.id)), changed = false
         for entry in Entry.split(file) {
             let name = Storage.name(entry.uid, ".ics"), text = entry.written

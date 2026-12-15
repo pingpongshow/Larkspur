@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 import LarkspurPages
 
 /// A part of a message (RFC 2045), read only as far as it is looked at.
@@ -84,17 +85,17 @@ public final class Part {
     /// A name for the file, without anything that leads elsewhere.
     public var fileName: String {
         var n = disposition.rest["filename"] ?? parameters["name"] ?? ""
-        if n.isEmpty, type == "message/rfc822" { n = (Part(bytes, range).head("subject").map(HeadWords.decode) ?? "Message").prefix(80) + ".eml" }
-        if n.isEmpty { n = (type.hasPrefix("image/") ? "Picture" : type == "text/calendar" ? "Invitation" : "Attachment") + "." + Self.ending(type) }
+        if n.isEmpty, type == "message/rfc822" { n = (Part(bytes, range).head("subject").map(HeadWords.decode) ?? tr("Message")).prefix(80) + ".eml" }
+        if n.isEmpty { n = (type.hasPrefix("image/") ? tr("Picture") : type == "text/calendar" ? tr("Invitation") : tr("Attachment")) + "." + Self.ending(type) }
         return Self.safe(n)
     }
     public static func safe(_ name: String) -> String {
         var n = String(name.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7f && !(0x202A...0x202E).contains($0.value) && !(0x2066...0x2069).contains($0.value) }.map(Character.init))
-        n = n.replacingOccurrences(of: "\\", with: "/").split(separator: "/").last.map(String.init) ?? "Attachment"
+        n = n.replacingOccurrences(of: "\\", with: "/").split(separator: "/").last.map(String.init) ?? tr("Attachment")
         n = n.trimmingCharacters(in: .whitespaces)
         while n.hasPrefix(".") { n.removeFirst() }
         while n.utf8.count > 200 { let dot = n.lastIndex(of: "."), end = dot.map { String(n[$0...].prefix(12)) } ?? ""; n = String(n.prefix(n.count - end.count - 10)) + end }
-        return n.isEmpty ? "Attachment" : n
+        return n.isEmpty ? tr("Attachment") : n
     }
     private static func ending(_ type: String) -> String {
         ["image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "image/heic": "heic", "image/svg+xml": "svg", "application/pdf": "pdf", "text/html": "html", "text/plain": "txt", "text/calendar": "ics", "text/vcard": "vcf", "application/zip": "zip"][type] ?? "bin"
@@ -364,7 +365,8 @@ public struct Draft: Codable, Equatable, Sendable {
         var d = Draft()
         d.subject = Subject.isForward(m.subject) ? m.subject : "Fwd: " + m.subject
         func line(_ n: String, _ v: String) -> String { v.isEmpty ? "" : "\(n): \(v)\n" }
-        d.text = "\n\nBegin forwarded message:\n\n" + line("From", m.from.text) + line("Subject", m.subject) + line("Date", dateText) + line("To", m.to.map(\.text).joined(separator: ", ")) + line("Cc", m.cc.map(\.text).joined(separator: ", ")) + "\n" + m.text + "\n"
+        d.text = "\n\n" + tr("Begin forwarded message:") + "\n\n" + line(tr("From", context: "mail"), m.from.text) + line(tr("Subject", context: "mail"), m.subject) + line(tr("Date", context: "mail"), dateText)
+            + line(tr("To", context: "mail"), m.to.map(\.text).joined(separator: ", ")) + line(tr("Cc", context: "mail"), m.cc.map(\.text).joined(separator: ", ")) + "\n" + m.text + "\n"
         d.files = m.files.map { File(name: $0.fileName, type: $0.type, data: $0.data) }
         return d
     }

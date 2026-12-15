@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// What a server says, read into pieces.
 public indirect enum ImapValue: Equatable, Sendable {
@@ -42,7 +43,7 @@ public final class Imap {
 
     private func more(_ seconds: Double = 90) throws {
         if at > 1 << 20 { buffer.removeFirst(at); at = 0 }
-        guard let d = try wire.receive(within: seconds) else { throw MailProblem(.offline, "The server does not answer.") }
+        guard let d = try wire.receive(within: seconds) else { throw MailProblem(.offline, tr("The server does not answer.")) }
         buffer += d
     }
     private func line() throws -> Range<Int> {
@@ -50,7 +51,7 @@ public final class Imap {
         while true {
             if let end = buffer[from...].firstIndex(of: 10) { defer { at = end + 1 }; return at..<(end > at && buffer[end - 1] == 13 ? end - 1 : end) }
             from = max(at, buffer.count)
-            guard buffer.count - at < Self.largest else { throw MailProblem(.other, "The server’s answer makes no sense.") }
+            guard buffer.count - at < Self.largest else { throw MailProblem(.other, tr("The server’s answer makes no sense.")) }
             let had = at
             try more()
             from -= had - at
@@ -66,7 +67,7 @@ public final class Imap {
                 let c = buffer[i]
                 switch c {
                 case 0x20: i += 1
-                case 0x28: guard stack.count < 60 else { throw MailProblem(.other, "The server’s answer makes no sense.") }; stack.append([]); i += 1
+                case 0x28: guard stack.count < 60 else { throw MailProblem(.other, tr("The server’s answer makes no sense.")) }; stack.append([]); i += 1
                 case 0x29: if stack.count > 1 { let l = stack.removeLast(); stack[stack.count - 1].append(.list(l)) }; i += 1
                 case 0x22:
                     var t = Data(); i += 1
@@ -89,7 +90,7 @@ public final class Imap {
                 }
             }
             guard let n = literal else { break }
-            guard n >= 0, n <= Self.largest else { throw MailProblem(.other, "The server’s answer is too big.") }
+            guard n >= 0, n <= Self.largest else { throw MailProblem(.other, tr("The server’s answer is too big.")) }
             while buffer.count - at < n { try more() }
             stack[stack.count - 1].append(.text(Data(buffer[at..<at + n])))
             at += n
@@ -111,7 +112,7 @@ public final class Imap {
             guard let first = a.first?.string else { return false }
             if first == "*" {
                 let rest = Array(a.dropFirst())
-                if rest.first?.isWord("BYE") == true { throw MailProblem(.offline, "The server ended the connection.") }
+                if rest.first?.isWord("BYE") == true { throw MailProblem(.offline, tr("The server ended the connection.")) }
                 note(rest)
                 if let each { try each(rest) } else { result.lines.append(rest) }
                 return false
@@ -120,7 +121,7 @@ public final class Imap {
             let words = a.dropFirst(2).compactMap(\.string).joined(separator: " ")
             guard a.count > 1, a[1].isWord("OK") else {
                 let said = words.hasPrefix("[") ? words.split(separator: "]", maxSplits: 1).last.map { $0.trimmingCharacters(in: .whitespaces) } ?? words : words
-                throw MailProblem(words.uppercased().hasPrefix("[AUTH") ? .password : .refused, "The server says: " + said)
+                throw MailProblem(words.uppercased().hasPrefix("[AUTH") ? .password : .refused, tr("The server says: \(said)"))
             }
             result.status = words
             return true
@@ -134,7 +135,7 @@ public final class Imap {
                 out += Data("{\(d.count)}\r\n".utf8)
                 try wire.send(out)
                 // It says when it is ready for the rest.
-                while true { let a = try answer(); if a.first?.string == "+" { break }; if try take(a) { throw MailProblem(.refused, "The server’s answer makes no sense.") } }
+                while true { let a = try answer(); if a.first?.string == "+" { break }; if try take(a) { throw MailProblem(.refused, tr("The server’s answer makes no sense.")) } }
                 out = d
             }
         }
@@ -297,13 +298,13 @@ public final class Imap {
                 _ = nl
                 let a = try answer()
                 if a.first?.string == tag { return hasNews }
-                if a.count > 1, a[1].isWord("BYE") { throw MailProblem(.offline, "The server ended the connection.") }
+                if a.count > 1, a[1].isWord("BYE") { throw MailProblem(.offline, tr("The server ended the connection.")) }
                 note(Array(a.dropFirst()))
                 if a.count > 2, a[0].string == "*", ["EXISTS", "EXPUNGE", "FETCH", "VANISHED"].contains(where: { a[2].isWord($0) }) || a[1].isWord("VANISHED") { hasNews = true }
             }
             let left = end.timeIntervalSinceNow
             if !isOver, hasNews || left <= 0 { isOver = true; try wire.send(Data("DONE\r\n".utf8)); end = Date().addingTimeInterval(60) }
-            else if isOver, left <= 0 { throw MailProblem(.offline, "The server does not answer.") }
+            else if isOver, left <= 0 { throw MailProblem(.offline, tr("The server does not answer.")) }
             guard let d = try wire.receive(within: max(0.1, end.timeIntervalSinceNow)) else { continue }
             if d.isEmpty, !isOver { isOver = true; try wire.send(Data("DONE\r\n".utf8)); end = Date().addingTimeInterval(60) }
             buffer += d
