@@ -138,6 +138,8 @@ final class WindowServer {
     /// Where there is a lock screen to ask for the password.
     let canLock = ProcessInfo.processInfo.environment["LARKSPUR_LOCK"].map { !$0.isEmpty } ?? false
     func lock() { larkspur_shell_v1_lock(object) }
+    /// Displays come on for something urgent.
+    func wake() { larkspur_shell_v1_wake(object) }
     /// Everything ends, and the login screen comes back.
     func endSession() { larkspur_shell_v1_end_session(object) }
     var onFocusDock: () -> Void = {}

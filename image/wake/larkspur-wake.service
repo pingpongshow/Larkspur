@@ -1,0 +1,35 @@
+[Unit]
+Description=Alarms that wake the computer from sleep
+Documentation=file:///usr/share/doc/larkspur
+
+[Service]
+Type=dbus
+BusName=org.larkspur.Wake1
+ExecStart=/usr/lib/larkspur/bin/larkspur-wake
+User=larkspur-wake
+# Only what it takes to set a timer that wakes the computer.
+AmbientCapabilities=CAP_WAKE_ALARM
+CapabilityBoundingSet=CAP_WAKE_ALARM
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateUsers=no
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+# Not ProtectClock=: it takes CAP_WAKE_ALARM away, too. Setting the clock still needs CAP_SYS_TIME, which it lacks.
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077

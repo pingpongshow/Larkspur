@@ -466,6 +466,7 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 #define LARKSPUR_SHELL_V1_STOP_RECORDING 8
 #define LARKSPUR_SHELL_V1_ADD_SPACE 9
 #define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 10
+#define LARKSPUR_SHELL_V1_WAKE 11
 
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -616,6 +617,10 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_WAKE_SINCE_VERSION 1
 
 /** @ingroup iface_larkspur_shell_v1 */
 static inline void
@@ -759,6 +764,19 @@ larkspur_shell_v1_place_new_space(struct larkspur_shell_v1 *larkspur_shell_v1, s
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
 			 LARKSPUR_SHELL_V1_PLACE_NEW_SPACE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, surface, x, y, width, height);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * Something urgent wants to be seen, such as an alarm. The lock screen
+ * stays as it is.
+ */
+static inline void
+larkspur_shell_v1_wake(struct larkspur_shell_v1 *larkspur_shell_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_WAKE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0);
 }
 
 #ifndef LARKSPUR_SHELL_APP_V1_KIND_ENUM

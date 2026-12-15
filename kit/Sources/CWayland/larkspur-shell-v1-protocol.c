@@ -66,6 +66,7 @@ static const struct wl_message larkspur_shell_v1_requests[] = {
 	{ "stop_recording", "", larkspur_shell_v1_types + 0 },
 	{ "add_space", "s", larkspur_shell_v1_types + 0 },
 	{ "place_new_space", "offff", larkspur_shell_v1_types + 11 },
+	{ "wake", "", larkspur_shell_v1_types + 0 },
 };
 
 static const struct wl_message larkspur_shell_v1_events[] = {
@@ -99,7 +100,7 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
 	"larkspur_shell_v1", 1,
-	11, larkspur_shell_v1_requests,
+	12, larkspur_shell_v1_requests,
 	26, larkspur_shell_v1_events,
 };
 

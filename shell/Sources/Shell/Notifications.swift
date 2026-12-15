@@ -137,6 +137,8 @@ final class Notifications {
         notices.insert(notice, at: 0)
         trim(notice.app)
         let isSilent = style == .quiet || store.settings.isFocused && notice.urgency != .critical
+        // An alarm, or anything as urgent, is seen also where the displays rested.
+        if notice.urgency == .critical, style != .quiet { WindowServer.current?.wake() }
         if !isSilent {
             if hints["suppress-sound"]?.bool != true, let sound = hints["sound-name"]?.string, !sound.isEmpty { Sound(sound).play() }
             onArrive(notice)

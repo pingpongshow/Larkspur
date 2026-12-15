@@ -721,6 +721,9 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
         match &request {
             larkspur_shell_v1::Request::UseLayout { index } => state.use_layout(*index),
             larkspur_shell_v1::Request::Lock => state.lock(),
+            larkspur_shell_v1::Request::Wake => {
+                state.somebody_is_there();
+            }
             larkspur_shell_v1::Request::TakePicture { kind: WEnum::Value(kind) } => {
                 use larkspur_shell_v1::Picture;
                 state.take_picture(match kind { Picture::Screen => Wanted::Screen, Picture::Area => Wanted::Area, Picture::Share => Wanted::Share, _ => Wanted::Panel }, false)

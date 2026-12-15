@@ -14,6 +14,9 @@ final class Ringer {
     private var ringing: [Ringing] = []
     private var wake: WakeUp!, sounding: EventLoop.Timer?, playing: String?
     private var watching: [Bus.Subscription] = []
+    /// What the system was told to wake the computer for, and the hold that keeps it awake while it rings.
+    private var wakeTimes: [UInt64]?, awake: Int32?
+    private static let waker = ("org.larkspur.Wake1", "/org/larkspur/Wake1")
     var isBusy: Bool { !ringing.isEmpty || ClockSettings.now.isArmed }
     var onChange: () -> Void = {}
 
@@ -27,6 +30,12 @@ final class Ringer {
             },
             Bus.session.subscribe(name, path, name, "NotificationClosed") { [unowned self] m in
                 if let id = m.arguments.first?.int, let i = ringing.firstIndex(where: { $0.notice == id }) { end(i, snoozes: false) }
+            },
+            // It starts again after an update: it is told again.
+            Bus.system.subscribe("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged") { [unowned self] m in
+                guard m.arguments.first?.string == Self.waker.0, m.arguments.dropFirst(2).first?.string?.isEmpty == false else { return }
+                wakeTimes = nil
+                check()
             },
         ]
     }
@@ -50,9 +59,32 @@ final class Ringer {
                 ring(timer.label.isEmpty ? "Timer" : timer.label, "Time is up: " + Span.words(timer.seconds), isLate: now.timeIntervalSince(timer.ends!) > Self.late, alarm: nil, sound: settings.timerSound)
             }
         }
-        let later = ClockSettings.now
-        wake.set((later.alarms.compactMap { $0.next(after: now, calendar) } + later.timers.compactMap(\.ends)).min())
+        let later = ClockSettings.now, coming = later.alarms.compactMap { $0.next(after: now, calendar) } + later.timers.compactMap(\.ends)
+        wake.set(coming.min())
+        tellWaker(coming.filter { $0 > now })
         onChange()
+    }
+
+    /// The system wakes the computer from sleep a little before each, so that it rings.
+    private func tellWaker(_ coming: [Date]) {
+        let times = Array(Set(coming.map { UInt64($0.timeIntervalSince1970.rounded(.up)) }).sorted().prefix(32))
+        guard times != wakeTimes else { return }
+        wakeTimes = times
+        Bus.system.call(Self.waker.0, Self.waker.1, Self.waker.0, "Set", [.array("t", times.map(BusValue.uint64))], starts: true) { [weak self] result in
+            // Without it, alarms still ring while the computer is awake.
+            if case .failure = result, self?.wakeTimes == times { self?.wakeTimes = nil }
+        }
+    }
+    /// While it rings, the computer does not go to sleep, and the displays stay on.
+    private func keepAwake(_ isOn: Bool) {
+        if !isOn, let held = awake { if held >= 0 { close(held) }; awake = nil }
+        guard isOn, awake == nil else { return }
+        awake = -1
+        Bus.system.call("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "Inhibit",
+                        [.string("sleep:idle"), .string("Clock"), .string("An alarm is ringing"), .string("block")]) { [weak self] result in
+            guard case .success(let values) = result, case .handle(let fd) = values.first else { if self?.awake == -1 { self?.awake = nil }; return }
+            if let self, awake == -1 { awake = fd } else { close(fd) }
+        }
     }
 
     private func ring(_ title: String, _ text: String, isLate: Bool, alarm: Alarm?, sound: String) {
@@ -87,6 +119,7 @@ final class Ringer {
     private func playSound() {
         for i in ringing.indices where EventLoop.now - ringing[i].began > Self.patience { ringing[i].isDone = true }
         let now = ringing.last { !$0.isDone }
+        keepAwake(now != nil)
         guard let now else {
             if playing != nil { Sound.stopRinging() }
             (playing, sounding) = (nil, { sounding?.cancel(); return nil }())

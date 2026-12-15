@@ -1,0 +1,2 @@
+# The service that wakes the computer for alarms runs as this user.
+u larkspur-wake - "Larkspur alarms that wake the computer" - -

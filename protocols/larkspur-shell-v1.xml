@@ -100,6 +100,12 @@
       <arg name="width" type="fixed"/>
       <arg name="height" type="fixed"/>
     </request>
+    <request name="wake">
+      <description summary="turn the displays on, as if somebody were there">
+        Something urgent wants to be seen, such as an alarm. The lock screen
+        stays as it is.
+      </description>
+    </request>
     <event name="recording">
       <description summary="whether a film is being made of the screen"/>
       <arg name="is_on" type="uint"/>
