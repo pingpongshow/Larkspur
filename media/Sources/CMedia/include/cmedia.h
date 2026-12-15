@@ -68,6 +68,11 @@ typedef struct {
     int32_t width, height, down_x, down_y, matrix;
     bool is_full_range;
     int32_t turns;
+    /* 0 as usual, 1 PQ or 2 HLG (films in HDR), and the brightest in nits, 0 if not known. */
+    int32_t transfer;
+    float peak;
+    /* `planes` hold 16 bits a sample instead of 8. */
+    bool is_deep;
     /* When it is seen. */
     double time;
     /* To be given to cm_frame_release, on any thread. */

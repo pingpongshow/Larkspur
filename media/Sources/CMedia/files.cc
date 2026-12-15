@@ -83,7 +83,10 @@ bool Converter::convert(Frame &frame, int most) {
         width = std::max(2, int(std::lround(width * f / 2)) * 2), height = std::max(2, int(std::lround(height * f / 2)) * 2);
     }
     const auto format = AVPixelFormat(frame->format);
-    const bool fits = format == AV_PIX_FMT_YUV420P || format == AV_PIX_FMT_YUVJ420P || format == AV_PIX_FMT_NV12 || format == AV_PIX_FMT_YUV422P ||
+    // Films in HDR keep all their steps of light, which they spread far wider. In 8 bits it would show bands.
+    const bool deep = frame->color_trc == AVCOL_TRC_SMPTE2084 || frame->color_trc == AVCOL_TRC_ARIB_STD_B67;
+    const AVPixelFormat target = deep ? AV_PIX_FMT_YUV420P16 : AV_PIX_FMT_YUV420P;
+    const bool fits = deep ? format == AV_PIX_FMT_YUV420P16 : format == AV_PIX_FMT_YUV420P || format == AV_PIX_FMT_YUVJ420P || format == AV_PIX_FMT_NV12 || format == AV_PIX_FMT_YUV422P ||
                       format == AV_PIX_FMT_YUVJ422P || format == AV_PIX_FMT_YUV444P || format == AV_PIX_FMT_YUVJ444P;
     if (format == AV_PIX_FMT_YUVJ420P || format == AV_PIX_FMT_YUVJ422P || format == AV_PIX_FMT_YUVJ444P) frame->color_range = AVCOL_RANGE_JPEG;
     // Some write from the bottom up.
@@ -91,14 +94,14 @@ bool Converter::convert(Frame &frame, int most) {
     if (fits && is_upright && width == frame->width && height == frame->height) return true;
 
     Frame out(av_frame_alloc());
-    out->format = AV_PIX_FMT_YUV420P, out->width = width, out->height = height;
+    out->format = target, out->width = width, out->height = height;
     if (av_frame_get_buffer(out.get(), 0) < 0) return false;
     av_frame_copy_props(out.get(), frame.get());
     out->crop_left = out->crop_right = out->crop_top = out->crop_bottom = 0;
     const AVPixFmtDescriptor *about = av_pix_fmt_desc_get(format);
     if (!about) return false;
     const bool is_rgb = about->flags & AV_PIX_FMT_FLAG_RGB;
-    sws = sws_getCachedContext(sws, frame->width, frame->height, format, width, height, AV_PIX_FMT_YUV420P, most > 0 ? SWS_AREA : SWS_BILINEAR, nullptr, nullptr, nullptr);
+    sws = sws_getCachedContext(sws, frame->width, frame->height, format, width, height, target, most > 0 ? SWS_AREA : SWS_BILINEAR, nullptr, nullptr, nullptr);
     if (!sws) return false;
     if (is_rgb) {
         const int *matrix = sws_getCoefficients(SWS_CS_ITU709);
@@ -136,6 +139,15 @@ static cm_frame describe_as(const AVFrame *f, AVPixelFormat format, int turns, d
     cm_frame out{};
     out.width = f->width, out.height = f->height, out.down_x = 1 << about->log2_chroma_w, out.down_y = 1 << about->log2_chroma_h;
     out.matrix = matrix, out.is_full_range = f->color_range == AVCOL_RANGE_JPEG, out.turns = turns, out.time = time;
+    out.transfer = f->color_trc == AVCOL_TRC_SMPTE2084 ? 1 : f->color_trc == AVCOL_TRC_ARIB_STD_B67 ? 2 : 0;
+    out.is_deep = format == AV_PIX_FMT_YUV420P16;
+    // The brightest that is in it, else the brightest of the screen it was made on.
+    if (const AVFrameSideData *side = av_frame_get_side_data(f, AV_FRAME_DATA_CONTENT_LIGHT_LEVEL))
+        out.peak = float(reinterpret_cast<const AVContentLightMetadata *>(side->data)->MaxCLL);
+    if (const AVFrameSideData *side = av_frame_get_side_data(f, AV_FRAME_DATA_MASTERING_DISPLAY_METADATA); side && out.peak <= 0) {
+        const auto *screen = reinterpret_cast<const AVMasteringDisplayMetadata *>(side->data);
+        if (screen->has_luminance) out.peak = float(av_q2d(screen->max_luminance));
+    }
     return out;
 }
 static void set_planes(const AVFrame *f, cm_frame &out) {

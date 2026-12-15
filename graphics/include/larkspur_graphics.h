@@ -165,6 +165,13 @@ struct mg_frame_planes {
     bool is_full_range;
     /* Quarter turns clockwise before it is seen. */
     int32_t turns;
+    /* How light is written: 0 as usual, 1 PQ (SMPTE 2084) or 2 HLG, the two of
+     * films in high dynamic range (HDR). Those are brought into what a usual
+     * screen shows. `peak` is the brightest of the film in nits, 0 if not known. */
+    int32_t transfer;
+    float peak;
+    /* `planes` hold 16 bits a sample, of the whole range, instead of 8. */
+    bool is_deep;
     /* Instead of `planes`, light and colour on the graphics chip. `load` then fetches
      * them into memory, for where they cannot be used: it sets `planes` and what
      * belongs to them, and may take its time. */

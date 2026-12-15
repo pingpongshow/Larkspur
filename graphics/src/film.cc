@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 
@@ -8,10 +9,12 @@
 #include "sharing.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkColorFilter.h"
+#include "include/core/SkData.h"
 #include "include/core/SkImage.h"
 #include "include/core/SkMatrix.h"
 #include "include/core/SkSurface.h"
 #include "include/core/SkYUVAPixmaps.h"
+#include "include/effects/SkRuntimeEffect.h"
 #include "include/gpu/ganesh/GrBackendSurface.h"
 #include "include/gpu/ganesh/GrDirectContext.h"
 #include "include/gpu/ganesh/GrRecordingContext.h"
@@ -44,7 +47,116 @@ struct mg_frame {
     bool load() { return planes.planes[0] || (planes.load && planes.load(owner->owner, &planes) && planes.planes[0] && planes.planes[1]); }
 };
 
+/* ---- Films in HDR ----
+ *
+ * They write light up to 10 000 nits (PQ), or relative to the screen (HLG), and colours of
+ * BT.2020, wider than a usual screen has. This brings them to one: white of paper and skin
+ * keep the brightness they were made with (203 nits, as BT.2408 says, is white here); what
+ * is brighter is pressed into what is left, after the curve of BT.2390, on the brightest of
+ * red, green and blue so that colours keep their hue; colours that the screen lacks go
+ * toward gray until they fit. The same is done on the graphics chip and, where there is
+ * none, here. */
+
+namespace tone {
+constexpr double m1 = 0.1593017578125, m2 = 78.84375, c1 = 0.8359375, c2 = 18.8515625, c3 = 18.6875, white = 203;
+/* Light written in PQ, 0 to 1, in nits; and back. */
+static double pq_nits(double e) { const double p = std::pow(std::clamp(e, 0.0, 1.0), 1 / m2); return 10000 * std::pow(std::max(p - c1, 0.0) / (c2 - c3 * p), 1 / m1); }
+static double pq_of(double nits) { const double y = std::pow(std::clamp(nits / 10000, 0.0, 1.0), m1); return std::pow((c1 + c2 * y) / (1 + c3 * y), m2); }
+
+/* What the curve needs to know of one film. */
+struct Curve {
+    double source;  // its brightest, in PQ
+    double most;    // white of the screen, relative to that
+    double knee;    // where the curve starts to press
+    bool presses;
+    explicit Curve(const mg_frame_planes &p) {
+        // HLG is made for a screen of 1000 nits. Of PQ, an unknown or unlikely peak is taken as 1000 too.
+        const double peak = p.transfer == 2 || !(p.peak >= 400 && p.peak <= 10000) ? 1000 : p.peak;
+        source = pq_of(peak), most = pq_of(white) / source, knee = 1.5 * most - 0.5, presses = peak > white;
+    }
+    /* Of nits, what they become. */
+    double operator()(double nits) const {
+        if (!presses) return nits;
+        const double e = pq_of(nits) / source;
+        if (e <= knee) return nits;
+        const double t = std::min((e - knee) / (1 - knee), 1.0), t2 = t * t, t3 = t2 * t;
+        return pq_nits(((2 * t3 - 3 * t2 + 1) * knee + (t3 - 2 * t2 + t) * (1 - knee) + (-2 * t3 + 3 * t2) * most) * source);
+    }
+};
+/* BT.2020 to BT.709, both of light that is not yet written as a curve. */
+constexpr double to709[9] = {1.660491, -0.587641, -0.072850, -0.124550, 1.132900, -0.008349, -0.018151, -0.100579, 1.118730};
+
+/* Of the colours of the matrix, R'G'B' of BT.2020, those of a usual screen as 0 to 1, written as such (BT.1886). */
+static void map(const Curve &curve, int transfer, double rgb[3]) {
+    double light[3];
+    if (transfer == 2) {
+        // HLG: the light of the scene, and how a screen of 1000 nits shows it.
+        constexpr double a = 0.17883277, b = 0.28466892, c = 0.55991073;
+        for (int i = 0; i < 3; i++) { const double e = std::clamp(rgb[i], 0.0, 1.0); light[i] = e <= 0.5 ? e * e / 3 : (std::exp((e - c) / a) + b) / 12; }
+        const double y = 0.2627 * light[0] + 0.6780 * light[1] + 0.0593 * light[2], gain = 1000 * std::pow(std::max(y, 1e-6), 0.2);
+        for (double &l : light) l *= gain;
+    } else {
+        for (int i = 0; i < 3; i++) light[i] = pq_nits(rgb[i]);
+    }
+    double out[3];
+    for (int i = 0; i < 3; i++) out[i] = to709[i * 3] * light[0] + to709[i * 3 + 1] * light[1] + to709[i * 3 + 2] * light[2];
+    const double top = std::max({out[0], out[1], out[2]});
+    if (top > 0) { const double f = curve(top) / top; for (double &o : out) o *= f; }
+    const double y = 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2], low = std::min({out[0], out[1], out[2]});
+    if (low < 0 && y > 0) { const double f = y / (y - low); for (double &o : out) o = y + (o - y) * f; }
+    for (int i = 0; i < 3; i++) rgb[i] = std::pow(std::clamp(out[i] / white, 0.0, 1.0), 1 / 2.4);
+}
+
+/* The same in SkSL, for the graphics chip. */
+static const char *shader = R"(
+uniform float hlg, source, most, knee, presses;
+const float m1 = 0.1593017578125, m2 = 78.84375, c1 = 0.8359375, c2 = 18.8515625, c3 = 18.6875, white = 203.0;
+float3 pq_nits(float3 e) { float3 p = pow(clamp(e, 0.0, 1.0), float3(1.0 / m2)); return 10000.0 * pow(max(p - c1, 0.0) / (c2 - c3 * p), float3(1.0 / m1)); }
+float pq_of(float nits) { float y = pow(clamp(nits / 10000.0, 0.0, 1.0), m1); return pow((c1 + c2 * y) / (1.0 + c3 * y), m2); }
+float pq_nit(float e) { float p = pow(clamp(e, 0.0, 1.0), 1.0 / m2); return 10000.0 * pow(max(p - c1, 0.0) / (c2 - c3 * p), 1.0 / m1); }
+float curve(float nits) {
+    if (presses < 0.5) return nits;
+    float e = pq_of(nits) / source;
+    if (e <= knee) return nits;
+    float t = min((e - knee) / (1.0 - knee), 1.0), t2 = t * t, t3 = t2 * t;
+    return pq_nit(((2.0 * t3 - 3.0 * t2 + 1.0) * knee + (t3 - 2.0 * t2 + t) * (1.0 - knee) + (-2.0 * t3 + 3.0 * t2) * most) * source);
+}
+half4 main(half4 color) {
+    float3 e = clamp(float3(color.rgb), 0.0, 1.0), light;
+    if (hlg > 0.5) {
+        float3 low = e * e / 3.0, high = (exp((e - 0.55991073) / 0.17883277) + 0.28466892) / 12.0;
+        light = mix(low, high, step(0.5, e));
+        float y = dot(light, float3(0.2627, 0.6780, 0.0593));
+        light *= 1000.0 * pow(max(y, 1e-6), 0.2);
+    } else {
+        light = pq_nits(e);
+    }
+    float3 o = float3x3(1.660491, -0.124550, -0.018151, -0.587641, 1.132900, -0.100579, -0.072850, -0.008349, 1.118730) * light;
+    float top = max(o.r, max(o.g, o.b));
+    if (top > 0.0) o *= curve(top) / top;
+    float y = dot(o, float3(0.2126, 0.7152, 0.0722)), low = min(o.r, min(o.g, o.b));
+    if (low < 0.0 && y > 0.0) o = y + (o - y) * (y / (y - low));
+    return half4(half3(pow(clamp(o / white, 0.0, 1.0), float3(1.0 / 2.4))), color.a);
+}
+)";
+
+static sk_sp<SkColorFilter> filter(const mg_frame_planes &p) {
+    if (p.transfer != 1 && p.transfer != 2) return nullptr;
+    static const SkRuntimeEffect *effect = [] {
+        auto made = SkRuntimeEffect::MakeForColorFilter(SkString(shader));
+        if (!made.effect) fprintf(stderr, "larkspur graphics: films in HDR: %s\n", made.errorText.c_str());
+        return made.effect.release();
+    }();
+    if (!effect) return nullptr;
+    const Curve curve(p);
+    const float values[5] = {p.transfer == 2 ? 1.f : 0.f, float(curve.source), float(curve.most), float(curve.knee), curve.presses ? 1.f : 0.f};
+    return effect->makeColorFilter(SkData::MakeWithCopy(values, sizeof values));
+}
+}  // namespace tone
+
 static SkYUVColorSpace matrix_of(const mg_frame_planes &p) {
+    // Of 16 bits, 2020 has its own formulas; for the others those of 8 bits are off by less than a step of 8 bits.
+    if (p.is_deep && !p.is_shared && p.matrix == 2020) return p.is_full_range ? kBT2020_16bit_Full_SkYUVColorSpace : kBT2020_16bit_Limited_SkYUVColorSpace;
     if (p.is_shared && p.matrix == 2020 && p.shared[0].format != DRM_R8) return p.is_full_range ? kBT2020_10bit_Full_SkYUVColorSpace : kBT2020_10bit_Limited_SkYUVColorSpace;
     switch (p.matrix) {
         case 2020: return p.is_full_range ? kBT2020_8bit_Full_SkYUVColorSpace : kBT2020_8bit_Limited_SkYUVColorSpace;
@@ -60,9 +172,10 @@ static sk_sp<SkImage> upload(const mg_frame_planes &p, GrRecordingContext *conte
     const SkYUVAInfo info(size, p.planes[2] ? SkYUVAInfo::PlaneConfig::kY_U_V : SkYUVAInfo::PlaneConfig::kY_UV, sub, matrix_of(p));
     SkPixmap maps[SkYUVAInfo::kMaxPlanes];
     const int w = (p.width + p.down_x - 1) / p.down_x, h = (p.height + p.down_y - 1) / p.down_y;
-    maps[0] = SkPixmap(SkImageInfo::Make(p.width, p.height, kAlpha_8_SkColorType, kPremul_SkAlphaType), p.planes[0], p.strides[0]);
+    const SkColorType one = p.is_deep ? kA16_unorm_SkColorType : kAlpha_8_SkColorType, two = p.is_deep ? kR16G16_unorm_SkColorType : kR8G8_unorm_SkColorType;
+    maps[0] = SkPixmap(SkImageInfo::Make(p.width, p.height, one, kPremul_SkAlphaType), p.planes[0], p.strides[0]);
     for (int i = 1; i < (p.planes[2] ? 3 : 2); i++) {
-        maps[i] = SkPixmap(SkImageInfo::Make(w, h, p.planes[2] ? kAlpha_8_SkColorType : kR8G8_unorm_SkColorType, kPremul_SkAlphaType), p.planes[i], p.strides[i]);
+        maps[i] = SkPixmap(SkImageInfo::Make(w, h, p.planes[2] ? one : two, kPremul_SkAlphaType), p.planes[i], p.strides[i]);
     }
     const auto pixmaps = SkYUVAPixmaps::FromExternalPixmaps(info, maps);
     if (!pixmaps.isValid()) return nullptr;
@@ -144,8 +257,31 @@ static sk_sp<SkColorFilter> correction(const mg_frame_planes &p) {
 
 bool mg_frames_can_be_shared() { return !sharing_failed; }
 
+/* Without one, for films in HDR: of 16 bits, and brought to a usual screen. What is slow
+ * is done once for every step of light. */
+static void convert_hdr(const mg_frame_planes &p, uint32_t *out) {
+    const double kr = p.matrix == 2020 ? .2627 : p.matrix == 709 ? .2126 : .299, kb = p.matrix == 2020 ? .0593 : p.matrix == 709 ? .0722 : .114, kg = 1 - kr - kb;
+    const double ys = p.is_full_range ? 1 : 255. / 219, cs = p.is_full_range ? 1 : 255. / 224, black = p.is_full_range ? 0 : 16. / 255;
+    const int step = p.planes[2] ? 1 : 2;
+    const tone::Curve curve(p);
+    for (int y = 0; y < p.height; y++) {
+        const auto *light = reinterpret_cast<const uint16_t *>(p.planes[0] + size_t(y) * p.strides[0]);
+        const auto *u = reinterpret_cast<const uint16_t *>(p.planes[1] + size_t(y / p.down_y) * p.strides[1]);
+        const auto *v = p.planes[2] ? reinterpret_cast<const uint16_t *>(p.planes[2] + size_t(y / p.down_y) * p.strides[2]) : u + 1;
+        for (int x = 0; x < p.width; x++) {
+            const int c = x / p.down_x * step;
+            const double l = (light[x] / 65535. - black) * ys, cu = (u[c] / 65535. - 128. / 255) * cs, cv = (v[c] / 65535. - 128. / 255) * cs;
+            double rgb[3] = {l + 2 * (1 - kr) * cv, l - 2 * (1 - kb) * kb / kg * cu - 2 * (1 - kr) * kr / kg * cv, l + 2 * (1 - kb) * cu};
+            tone::map(curve, p.transfer, rgb);
+            const auto part = [](double v) { return uint32_t(std::lround(v * 255)); };
+            *out++ = 0xff000000u | part(rgb[0]) << 16 | part(rgb[1]) << 8 | part(rgb[2]);
+        }
+    }
+}
+
 /* Without one. */
 static void convert(const mg_frame_planes &p, uint32_t *out) {
+    if (p.is_deep) return convert_hdr(p, out);
     const double kr = p.matrix == 2020 ? .2627 : p.matrix == 709 ? .2126 : .299, kb = p.matrix == 2020 ? .0593 : p.matrix == 709 ? .0722 : .114, kg = 1 - kr - kb;
     const double ys = p.is_full_range ? 1 : 255. / 219, cs = p.is_full_range ? 1 : 255. / 224;
     const auto fixed = [](double v) { return int(std::lround(v * 65536)); };
@@ -213,7 +349,10 @@ void mg_canvas_draw_frame(mg_canvas *c, mg_frame *f, mg_rect rect, float radius)
     if (turns == 3) canvas->translate(0, h);
     canvas->rotate(90.f * float(turns));
     SkPaint paint;
-    paint.setColorFilter(correction(p));
+    // Of 16 bits in memory, the processor has done that already.
+    sk_sp<SkColorFilter> colours = correction(p);
+    if (f->image->isTextureBacked() || !p.is_deep) if (auto hdr = tone::filter(p)) colours = colours ? hdr->makeComposed(colours) : hdr;
+    paint.setColorFilter(colours);
     canvas->drawImageRect(f->image, SkRect::MakeIWH(SkScalar(p.width), SkScalar(p.height)), SkSamplingOptions(SkFilterMode::kLinear, mipmaps ? SkMipmapMode::kLinear : SkMipmapMode::kNone), &paint);
     canvas->restore();
 }

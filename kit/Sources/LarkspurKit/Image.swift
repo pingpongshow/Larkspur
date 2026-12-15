@@ -128,6 +128,12 @@ public final class FilmPicture {
         public var width, height, downX, downY, matrix: Int
         public var isFullRange: Bool
         public var turns: Int
+        /// Of films in HDR: how light is written, and the brightest in nits (0: not known).
+        public var light = Light.standard
+        public var peak: Float = 0
+        /// The planes hold 16 bits a sample instead of 8.
+        public var isDeep = false
+        public enum Light: Int32, Sendable { case standard = 0, pq = 1, hlg = 2 }
         public init(_ planes: [(UnsafePointer<UInt8>, stride: Int)], width: Int, height: Int, downX: Int, downY: Int, matrix: Int, isFullRange: Bool, turns: Int) {
             (self.planes, self.width, self.height, self.downX, self.downY, self.matrix, self.isFullRange, self.turns) = (planes, width, height, downX, downY, matrix, isFullRange, turns)
         }
@@ -137,6 +143,7 @@ public final class FilmPicture {
         (c.strides.0, c.strides.1, c.strides.2) = (p.planes[0].stride, p.planes[1].stride, p.planes.count > 2 ? p.planes[2].stride : 0)
         (c.width, c.height, c.down_x, c.down_y) = (Int32(p.width), Int32(p.height), Int32(p.downX), Int32(p.downY))
         (c.matrix, c.is_full_range, c.turns) = (Int32(p.matrix), p.isFullRange, Int32(p.turns))
+        (c.transfer, c.peak, c.is_deep) = (p.light.rawValue, p.peak, p.isDeep)
     }
     /// The planes have to stay until `release` is called. Use it, and let go of
     /// it, only on the main thread. Those that are `shared`, light and colour, are drawn
@@ -146,6 +153,7 @@ public final class FilmPicture {
         if shared.count == 2, load != nil {
             (c.width, c.height, c.down_x, c.down_y) = (Int32(p.width), Int32(p.height), Int32(p.downX), Int32(p.downY))
             (c.matrix, c.is_full_range, c.turns) = (Int32(p.matrix), p.isFullRange, Int32(p.turns))
+            (c.transfer, c.peak) = (p.light.rawValue, p.peak)
             let all = shared.map { mg_shared_plane(fd: $0.file, format: $0.format, offset: $0.offset, pitch: $0.pitch, modifier: $0.modifier) }
             (c.is_shared, c.shared) = (true, (all[0], all[1]))
             c.load = { owner, out in

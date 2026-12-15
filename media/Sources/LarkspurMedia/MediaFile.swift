@@ -124,7 +124,9 @@ extension FilmPicture {
     private static func planes(_ f: cm_frame) -> Planes {
         var planes: [(UnsafePointer<UInt8>, stride: Int)] = []
         for (p, s) in [(f.planes.0, f.strides.0), (f.planes.1, f.strides.1), (f.planes.2, f.strides.2)] { if let p { planes.append((p, s)) } }
-        return .init(planes, width: Int(f.width), height: Int(f.height), downX: Int(f.down_x), downY: Int(f.down_y), matrix: Int(f.matrix), isFullRange: f.is_full_range, turns: Int(f.turns))
+        var out = Planes(planes, width: Int(f.width), height: Int(f.height), downX: Int(f.down_x), downY: Int(f.down_y), matrix: Int(f.matrix), isFullRange: f.is_full_range, turns: Int(f.turns))
+        (out.light, out.peak, out.isDeep) = (Planes.Light(rawValue: f.transfer) ?? .standard, f.peak, f.is_deep)
+        return out
     }
 }
 

@@ -260,6 +260,30 @@ int main() {
         planes.planes[1] = nullptr;
         CHECK(!mg_frame_create(&planes, nullptr, nullptr));
     }
+    { // Films in HDR (PQ): gray of 50 nits stays as it is, 1000 nits is white, in 16 bits on the
+      // processor and in 8 with the formula of the graphics chip alike.
+        const auto pq = [](double nits) { const double y = std::pow(nits / 10000, 0.1593017578125); return std::pow((0.8359375 + 18.8515625 * y) / (1 + 18.6875 * y), 78.84375); };
+        const double dim = 16. / 255 + pq(50) * 219 / 255, bright = 16. / 255 + pq(1000) * 219 / 255;
+        const int expected = int(std::lround(std::pow(50. / 203, 1 / 2.4) * 255));
+        for (bool deep : {true, false}) {
+            const int top = deep ? 65535 : 255, size = deep ? 2 : 1;
+            std::vector<uint8_t> light(size_t(16 * 8 * size)), colour(size_t(16 * 4 * size));
+            const auto put = [&](std::vector<uint8_t> &to, size_t at, double v) { const int n = int(std::lround(v * top)); if (deep) { to[at * 2] = uint8_t(n & 255); to[at * 2 + 1] = uint8_t(n >> 8); } else to[at] = uint8_t(n); };
+            for (size_t y = 0; y < 8; y++) for (size_t x = 0; x < 16; x++) put(light, y * 16 + x, x < 8 ? dim : bright);
+            for (size_t i = 0; i < 16 * 4; i++) put(colour, i, 128. / 255);
+            mg_frame_planes planes{{light.data(), colour.data(), nullptr}, {size_t(16 * size), size_t(16 * size), 0}, 16, 8, 2, 2, 2020, false, 0, 1, 1000, deep};
+            mg_frame *frame = mg_frame_create(&planes, nullptr, nullptr);
+            std::vector<uint32_t> px(16 * 8, 0);
+            mg_canvas *c = mg_canvas_create_raster(px.data(), 16, 8, 64);
+            mg_canvas_draw_frame(c, frame, {0, 0, 16, 8}, 0);
+            mg_canvas_destroy(c);
+            mg_frame_destroy(frame);
+            const auto gray = [](uint32_t p, int v) { for (int s = 0; s < 24; s += 8) if (std::abs(int(p >> s & 255) - v) > 3) return false; return true; };
+            const bool good = gray(px[16 * 4 + 3], expected) && gray(px[16 * 4 + 12], 255);
+            CHECK(good);
+            if (!good) std::printf("  %s bits: %08x %08x, wanted gray %d and white\n", deep ? "16" : "8", px[16 * 4 + 3], px[16 * 4 + 12], expected);
+        }
+    }
     // Text in several styles, with a picture in it.
     {
         const std::u16string s = u"Plain bold \uFFFC and more words that need a second line";
