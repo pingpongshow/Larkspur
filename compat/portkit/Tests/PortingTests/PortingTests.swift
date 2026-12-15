@@ -3,7 +3,7 @@ import Foundation
 @testable import Porting
 
 @Suite struct PortingTests {
-    func port(_ files: [String: String], nibs: [String] = []) throws -> AppPort.Result {
+    func port(_ files: [String: String], nibs: [String] = [], configure: (inout AppPort) -> Void = { _ in }) throws -> AppPort.Result {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("portkit-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -20,7 +20,9 @@ import Foundation
         open class NSViewController: NSResponder { open func copy(_ sender: Any?) {} }
         open class NSApplication: NSResponder { open func terminate(_ sender: Any?) {} }
         """.write(to: appKit.appendingPathComponent("AppKit.swift"), atomically: true, encoding: .utf8)
-        return try AppPort(sources: urls, interfaceFiles: nibURLs, appKit: appKit, module: "Demo").run()
+        var port = AppPort(sources: urls, interfaceFiles: nibURLs, appKit: appKit, module: "Demo")
+        configure(&port)
+        return try port.run()
     }
     func file(_ r: AppPort.Result, _ name: String) -> String { r.files.first { $0.name == name }?.text ?? "" }
 
@@ -140,5 +142,32 @@ import Foundation
     @Test func lintNotes() throws {
         let r = try port(["K.swift": "import Cocoa\nclass M: NSObject { var o: Any?; func f() { o = self.observe(\\.x) { _, _ in } } }\n"])
         #expect(r.notes.contains { $0.contains("K.swift:2") && $0.contains("key-value observing") })
+    }
+
+    @Test func librariesRegisterThemselvesAndAreRegisteredByTheApp() throws {
+        // A library the app uses: its registry is public and named for it; nothing starts there.
+        let lib = try port(["Button.swift": "import Cocoa\npublic class ClosureButton: NSView {}\n"]) { $0.isLibrary = true; $0.module = "Controls" }
+        #expect(lib.registry.contains("public func _portkitRegister_Controls() {"))
+        #expect(lib.registry.contains("ObjCRuntime.registerClass(\"Controls.ClosureButton\""))
+        #expect(!lib.registry.contains("static func main()"))
+        // The app that uses it imports it and registers it first.
+        let libDir = FileManager.default.temporaryDirectory.appendingPathComponent("portkit-lib-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: libDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: libDir) }
+        try "public class ClosureButton: NSView {}\n".write(to: libDir.appendingPathComponent("Button.swift"), atomically: true, encoding: .utf8)
+        let app = try port(["App.swift": "import Cocoa\n@main class AppDelegate: NSObject, NSApplicationDelegate {}\n"]) { $0.uses = [("Controls", libDir)] }
+        #expect(app.registry.contains("import Controls"))
+        #expect(app.registry.contains("func _portkitRegister() {\n    _portkitRegister_Controls()"))
+        #expect(app.registry.contains("static func main()"))
+    }
+
+    @Test func frameworksSeeAppKitAndOneBundle() throws {
+        // A framework whose umbrella header imports Cocoa needs no import in its Swift files.
+        let r = try port(["Item.swift": "public class Item: NSView {\n    let b = Bundle(for: Item.self)\n    let m = Bundle.main\n}\n"]) { $0.importsAppKitImplicitly = true }
+        let text = file(r, "Item.swift")
+        #expect(text.hasPrefix("import AppKit\n"))
+        // A port is one program: a class's bundle is the app's.
+        #expect(text.contains("let b = Bundle.app"))
+        #expect(text.contains("let m = Bundle.app"))
     }
 }

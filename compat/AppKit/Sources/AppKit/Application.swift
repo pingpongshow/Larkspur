@@ -361,7 +361,7 @@ open class NSApplication: NSResponder, NSUserInterfaceValidations, NSMenuItemVal
     }
     open func orderFrontCharacterPalette(_ sender: Any?) {}
     open func orderFrontColorPanel(_ sender: Any?) { NSColorPanel.shared.orderFront(sender) }
-    open func runPageLayout(_ sender: Any?) { NSPageLayout().runModal() }
+    open func runPageLayout(_ sender: Any?) { _ = NSPageLayout().runModal() }
     open func showHelp(_ sender: Any?) {
         let alert = NSAlert(); alert.messageText = "Help isn’t available for \(appName)."; alert.runModal()
     }
@@ -406,10 +406,10 @@ open class NSApplication: NSResponder, NSUserInterfaceValidations, NSMenuItemVal
         if let e = take() { return e }
         var timedOut = false
         if deadline > Date() {
-            let timer = Timer(fire: deadline, interval: 0, repeats: false) { _ in timedOut = true }
-            RunLoop.main.add(timer, forMode: .default)
+            // The loop's own timer: it fires here, on this thread.
+            let timer = kitApp.loop.schedule(after: deadline.timeIntervalSinceNow) { timedOut = true }
             kitApp.run(until: { timedOut || trackingQueue?.contains(where: { mask.contains(NSEvent.EventTypeMask(type: $0.type)) }) == true })
-            timer.invalidate()
+            timer.cancel()
         }
         let e = take()
         // Events nobody waits for any more go their usual way.
@@ -585,7 +585,7 @@ extension MenuItem {
 
 extension NSApplication {
     public enum PrintReply: UInt, Sendable { case printingCancelled, printingSuccess, printingFailure, printingReplyLater }
-    open func reply(toApplicationShouldPrint reply: Bool) {}
+    public func reply(toApplicationShouldPrint reply: Bool) {}
 }
 
 /// The app's icon in the Dock.

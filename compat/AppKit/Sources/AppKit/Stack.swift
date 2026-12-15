@@ -1,7 +1,7 @@
 import Foundation
 
 /// Lays out views in a row or column, with constraints, as AppKit's stack views do.
-open class NSStackView: NSView {
+open class NSStackView: NSView, @unchecked Sendable {
     public enum Gravity: Int, Sendable { case top = 1, center = 2, bottom = 3
         public static let leading = Gravity.top, trailing = Gravity.bottom }
     public enum Distribution: Int, Sendable { case gravityAreas = -1, fill = 0, fillEqually, fillProportionally, equalSpacing, equalCentering }

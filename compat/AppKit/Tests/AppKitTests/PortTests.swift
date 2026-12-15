@@ -126,4 +126,36 @@ import Foundation
         #expect(a.tabbedWindows == nil && a.tabGroup == nil)
         #expect(a.frame.height == alone)
     }
+
+    // What EasyTables and its libraries needed.
+    @Test func sortDescriptorsKeepKeyAndComparator() {
+        let d = NSSortDescriptor(key: "word", ascending: false) { a, b in (a as! String).count < (b as! String).count ? .orderedAscending : .orderedDescending }
+        #expect(d.key == "word" && d.sortKey == "word" && !d.ascending)
+        #expect(d.keyComparator?("a", "abc") == .orderedAscending)
+        #expect(d.reversedByKey.key == "word" && d.reversedByKey.ascending)
+        #expect(NSSortDescriptor(key: "x", ascending: true).keyComparator == nil)
+    }
+
+    @Test func emptyImagesAndBundleImages() throws {
+        #expect(NSImage().size == .zero)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("appkit-bundle-\(UUID().uuidString)")
+        let resources = dir.appendingPathComponent("Contents/Resources")
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        // A 1 by 1 PNG.
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        try png.write(to: resources.appendingPathComponent("1.png"))
+        let bundle = try #require(Bundle(path: dir.path))
+        #expect(bundle.image(forResource: "1.png")?.size == NSSize(width: 1, height: 1))
+        #expect(bundle.image(forResource: "1")?.size == NSSize(width: 1, height: 1))
+        #expect(bundle.image(forResource: "missing") == nil)
+    }
+
+    @Test func menusDecodeWithoutFailing() {
+        // As on the Mac, subclasses may chain to init(coder:) without a "?".
+        final class ClosureItem: NSMenuItem { required init(coder: NSCoder) { super.init(coder: coder) } }
+        let item = ClosureItem(coder: NSCoder())
+        #expect(item.title == "")
+    }
 }
+

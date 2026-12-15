@@ -449,7 +449,7 @@ open class NSView: NSResponder, NSUserInterfaceItemIdentification, NSAppearanceC
         }
         if layer.shadowOpacity > 0, layer.shadowColor != nil { c.restoreGState() }
         if let contents = layer.contents {
-            let image: CGImage? = (contents as? NSImage)?.cgImage ?? (contents as! AnyObject as? CGImage)
+            let image: CGImage? = (contents as? NSImage)?.cgImage ?? (contents as AnyObject as? CGImage)
             if let image {
                 let size = CGSize(width: image.width, height: image.height)
                 c.draw(image, in: Self.place(size, in: r, layer.contentsGravity))

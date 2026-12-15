@@ -266,7 +266,7 @@ extension NSSplitViewDelegate {
 }
 
 /// Views side by side or one above another, with dividers the user drags.
-open class NSSplitView: NSView {
+open class NSSplitView: NSView, @unchecked Sendable {
     public enum DividerStyle: Int, Sendable { case thick = 1, thin, paneSplitter }
     public static let didResizeSubviewsNotification = Notification.Name("NSSplitViewDidResizeSubviewsNotification")
     public static let willResizeSubviewsNotification = Notification.Name("NSSplitViewWillResizeSubviewsNotification")
@@ -481,7 +481,7 @@ open class NSTabViewItem: NSObject, @unchecked Sendable {
 }
 
 /// Pages chosen with a segmented control along the top, as in settings windows.
-open class NSTabView: NSView {
+open class NSTabView: NSView, @unchecked Sendable {
     public enum TabType: UInt, Sendable { case topTabsBezelBorder, leftTabsBezelBorder, bottomTabsBezelBorder, rightTabsBezelBorder, noTabsBezelBorder, noTabsLineBorder, noTabsNoBorder }
     public enum TabPosition: UInt, Sendable { case none, top, left, bottom, right }
     open weak var delegate: NSTabViewDelegate?

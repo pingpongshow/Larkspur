@@ -178,17 +178,15 @@ open class NSToolbar: NSObject, @unchecked Sendable {
     func kitToolbar() -> Toolbar {
         var leading: [View] = [], trailing: [View] = []
         var center: View?
-        var search: SearchField?
         var afterFlexible = false
         for item in items where !item.isHidden {
             if item.itemIdentifier == .flexibleSpace { afterFlexible = true; continue }
             guard let v = item.kitView(in: window) else { continue }
             if centeredItemIdentifiers.contains(item.itemIdentifier) { center = v; continue }
             if afterFlexible { trailing.append(v) } else { leading.append(v) }
-            _ = search
         }
         validateVisibleItems()
-        let bar = Toolbar(leading: leading, trailing: trailing, center: center, search: search)
+        let bar = Toolbar(leading: leading, trailing: trailing, center: center, search: nil)
         bar.showsTitle = displayMode != .iconOnly || window?.titleVisibility != .hidden
         return bar
     }
@@ -242,6 +240,9 @@ open class NSPopover: NSResponder {
         content.setFrameSize(size)
         vc.popover = self
         post(NSPopover.willShowNotification, delegate?.popoverWillShow)
+        // Beside something not in a window of the app (an item in the menu bar, whose button
+        // the shell shows), no popup can hang from it: it opens as a small panel instead.
+        if view.window?.isVisible != true { showAsPanel(vc, size: size); return }
         vc.viewWillAppear()
         let h = EmbeddedViews(content)
         holder = h
@@ -255,10 +256,36 @@ open class NSPopover: NSResponder {
         vc.viewDidAppear()
         post(NSPopover.didShowNotification, delegate?.popoverDidShow)
     }
+    private var panel: NSPanel?
+    private var panelWatch: [NSObjectProtocol] = []
+    private func showAsPanel(_ vc: NSViewController, size: NSSize) {
+        let p = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: true)
+        p.title = vc.title ?? NSApplication.shared.appName
+        p.isReleasedWhenClosed = false
+        p.contentViewController = vc
+        panel = p
+        isShown = true
+        let center = NotificationCenter.default
+        panelWatch = [center.addObserver(forName: NSWindow.willCloseNotification, object: p, queue: nil) { [weak self] _ in self?.closed() }]
+        // A transient popover goes when the app's attention moves elsewhere.
+        if behavior != .applicationDefined {
+            panelWatch.append(center.addObserver(forName: NSWindow.didResignKeyNotification, object: p, queue: nil) { [weak self] _ in self?.close() })
+        }
+        vc.viewWillAppear()
+        p.makeKeyAndOrderFront(nil)
+        vc.viewDidAppear()
+        post(NSPopover.didShowNotification, delegate?.popoverDidShow)
+    }
     open func performClose(_ sender: Any?) { if delegate?.popoverShouldClose(self) ?? true { close() } }
-    open func close() { kit?.close() }
+    open func close() { if let panel { panel.close() } else { kit?.close() } }
     private func closed() {
         guard isShown else { return }
+        if let p = panel {
+            panel = nil
+            panelWatch.forEach(NotificationCenter.default.removeObserver)
+            panelWatch = []
+            p.contentViewController = nil
+        }
         post(NSPopover.willCloseNotification, delegate?.popoverWillClose)
         contentViewController?.viewWillDisappear()
         isShown = false
@@ -291,7 +318,7 @@ open class NSStatusBar: NSObject, @unchecked Sendable {
     }
     open func removeStatusItem(_ item: NSStatusItem) { items.removeAll { $0 === item }; item.unpublish() }
 }
-open class NSStatusBarButton: NSButton {
+open class NSStatusBarButton: NSButton, @unchecked Sendable {
     weak var item: NSStatusItem?
     open override var title: String { didSet { item?.changed() } }
     open override var image: NSImage? { didSet { item?.changed() } }

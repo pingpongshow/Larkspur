@@ -192,6 +192,11 @@ final class Rewriter: SyntaxVisitor {
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         let callee = node.calledExpression.trimmedDescription
+        // A class's bundle: a port is one program, its frameworks' resources in the app's bundle.
+        if callee == "Bundle", node.arguments.count == 1, node.arguments.first?.label?.text == "for" {
+            replace(node, "Bundle.app")
+            return .skipChildren
+        }
         if ["NSAttributedString", "NSMutableAttributedString"].contains(callee), node.arguments.isEmpty, node.trailingClosure == nil {
             replace(node, "\(callee)(string: \"\")")
             return .skipChildren

@@ -2,7 +2,7 @@ import Foundation
 @_spi(Shell) @_spi(Compat) import LarkspurKit
 
 /// Attributed text that tells its layout managers when it changes.
-open class NSTextStorage: NSMutableAttributedString, @unchecked Sendable {
+open class NSTextStorage: NSMutableAttributedString {
     public struct EditActions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
         public static let editedAttributes = EditActions(rawValue: 1), editedCharacters = EditActions(rawValue: 2) }
     public static let willProcessEditingNotification = Notification.Name("NSTextStorageWillProcessEditingNotification")
@@ -173,7 +173,7 @@ extension TextView {
 }
 
 /// Text that can be shown and edited.
-open class NSText: NSView {
+open class NSText: NSView, @unchecked Sendable {
     public static let didBeginEditingNotification = Notification.Name("NSTextDidBeginEditingNotification")
     public static let didEndEditingNotification = Notification.Name("NSTextDidEndEditingNotification")
     public static let didChangeNotification = Notification.Name("NSTextDidChangeNotification")
@@ -267,7 +267,7 @@ extension NSTextViewDelegate {
 
 /// A text view on Larkspur's: plain text in one font and color. Attributes kept in the
 /// text storage are kept, but not shown.
-open class NSTextView: NSText, NSTextInputClient, NSUserInterfaceValidations {
+open class NSTextView: NSText, NSTextInputClient, NSUserInterfaceValidations, @unchecked Sendable {
     public static let didChangeSelectionNotification = Notification.Name("NSTextViewDidChangeSelectionNotification")
     public static let willChangeNotifyingTextViewNotification = Notification.Name("NSTextViewWillChangeNotifyingTextViewNotification")
     public enum SelectionGranularity: UInt, Sendable { case selectByCharacter, selectByWord, selectByParagraph }

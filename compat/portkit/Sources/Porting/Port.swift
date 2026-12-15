@@ -9,6 +9,15 @@ public struct AppPort {
     public var interfaceFiles: [URL]
     public var appKit: URL?
     public var module: String
+    /// A library the app uses (a framework of its own, or one from Carthage or CocoaPods),
+    /// ported on its own: its registry is a public function the app's calls first.
+    public var isLibrary = false
+    /// Libraries ported before this, by module name and source folder: read for their classes,
+    /// and registered when the app starts.
+    public var uses: [(module: String, sources: URL)] = []
+    /// A framework's umbrella header that imports Cocoa makes AppKit visible in all its Swift
+    /// files without an import; here each file gets one.
+    public var importsAppKitImplicitly = false
 
     public init(sources: [URL], interfaceFiles: [URL], appKit: URL?, module: String) {
         (self.sources, self.interfaceFiles, self.appKit, self.module) = (sources, interfaceFiles, appKit, module)
@@ -35,6 +44,12 @@ public struct AppPort {
         let index = Index()
         if let appKit {
             for file in try FileManager.default.contentsOfDirectory(at: appKit, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+                index.add(source: try String(contentsOf: file, encoding: .utf8), fromApp: false)
+            }
+        }
+        for use in uses {
+            guard let walker = FileManager.default.enumerator(at: use.sources, includingPropertiesForKeys: nil) else { continue }
+            for case let file as URL in walker where file.pathExtension == "swift" {
                 index.add(source: try String(contentsOf: file, encoding: .utf8), fromApp: false)
             }
         }
@@ -69,10 +84,11 @@ public struct AppPort {
                     mainType = c.name.text
                 }
             }
-            if url.lastPathComponent == "main.swift" {
+            if url.lastPathComponent == "main.swift", !isLibrary {
                 hasMainFile = true
                 result = "_portkitRegister()\n" + result
             }
+            if importsAppKitImplicitly, !result.contains("import AppKit"), !result.contains("import Cocoa") { result = "import AppKit\n" + result }
             notes += AppPort.lint(result, file: url.lastPathComponent)
             out.append((url.lastPathComponent, result))
         }
@@ -83,7 +99,7 @@ public struct AppPort {
             seen[name] = n + 1
             return (n == 0 ? name : (name as NSString).deletingPathExtension + "_\(n + 1).swift", text)
         }
-        return Result(files: out, registry: registry.source(mainType: hasMainFile ? nil : mainType), notes: notes)
+        return Result(files: out, registry: registry.source(mainType: hasMainFile || isLibrary ? nil : mainType, library: isLibrary, uses: uses.map(\.module)), notes: notes)
     }
 
     /// What portkit cannot change and a port must look at.

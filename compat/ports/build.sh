@@ -4,7 +4,10 @@
 #   compat/ports/build.sh PORT [OUTPUT-FOLDER]
 #
 # PORT is a folder in compat/ports with port.conf and, if needed, patches/*.patch (applied to
-# the app's source before portkit) and add/*.swift (added after). Runs in the dev VM (arm64)
+# the app's source before portkit) and add/*.swift (added after). LIBRARIES in port.conf lists
+# libraries the app uses (its own frameworks, or ones from Carthage or CocoaPods), each
+# MODULE=REPOSITORY@COMMIT:FOLDER, REPOSITORY "." being the app's own; each is ported as a
+# module of its own, in order, with its patches in patches/MODULE/. Runs in the dev VM (arm64)
 # or the x86 VM; the app goes to OUTPUT-FOLDER, by default ~/compat/apps.
 # Variables: LARKSPUR (the repository, by default the one this script is in),
 # SOURCES (where app sources are kept, ~/compat/src), WORK (~/compat/build).
@@ -13,36 +16,57 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo=${LARKSPUR:-$(cd "$here/../.." && pwd)}
 port=$(basename "$1"); conf="$here/$port/port.conf"; out=${2:-$HOME/compat/apps}
 [ -f "$conf" ] || { echo "No port called $port"; exit 2; }
-NAME= REPO= COMMIT= SOURCE= ID= PLIST= PROJECT= VERSION=1.0 EXCLUDE= RESOURCES= ICON=
+NAME= REPO= COMMIT= SOURCE= ID= PLIST= PROJECT= VERSION=1.0 EXCLUDE= RESOURCES= ICON= LIBRARIES=
 . "$conf"
 swift=${SWIFT:-$(command -v swift || echo /opt/swift/usr/bin/swift)}
 sources=${SOURCES:-$HOME/compat/src}; work=${WORK:-$HOME/compat/build}/$port
 export PKG_CONFIG_PATH=/opt/larkspur/lib/pkgconfig:/usr/lib/larkspur/webkit/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
 
+# A repository's source at a commit, into a folder.
+checkout() { # REPOSITORY COMMIT FOLDER
+  local cache="$sources/$(basename "$1" .git)"
+  [ -d "$cache/.git" ] || git clone -q "$1" "$cache"
+  git -C "$cache" cat-file -e "$2^{commit}" 2>/dev/null || git -C "$cache" fetch -q origin
+  rm -rf "$3"
+  git -C "$cache" worktree prune
+  git -C "$cache" worktree add -q --detach --force "$3" "$2"
+}
 # The app's source at the commit the port was made for.
-cache="$sources/$(basename "$REPO" .git)"
-[ -d "$cache/.git" ] || git clone -q "$REPO" "$cache"
-git -C "$cache" cat-file -e "$COMMIT^{commit}" 2>/dev/null || git -C "$cache" fetch -q origin
-rm -rf "$work/src"; mkdir -p "$work"
-git -C "$cache" worktree prune
-git -C "$cache" worktree add -q --detach --force "$work/src" "$COMMIT"
+mkdir -p "$work"
+checkout "$REPO" "$COMMIT" "$work/src"
 for p in "$here/$port"/patches/*.patch; do [ -e "$p" ] && git -C "$work/src" apply --whitespace=nowarn "$p"; done
 
 # portkit, once per computer.
 tool="$repo/compat/portkit/.build/release/portkit"
 [ -x "$tool" ] || (cd "$repo/compat/portkit" && "$swift" build -c release -q)
-pkg="$work/pkg"; rm -rf "$pkg"; mkdir -p "$pkg/Sources/$NAME"
+pkg="$work/pkg"; rm -rf "$pkg"; mkdir -p "$pkg/Sources/$NAME" "$pkg/Resources"
+appkit_dep='.product(name: "AppKit", package: "AppKit")'
+uses=(); lib_targets=""; lib_deps=""
+: >"$work/notes.txt"
+for lib in $LIBRARIES; do
+  module=${lib%%=*}; rest=${lib#*=}; lrepo=${rest%@*}; rest=${rest##*@}; lcommit=${rest%%:*}; folder=${rest#*:}
+  if [ "$lrepo" = . ]; then lsrc="$work/src/$folder"
+  else
+    checkout "$lrepo" "$lcommit" "$work/lib-$module"; lsrc="$work/lib-$module/$folder"
+    for p in "$here/$port/patches/$module"/*.patch; do [ -e "$p" ] && git -C "$work/lib-$module" apply --whitespace=nowarn "$p"; done
+  fi
+  "$tool" "$lsrc" "$pkg/Sources/$module" --module "$module" --library --appkit "$repo/compat/AppKit/Sources/AppKit" "${uses[@]}" 2> >(tee -a "$work/notes.txt" >&2)
+  [ -d "$pkg/Sources/$module/Resources" ] && { cp -R "$pkg/Sources/$module/Resources/." "$pkg/Resources/"; rm -rf "$pkg/Sources/$module/Resources"; }
+  lib_targets="$lib_targets .target(name: \"$module\", dependencies: [$appkit_dep$lib_deps], swiftSettings: [.unsafeFlags([\"-suppress-warnings\"])]),"
+  lib_deps="$lib_deps, \"$module\""
+  uses+=(--uses "$module=$pkg/Sources/$module")
+done
 excludes=(); for e in $EXCLUDE; do excludes+=(--exclude "$e"); done
-"$tool" "$work/src/$SOURCE" "$pkg/Sources/$NAME" --module "$NAME" --appkit "$repo/compat/AppKit/Sources/AppKit" "${excludes[@]}" 2> >(tee "$work/notes.txt" >&2)
+"$tool" "$work/src/$SOURCE" "$pkg/Sources/$NAME" --module "$NAME" --appkit "$repo/compat/AppKit/Sources/AppKit" "${excludes[@]}" "${uses[@]}" 2> >(tee -a "$work/notes.txt" >&2)
 for f in "$here/$port"/add/*.swift; do [ -e "$f" ] && cp "$f" "$pkg/Sources/$NAME/"; done
-mv "$pkg/Sources/$NAME/Resources" "$pkg/Resources" 2>/dev/null || mkdir -p "$pkg/Resources"
+[ -d "$pkg/Sources/$NAME/Resources" ] && { cp -R "$pkg/Sources/$NAME/Resources/." "$pkg/Resources/"; rm -rf "$pkg/Sources/$NAME/Resources"; }
 cat >"$pkg/Package.swift" <<SWIFT
 // swift-tools-version:6.0
 import PackageDescription
 let package = Package(
     name: "$NAME",
     dependencies: [.package(name: "AppKit", path: "$repo/compat/AppKit")],
-    targets: [.executableTarget(name: "$NAME", dependencies: [.product(name: "AppKit", package: "AppKit")], exclude: [], swiftSettings: [.unsafeFlags(["-suppress-warnings"])])],
+    targets: [$lib_targets .executableTarget(name: "$NAME", dependencies: [$appkit_dep$lib_deps], exclude: [], swiftSettings: [.unsafeFlags(["-suppress-warnings"])])],
     swiftLanguageModes: [.v5]
 )
 SWIFT

@@ -1,0 +1,39 @@
+diff --git a/main.swift b/main.swift
+index da5bdba..03a9b49 100644
+--- a/main.swift
++++ b/main.swift
+@@ -2,6 +2,26 @@ import Cocoa
+ 
+ // MARK: - Total interface throughput (for the menu bar title)
+ 
++#if os(Linux)
++/// Linux keeps each interface's byte counts in /proc/net/dev (getifaddrs has no if_data).
++/// The same interfaces as on the Mac: wired and wireless ones, and VPN tunnels.
++func currentNetworkBytes() -> (down: UInt64, up: UInt64) {
++    guard let text = try? String(contentsOfFile: "/proc/net/dev", encoding: .utf8) else { return (0, 0) }
++    var down: UInt64 = 0
++    var up: UInt64 = 0
++    for line in text.split(separator: "\n").dropFirst(2) {
++        let parts = line.split(separator: ":", maxSplits: 1)
++        guard parts.count == 2 else { continue }
++        let name = parts[0].trimmingCharacters(in: .whitespaces)
++        guard ["en", "eth", "wl", "tun", "wg"].contains(where: { name.hasPrefix($0) }) else { continue }
++        let fields = parts[1].split(separator: " ")
++        guard fields.count >= 9, let bytesIn = UInt64(fields[0]), let bytesOut = UInt64(fields[8]) else { continue }
++        down += bytesIn
++        up += bytesOut
++    }
++    return (down, up)
++}
++#else
+ func currentNetworkBytes() -> (down: UInt64, up: UInt64) {
+     var ifaddrPtr: UnsafeMutablePointer<ifaddrs>?
+     guard getifaddrs(&ifaddrPtr) == 0, let firstAddr = ifaddrPtr else { return (0, 0) }
+@@ -26,6 +46,7 @@ func currentNetworkBytes() -> (down: UInt64, up: UInt64) {
+ 
+     return (down, up)
+ }
++#endif
+ 
+ func formatRate(_ bytesPerSecond: UInt64) -> String {
+     let kb = Double(bytesPerSecond) / 1024.0

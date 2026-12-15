@@ -27,12 +27,13 @@ for name in sorted(os.listdir(src)):
             continue
         a = action.match(line)
         if current and a and a.group(1) not in not_actions and not current.endswith(("Delegate", "DataSource", "Validation", "Validations")):
-            found.setdefault(current, set()).add(a.group(1))
+            found.setdefault(current, {})[a.group(1)] = bool(a.group(2))
 
 out = ["// Written by Scripts/actions.py. Do not edit.", "", "enum Actions {", "    static func register() {"]
 for cls in sorted(found):
-    for m in sorted(found[cls]):
-        out.append(f'        ObjCRuntime.register("{m}:", {cls}.self) {{ _ = $0.{m}($1.first ?? nil); return nil }}')
+    for m, returns in sorted(found[cls].items()):
+        call = f"$0.{m}($1.first ?? nil)"
+        out.append(f'        ObjCRuntime.register("{m}:", {cls}.self) {{ {"_ = " if returns else ""}{call}; return nil }}')
 out += ["    }", "}", ""]
 open(os.path.join(src, "Actions.swift"), "w").write("\n".join(out))
 print(sum(len(v) for v in found.values()), "actions in", len(found), "classes")

@@ -29,6 +29,8 @@ open class NSImage: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
     init(_ content: Content, size: NSSize?) { self.content = content; explicitSize = size; super.init() }
 
     public init(size: NSSize) { content = .empty; explicitSize = size; super.init() }
+    /// An empty image, of no size.
+    public convenience override init() { self.init(size: .zero) }
     public convenience init(size: NSSize, flipped: Bool, drawingHandler: @escaping (NSRect) -> Bool) {
         self.init(.drawing { rect in
             guard flipped, let c = NSGraphicsContext.current?.cgContext else { return drawingHandler(rect) }
@@ -414,4 +416,11 @@ open class NSBitmapImageRep: NSImageRep, @unchecked Sendable {
         return true
     }
     open override func draw() -> Bool { draw(in: NSRect(origin: .zero, size: size)) }
+}
+
+extension Bundle {
+    /// An image among the bundle's resources or asset catalogs.
+    public func image(forResource name: NSImage.Name) -> NSImage? {
+        NSImage.resource(name, self).flatMap { NSImage(data: $0) }
+    }
 }

@@ -58,7 +58,7 @@ open class NSMenu: NSObject, NSCopying, NSCoding, NSUserInterfaceItemIdentificat
 
     public init(title: String) { self.title = title; super.init() }
     public convenience override init() { self.init(title: "") }
-    public required init?(coder: NSCoder) { title = ""; super.init() }
+    public required init(coder: NSCoder) { title = ""; super.init() }
     public func encode(with coder: NSCoder) {}
     public func copy(with zone: NSZone? = nil) -> Any {
         let m = NSMenu(title: title)
@@ -233,7 +233,7 @@ open class NSMenuItem: NSObject, NSCopying, NSCoding, NSValidatedUserInterfaceIt
         super.init()
     }
     public convenience override init() { self.init(title: "", action: nil, keyEquivalent: "") }
-    public required init?(coder: NSCoder) { (title, keyEquivalent) = ("", ""); super.init() }
+    public required init(coder: NSCoder) { (title, keyEquivalent) = ("", ""); super.init() }
     public func encode(with coder: NSCoder) {}
     open class func separator() -> NSMenuItem { let i = NSMenuItem(); i.isSeparatorItem = true; return i }
     open class func sectionHeader(title: String) -> NSMenuItem { let i = NSMenuItem(title: title, action: nil, keyEquivalent: ""); i.isSeparatorItem = false; i.isSectionHeader = true; return i }

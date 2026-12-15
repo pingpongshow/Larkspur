@@ -56,8 +56,10 @@ public final class Registry {
     }
 
     /// `PortRegistry.swift`: registers everything, before the app starts.
-    public func source(mainType: String?) -> String {
-        var out = ["// Written by portkit. Do not edit: run portkit again.", "import AppKit", "", "func _portkitRegister() {"]
+    public func source(mainType: String?, library: Bool = false, uses: [String] = []) -> String {
+        var out = ["// Written by portkit. Do not edit: run portkit again.", "import AppKit"] + uses.map { "import \($0)" }
+        out += ["", library ? "public func _portkitRegister_\(module)() {" : "func _portkitRegister() {"]
+        out += uses.map { "    _portkitRegister_\($0)()" }
         for name in classNames.sorted() {
             let make: String
             let coder = index.hasCoderInit(name), plain = index.hasPlainInit(name)

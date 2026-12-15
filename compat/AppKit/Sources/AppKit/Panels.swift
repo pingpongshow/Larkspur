@@ -42,7 +42,11 @@ open class NSAlert: NSObject, @unchecked Sendable {
     open var accessoryView: NSView?
     open lazy var suppressionButton: NSButton? = NSButton(checkboxWithTitle: "Don’t ask again", target: nil, action: nil)
     public private(set) lazy var window: NSWindow = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 280, height: 140), styleMask: [.titled], backing: .buffered, defer: true)
-    private var shown: Window?
+    private var shown: Window? {
+        didSet { if shown == nil { NSAlert.showing.removeAll { $0 === self } } else if !NSAlert.showing.contains(where: { $0 === self }) { NSAlert.showing.append(self) } }
+    }
+    /// Alerts on the screen, for the test dump.
+    nonisolated(unsafe) static var showing: [NSAlert] = []
 
     public override init() { super.init() }
     public convenience init(error: Error) {
@@ -267,7 +271,7 @@ open class NSColorPanel: NSPanel {
         else { NSApp.sendAction(Selector("changeColor:"), to: nil, from: self) }
         NotificationCenter.default.post(name: NSColorPanel.colorDidChangeNotification, object: self)
     }
-    private final class Swatch: NSView {
+    private final class Swatch: NSView, @unchecked Sendable {
         let color: NSColor, pick: () -> Void
         init(frame: NSRect, color: NSColor, pick: @escaping () -> Void) { (self.color, self.pick) = (color, pick); super.init(frame: frame) }
         required init?(coder: NSCoder) { fatalError() }

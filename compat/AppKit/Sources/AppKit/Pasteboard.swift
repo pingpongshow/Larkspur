@@ -462,7 +462,9 @@ open class NSSound: NSObject, @unchecked Sendable {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/pw-play")
         p.arguments = ["--volume", String(volume), url.path]
-        p.terminationHandler = { [weak self] _ in DispatchQueue.main.async { guard let self else { return }; if self.loops { self.play() } else { self.delegate?.sound(self, didFinishPlaying: true) } } }
+        // The handler runs on another thread; the sound is only touched back on the main one.
+        weak let sound = self
+        p.terminationHandler = { _ in DispatchQueue.main.async { guard let self = sound else { return }; if self.loops { self.play() } else { self.delegate?.sound(self, didFinishPlaying: true) } } }
         do { try p.run(); process = p; return true } catch { return false }
     }
     @discardableResult open func stop() -> Bool { loops = false; process?.terminate(); return true }

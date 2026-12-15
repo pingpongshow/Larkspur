@@ -42,6 +42,12 @@ class Session:
             "for_window [app_id=\".*\"] floating enable\n")
         self.env = {**os.environ, "XDG_RUNTIME_DIR": RUN, "WLR_BACKENDS": "headless", "WLR_LIBINPUT_NO_DEVICES": "1", "WLR_RENDERER": "pixman"}
         self.env.pop("WAYLAND_DISPLAY", None); self.env.pop("DISPLAY", None)
+        # A session bus of the test's own, so menu bar items and the like never reach the
+        # desktop the VM is showing.
+        self.env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={RUN}/bus"
+        self.bus = subprocess.Popen(["dbus-daemon", "--session", f"--address=unix:path={RUN}/bus", "--nofork", "--nopidfile"],
+                                    env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        wait(lambda: os.path.exists(f"{RUN}/bus"), 5)
         self.sway = subprocess.Popen(["sway", "-c", f"{RUN}/sway.conf"], env=self.env, stdout=open(f"{RUN}/sway.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
         atexit.register(self.close)
         socket = wait(lambda: [p for p in glob.glob(f"{RUN}/wayland-*") if not p.endswith(".lock")], 10)
@@ -61,6 +67,7 @@ class Session:
     def close(self):
         if getattr(self, "input", None) and self.input.poll() is None: self.input.stdin.close(); self.input.wait(2)
         if self.sway.poll() is None: os.killpg(self.sway.pid, signal.SIGTERM)
+        if getattr(self, "bus", None) and self.bus.poll() is None: self.bus.terminate()
     def msg(self, *args):
         return subprocess.run(["swaymsg", *args], env=self.env, capture_output=True, text=True).stdout
     def tree(self): return json.loads(self.msg("-t", "get_tree", "-r"))
@@ -84,6 +91,10 @@ class Session:
     def key(self, *keys):
         """key("super", "s"): modifiers ctrl, shift, alt, super (Command), then an XKB key name."""
         self.point("key " + "+".join(keys)); time.sleep(0.2)
+    def busctl(self, *args):
+        """busctl on the test's bus; JSON out."""
+        out = subprocess.run(["busctl", f"--address=unix:path={RUN}/bus", "--json=short", *args], capture_output=True, text=True).stdout
+        return json.loads(out) if out.strip() else None
     def shot(self, name):
         os.makedirs(SHOTS, exist_ok=True)
         subprocess.run(["grim", f"{SHOTS}/{name}.png"], env=self.env)
@@ -221,7 +232,90 @@ def multi_tabbed(s):
     check("MultiTabbed did not crash", app.alive() and not app.crashed(), app.crashed())
     app.quit()
 
-TESTS = [("CowsBulls", cows_bulls), ("SwiftFindFiles", swift_find_files), ("MultiTabbed", multi_tabbed)]
+def save_png(path, width, height, argb):
+    """ARGB bytes (a menu bar item's picture) as a PNG, to look at."""
+    import struct, zlib
+    rows = b"".join(b"\0" + bytes(c for i in range(width) for c in (argb[(y * width + i) * 4 + 1:(y * width + i) * 4 + 4] + argb[(y * width + i) * 4:(y * width + i) * 4 + 1])) for y in range(height))
+    def chunk(kind, data): return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+def net_speed(s):
+    app = App(s, "NetSpeed")
+    name = f"org.kde.StatusNotifierItem-{app.p.pid}-1"
+    listed = wait(lambda: any(n.get("name") == name for n in s.busctl("list") or []), 10)
+    if not check("NetSpeed puts an item in the menu bar (StatusNotifierItem on the bus)", listed, name): return
+    def prop(key): return (s.busctl("get-property", name, "/StatusNotifierItem", "org.kde.StatusNotifierItem", key) or {}).get("data")
+    check("the item's title is the speed, from the patched /proc/net/dev reader", wait(lambda: "KB/s" in (prop("Title") or "") and prop("Title").startswith("↓ ")), prop("Title"))
+    pictures = prop("IconPixmap") or []
+    check("the title is drawn as the item's picture, at two sizes", len(pictures) == 2 and pictures[0][1] == 22 and pictures[0][0] > 100, [p[:2] for p in pictures])
+    if pictures: save_png(f"{SHOTS}/net-speed-item.png", pictures[1][0], pictures[1][1], bytes(pictures[1][2]))
+    check("no window until the item is clicked", app.windows() == [], app.windows())
+    s.busctl("call", name, "/StatusNotifierItem", "org.kde.StatusNotifierItem", "Activate", "ii", "0", "0")
+    ws = wait(lambda: app.windows(), 5)
+    check("a click opens its popover, as a panel since it cannot hang from the shell's item", ws and len(ws) == 1, ws)
+    texts = [v.get("text") for v in (ws[0]["views"] if ws else [])]
+    check("the popover's stack of labels is there", "Apps using network" in texts and "App" in texts and "Down" in texts, texts)
+    check("the popover's speed row follows the title", wait(lambda: any("KB/s" in (v.get("text") or "") and v.get("text") != "-- KB/s" for v in app.views())), [v.get("text") for v in app.views()])
+    s.shot("net-speed-popover")
+    s.busctl("call", name, "/StatusNotifierItem", "org.kde.StatusNotifierItem", "Activate", "ii", "0", "0")
+    check("a second click closes it", wait(lambda: app.windows() == []), app.windows())
+    check("NetSpeed did not crash", app.alive() and not app.crashed(), app.crashed())
+    app.quit()
+
+def easy_tables(s):
+    app = App(s, "EasyTablesExample")
+    ws = wait(lambda: app.windows(), 10)
+    if not check("EasyTables' example opens its storyboard window", ws and ws[0]["title"] == "Window", ws): return
+    def words(): return [v["text"] for v in app.views(cls="NSTextField") if v["frame"][0] > 100 and v["frame"][0] < 200 and v["frame"][1] > 110]
+    def boxes(): return [v["state"] for v in app.views(cls="ClosureButton") if v["title"] == ""]
+    def button(title): return next(v for v in app.views() if v.get("title") == title)
+    check("the table is filled from the generic data source, sorted", wait(lambda: words() == ["Cod", "Doodle", "Hammer", "Shark", "Speaker"]), words())
+    lengths = [v["text"] for v in app.views(cls="NSTextField") if 200 < v["frame"][0] < 300 and v["frame"][1] > 110]
+    check("each column's value comes from its closure", lengths == ["3", "6", "6", "5", "7"], lengths)
+    check("images from the app's resources, through Bundle(for:)", len([v for v in app.views(cls="NSImageView") if v.get("image")]) == 5)
+    check("rows have checkboxes (ClosureControls' ClosureButton)", boxes() == [0] * 5, boxes())
+    s.shot("easy-tables")
+    app.press(button("Select all Fish"), "Window")
+    check("Select all Fish ticks Cod and Shark", wait(lambda: boxes() == [1, 0, 0, 1, 0]), boxes())
+    app.press(button("Filter out non-fish"), "Window")
+    check("the switch filters the table to the fish", wait(lambda: words() == ["Cod", "Shark"]), words())
+    check("and is on", button("Filter out non-fish")["state"] == 1)
+    app.press(button("Filter out non-fish"), "Window")
+    check("off again, all five are back", wait(lambda: words() == ["Cod", "Doodle", "Hammer", "Shark", "Speaker"]), words())
+    header = next(v for v in app.views(cls="NSTableHeaderView"))
+    x, y = app.where("Window")
+    s.click(x + 520 - 400, y + header["frame"][1] + 14)
+    check("clicking the Word header sorts by the column's comparator", wait(lambda: words() == ["Speaker", "Shark", "Hammer", "Doodle", "Cod"]), words())
+    s.click(x + 520 - 400, y + header["frame"][1] + 14)
+    check("again, the other way", wait(lambda: words() == ["Cod", "Doodle", "Hammer", "Shark", "Speaker"]), words())
+    # The table's menu (ClosureControls' ClosureMenuItem) acts on the row clicked.
+    def row_point(word): i = words().index(word); return x + 140, y + 122 + 24 * i + 12
+    s.click(*row_point("Doodle"), "right")
+    time.sleep(0.5)
+    s.shot("easy-tables-menu")
+    rx, ry = row_point("Doodle")
+    s.click(rx + 100, ry + 41)
+    check("its context menu's Convert to uppercase changes the row clicked", wait(lambda: "DOODLE" in words() and "Doodle" not in words()), words())
+    def remove(word):
+        s.click(*row_point(word), "right")
+        time.sleep(0.5)
+        rx, ry = row_point(word)
+        s.click(rx + 100, ry + 17)
+        return wait(lambda: app.dump().get("alerts"), 5)
+    alerts = remove("Hammer")
+    if check("Remove asks first, in an alert run modally", alerts, app.dump()):
+        s.shot("easy-tables-alert")
+        check("the alert names the operation and has Yes and Cancel", "Remove" in alerts[0]["message"] and alerts[0]["buttons"] == ["Yes", "Cancel"], alerts)
+        s.key("Escape")
+        check("Escape is Cancel: the row stays", wait(lambda: not app.dump().get("alerts")) and "Hammer" in words(), words())
+    if remove("Hammer"):
+        s.key("Return")
+        check("Return is Yes: the row is removed", wait(lambda: "Hammer" not in words() and len(words()) == 4), words())
+    check("EasyTables did not crash", app.alive() and not app.crashed(), app.crashed())
+    app.quit()
+
+TESTS = [("CowsBulls", cows_bulls), ("SwiftFindFiles", swift_find_files), ("MultiTabbed", multi_tabbed), ("NetSpeed", net_speed), ("EasyTablesExample", easy_tables)]
 
 if __name__ == "__main__":
     session = Session()

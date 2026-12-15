@@ -3,6 +3,7 @@ import Foundation
 
 // Sort descriptors by key: Foundation on Linux has no key-value coding, so the key is kept here.
 nonisolated(unsafe) private var sortKeys: [ObjectIdentifier: String] = [:]
+nonisolated(unsafe) private var sortComparators: [ObjectIdentifier: Comparator] = [:]
 private struct SortKeyHolder { var value = 0 }
 extension NSSortDescriptor {
     public convenience init(key: String, ascending: Bool) {
@@ -10,8 +11,16 @@ extension NSSortDescriptor {
         sortKeys[ObjectIdentifier(self)] = key
     }
     public convenience init(key: String, ascending: Bool, selector: Selector?) { self.init(key: key, ascending: ascending) }
+    /// With a comparator for the values, which is kept: `keyComparator`.
+    public convenience init(key: String, ascending: Bool, comparator: @escaping Comparator) {
+        self.init(key: key, ascending: ascending)
+        sortComparators[ObjectIdentifier(self)] = comparator
+    }
     /// The key it was made with; `key` on the Mac.
     public var sortKey: String? { sortKeys[ObjectIdentifier(self)] }
+    /// As on the Mac (Foundation on Linux has the name, but only for key paths).
+    public var key: String? { sortKey }
+    public var keyComparator: Comparator? { sortComparators[ObjectIdentifier(self)] }
     /// The same key, the other way round.
     public var reversedByKey: NSSortDescriptor { sortKey.map { NSSortDescriptor(key: $0, ascending: !ascending) } ?? (reversedSortDescriptor as! NSSortDescriptor) }
 }
@@ -41,7 +50,7 @@ open class NSTableColumn: NSObject, @unchecked Sendable {
 }
 open class NSTableHeaderCell: NSTextFieldCell, @unchecked Sendable {}
 
-open class NSTableHeaderView: NSView {
+open class NSTableHeaderView: NSView, @unchecked Sendable {
     open weak var tableView: NSTableView?
     open var draggedColumn: Int { -1 }
     open var draggedDistance: CGFloat { 0 }
@@ -117,11 +126,11 @@ open class NSTableHeaderView: NSView {
 }
 extension NSTableView { var headerMenuStore: NSMenu? { headerView?.menu } }
 
-open class NSTableCornerView: NSView {}
+open class NSTableCornerView: NSView, @unchecked Sendable {}
 
 // MARK: Rows and cells
 
-open class NSTableRowView: NSView {
+open class NSTableRowView: NSView, @unchecked Sendable {
     public enum Style: Int, Sendable { case automatic, fullWidth, inset, sourceList, plain }
     open var isSelected = false { didSet { if oldValue != isSelected { needsDisplay = true; updateCells() } } }
     open var isEmphasized = true { didSet { needsDisplay = true; updateCells() } }
@@ -187,7 +196,7 @@ extension NSView {
         public static let light = BackgroundStyle.normal, dark = BackgroundStyle.emphasized }
 }
 
-open class NSTableCellView: NSView {
+open class NSTableCellView: NSView, @unchecked Sendable {
     open var objectValue: Any? { didSet { if let s = objectValue as? String, textField?.stringValue != s, rowSizeStyleSetsText { textField?.stringValue = s } } }
     private var rowSizeStyleSetsText: Bool { bindsText }
     /// Plain cells made by the table show their object value as text.
@@ -300,7 +309,7 @@ open class NSTableViewRowAction: NSObject, @unchecked Sendable {
 // MARK: The table
 
 /// A table that makes views only for the rows that can be seen, as AppKit's view-based tables do.
-open class NSTableView: NSControl, NSUserInterfaceValidations {
+open class NSTableView: NSControl, NSUserInterfaceValidations, @unchecked Sendable {
     public enum SelectionHighlightStyle: Int, Sendable { case none = -1, regular = 0, sourceList = 1 }
     public enum DraggingDestinationFeedbackStyle: Int, Sendable { case none = -1, regular, sourceList, gap }
     public enum DropOperation: UInt, Sendable { case on, above }
@@ -1031,7 +1040,7 @@ extension NSOutlineViewDelegate {
 
 /// A table of items in a tree: the outline view turns its data source's tree into rows
 /// and serves the table as its own data source and delegate.
-open class NSOutlineView: NSTableView {
+open class NSOutlineView: NSTableView, @unchecked Sendable {
     public static let itemWillExpandNotification = Notification.Name("NSOutlineViewItemWillExpandNotification")
     public static let itemDidExpandNotification = Notification.Name("NSOutlineViewItemDidExpandNotification")
     public static let itemWillCollapseNotification = Notification.Name("NSOutlineViewItemWillCollapseNotification")
@@ -1108,7 +1117,7 @@ open class NSOutlineView: NSTableView {
     struct ItemKey: Hashable {
         let id: AnyHashable
         init(_ item: Any) {
-            if let o = item as? AnyObject, !(item is String), !(item is NSNumber), type(of: item) is AnyClass { id = ObjectIdentifier(o) }
+            if !(item is String), !(item is NSNumber), type(of: item) is AnyClass { id = ObjectIdentifier(item as AnyObject) }
             else if let h = item as? AnyHashable { id = h }
             else { id = "\(item)" }
         }
@@ -1267,7 +1276,7 @@ open class NSOutlineView: NSTableView {
         default: super.keyDown(with: event)
         }
     }
-    final class DisclosureView: NSView {
+    final class DisclosureView: NSView, @unchecked Sendable {
         var isOpen = false { didSet { needsDisplay = true } }
         var onClick: ((Bool) -> Void)?
         override var isFlipped: Bool { true }

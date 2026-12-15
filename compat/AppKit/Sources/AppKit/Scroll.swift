@@ -2,7 +2,7 @@ import Foundation
 @_spi(Shell) @_spi(Compat) import LarkspurKit
 
 /// Shows part of its document view: its bounds' origin is how far it has scrolled.
-open class NSClipView: NSView {
+open class NSClipView: NSView, @unchecked Sendable {
     open var documentView: NSView? {
         didSet {
             guard documentView !== oldValue else { return }
@@ -98,7 +98,7 @@ extension NSView {
 }
 
 /// Scroll bars that show over the content while it scrolls, as on the Mac and Larkspur.
-open class NSScroller: NSControl {
+open class NSScroller: NSControl, @unchecked Sendable {
     public enum Style: Int, Sendable { case legacy, overlay }
     public enum Part: UInt, Sendable { case noPart, decrementPage, knob, incrementPage, decrementLine, incrementLine, knobSlot }
     public enum KnobStyle: Int, Sendable { case `default`, dark, light }
@@ -151,7 +151,7 @@ open class NSScroller: NSControl {
     }
 }
 
-open class NSScrollView: NSView {
+open class NSScrollView: NSView, @unchecked Sendable {
     public enum Elasticity: Int, Sendable { case automatic, none, allowed }
     public enum FindBarPosition: Int, Sendable { case aboveHorizontalRuler, aboveContent, belowContent }
     public static let willStartLiveScrollNotification = Notification.Name("NSScrollViewWillStartLiveScrollNotification")
@@ -306,7 +306,7 @@ open class NSScrollView: NSView {
 }
 public enum NSBorderType: UInt, Sendable { case noBorder, lineBorder, bezelBorder, grooveBorder }
 
-open class NSRulerView: NSView {
+open class NSRulerView: NSView, @unchecked Sendable {
     public enum Orientation: UInt, Sendable { case horizontalRuler, verticalRuler }
     open weak var scrollView: NSScrollView?
     open var orientation = Orientation.verticalRuler

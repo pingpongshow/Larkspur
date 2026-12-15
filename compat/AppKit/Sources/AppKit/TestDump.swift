@@ -26,6 +26,7 @@ enum TestDump {
             return out
         }
         var all: [String: Any] = ["windows": windows]
+        all["alerts"] = NSAlert.showing.map { ["message": $0.messageText, "info": $0.informativeText, "buttons": $0.buttons.map(\.title)] as [String: Any] }
         if let menu = NSApp.mainMenu { all["menu"] = menu.items.map { $0.submenu?.title ?? $0.title } }
         if let data = try? JSONSerialization.data(withJSONObject: all, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: URL(fileURLWithPath: path + ".part"))

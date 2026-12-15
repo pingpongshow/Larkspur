@@ -2,6 +2,7 @@ import Foundation
 import Porting
 
 // portkit SOURCE-FOLDER OUTPUT-FOLDER [--module NAME] [--appkit APPKIT-SOURCES] [--exclude PATH]...
+//         [--library] [--uses MODULE=PORTED-FOLDER]...
 // Rewrites every .swift file under SOURCE-FOLDER into OUTPUT-FOLDER, adds PortRegistry.swift,
 // and copies .xib and .storyboard files to OUTPUT-FOLDER/Resources. Notes go to standard error.
 
@@ -15,6 +16,10 @@ var args = Array(CommandLine.arguments.dropFirst())
 var excluded: [String] = []
 while let e = option("--exclude") { excluded.append(e) }
 let module = option("--module")
+// --library: the folder is a library the app uses. --uses MODULE=FOLDER: one ported before.
+let isLibrary = args.contains("--library"); args.removeAll { $0 == "--library" }
+var uses: [(module: String, sources: URL)] = []
+while let u = option("--uses"), let eq = u.firstIndex(of: "=") { uses.append((String(u[..<eq]), URL(fileURLWithPath: String(u[u.index(after: eq)...])))) }
 let appKitPath = option("--appkit") ?? {
     // Beside portkit in the repository.
     let exe = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
@@ -27,7 +32,7 @@ let appKitPath = option("--appkit") ?? {
     return nil
 }()
 guard args.count == 2 else {
-    FileHandle.standardError.write(Data("usage: portkit SOURCE-FOLDER OUTPUT-FOLDER [--module NAME] [--appkit DIR] [--exclude PATH]...\n".utf8))
+    FileHandle.standardError.write(Data("usage: portkit SOURCE-FOLDER OUTPUT-FOLDER [--module NAME] [--appkit DIR] [--exclude PATH]... [--library] [--uses MODULE=DIR]...\n".utf8))
     exit(2)
 }
 let source = URL(fileURLWithPath: args[0]).standardizedFileURL, output = URL(fileURLWithPath: args[1])
@@ -44,8 +49,17 @@ if let walker = fm.enumerator(at: source, includingPropertiesForKeys: nil) {
         }
     }
 }
-let port = AppPort(sources: swift.sorted { $0.path < $1.path }, interfaceFiles: interface,
+var port = AppPort(sources: swift.sorted { $0.path < $1.path }, interfaceFiles: interface,
                 appKit: appKitPath.map { URL(fileURLWithPath: $0) }, module: module ?? source.lastPathComponent)
+port.isLibrary = isLibrary
+// A framework's umbrella header (Module.h) importing Cocoa or AppKit.
+if let headers = fm.enumerator(at: source, includingPropertiesForKeys: nil) {
+    for case let h as URL in headers where h.pathExtension == "h" {
+        let text = (try? String(contentsOf: h, encoding: .utf8)) ?? ""
+        if text.contains("<Cocoa/Cocoa.h>") || text.contains("<AppKit/AppKit.h>") || text.contains("@import Cocoa") || text.contains("@import AppKit") { port.importsAppKitImplicitly = true }
+    }
+}
+port.uses = uses
 do {
     let result = try port.run()
     try fm.createDirectory(at: output, withIntermediateDirectories: true)

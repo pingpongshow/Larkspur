@@ -252,7 +252,7 @@ public enum NSImageAlignment: UInt, Sendable { case alignCenter, alignTop, align
 
 // MARK: Controls
 
-open class NSControl: NSView {
+open class NSControl: NSView, @unchecked Sendable {
     public typealias ControlSize = NSControlSize
     public struct StateValue: RawRepresentable, Hashable, Sendable {
         public let rawValue: Int
@@ -380,7 +380,7 @@ public protocol NSTextFieldDelegate: NSControlTextEditingDelegate {}
 
 // MARK: Buttons
 
-open class NSButton: NSControl, NSUserInterfaceValidations {
+open class NSButton: NSControl, NSUserInterfaceValidations, @unchecked Sendable {
     public enum BezelStyle: UInt, Sendable {
         case rounded = 1, regularSquare = 2, disclosure = 5, shadowlessSquare = 6, circular = 7, texturedSquare = 8, helpButton = 9
         case smallSquare = 10, texturedRounded = 11, roundRect = 12, recessed = 13, roundedDisclosure = 14, inline = 15, push = 16, flexiblePush = 17, toolbar = 18, accessoryBarAction = 19, accessoryBar = 20, badge = 21
@@ -423,7 +423,13 @@ open class NSButton: NSControl, NSUserInterfaceValidations {
     }
 
     open var title: String { get { buttonCell.title } set { buttonCell.title = newValue; rebuild() } }
-    open var attributedTitle: NSAttributedString { get { NSAttributedString(string: title) } set { title = newValue.string } }
+    /// Kept with its colours and fonts for what draws it whole (an item in the menu bar);
+    /// the button itself shows the text.
+    private var attributedTitleStore: NSAttributedString?
+    open var attributedTitle: NSAttributedString {
+        get { attributedTitleStore.flatMap { $0.string == title ? $0 : nil } ?? NSAttributedString(string: title) }
+        set { attributedTitleStore = newValue; title = newValue.string }
+    }
     open var alternateTitle: String { get { buttonCell.alternateTitle } set { buttonCell.alternateTitle = newValue } }
     open var attributedAlternateTitle: NSAttributedString { get { NSAttributedString(string: alternateTitle) } set { alternateTitle = newValue.string } }
     open var image: NSImage? { get { buttonCell.image } set { buttonCell.image = newValue; rebuild() } }
@@ -595,7 +601,7 @@ open class NSButton: NSControl, NSUserInterfaceValidations {
 
 // MARK: Text fields
 
-open class NSTextField: NSControl, NSTextInputClient_ {
+open class NSTextField: NSControl, NSTextInputClient_, @unchecked Sendable {
     public enum BezelStyle: UInt, Sendable { case squareBezel, roundedBezel }
     open override class var cellClass: AnyClass? { get { NSTextFieldCell.self } set {} }
     override func makeCell() -> NSCell { let c = NSTextFieldCell(); c.isEditable = true; c.isSelectable = true; c.isBezeled = true; c.drawsBackground = true; c.backgroundColor = .textBackgroundColor; return c }
@@ -722,7 +728,8 @@ open class NSTextField: NSControl, NSTextInputClient_ {
         let whole = NSRange(location: 0, length: text.length)
         if text.length == 0 { return AttributedLayout.make(NSAttributedString(string: " ", attributes: [.font: font ?? .systemFont(ofSize: 13)]), width: width) }
         if text.attribute(.font, at: 0, effectiveRange: nil) == nil { text.addAttribute(.font, value: font ?? .systemFont(ofSize: 13), range: whole) }
-        return AttributedLayout.make(text, width: width, defaultColor: isEnabled ? (textColor ?? .labelColor) : .disabledControlTextColor, alignment: alignment)
+        // On one line the text is placed by draw(_:) for its alignment; laid out unwrapped it has no width to align in.
+        return AttributedLayout.make(text, width: width, defaultColor: isEnabled ? (textColor ?? .labelColor) : .disabledControlTextColor, alignment: width == nil ? .left : alignment)
     }
     open override func draw(_ dirtyRect: NSRect) {
         guard field == nil else { return }
@@ -758,12 +765,12 @@ open class NSTextField: NSControl, NSTextInputClient_ {
 public protocol NSTextInputClient_ {}
 public protocol NSTextInputClient {}
 
-open class NSSecureTextField: NSTextField {
+open class NSSecureTextField: NSTextField, @unchecked Sendable {
     override var isSecure: Bool { true }
     override func makeCell() -> NSCell { let c = NSSecureTextFieldCell(); c.isEditable = true; c.isSelectable = true; c.isBezeled = true; return c }
 }
 
-open class NSSearchField: NSTextField {
+open class NSSearchField: NSTextField, @unchecked Sendable {
     open var recentSearches: [String] = []
     open var recentsAutosaveName: String?
     open var sendsWholeSearchString = false
@@ -784,7 +791,7 @@ extension NSSearchFieldDelegate {
     public func searchFieldDidEndSearching(_ sender: NSSearchField) {}
 }
 
-open class NSComboBox: NSTextField {
+open class NSComboBox: NSTextField, @unchecked Sendable {
     open var usesDataSource = false
     open var hasVerticalScroller = true
     open var numberOfVisibleItems = 5
@@ -812,7 +819,7 @@ open class NSComboBox: NSTextField {
 
 // MARK: Sliders, pop-ups and the like
 
-open class NSSlider: NSControl {
+open class NSSlider: NSControl, @unchecked Sendable {
     public enum SliderType: UInt, Sendable { case linear, circular }
     public enum TickMarkPosition: UInt, Sendable { case below, above, leading, trailing }
     override func makeCell() -> NSCell { let c = NSSliderCell(); c.doubleValue = 0; c.isContinuous = true; return c }
@@ -849,7 +856,7 @@ open class NSSlider: NSControl {
     open override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 22) }
 }
 
-open class NSPopUpButton: NSButton {
+open class NSPopUpButton: NSButton, @unchecked Sendable {
     public static let willPopUpNotification = Notification.Name("NSPopUpButtonWillPopUpNotification")
     open var menu_: NSMenu?
     open override var menu: NSMenu? { get { menuStore } set { menuStore = newValue; refresh() } }
@@ -929,7 +936,7 @@ open class NSPopUpButton: NSButton {
 }
 public enum NSRectEdge: UInt, Sendable { case minX, minY, maxX, maxY }
 
-open class NSSegmentedControl: NSControl {
+open class NSSegmentedControl: NSControl, @unchecked Sendable {
     public enum TrackingMode: UInt, Sendable { case selectOne, selectAny, momentary, momentaryAccelerator }
     public enum Style: Int, Sendable { case automatic, rounded, roundRect, texturedSquare, smallSquare, separated, texturedRounded, capsule }
     public enum Distribution: Int, Sendable { case fit, fill, fillEqually, fillProportionally }
@@ -1007,7 +1014,7 @@ open class NSSegmentedControl: NSControl {
     }
 }
 
-open class NSProgressIndicator: NSView {
+open class NSProgressIndicator: NSView, @unchecked Sendable {
     public enum Style: UInt, Sendable { case bar, spinning }
     open var style = Style.bar { didSet { rebuild() } }
     open var isIndeterminate = true { didSet { rebuild() } }
@@ -1033,7 +1040,7 @@ open class NSProgressIndicator: NSView {
     open override var intrinsicContentSize: NSSize { style == .spinning ? NSSize(width: 16, height: 16) : NSSize(width: NSView.noIntrinsicMetric, height: 6) }
 }
 
-open class NSImageView: NSControl {
+open class NSImageView: NSControl, @unchecked Sendable {
     public enum FrameStyle: UInt, Sendable { case none, photo, grayBezel, groove, button }
     override func makeCell() -> NSCell { NSImageCell() }
     public convenience init(image: NSImage) { self.init(frame: NSRect(origin: .zero, size: image.size)); self.image = image }
@@ -1067,7 +1074,7 @@ open class NSImageView: NSControl {
     }
 }
 
-open class NSBox: NSView {
+open class NSBox: NSView, @unchecked Sendable {
     public enum BoxType: UInt, Sendable { case primary, secondary, separator, oldStyle, custom }
     public enum TitlePosition: UInt, Sendable { case noTitle, aboveTop, atTop, belowTop, aboveBottom, atBottom, belowBottom }
     open var boxType = BoxType.primary { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
@@ -1110,7 +1117,7 @@ open class NSBox: NSView {
     }
 }
 
-open class NSStepper: NSControl {
+open class NSStepper: NSControl, @unchecked Sendable {
     open var minValue = 0.0, maxValue = 59.0, increment = 1.0
     open var valueWraps = true, autorepeat = true
     open override var intrinsicContentSize: NSSize { NSSize(width: 15, height: 22) }
@@ -1131,7 +1138,7 @@ open class NSStepper: NSControl {
     }
 }
 
-open class NSColorWell: NSControl {
+open class NSColorWell: NSControl, @unchecked Sendable {
     open var color = NSColor.black { didSet { needsDisplay = true } }
     open var isBordered = true
     open var isActive: Bool { false }
@@ -1144,7 +1151,7 @@ open class NSColorWell: NSControl {
     }
 }
 
-open class NSLevelIndicator: NSControl {
+open class NSLevelIndicator: NSControl, @unchecked Sendable {
     public enum Style: UInt, Sendable { case relevancy, continuousCapacity, discreteCapacity, rating }
     open var levelIndicatorStyle = Style.continuousCapacity
     open var minValue = 0.0, maxValue = 1.0, warningValue = 0.0, criticalValue = 0.0
@@ -1156,7 +1163,7 @@ open class NSLevelIndicator: NSControl {
     }
 }
 
-open class NSDatePicker: NSControl {
+open class NSDatePicker: NSControl, @unchecked Sendable {
     public enum Style: UInt, Sendable { case textFieldAndStepper, clockAndCalendar, textField }
     public struct ElementFlags: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
         public static let hourMinute = ElementFlags(rawValue: 0xc), hourMinuteSecond = ElementFlags(rawValue: 0xe), yearMonthDay = ElementFlags(rawValue: 0xe0), yearMonth = ElementFlags(rawValue: 0xc0) }
@@ -1178,7 +1185,7 @@ open class NSDatePicker: NSControl {
     }
 }
 
-open class NSPathControl: NSControl {
+open class NSPathControl: NSControl, @unchecked Sendable {
     open var url: URL? { didSet { needsDisplay = true } }
     open var pathStyle = 0
     open override func draw(_ dirtyRect: NSRect) {
@@ -1186,7 +1193,7 @@ open class NSPathControl: NSControl {
     }
 }
 
-open class NSSwitch: NSControl {
+open class NSSwitch: NSControl, @unchecked Sendable {
     open var state = NSControl.StateValue.off { didSet { (inner as? Switch)?.isOn = state == .on } }
     override func setUp() {
         let s = Switch(isOn: state == .on) { [unowned self] on in state = on ? .on : .off; sendAction(action, to: target) }

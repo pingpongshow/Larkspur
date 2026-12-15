@@ -80,13 +80,26 @@ final class StatusNotifier {
             return .structure([.int32(Int32(w)), .int32(Int32(h)), .bytes(argb)])
         }
     }
+    static func scaled(_ text: NSAttributedString, font: NSFont, scale: CGFloat) -> NSAttributedString {
+        // Made afresh run by run: Foundation on Linux stops at changes to a copied string.
+        let out = NSMutableAttributedString(string: "")
+        let whole = NSRange(location: 0, length: text.length)
+        text.enumerateAttributes(in: whole, options: []) { attributes, range, _ in
+            var a = attributes
+            a[.font] = (attributes[.font] as? NSFont).map { NSFont(descriptor: $0.fontDescriptor, size: $0.pointSize * scale) ?? font } ?? font
+            if a[.foregroundColor] == nil { a[.foregroundColor] = NSColor.labelColor }
+            out.append(NSAttributedString(string: (text.string as NSString).substring(with: range), attributes: a))
+        }
+        return out
+    }
     private func render(height: Int) -> (Int, Int, Data)? {
         guard let button = item.button else { return nil }
         let scale = CGFloat(height) / 22
         let font = NSFont.menuBarFont(ofSize: 14 * scale)
         let image = button.image
-        let title = button.title
-        let textWidth = title.isEmpty ? 0 : ceil((title as NSString).size(withAttributes: [.font: font]).width)
+        // The title as the app styled it, at this size; plain parts in the menu bar's text colour.
+        let title = Self.scaled(button.attributedTitle, font: font, scale: scale)
+        let textWidth = title.length == 0 ? 0 : ceil(title.size().width)
         let imageWidth = image.map { ceil($0.size.width * min(1, 18 / max(1, $0.size.height)) * scale) } ?? 0
         let width = max(height, Int(imageWidth + textWidth + (imageWidth > 0 && textWidth > 0 ? 4 * scale : 0)))
         guard let cg = Drawing.render(width: width, height: height, { canvas in
@@ -95,14 +108,13 @@ final class StatusNotifier {
                 if let image {
                     let h = min(CGFloat(height), 18 * scale), w = image.size.width * h / max(1, image.size.height)
                     if textWidth == 0 { x = (CGFloat(width) - w) / 2 }
-                    NSImage.tint = image.isTemplate ? .black : nil
+                    NSImage.tint = image.isTemplate ? .labelColor : nil
                     image.draw(in: NSRect(x: x, y: (CGFloat(height) - h) / 2, width: w, height: h))
                     NSImage.tint = nil
                     x += w + 4 * scale
                 }
-                if !title.isEmpty {
-                    let size = (title as NSString).size(withAttributes: [.font: font])
-                    (title as NSString).draw(at: NSPoint(x: x, y: (CGFloat(height) - size.height) / 2), withAttributes: [.font: font, .foregroundColor: NSColor.black])
+                if title.length > 0 {
+                    title.draw(at: NSPoint(x: x, y: (CGFloat(height) - title.size().height) / 2))
                 }
             }
         }) else { return nil }
