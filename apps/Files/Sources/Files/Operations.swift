@@ -269,13 +269,39 @@ final class Operations {
     // MARK: Archives
 
     /// Into a file beside them.
-    func compress(_ files: [String], on window: Window?) {
+    func compress(_ files: [String], password: String? = nil, on window: Window?) {
         guard let first = files.first else { return }
         let folder = (first as NSString).deletingLastPathComponent, name = files.count == 1 ? (first as NSString).lastPathComponent : "Archive"
-        archive(ArchiveWork(.pack(files, to: folder + "/" + name + ".zip")), "Compressing \(Self.items(files))", "Compress", "could not be compressed", files, on: window)
+        archive(ArchiveWork(.pack(files, to: folder + "/" + name + ".zip"), password: password), "Compressing \(Self.items(files))", "Compress", "could not be compressed", files, on: window)
+    }
+    /// Asks for a password first, twice so that a mistake is seen.
+    func compressWithPassword(_ files: [String], on window: Window?) {
+        guard !files.isEmpty else { return }
+        let fields = ["Password", "Password Again"].map { TextField(placeholder: $0, isSecure: true) }
+        let alert = Alert(files.count == 1 ? "Compress “\((files[0] as NSString).lastPathComponent)” with a password." : "Compress \(Self.items(files)) with a password.",
+                          message: "Whoever has the archive needs the password to open it. Without it, nobody can.")
+        alert.extra = Stack(.vertical, spacing: 10, alignment: .fill, fields)
+        let check = { [weak alert] in alert?.setReady(!fields[0].text.isEmpty && fields[0].text == fields[1].text) ?? () }
+        fields.forEach { $0.onChange = { _ in check() } }
+        alert.button("Compress") { [self] in compress(files, password: fields[0].text, on: window) }.button("Cancel", role: .cancel)
+        _ = alert.show(on: window)
+        check()
     }
     func unpack(_ files: [String], on window: Window?) {
-        for file in files { archive(ArchiveWork(.unpack(file)), "Expanding \(Self.items([file]))", "Expand", "could not be expanded", [file], on: window) }
+        for file in files { unpack(file, password: nil, on: window) }
+    }
+    private func unpack(_ file: String, password: String?, on window: Window?) {
+        archive(ArchiveWork(.unpack(file), password: password), "Expanding \(Self.items([file]))", "Expand", "could not be expanded", [file], on: window)
+    }
+    /// For an archive that is protected: asks, and tries again.
+    private func askPassword(_ file: String, wasWrong: Bool, on window: Window?) {
+        let field = TextField(placeholder: "Password", isSecure: true)
+        let alert = Alert("“\((file as NSString).lastPathComponent)” is protected with a password.", message: wasWrong ? "That password is not right. Try again." : "Enter it to expand the archive.")
+        alert.extra = field
+        field.onChange = { [weak alert] in alert?.setReady(!$0.isEmpty) }
+        alert.button("Expand") { [self] in unpack(file, password: field.text, on: window) }.button("Cancel", role: .cancel)
+        _ = alert.show(on: window)
+        alert.setReady(false)
     }
     private func archive(_ work: ArchiveWork, _ title: String, _ short: String, _ problem: String, _ files: [String], on window: Window?) {
         let job = Job(work, title, window: short)
@@ -289,6 +315,7 @@ final class Operations {
                 onArrival([path])
                 if wasLong { Sound.complete.play() }
             case .failed(let reason): Self.report([(files.count == 1 ? (files[0] as NSString).lastPathComponent : Self.items(files), reason)], problem, on: window)
+            case .needsPassword(let wasWrong): askPassword(files[0], wasWrong: wasWrong, on: window)
             case .stopped: break
             }
         }

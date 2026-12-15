@@ -13,6 +13,7 @@ def steady(f):
                 pump(0.05)
     return out
 def files(): return next(a for a in children(Atspi.get_desktop(0)) if a.get_name() == "Files")
+def texts(): return steady(lambda: [n.get_name() for n in everything(files()) if n.get_name()] + [n.get_description() for n in everything(files()) if n.get_description()])()
 def role(n): return n.get_role_name()
 def window(title=None):
     """The one in front, or that with a title."""

@@ -62,6 +62,7 @@ enum MainMenu {
             live("Rename", if: { one() && !files[0].isInstalled }) { pane?.activeView?.focus(); pane?.activeView?.beginRenaming() },
             live("Duplicate", Shortcut("d"), if: has) { Operations.shared.duplicate(files.map(\.path), on: pane?.dialogWindow) },
             live("Compress", if: { has() && ArchiveWork.program != nil }, title: { compressTitle(files) }) { Operations.shared.compress(files.map(\.path), on: pane?.dialogWindow) },
+            live("Compress with Password…", if: { has() && ArchiveWork.program != nil }) { Operations.shared.compressWithPassword(files.map(\.path), on: pane?.dialogWindow) },
             live("Make Link", Shortcut("l"), if: has) { Operations.shared.makeLinks(files.map(\.path), on: pane?.dialogWindow) },
             separator,
             live(tagDots({ files }, { pane })),
@@ -283,7 +284,10 @@ enum MainMenu {
         items += [.separator, MenuItem("Move to Trash") { Operations.shared.trash(paths, on: window) },
                   .separator, MenuItem("Get Info") { InfoWindow.show(paths) }] + olderItems(paths)
         if files.count == 1 { items.append(MenuItem("Rename") { browser.activeView?.focus(); browser.activeView?.beginRenaming() }) }
-        if ArchiveWork.program != nil { items.append(MenuItem(compressTitle(files)) { Operations.shared.compress(paths, on: window) }) }
+        if ArchiveWork.program != nil {
+            items.append(MenuItem(compressTitle(files)) { Operations.shared.compress(paths, on: window) })
+            items.append(MenuItem("Compress with Password…") { Operations.shared.compressWithPassword(paths, on: window) })
+        }
         if files.count == 1, first.isLink, !first.isBroken { items.append(MenuItem("Show Original") { browser.show([original(first)]) }) }
         items += [MenuItem("Duplicate") { Operations.shared.duplicate(paths, on: window) }, MenuItem("Make Link") { Operations.shared.makeLinks(paths, on: window) },
                   MenuItem("Quick Look") { browser.quickLook() }]
