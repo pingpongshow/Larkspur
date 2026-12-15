@@ -58,6 +58,23 @@ MG_API bool mg_window_end(mg_window *, const mg_irect *damage, int32_t count);
 MG_API mg_canvas *mg_canvas_create_raster(void *pixels, int32_t width, int32_t height, size_t stride);
 MG_API void mg_canvas_destroy(mg_canvas *); /* Raster canvases only. */
 
+/* ---- PDF documents ---- */
+
+/* Pages drawn with the same commands as the screen. Text stays text that can
+ * be searched and copied; only the letters that are used are embedded, as
+ * shapes for OpenType fonts with PostScript outlines. Lengths are in points
+ * of 1/72 inch. NULL if it can't be made. */
+typedef struct mg_pdf mg_pdf;
+MG_API mg_pdf *mg_pdf_create(const char *title, const char *author);
+/* The canvas is valid until mg_pdf_end_page; one page at a time. */
+MG_API mg_canvas *mg_pdf_begin_page(mg_pdf *, float width, float height);
+MG_API void mg_pdf_end_page(mg_pdf *);
+/* Ends the document and frees it. The bytes are freed with mg_pdf_free. */
+MG_API void *mg_pdf_finish(mg_pdf *, size_t *size);
+MG_API void mg_pdf_free(void *);
+/* A place on a PDF page that opens an address. Nothing on other canvases. */
+MG_API void mg_canvas_link(mg_canvas *, mg_rect, const char *url);
+
 /* ---- Canvas ---- */
 
 MG_API void mg_canvas_save(mg_canvas *);

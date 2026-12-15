@@ -157,11 +157,12 @@ public final class Printers {
     }
 
     /// CUPS has its own copy of the file when `done` runs.
-    func print(_ path: String, on printer: Printer, title: String, copies: Int, pages: String, twoSided: Bool, _ done: @escaping (String?) -> Void) {
-        run("lp", Self.words(path, printer.id, title, copies, pages, twoSided), asks: false, done)
+    func print(_ path: String, on printer: Printer, title: String, copies: Int, pages: String, twoSided: Bool, media: String? = nil, _ done: @escaping (String?) -> Void) {
+        run("lp", Self.words(path, printer.id, title, copies, pages, twoSided, media: media), asks: false, done)
     }
-    static func words(_ path: String, _ id: String, _ title: String, _ copies: Int, _ pages: String, _ twoSided: Bool) -> [String] {
-        ["-d", id, "-t", title, "-n", "\(copies)"] + (pages.isEmpty ? [] : ["-P", pages]) + ["-o", "sides=" + (twoSided ? "two-sided-long-edge" : "one-sided"), "-o", "fit-to-page", "--", path]
+    static func words(_ path: String, _ id: String, _ title: String, _ copies: Int, _ pages: String, _ twoSided: Bool, media: String? = nil) -> [String] {
+        ["-d", id, "-t", title, "-n", "\(copies)"] + (pages.isEmpty ? [] : ["-P", pages]) + (media.map { ["-o", "media=" + $0] } ?? [])
+            + ["-o", "sides=" + (twoSided ? "two-sided-long-edge" : "one-sided"), "-o", "fit-to-page", "--", path]
     }
 
     /// CUPS lets administrators of printers do it at once. For others the

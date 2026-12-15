@@ -42,6 +42,9 @@ enum MainMenu {
             item("Revert to Saved", if: { hasFile() && window?.document.isEdited == true }) { window?.revert() },
             .separator,
             item("Show in Files", Shortcut("r", shift), if: hasFile) { if let path = window?.document.path { FilesApp.show([path]) } },
+            .separator,
+            item("Export as PDF…") { window?.exportPDF() },
+            item("Print…", Shortcut("p")) { window?.print() },
         ])
         let edit = MenuItem.edit([
             .separator,

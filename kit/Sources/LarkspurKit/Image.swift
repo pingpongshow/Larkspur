@@ -23,6 +23,12 @@ public final class Image: @unchecked Sendable { // It never changes.
         self.init(mg_image_load(path, Int32(width), Int32(height)))
     }
 
+    /// The same for a file that is in memory.
+    public convenience init?(data: Data, fitting width: Int, _ height: Int) {
+        let handle = data.withUnsafeBytes { mg_image_read($0.baseAddress, $0.count, Int32(width), Int32(height)) }
+        self.init(handle)
+    }
+
     /// Writes a PNG file that keeps some texts with it.
     @_spi(Shell) public func save(to path: String, texts: [(String, String)] = []) -> Bool {
         let words: [String] = texts.flatMap { [$0.0, $0.1] }, copies: [UnsafeMutablePointer<CChar>?] = words.map { strdup($0) }

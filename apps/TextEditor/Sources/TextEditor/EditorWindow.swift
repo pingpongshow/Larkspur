@@ -449,4 +449,14 @@ final class EditorWindow {
         override func dropMoved(_ drop: Drop) -> Drop.Operation { drop.hasFiles ? .copy : .none }
         override func dropped(_ files: [String], _ drop: Drop) { EditorWindow.open(files) }
     }
+
+    /// The text as it is on paper: in the editor's typeface, no larger than 11 points.
+    private var printPages: PrintPages {
+        let pages = PrintPages(title: document.name)
+        let now = EditorSettings.now
+        pages.text(document.view.text, font: Font(size: min(now.size, 11), family: now.font))
+        return pages
+    }
+    func print() { PrintDialog.show(printPages, on: window) }
+    func exportPDF() { PrintDialog.saveAsPDF(printPages, on: window) }
 }

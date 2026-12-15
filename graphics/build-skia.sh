@@ -10,8 +10,10 @@ set -euo pipefail
 SYSROOT=${SYSROOT:-} TARGET=${TARGET:-$(uname -m)}
 export DEBIAN_FRONTEND=noninteractive
 SKIA=0426edc17189413179d678b2cb18ba27d97a364b
+# Changes with the options below, so that a change builds it again.
+BUILT="$SKIA pdf"
 PREFIX=$SYSROOT/opt/larkspur/skia
-[ "$(cat $PREFIX/REVISION 2>/dev/null)" = "$SKIA" ] && { echo "Skia $SKIA is already built"; exit 0; }
+[ "$(cat $PREFIX/REVISION 2>/dev/null)" = "$BUILT" ] && { echo "Skia $BUILT is already built"; exit 0; }
 
 sudo apt-get install -yq --no-install-recommends python3 ninja-build clang libicu-dev libharfbuzz-dev \
   libfreetype-dev libfontconfig-dev libpng-dev libjpeg62-turbo-dev libwebp-dev libexpat1-dev zlib1g-dev libegl-dev libgles-dev >/dev/null
@@ -33,7 +35,7 @@ bin/gn gen $out --args="
   skia_use_system_zlib=true skia_use_system_expat=true
   skia_use_fontconfig=true skia_enable_fontmgr_fontconfig=true skia_use_icu=true skia_use_harfbuzz=true
   skia_enable_skparagraph=true skia_enable_skshaper=true skia_enable_skunicode=true
-  skia_enable_pdf=false skia_enable_svg=false skia_enable_skottie=false skia_use_wuffs=false
+  skia_enable_pdf=true skia_pdf_subset_harfbuzz=true skia_enable_svg=false skia_enable_skottie=false skia_use_wuffs=false
   skia_use_libavif=false skia_use_libjxl_decode=false skia_use_dng_sdk=false skia_use_piex=false
   skia_use_partition_alloc=false skia_enable_tools=false skia_enable_gpu_debug_layers=false
 "
@@ -43,5 +45,5 @@ sudo cp $out/*.a $PREFIX/lib/
 # Headers keep their layout because Skia includes them relative to its root.
 find src/core/SkUTF.h include modules/skparagraph/include modules/skshaper/include modules/skunicode/include modules/skcms -name '*.h' | sudo cpio -pdm --quiet $PREFIX
 sudo cp LICENSE $PREFIX/
-echo $SKIA | sudo tee $PREFIX/REVISION
+echo "$BUILT" | sudo tee $PREFIX/REVISION
 ls -la $PREFIX/lib

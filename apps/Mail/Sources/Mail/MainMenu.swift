@@ -8,13 +8,19 @@ enum MainMenu {
         func with(_ f: @escaping (MailWindow) -> Void) -> () -> Void { { MailWindow.show(); f(MailWindow.current!) } }
         func fillFile() -> [MenuItem] {
             let c = ComposeWindow.front, has = !Post.shared.active.isEmpty
+            // What is shown in front: a message of its own, or the one in the main window.
+            let printable: (PrintPages, Window)? = c != nil ? nil
+                : MessageWindow.front.flatMap { w in w.printPages().map { ($0, w.window) } }
+                ?? MailWindow.current.flatMap { w in w.main == nil ? nil : w.printPages().map { ($0, w.window) } }
             return [
                 MenuItem("New Message", shortcut: Shortcut("n")) { ComposeWindow.write(to: []) },
                 MenuItem("New Folder…", shortcut: Shortcut("n", [.command, .option]), isEnabled: has, action: with { $0.newFolder() }), .separator,
                 MenuItem("Open Message File…", shortcut: Shortcut("o")) { FileDialog.open("Open Message", kinds: "Messages", endings: ["eml"], several: true, on: MailWindow.current?.window) { $0.forEach(MessageWindow.open) } },
                 MenuItem("Keep Draft", shortcut: Shortcut("s"), isEnabled: c != nil) { c?.save() }, .separator,
                 MenuItem("Get New Mail", shortcut: Shortcut("n", [.command, .shift]), isEnabled: has) { Post.shared.refresh() },
-                MenuItem("Add Account…", action: with { _ in AccountSheet.add() }),
+                MenuItem("Add Account…", action: with { _ in AccountSheet.add() }), .separator,
+                MenuItem("Export as PDF…", isEnabled: printable != nil) { if let (pages, window) = printable { PrintDialog.saveAsPDF(pages, on: window) } },
+                MenuItem("Print…", shortcut: Shortcut("p"), isEnabled: printable != nil) { if let (pages, window) = printable { PrintDialog.show(pages, on: window) } },
             ]
         }
         func fillView() -> [MenuItem] {

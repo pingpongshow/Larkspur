@@ -43,6 +43,17 @@ final class Reader: View {
         scroller.layout(); pile.layout()
         if c !== pile.cards.first { scroller.scroll(to: Point(0, max(0, c.frame.y - 10)), animated: false) }
     }
+    /// The messages that are open, on paper; nil while none of them has come.
+    func printPages() -> PrintPages? {
+        let open = pile.cards.filter { $0.isOpen && $0.hasBody }
+        guard !open.isEmpty else { return nil }
+        let pages = PrintPages(title: subject.isEmpty ? "No Subject" : subject)
+        for (i, card) in open.enumerated() {
+            if i > 0 { pages.space(18) }
+            card.addForPrinting(to: pages)
+        }
+        return pages
+    }
     func bodyCame(_ id: Int) { pile.cards.first { $0.letter.id == id }?.load() }
     func reloadPages() { pile.cards.forEach { $0.reload() } }
     func focusText() { if let v = pile.cards.last(where: \.isOpen)?.page { window?.focus(v) } }
@@ -149,6 +160,31 @@ final class LetterCard: View {
         (built, width) = (nil, 0)
         words.isHidden = isOpen
         onChange()
+    }
+    var hasBody: Bool { message != nil }
+    /// Who wrote it to whom and when, then what it says, with all that it quotes.
+    func addForPrinting(to pages: PrintPages) {
+        guard let m = message else { return }
+        let names = { (list: [Address]) in list.map(\.text).joined(separator: ", ") }
+        pages.field("From:", m.from.text)
+        if !m.to.isEmpty { pages.field("To:", names(m.to)) }
+        if !m.cc.isEmpty { pages.field("Cc:", names(m.cc)) }
+        pages.field("Date:", When.long(letter.date))
+        pages.field("Subject:", m.subject.isEmpty ? "No Subject" : m.subject)
+        pages.space(4)
+        pages.line()
+        pages.space(6)
+        // What the window has shown already: the card may be gone before the pages are.
+        let shown = pictures, text = html, tallest = pages.setup.content.height
+        let load = Page.Loader(picture: { shown[$0].map { .picture($0) } ?? .missing })
+        pages.view { width in
+            var o = Page.Options()
+            (o.width, o.size, o.family, o.color, o.link, o.margin, o.smallest, o.tallest) = (width, 11, "Inter", Color(0, 0, 0), Color(hex: 0x0A60D8), 0, 7, tallest)
+            let page = Page(HTMLParser.parse(text), options: o, loader: load)
+            let view = PageView()
+            view.show(page, scale: page.width > width + 1 ? max(0.35, width / page.width) : 1)
+            return view
+        }
     }
     private var html: String {
         guard let m = message else { return "" }

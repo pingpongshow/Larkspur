@@ -286,6 +286,31 @@ int main() {
         CHECK(longest == 0);
         mg_text_destroy(empty);
     }
+    // A PDF document of two pages, with text that stays text and a link.
+    {
+        mg_pdf *pdf = mg_pdf_create("Test “Title”", "Someone");
+        CHECK(pdf != nullptr);
+        mg_canvas *page = mg_pdf_begin_page(pdf, 595, 842);
+        CHECK(page != nullptr && mg_pdf_begin_page(pdf, 595, 842) == nullptr);
+        mg_canvas_fill(page, {72, 72, 100, 50}, 6, {0.2f, 0.4f, 0.8f, 1});
+        mg_text *t = make(u"Printed words");
+        mg_text_draw(t, page, 72, 200);
+        mg_text_destroy(t);
+        mg_canvas_link(page, {72, 200, 100, 20}, "https://example.org/");
+        mg_pdf_end_page(pdf);
+        mg_canvas *second = mg_pdf_begin_page(pdf, 842, 595);
+        CHECK(second != nullptr);
+        // Backdrop effects have nothing to read on paper, and must not fail.
+        if (second) mg_canvas_blur(second, {0, 0, 200, 200}, 10, 8);
+        size_t size = 0;
+        char *bytes = static_cast<char *>(mg_pdf_finish(pdf, &size));
+        const std::string doc(bytes ? bytes : "", size);
+        CHECK(size > 1000 && doc.rfind("%PDF-", 0) == 0 && doc.find("%%EOF") != std::string::npos);
+        CHECK(doc.find("/Count 2") != std::string::npos && doc.find("/ToUnicode") != std::string::npos);
+        CHECK(doc.find("example.org") != std::string::npos);
+        mg_pdf_free(bytes);
+        CHECK(mg_pdf_finish(nullptr, &size) == nullptr && size == 0);
+    }
     std::printf(failures ? "%d FAILED\n" : "graphics: all passed\n", failures);
     return failures != 0;
 }

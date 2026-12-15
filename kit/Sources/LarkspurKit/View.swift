@@ -104,6 +104,9 @@ open class View {
     open func draw(_ canvas: Canvas) {}
     /// Place the subviews.
     open func layout() {}
+    /// Heights in this view where a printed page may end, as between lines of
+    /// text. Its children's edges count as well.
+    open var printBreaks: [Double] { [] }
     /// Runs before each frame. Return true while an animation is in progress.
     open func animate(by dt: Double) -> Bool { false }
     /// The window became active or inactive, or gained or lost the keyboard.

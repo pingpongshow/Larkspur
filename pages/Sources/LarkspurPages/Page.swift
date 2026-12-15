@@ -642,6 +642,19 @@ public final class Page {
 
     // MARK: Pages
 
+    /// Heights where a page may end: where one is forced, and under a line or a
+    /// picture that nothing else reaches past.
+    public var breaks: [Double] {
+        var out = forced, reach = -Double.infinity
+        // Sorted by their tops: one ends cleanly if none before it reaches further down.
+        for (i, x) in solids.enumerated() {
+            reach = max(reach, x.bottom)
+            let nextTop = i + 1 < solids.count ? solids[i + 1].top : .infinity
+            if reach <= nextTop + 0.5 { out.append(reach) }
+        }
+        return out.sorted()
+    }
+
     /// Where each page begins and ends, if they are this high. No line and no picture is cut.
     public func pages(height h: Double) -> [Range<Double>] {
         guard h > 20, height > 0 else { return [0..<max(1, height)] }

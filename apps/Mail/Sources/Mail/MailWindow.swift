@@ -140,6 +140,7 @@ final class MailWindow {
     var selected: [Conversation] { grid.selected.filter(conversations.indices.contains).map { conversations[$0] } }
     var selectedLetters: [Letter] { letters(grid.selected) }
     /// The one that an answer is for: the last one that somebody else wrote.
+    func printPages() -> PrintPages? { reader.printPages() }
     var main: Letter? {
         guard selected.count == 1, let c = selected.first else { return nil }
         let all = reader.cards.map(\.letter).filter { ![.drafts, .outbox].contains(post.role(of: $0)) }

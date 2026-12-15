@@ -9,7 +9,9 @@
 
 struct mg_canvas {
     sk_sp<SkSurface> surface;
-    SkCanvas *sk() const { return surface->getCanvas(); }
+    // A page of a PDF document has a canvas but no surface.
+    SkCanvas *direct = nullptr;
+    SkCanvas *sk() const { return direct ? direct : surface->getCanvas(); }
 };
 
 inline SkRect to_sk(mg_rect r) { return SkRect::MakeXYWH(r.x, r.y, r.width, r.height); }

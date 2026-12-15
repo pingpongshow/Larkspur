@@ -274,6 +274,8 @@ private final class ComposePane: View {
 /// Messages in a window of their own: one from a file, or a conversation.
 final class MessageWindow {
     private static var all: [MessageWindow] = []
+    static var front: MessageWindow? { all.first { $0.window.isMain } }
+    func printPages() -> PrintPages? { reader.printPages() }
     let window: Window
     private let reader = Reader(), thread: Int?
     private var watch: [Observation] = []

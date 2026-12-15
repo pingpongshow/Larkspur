@@ -3,8 +3,10 @@ import CGraphics
 /// Drawing commands for one frame. Only valid during `View.draw`.
 public final class Canvas {
     let handle: OpaquePointer
+    /// It draws a printed page or a PDF document, not the screen.
+    public let isPaper: Bool
 
-    init(_ handle: OpaquePointer) { self.handle = handle }
+    init(_ handle: OpaquePointer, isPaper: Bool = false) { (self.handle, self.isPaper) = (handle, isPaper) }
 
     public func translated(_ x: Double, _ y: Double, _ body: () -> Void) {
         mg_canvas_save(handle)

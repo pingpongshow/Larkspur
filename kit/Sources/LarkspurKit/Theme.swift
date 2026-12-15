@@ -98,6 +98,14 @@ public struct Theme: Sendable {
 
     public private(set) static var current = light(.blue)
 
+    /// Draws in the colours of the light look, as on paper, and then goes back.
+    static func onPaper<T>(_ body: () throws -> T) rethrows -> T {
+        let before = current
+        current = light(.blue)
+        defer { current = before }
+        return try body()
+    }
+
     private static func light(_ accent: AccentColor) -> Theme { Theme(
         text: Color(hex: 0x1F2328), secondaryText: Color(hex: 0x646B76),
         placeholder: Color(hex: 0x1F2328, 0.42), disabledText: Color(hex: 0x1F2328, 0.35),

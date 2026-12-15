@@ -86,10 +86,22 @@ open class PageView: View {
                 let top = max(f.part.lowerBound, f.part.lowerBound + seen.y / scale - f.at.y), bottom = min(f.part.upperBound, f.part.lowerBound + (seen.y + seen.height) / scale - f.at.y)
                 guard bottom > top else { continue }
                 canvas.clipped(to: Rect(f.at.x - 30, f.at.y, page.width + 60, h)) {
-                    canvas.translated(f.at.x, f.at.y - f.part.lowerBound) { page.draw(canvas, in: Rect(0, top, 1e5, bottom - top), marks: marks, selection: (selection, color)) }
+                    canvas.translated(f.at.x, f.at.y - f.part.lowerBound) {
+                        page.draw(canvas, in: Rect(0, top, 1e5, bottom - top), marks: marks, selection: (selection, color))
+                        // On paper, links can still be clicked in a PDF viewer.
+                        guard canvas.isPaper else { return }
+                        for link in page.links {
+                            for r in page.rects(for: link.range) where r.y + r.height > f.part.lowerBound && r.y < f.part.upperBound { canvas.link(r, to: link.address) }
+                        }
+                    }
                 }
             }
         }
+    }
+    /// Under lines and pictures of the page, never through one.
+    open override var printBreaks: [Double] {
+        guard let page, frames.count == 1, frames[0].at == Point(0, 0) else { return [] }
+        return page.breaks.map { $0 * scale }
     }
     open override func windowActivityChanged() { if !selection.isEmpty { setNeedsDisplay() } }
     open override func focusChanged() { if !selection.isEmpty { setNeedsDisplay() } }
