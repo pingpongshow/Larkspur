@@ -332,7 +332,7 @@ Work through these in order; each one is needed by the next.
 
 ### Phase 4: release 1.0
 
-*Status: points 1 to 3 are built, and an audit of our own is in [docs/audit.md](docs/audit.md). Points 4 to 7 need other people; see [docs/phase4.md](docs/phase4.md).*
+*Status: points 1 to 3 are built, and an audit of our own is in [docs/audit.md](docs/audit.md). The final images of 2026-12-15 (x86-64 and arm64) passed it, on the mini PC as well: sleep and waking, video with sound, links, the keyring. What is still open is listed at the end of the audit. Points 4 to 7 need other people; see [docs/phase4.md](docs/phase4.md).*
 
 1. **Updates** to a second system slot, with automatic return to the old one if a start fails.
 2. **Recovery system,** and restore from hourly snapshots.
@@ -428,6 +428,7 @@ OS/
 | Which Mac era should it resemble? | Clean and modern, near Big Sur to Sequoia; only the Dock has the clear glass of macOS 26 |
 | Which laptop do we officially support first? | Undecided. Testing starts on your mini PC and a laptop |
 | License for our code? | Undecided; settle before accepting outside contributions |
+| Films with copy protection (Netflix and others)? | For now in Chrome or Firefox, which our browser offers to open. A Widevine contract with Google comes later, if at all ([docs/browser.md](docs/browser.md#ways-to-protected-films)) |
 
 ## Sources
 
