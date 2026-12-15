@@ -128,6 +128,8 @@ extension Symbol {
     public static let smile = Symbol(path: "M17 10 A7 7 0 1 1 3 10 A7 7 0 1 1 17 10 M7.6 7.8 V8.4 M12.4 7.8 V8.4 M6.6 11.4 A3.6 3.6 0 0 0 13.4 11.4 Z")
     public static let sleep = Symbol(path: "M17 10 A7 7 0 1 1 3 10 A7 7 0 1 1 17 10 M3.4 12 H16.6")
     public static let triangleLeft = Symbol(path: "M14.5 4.2 V15.8 L4.4 10 Z")
+    /// A piece of a puzzle, for extensions.
+    public static let puzzle = Symbol(path: "M4 7 H7.2 A1.8 1.8 0 1 1 10.8 7 H14 V9.7 A1.8 1.8 0 1 1 14 13.3 V16.5 H10.6 A1.8 1.8 0 1 0 7.4 16.5 H4 Z")
     public static let gear = Symbol(path: "M15 10 A5 5 0 1 1 5 10 A5 5 0 1 1 15 10 M12 10 A2 2 0 1 1 8 10 A2 2 0 1 1 12 10 M10 5 V3 M10 15 V17 M5 10 H3 M15 10 H17 M6.46 6.46 L5.05 5.05 M13.54 13.54 L14.95 14.95 M13.54 6.46 L14.95 5.05 M6.46 13.54 L5.05 14.95")
     public static let store = Symbol(path: "M11.4 4 L6.2 13 M8.8 4.2 L14.9 14.8 M3.2 13 H10.8 M13 13 H16.8 M5 15 L4.4 16")
     public static let eye = Symbol(path: "M2.6 10 C5 6.4 7.4 5 10 5 C12.6 5 15 6.4 17.4 10 C15 13.6 12.6 15 10 15 C7.4 15 5 13.6 2.6 10 Z M12.4 10 A2.4 2.4 0 1 1 7.6 10 A2.4 2.4 0 1 1 12.4 10")

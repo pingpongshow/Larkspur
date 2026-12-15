@@ -6,6 +6,8 @@ import LarkspurWeb
 /// One page of a window with its history.
 final class Tab {
     let page: WebPage
+    /// How extensions know it.
+    let number = Extensions.number()
     unowned var owner: BrowserWindow
     /// Why there is no page, with what can be done about it.
     private(set) var problem: Problem?
@@ -78,7 +80,9 @@ final class Tab {
             switch news {
             case .icon: if let icon = page.icon, !owner.session.isPrivate { SiteIcons.keep(icon, page.address) }
             case .target: return owner.targetChanged(self)
-            case .title: if !owner.session.isPrivate { History.shared.name(page.address, page.title) }
+            case .title:
+                if !owner.session.isPrivate { History.shared.name(page.address, page.title) }
+                Extensions.shared.tabUpdated(self, ["title": page.title])
             default: break
             }
             owner.changed(self)
@@ -92,6 +96,8 @@ final class Tab {
             guard !visit.isFile else { return visit.canShow ? .use : .download }
             // A page from the web must not open what is on this computer, nor other programs unasked.
             if let scheme = URLComponents(string: visit.address)?.scheme?.lowercased(), !["http", "https", "about", "blob", "data"].contains(scheme) {
+                // Pages of extensions, where they may be seen.
+                if scheme == Extension.scheme { return !owner.session.isPrivate && Extensions.shared.mayVisit(visit.address, from: page, byUser: visit.isByUser) ? .use : .ignore }
                 if scheme == "file" { return page.address.isEmpty || page.address.hasPrefix("file:") ? .use : .ignore }
                 if visit.isByUser { owner.askToOpen(visit.address, scheme) }
                 return .ignore
@@ -130,6 +136,7 @@ final class Tab {
         page.add(ownScript: Protection.answer)
         page.add(script: Protection.watch, message: Protection.message, atStart: true)
         if BrowserSettings.now.blocks { Privacy.whenReady { [weak self] in self?.chooseRules() } }
+        if !owner.session.isPrivate { Extensions.shared.adopt(self) }
     }
     private func chooseRules() { page.use(BrowserSettings.now.blocks && AllSites.of(address).blocks != false ? Privacy.compiled : nil) }
     func blocksChanged() { chooseRules(); reload() }
@@ -141,8 +148,10 @@ final class Tab {
             leaveReader()
             canRead = false
             chooseRules()
+            Extensions.shared.tabNavigated(self)
         case .shows:
             (problem, canTryPlain, isAwaited) = (nil, false, false)
+            Extensions.shared.tabShows(self)
             if owner.tab === self { owner.forgetTarget() }
             let zoom = AllSites.of(page.address).zoom ?? 1
             if abs(page.zoom - zoom) > 0.001 { page.zoom = zoom }
@@ -150,6 +159,7 @@ final class Tab {
             isTyped = false
         case .ends:
             isAwaited = false
+            Extensions.shared.tabUpdated(self, ["status": "complete"])
             page.run(Reader.test) { [weak self] answer in
                 guard let self else { return }
                 canRead = answer == "true"

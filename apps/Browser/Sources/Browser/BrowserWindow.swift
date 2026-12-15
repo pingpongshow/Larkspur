@@ -10,6 +10,9 @@ final class BrowserWindow {
     static let shared = WebSession(folder: BrowserFiles.folder + "/pages", cache: BrowserFiles.cache + "/pages")
 
     let window: Window, session: WebSession
+    /// How extensions know it.
+    let number = Extensions.number()
+    let extensionsBar = ExtensionsBar()
     private(set) var tabs: [Tab] = [], current = 0
     var tab: Tab { tabs[current] }
     /// The group whose tabs are shown, and the tabs of none meanwhile.
@@ -36,7 +39,7 @@ final class BrowserWindow {
         session = isPrivate ? WebSession(folder: nil) : Self.shared
         (back, forward, overviewButton) = (ToolbarButton(.chevronLeft, "Back") {}, ToolbarButton(.chevronRight, "Forward") {}, ToolbarButton(.grid, "Tab Overview") {})
         let side = ToolbarButton(.sidebar, "Sidebar") {}, new = ToolbarButton(.plus, "New Tab") {}, share = ToolbarButton(.share, "Share") {}
-        toolbar = Toolbar(leading: [side, back, forward] + (isPrivate ? [PrivateSign()] : []), trailing: [downloads, share, new, overviewButton], center: address)
+        toolbar = Toolbar(leading: [side, back, forward] + (isPrivate ? [PrivateSign()] : []), trailing: [extensionsBar, downloads, share, new, overviewButton], center: address)
         window = Window(title: isPrivate ? "Private Browsing" : "Browser", size: Size(1180, 760), minimumSize: Size(480, 300), toolbar: toolbar)
         let now = BrowserSettings.now
         split = SplitView(side: SidebarBackground(sidebar), main: holder, length: now.sidebarWidth, limits: 236...400)
@@ -48,7 +51,12 @@ final class BrowserWindow {
         window.content.addSubview(Filling(split))
         window.keepsToolbar = true
         split.setCollapsed(!now.showsSidebar || isPrivate, animated: false)
-        toolbar.omitted = Downloads.shared.all.isEmpty ? [downloads] : []
+        extensionsBar.owner = self
+        if !isPrivate {
+            extensionsBar.refresh()
+            Extensions.shared.onChange[ObjectIdentifier(self)] = { [unowned self] in extensionsChanged() }
+        }
+        toolbarExtensionsChanged()
         swipe = Swipe(self)
         view.onMagnify = { [unowned self] in if tab.reader == nil { zoom($0) } else { tab.shown.zoom *= $0 } }
         view.onSideways = { [unowned self] in swipe.scroll($0) }
@@ -112,10 +120,12 @@ final class BrowserWindow {
             words.stop()
             session.onDownload = { Downloads.shared.add($0) }
             view.page = nil
+            Extensions.shared.windowClosed(self)
             tabs = []
             let kept: BrowserWindow = self
             Application.shared.loop.schedule(after: 2) { withExtendedLifetime(kept) {} }
             Downloads.shared.onChange[ObjectIdentifier(self)] = nil
+            Extensions.shared.onChange[ObjectIdentifier(self)] = nil
             Self.all.removeAll { $0 === self }
             Self.store()
         }
@@ -139,6 +149,7 @@ final class BrowserWindow {
         let place = after.flatMap { a in tabs.firstIndex { $0 === a } }.map { $0 + 1 } ?? tabs.count
         tabs.insert(tab, at: place)
         if !selected, place <= current, tabs.count > 1 { current += 1 }
+        Extensions.shared.tabCreated(tab)
         if selected || tabs.count == 1 { select(place) } else { updateTabs() }
         keep()
     }
@@ -146,9 +157,11 @@ final class BrowserWindow {
         guard tabs.indices.contains(i) else { return }
         if address.isEditing { address.leave(keepsFocus: true) }
         if view.page != nil, tabs.indices.contains(current), tabs[current].shown === view.page, i != current { tab.takePicture(); endFinding(focus: false) }
+        let changes = i != current || tabs.count == 1
         current = i
         tab.wake()
         view.page = tab.shown
+        if changes { Extensions.shared.tabActivated(tab); extensionsBar.refresh() }
         updateTabs()
         update()
         if !overview.isHidden { overview.refresh() } else if tab.isEmpty { address.edit() } else { window.focus(view) }
@@ -165,9 +178,20 @@ final class BrowserWindow {
         if !session.isPrivate, !tab.isEmpty { Self.closed.append(.tab(tab.saved, i)); if Self.closed.count > 40 { Self.closed.removeFirst() } }
         let wasShown = tab === self.tab
         if wasShown { view.page = nil }
+        Extensions.shared.tabClosed(tab, windowCloses: false)
         tabs.remove(at: i)
         if i < current || current == tabs.count { current -= 1 }
         if wasShown { select(current) } else { updateTabs(); overview.refresh() }
+        keep()
+    }
+    /// To another place among the tabs; -1 for the end.
+    func move(_ tab: Tab, to index: Int) {
+        guard let from = tabs.firstIndex(where: { $0 === tab }) else { return }
+        let shown = self.tab
+        tabs.remove(at: from)
+        tabs.insert(tab, at: index < 0 ? tabs.count : min(index, tabs.count))
+        current = tabs.firstIndex { $0 === shown } ?? current
+        updateTabs()
         keep()
     }
     private func updateTabs() {
@@ -400,6 +424,17 @@ final class BrowserWindow {
             Bookmarks.shared.readLater(here, title, $0.flatMap { try? JSONDecoder().decode(String.self, from: Data($0.utf8)) } ?? "")
         }
     }
+    /// The page as it is shown, the reader's if it is open, laid out for paper with margins of half an inch.
+    func printPage(toPDF: Bool) {
+        guard !tab.isEmpty, WebPage.canPrint else { return }
+        let page = tab.reader ?? tab.page, title = tab.title.isEmpty ? "Web Page" : tab.title
+        let flowing: PrintDialog.Flowing = { paper, isLandscape, done in
+            let size = isLandscape ? Size(paper.height, paper.width) : Size(paper.width, paper.height)
+            page.printPDF(paper: size, margins: Insets(top: 36, left: 36, bottom: 36, right: 36)) { pdf, _ in done(pdf, pdf.map(PrintDialog.pageCount) ?? 1) }
+        }
+        if toPDF { PrintDialog.saveAsPDF(title, flowing: flowing, on: window) } else { PrintDialog.show(title, flowing: flowing, on: window) }
+    }
+
     func savePage() {
         guard !tab.isEmpty else { return }
         let page = tab.page, name = Downloads.name(tab.title.replacingOccurrences(of: "/", with: "-") + ".mhtml", in: Downloads.folder)
@@ -439,7 +474,19 @@ final class BrowserWindow {
                  MenuItem("Reload", symbol: .redo) { [unowned tab] in tab.reload() }])
             add([MenuItem("Save Page As…", symbol: .save) { [unowned self] in savePage() }, MenuItem("Show Page Source", symbol: .terminal) { [unowned self] in showSource() }])
         }
-        Menu(items).open(at: spot.location, in: view)
+        // What extensions add, with the words that are chosen if one of them wants those.
+        let show = { [weak self] (selection: String?) in
+            guard let self, !isClosed else { return }
+            var all = items
+            if !session.isPrivate {
+                let more = Extensions.shared.pageMenuItems(spot, selection: selection, tab: tab)
+                if !more.isEmpty { all += [.separator] + more }
+            }
+            Menu(all).open(at: spot.location, in: view)
+        }
+        if !session.isPrivate, Extensions.shared.hasMenus, spot.hasSelection {
+            page.run("getSelection().toString().slice(0, 1000)") { show($0.flatMap { try? JSONDecoder().decode(String.self, from: Data($0.utf8)) }) }
+        } else { show(nil) }
     }
     /// The page as its site sent it, read once more from what was kept.
     func showSource() {
@@ -475,10 +522,15 @@ final class BrowserWindow {
     // MARK: Downloads
 
     private func downloadsChanged(_ isNew: Bool) {
-        if toolbar.omitted.isEmpty == Downloads.shared.all.isEmpty { toolbar.omitted = Downloads.shared.all.isEmpty ? [downloads] : [] }
+        toolbarExtensionsChanged()
         downloads.update()
         downloadsList?.list.update()
         downloadsList?.popover.fit()
+    }
+    /// What has nothing to show is left out of the toolbar.
+    func toolbarExtensionsChanged() {
+        let omitted: [View] = (Downloads.shared.all.isEmpty ? [downloads] : []) + (extensionsBar.isEmpty ? [extensionsBar] : [])
+        if omitted.map(ObjectIdentifier.init) != toolbar.omitted.map(ObjectIdentifier.init) { toolbar.omitted = omitted } else { toolbar.setNeedsLayout() }
     }
     private func showDownloads() {
         if let open = downloadsList { return open.popover.close() }

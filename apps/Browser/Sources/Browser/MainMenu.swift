@@ -1,6 +1,7 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
+import LarkspurWeb
 
 enum MainMenu {
     static func make() -> Menu {
@@ -18,7 +19,9 @@ enum MainMenu {
                 MenuItem("Open File…", shortcut: Shortcut("o")) {
                     FileDialog.open("Open", [.init("Web Pages", ["html", "htm", "xhtml", "mhtml", "svg"]), .init("All Files")], on: w?.window) { if let path = $0?.files.first { (w ?? BrowserWindow.open()).add(address: path) } }
                 }, .separator,
-                MenuItem("Save As…", shortcut: Shortcut("s"), isEnabled: isPage) { w?.savePage() }, .separator,
+                MenuItem("Save As…", shortcut: Shortcut("s"), isEnabled: isPage) { w?.savePage() },
+                MenuItem("Export as PDF…", isEnabled: isPage && WebPage.canPrint) { w?.printPage(toPDF: true) }, .separator,
+                MenuItem("Print…", shortcut: Shortcut("p"), isEnabled: isPage && WebPage.canPrint) { w?.printPage(toPDF: false) }, .separator,
                 MenuItem("Import Bookmarks…") {
                     FileDialog.open("Import", [.init("Bookmarks", ["html", "htm"])], on: w?.window) {
                         guard let path = $0?.files.first, let html = try? String(contentsOfFile: path, encoding: .utf8) else { return }

@@ -27,6 +27,10 @@ struct cw_page {
     bool is_fullscreen;
     /* How large the page asked its window to be. */
     int wanted_width, wanted_height;
+    /* Scripts and styles of each world, to take them away again. */
+    GHashTable *worlds;
+    void *ask_context;
+    void (*asks)(void *, const char *name, const char *json, cw_reply *);
 };
 void cw_view_set_page(WPEView *, cw_page *);
 WebKitInputMethodContext *cw_method_new(cw_page *);

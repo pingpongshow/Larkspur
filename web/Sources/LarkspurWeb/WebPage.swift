@@ -64,14 +64,83 @@ public final class WebPage {
         (self.session, box) = (session, Box())
         handle = cw_page_create(session.handle, Self.events(box))
         box.object = self
+        Self.known[handle] = box
+        cw_page_on_ask(handle, Unmanaged.passUnretained(box).toOpaque(), Self.asked)
     }
     /// A window that another page opens, which the two may talk about.
     private init(openedBy page: WebPage) {
         (session, box) = (page.session, Box())
         handle = cw_page_create_for(page.handle, Self.events(box))
         box.object = self
+        Self.known[handle] = box
+        cw_page_on_ask(handle, Unmanaged.passUnretained(box).toOpaque(), Self.asked)
     }
-    deinit { cw_page_destroy(handle) }
+    deinit { Self.known[handle] = nil; cw_page_destroy(handle) }
+    private static var known: [OpaquePointer: Box<WebPage>] = [:]
+    static func of(_ handle: OpaquePointer) -> WebPage? { known[handle]?.object }
+
+    // MARK: Printing
+
+    /// Whether the web engine can lay pages out on paper.
+    public static var canPrint: Bool { WebEngine.start(); return cw_can_print() }
+    /// The page on paper of `paper` points, with `margins` in points, as a PDF document.
+    public func printPDF(paper: Size, margins: Insets, scale: Double = 1, _ done: @escaping (Data?, String?) -> Void) {
+        cw_page_print_pdf(handle, paper.width, paper.height, margins.top, margins.right, margins.bottom, margins.left, scale, hold { (r: (Data?, String?)) in done(r.0, r.1) }) { context, pdf, size, error in
+            Unmanaged<Once<(Data?, String?)>>.fromOpaque(context!).takeRetainedValue().call((pdf.map { Data(bytes: $0, count: size) }, error.map { String(cString: $0) }))
+        }
+    }
+
+    // MARK: Extensions
+
+    /// A message from a script of `listen` that waits for its answer: JSON, or an error.
+    public var onAsk: (_ name: String, _ json: String, _ answer: @escaping (_ json: String?, _ error: String?) -> Void) -> Void = { _, _, answer in answer(nil, "Nobody listens") }
+    private static let asked: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, OpaquePointer?) -> Void = { context, name, json, reply in
+        let page = Unmanaged<Box<WebPage>>.fromOpaque(context!).takeUnretainedValue().object
+        let answer = Answer(reply!)
+        guard let page else { return answer.send(nil, "The page is gone") }
+        page.onAsk(String(cString: name!), String(cString: json!)) { answer.send($0, $1) }
+    }
+    private final class Answer {
+        private var reply: OpaquePointer?
+        init(_ reply: OpaquePointer) { self.reply = reply }
+        deinit { if let reply { cw_reply_send(reply, nil, "No answer") } }
+        func send(_ json: String?, _ error: String?) {
+            guard let reply else { return }
+            self.reply = nil
+            cw_reply_send(reply, json, error)
+        }
+    }
+    /// Scripts of `world` (nil: those of the page) may send `name` messages to `onAsk`.
+    public func listen(_ name: String, world: String?) { cw_page_listen(handle, name, world) }
+    /// In a world of its own (nil: the page's), only where the address matches one of `allow` (nil: all) and none of `block`.
+    /// Kept by `group`, to take them away together.
+    public func add(script: String, group: String, world: String?, allow: [String]?, block: [String] = [], allFrames: Bool, atStart: Bool) {
+        Self.withList(allow) { a in Self.withList(block.isEmpty ? nil : block) { b in cw_page_add_world_script(handle, group, world, script, a, b, allFrames, atStart) } }
+    }
+    /// As the user's style, which wins over the page's where it says `!important`.
+    public func add(style: String, group: String, world: String?, allow: [String]?, block: [String] = [], allFrames: Bool) {
+        Self.withList(allow) { a in Self.withList(block.isEmpty ? nil : block) { b in cw_page_add_world_style(handle, group, world, style, a, b, allFrames) } }
+    }
+    public func remove(group: String) { cw_page_remove_group(handle, group) }
+    /// Runs a script in `world` (nil: the page's): what it ended with, as JSON, or why it failed.
+    public func evaluate(_ script: String, world: String?, source: String? = nil, _ done: @escaping (_ json: String?, _ error: String?) -> Void) {
+        cw_page_evaluate(handle, world, script, source, hold { (r: (String?, String?)) in done(r.0, r.1) }) {
+            Unmanaged<Once<(String?, String?)>>.fromOpaque($0!).takeRetainedValue().call(($1.map { String(cString: $0) }, $2.map { String(cString: $0) }))
+        }
+    }
+    /// Runs `body` as an async function, with the JSON `argument` as `value`, and tells what it returned, as JSON.
+    public func call(_ body: String, argument: String, world: String?, _ done: @escaping (String?) -> Void = { _ in }) {
+        cw_page_call(handle, world, body, argument, hold(done)) { Unmanaged<Once<String?>>.fromOpaque($0!).takeRetainedValue().call($1.map { String(cString: $0) }) }
+    }
+    /// Rules of another kind than `use`, such as those of an extension.
+    public func add(rules: WebRules) { cw_page_add_rules(handle, rules.handle) }
+    public func remove(rulesNamed name: String) { cw_page_remove_rules_named(handle, name) }
+    private static func withList<T>(_ list: [String]?, _ body: (UnsafePointer<UnsafePointer<CChar>?>?) -> T) -> T {
+        guard let list else { return body(nil) }
+        let copies = list.map { UnsafePointer(strdup($0)) } + [nil]
+        defer { copies.forEach { free(UnsafeMutableRawPointer(mutating: $0)) } }
+        return copies.withUnsafeBufferPointer { body($0.baseAddress) }
+    }
 
     public func load(_ address: String) { cw_page_load(handle, address) }
     /// Shows this in the place of something that could not be loaded.
@@ -148,7 +217,7 @@ public final class WebPage {
     public var runsScripts = true { didSet { cw_page_set_javascript(handle, runsScripts) } }
     public func use(_ new: WebRules?) {
         guard new !== rules else { return }
-        if rules != nil { cw_page_remove_rules(handle) }
+        if let rules { cw_page_remove_rules_named(handle, rules.name) }
         if let new { cw_page_add_rules(handle, new.handle) }
         rules = new
     }
@@ -232,9 +301,51 @@ public final class WebPage {
 /// blockers have.
 public final class WebRules {
     let handle: OpaquePointer
-    private init(_ handle: OpaquePointer) { self.handle = handle }
+    public let name: String
+    private init(_ handle: OpaquePointer, name: String) { (self.handle, self.name) = (handle, name) }
     public static func compile(_ json: String, name: String, folder: String, _ done: @escaping (WebRules?) -> Void) {
         WebEngine.start()
-        cw_rules_load(folder, name, json, hold { (h: OpaquePointer?) in done(h.map(WebRules.init)) }) { Unmanaged<Once<OpaquePointer?>>.fromOpaque($0!).takeRetainedValue().call($1) }
+        cw_rules_load(folder, name, json, hold { (h: OpaquePointer?) in done(h.map { WebRules($0, name: name) }) }) { Unmanaged<Once<OpaquePointer?>>.fromOpaque($0!).takeRetainedValue().call($1) }
     }
+}
+
+/// Addresses of a scheme of our own, whose files the app gives, such as those of extensions.
+public enum WebScheme {
+    public final class Request {
+        private var handle: OpaquePointer?
+        public let address: String
+        /// The page that asks, if it is one of ours.
+        public let page: WebPage?
+        init(_ handle: OpaquePointer, _ address: String, _ page: WebPage?) { (self.handle, self.address, self.page) = (handle, address, page) }
+        deinit { if let handle { cw_request_fail(handle, "Not answered") } }
+        /// `policy` is the Content-Security-Policy; `shared` lets pages of other origins read it.
+        public func finish(_ data: Data, type: String, policy: String? = nil, shared: Bool = false) {
+            guard let handle else { return }
+            self.handle = nil
+            data.withUnsafeBytes { cw_request_finish(handle, $0.bindMemory(to: UInt8.self).baseAddress, data.count, type, policy, shared) }
+        }
+        public func fail(_ reason: String) {
+            guard let handle else { return }
+            self.handle = nil
+            cw_request_fail(handle, reason)
+        }
+    }
+    private static var servers: [String: (Request) -> Void] = [:]
+    /// Before any page is made.
+    public static func register(_ scheme: String, _ serve: @escaping (Request) -> Void) {
+        WebEngine.start()
+        servers[scheme] = serve
+        let name = strdup(scheme)
+        cw_scheme_register(scheme, UnsafeMutableRawPointer(name)) { context, request, address, page in
+            let scheme = String(cString: context!.assumingMemoryBound(to: CChar.self))
+            WebScheme.servers[scheme]?(Request(request!, String(cString: address!), page.flatMap(WebPage.of)))
+        }
+    }
+}
+
+/// SHA-256 in hexadecimal digits.
+public func sha256(_ data: Data) -> String {
+    var out = [CChar](repeating: 0, count: 65)
+    data.withUnsafeBytes { cw_sha256($0.bindMemory(to: UInt8.self).baseAddress, data.count, &out) }
+    return String(cString: out)
 }

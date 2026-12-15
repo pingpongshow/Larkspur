@@ -92,3 +92,55 @@ void cw_session_forget(cw_session *s, double seconds, bool cookies, bool cache, 
     *f = (Forget){context, then};
     webkit_website_data_manager_clear(webkit_network_session_get_website_data_manager(s->web), (WebKitWebsiteDataTypes)what, seconds > 0 ? (GTimeSpan)(seconds * 1e6) : 0, NULL, on_forgotten, f);
 }
+
+/* ---- A scheme of our own ---- */
+
+struct cw_request { WebKitURISchemeRequest *web; };
+typedef struct { void *context; void (*serve)(void *, cw_request *, const char *, cw_page *); } Scheme;
+static void on_request(WebKitURISchemeRequest *request, gpointer data) {
+    Scheme *s = data;
+    cw_request *r = g_new(cw_request, 1);
+    r->web = g_object_ref(request);
+    WebKitWebView *web = webkit_uri_scheme_request_get_web_view(request);
+    s->serve(s->context, r, webkit_uri_scheme_request_get_uri(request), web ? g_object_get_data(G_OBJECT(web), "cw-page") : NULL);
+}
+void cw_scheme_register(const char *scheme, void *context, void (*serve)(void *, cw_request *, const char *, cw_page *)) {
+    Scheme *s = g_new(Scheme, 1);
+    *s = (Scheme){context, serve};
+    WebKitWebContext *web = webkit_web_context_get_default();
+    webkit_web_context_register_uri_scheme(web, scheme, on_request, s, g_free);
+    WebKitSecurityManager *security = webkit_web_context_get_security_manager(web);
+    // Its pages are as safe as those of a protected connection, and may share what they allow to.
+    webkit_security_manager_register_uri_scheme_as_secure(security, scheme);
+    webkit_security_manager_register_uri_scheme_as_cors_enabled(security, scheme);
+}
+void cw_request_finish(cw_request *r, const uint8_t *data, size_t size, const char *type, const char *policy, bool shared) {
+    GInputStream *stream = g_memory_input_stream_new_from_data(g_memdup2(data, size), (gssize)size, g_free);
+    WebKitURISchemeResponse *response = webkit_uri_scheme_response_new(stream, (gint64)size);
+    webkit_uri_scheme_response_set_content_type(response, type);
+    SoupMessageHeaders *headers = soup_message_headers_new(SOUP_MESSAGE_HEADERS_RESPONSE);
+    // The headers replace what was said of the kind, so it is said there too.
+    soup_message_headers_append(headers, "Content-Type", type);
+    if (policy) soup_message_headers_append(headers, "Content-Security-Policy", policy);
+    if (shared) soup_message_headers_append(headers, "Access-Control-Allow-Origin", "*");
+    soup_message_headers_append(headers, "X-Content-Type-Options", "nosniff");
+    webkit_uri_scheme_response_set_http_headers(response, headers);
+    webkit_uri_scheme_request_finish_with_response(r->web, response);
+    g_object_unref(response);
+    g_object_unref(stream);
+    g_object_unref(r->web);
+    g_free(r);
+}
+void cw_request_fail(cw_request *r, const char *reason) {
+    GError *error = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, reason);
+    webkit_uri_scheme_request_finish_error(r->web, error);
+    g_error_free(error);
+    g_object_unref(r->web);
+    g_free(r);
+}
+
+void cw_sha256(const uint8_t *data, size_t size, char out[65]) {
+    char *hex = g_compute_checksum_for_data(G_CHECKSUM_SHA256, data, size);
+    g_strlcpy(out, hex, 65);
+    g_free(hex);
+}

@@ -9,9 +9,10 @@ enum SettingsWindow {
         if let new { part = new }
         if window == nil {
             let w = Window(title: "Browser Settings", size: Size(560, 420), minimumSize: Size(560, 300), kind: .settings)
-            w.onClose = { window = nil }
+            w.onClose = { window = nil; Extensions.shared.onChange[ObjectIdentifier(SettingsWindow.self)] = nil }
             window = w
         }
+        Extensions.shared.onChange[ObjectIdentifier(SettingsWindow.self)] = { if part == 4 { fill() } }
         fill()
         window!.activate()
     }
@@ -31,9 +32,9 @@ enum SettingsWindow {
 
     private static func fill() {
         guard let window else { return }
-        let tabs = SegmentedControl(["General", "Passwords", "Privacy", "Websites"], selected: part)
+        let tabs = SegmentedControl(["General", "Passwords", "Privacy", "Websites", "Extensions"], selected: part)
         tabs.onChange = { part = $0; fill() }
-        let shown = switch part { case 1: passwords(); case 2: privacy(); case 3: sites(); default: general() }
+        let shown = switch part { case 1: passwords(); case 2: privacy(); case 3: sites(); case 4: extensionsPane(window) { fill() }; default: general() }
         let views: [View] = [tabs] + shown
         let stack = Stack(.vertical, spacing: 12, insets: Insets(20), alignment: .fill, views)
         window.content.subviews.forEach { $0.removeFromSuperview() }

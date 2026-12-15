@@ -32,6 +32,7 @@ final class Downloads {
         while (try? FileManager.default.attributesOfItem(atPath: folder + "/" + now)) != nil || FileManager.default.fileExists(atPath: folder + "/" + now) { now = "\(parts.0) \(i)" + (parts.1.isEmpty ? "" : "." + parts.1); i += 1 }
         return now
     }
+    private var offered: Set<String> = []
     func add(_ d: WebDownload) {
         let folder = Self.folder
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
@@ -39,6 +40,10 @@ final class Downloads {
         d.onChange = { [weak self, weak d] in
             self?.tell(false)
             if let d, d.isOver, d.problem == nil, Application.shared.activeWindow == nil { Sound.complete.play() }
+            // An extension that was downloaded is offered to be added, as it is of no use elsewhere.
+            if let d, d.isOver, d.problem == nil, let path = d.path, ExtensionInstaller.endings.dropLast().contains((path as NSString).pathExtension.lowercased()), self?.offered.insert(path).inserted == true {
+                ExtensionInstaller.install(path, on: BrowserWindow.front?.window)
+            }
         }
         d.save(to: folder + "/" + Self.name(d.name, in: folder))
         tell(true)

@@ -1,5 +1,6 @@
 /* Pages, and what they ask and tell. */
 #include "shared.h"
+#include <dlfcn.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -221,6 +222,29 @@ void cw_page_notification_closed(cw_page *p, uint64_t number) {
 }
 static void on_found(WebKitFindController *f, guint count, cw_page *p) { (void)f; TELL(p, found, count == G_MAXUINT ? -1 : (int)count); }
 static void on_not_found(WebKitFindController *f, cw_page *p) { (void)f; TELL(p, found, 0); }
+struct cw_reply { WebKitScriptMessageReply *web; JSCContext *context; };
+void cw_reply_send(cw_reply *r, const char *json, const char *error) {
+    if (error) webkit_script_message_reply_return_error_message(r->web, error);
+    else {
+        JSCValue *value = json ? jsc_value_new_from_json(r->context, json) : NULL;
+        if (!value) value = jsc_value_new_undefined(r->context);
+        webkit_script_message_reply_return_value(r->web, value);
+        g_object_unref(value);
+    }
+    webkit_script_message_reply_unref(r->web);
+    g_object_unref(r->context);
+    g_free(r);
+}
+static gboolean on_ask(WebKitUserContentManager *m, JSCValue *value, WebKitScriptMessageReply *reply, cw_page *p) {
+    GSignalInvocationHint *hint = g_signal_get_invocation_hint(m);
+    cw_reply *r = g_new(cw_reply, 1);
+    *r = (cw_reply){webkit_script_message_reply_ref(reply), g_object_ref(jsc_value_get_context(value))};
+    char *json = jsc_value_to_json(value, 0);
+    if (p->asks) p->asks(p->ask_context, hint && hint->detail ? g_quark_to_string(hint->detail) : "", json ? json : "null", r);
+    else cw_reply_send(r, NULL, "Nobody listens");
+    g_free(json);
+    return TRUE;
+}
 static void on_message(WebKitUserContentManager *m, JSCValue *value, cw_page *p) {
     GSignalInvocationHint *hint = g_signal_get_invocation_hint(m);
     char *json = jsc_value_to_json(value, 0);
@@ -276,6 +300,9 @@ static cw_page *create(WebKitNetworkSession *session, WebKitWebView *related, cw
     g_signal_connect(find, "counted-matches", G_CALLBACK(on_found), p);
     g_signal_connect(find, "failed-to-find-text", G_CALLBACK(on_not_found), p);
     g_signal_connect(p->content, "script-message-received", G_CALLBACK(on_message), p);
+    g_signal_connect(p->content, "script-message-with-reply-received", G_CALLBACK(on_ask), p);
+    p->worlds = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)g_ptr_array_unref);
+    g_object_set_data(G_OBJECT(p->web), "cw-page", p);
     return p;
 }
 cw_page *cw_page_create_for(cw_page *page, cw_page_events tell) { return create(NULL, page->web, tell); }
@@ -291,6 +318,7 @@ void cw_page_destroy(cw_page *p) {
     g_signal_handlers_disconnect_by_data(p->web, p);
     g_signal_handlers_disconnect_by_data(webkit_web_view_get_find_controller(p->web), p);
     g_signal_handlers_disconnect_by_data(p->content, p);
+    g_object_set_data(G_OBJECT(p->web), "cw-page", NULL);
     cw_method_leave(p->method);
     cw_view_set_page(p->view, NULL);
     g_object_set_data(G_OBJECT(p->window), "page", NULL);
@@ -303,6 +331,7 @@ void cw_page_destroy(cw_page *p) {
     g_clear_object(&p->refused);
     g_free(p->target);
     g_free(p->typed_around);
+    g_hash_table_unref(p->worlds);
     g_free(p);
 }
 
@@ -521,6 +550,76 @@ void cw_page_add_style(cw_page *p, const char *css) {
 }
 void cw_page_add_rules(cw_page *p, cw_rules *r) { webkit_user_content_manager_add_filter(p->content, (WebKitUserContentFilter *)r); }
 void cw_page_remove_rules(cw_page *p) { webkit_user_content_manager_remove_all_filters(p->content); }
+void cw_page_remove_rules_named(cw_page *p, const char *name) { webkit_user_content_manager_remove_filter_by_id(p->content, name); }
+
+/* What belongs to a world, to take it away again: scripts, then styles. */
+static GPtrArray *group_of(cw_page *p, const char *group, int kind) {
+    char *key = g_strdup_printf("%d:%s", kind, group);
+    GPtrArray *all = g_hash_table_lookup(p->worlds, key);
+    if (!all) {
+        all = g_ptr_array_new_with_free_func(kind ? (GDestroyNotify)webkit_user_style_sheet_unref : (GDestroyNotify)webkit_user_script_unref);
+        g_hash_table_insert(p->worlds, key, all);
+    } else g_free(key);
+    return all;
+}
+void cw_page_add_world_script(cw_page *p, const char *group, const char *world, const char *script, const char *const *allow, const char *const *block, bool all_frames, bool at_start) {
+    WebKitUserContentInjectedFrames frames = all_frames ? WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES : WEBKIT_USER_CONTENT_INJECT_TOP_FRAME;
+    WebKitUserScriptInjectionTime time = at_start ? WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START : WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_END;
+    WebKitUserScript *s = world ? webkit_user_script_new_for_world(script, frames, time, world, allow, block) : webkit_user_script_new(script, frames, time, allow, block);
+    webkit_user_content_manager_add_script(p->content, s);
+    g_ptr_array_add(group_of(p, group, 0), s);
+}
+void cw_page_add_world_style(cw_page *p, const char *group, const char *world, const char *css, const char *const *allow, const char *const *block, bool all_frames) {
+    WebKitUserContentInjectedFrames frames = all_frames ? WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES : WEBKIT_USER_CONTENT_INJECT_TOP_FRAME;
+    // Of the user's level: WPE does not apply sheets of the author's level that are given this way.
+    WebKitUserStyleSheet *s = world ? webkit_user_style_sheet_new_for_world(css, frames, WEBKIT_USER_STYLE_LEVEL_USER, world, allow, block)
+        : webkit_user_style_sheet_new(css, frames, WEBKIT_USER_STYLE_LEVEL_USER, allow, block);
+    webkit_user_content_manager_add_style_sheet(p->content, s);
+    g_ptr_array_add(group_of(p, group, 1), s);
+}
+void cw_page_remove_group(cw_page *p, const char *group) {
+    GPtrArray *scripts = group_of(p, group, 0), *styles = group_of(p, group, 1);
+    for (guint i = 0; i < scripts->len; i++) webkit_user_content_manager_remove_script(p->content, scripts->pdata[i]);
+    for (guint i = 0; i < styles->len; i++) webkit_user_content_manager_remove_style_sheet(p->content, styles->pdata[i]);
+    g_ptr_array_set_size(scripts, 0);
+    g_ptr_array_set_size(styles, 0);
+}
+typedef struct { void *context; void (*then)(void *, const char *, const char *); } Evaluation;
+static void on_evaluated(GObject *web, GAsyncResult *result, gpointer data) {
+    Evaluation *e = data;
+    GError *error = NULL;
+    JSCValue *value = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(web), result, &error);
+    char *json = value && !jsc_value_is_undefined(value) ? jsc_value_to_json(value, 0) : NULL;
+    e->then(e->context, json, error ? error->message : NULL);
+    g_free(json);
+    g_clear_object(&value);
+    g_clear_error(&error);
+    g_free(e);
+}
+void cw_page_evaluate(cw_page *p, const char *world, const char *script, const char *source, void *context, void (*then)(void *, const char *, const char *)) {
+    Evaluation *e = g_new(Evaluation, 1);
+    *e = (Evaluation){context, then};
+    webkit_web_view_evaluate_javascript(p->web, script, -1, world, source, NULL, on_evaluated, e);
+}
+void cw_page_listen(cw_page *p, const char *name, const char *world) { webkit_user_content_manager_register_script_message_handler_with_reply(p->content, name, world); }
+void cw_page_on_ask(cw_page *p, void *context, void (*asks)(void *, const char *, const char *, cw_reply *)) { p->ask_context = context, p->asks = asks; }
+static void on_called(GObject *web, GAsyncResult *result, gpointer data) {
+    Wait *w = data;
+    JSCValue *value = webkit_web_view_call_async_javascript_function_finish(WEBKIT_WEB_VIEW(web), result, NULL);
+    char *json = value && !jsc_value_is_undefined(value) ? jsc_value_to_json(value, 0) : NULL;
+    ((void (*)(void *, const char *))w->then)(w->context, json);
+    g_free(json);
+    g_clear_object(&value);
+    g_free(w);
+}
+void cw_page_call(cw_page *p, const char *world, const char *body, const char *argument, void *context, void (*then)(void *, const char *)) {
+    GVariantDict arguments;
+    g_variant_dict_init(&arguments, NULL);
+    g_variant_dict_insert(&arguments, "value", "s", argument ? argument : "null");
+    char *wrapped = g_strdup_printf("value = JSON.parse(value);\n%s", body);
+    webkit_web_view_call_async_javascript_function(p->web, wrapped, -1, g_variant_dict_end(&arguments), world, NULL, NULL, on_called, wait_for(context, (void (*)())then));
+    g_free(wrapped);
+}
 void cw_page_set_agent(cw_page *p, const char *agent) { webkit_settings_set_user_agent(webkit_web_view_get_settings(p->web), agent); }
 void cw_page_set_javascript(cw_page *p, bool yes) { webkit_settings_set_enable_javascript(webkit_web_view_get_settings(p->web), yes); }
 
@@ -536,4 +635,37 @@ void cw_rules_load(const char *folder, const char *name, const char *json, void 
     webkit_user_content_filter_store_save(store, name, bytes, NULL, on_rules, wait_for(context, (void (*)())then));
     g_bytes_unref(bytes);
     g_object_unref(store);
+}
+
+/* ---- Printing ---- */
+
+/* Our WebKit has these; an older one, while it is being built, does not. */
+typedef void (*PrintToPDF)(WebKitWebView *, double, double, double, double, double, double, double, GCancellable *, GAsyncReadyCallback, gpointer);
+typedef GBytes *(*PrintToPDFFinish)(WebKitWebView *, GAsyncResult *, GError **);
+static PrintToPDF print_to_pdf(void) {
+    static PrintToPDF found;
+    static bool looked;
+    if (!looked) looked = true, found = (PrintToPDF)dlsym(RTLD_DEFAULT, "webkit_web_view_print_to_pdf");
+    return found;
+}
+bool cw_can_print(void) { return print_to_pdf() && dlsym(RTLD_DEFAULT, "webkit_web_view_print_to_pdf_finish"); }
+typedef struct { void *context; void (*then)(void *, const uint8_t *, size_t, const char *); } Printing;
+static void on_printed(GObject *web, GAsyncResult *result, gpointer data) {
+    Printing *w = data;
+    GError *error = NULL;
+    PrintToPDFFinish finish = (PrintToPDFFinish)dlsym(RTLD_DEFAULT, "webkit_web_view_print_to_pdf_finish");
+    GBytes *bytes = finish(WEBKIT_WEB_VIEW(web), result, &error);
+    gsize size = 0;
+    const uint8_t *pdf = bytes ? g_bytes_get_data(bytes, &size) : NULL;
+    w->then(w->context, pdf, size, error ? error->message : bytes ? NULL : "Nothing was made");
+    if (bytes) g_bytes_unref(bytes);
+    g_clear_error(&error);
+    g_free(w);
+}
+void cw_page_print_pdf(cw_page *p, double width, double height, double top, double right, double bottom, double left, double scale,
+                       void *context, void (*then)(void *, const uint8_t *, size_t, const char *)) {
+    if (!cw_can_print()) { then(context, NULL, 0, "This version of the web engine can't print."); return; }
+    Printing *w = g_new(Printing, 1);
+    *w = (Printing){context, then};
+    print_to_pdf()(p->web, width, height, top, right, bottom, left, scale, NULL, on_printed, w);
 }

@@ -62,9 +62,30 @@ void cw_session_forget(cw_session *, double seconds, bool cookies, bool cache, v
 typedef struct cw_rules cw_rules;
 void cw_rules_load(const char *folder, const char *name, const char *json, void *context, void (*)(void *, cw_rules *));
 
+/* ---- Extensions ---- */
+
+/* Addresses of a scheme of our own, such as that of extensions. What a page asks for
+   there, `serve` answers with cw_request_finish or cw_request_fail; `from` is the page
+   that asks, if it is one of ours. Before any page is made. */
+typedef struct cw_request cw_request;
+typedef struct cw_page cw_page;
+void cw_scheme_register(const char *scheme, void *context, void (*serve)(void *, cw_request *, const char *address, cw_page *from));
+/* `policy` is the Content-Security-Policy, if any; `shared` lets pages of other origins read it. */
+void cw_request_finish(cw_request *, const uint8_t *data, size_t size, const char *type, const char *policy, bool shared);
+void cw_request_fail(cw_request *, const char *reason);
+
+/* A message from a script of a page that waits for its answer: JSON, or an error. Each is answered once. */
+typedef struct cw_reply cw_reply;
+void cw_reply_send(cw_reply *, const char *json, const char *error);
+/* The page laid out on paper of this size, in points, as a PDF document; or why not. */
+bool cw_can_print(void);
+void cw_page_print_pdf(cw_page *, double width, double height, double top, double right, double bottom, double left, double scale,
+                       void *context, void (*then)(void *, const uint8_t *pdf, size_t size, const char *error));
+/* SHA-256, as 64 hexadecimal digits and a 0. */
+void cw_sha256(const uint8_t *data, size_t size, char out[65]);
+
 /* ---- Pages ---- */
 
-typedef struct cw_page cw_page;
 /* A question that waits for its answer. Each is answered once. */
 typedef struct cw_question cw_question;
 
@@ -216,6 +237,21 @@ void cw_page_add_script(cw_page *, const char *script, const char *message, bool
 void cw_page_add_own_script(cw_page *p, const char *script);
 void cw_page_add_style(cw_page *, const char *css);
 void cw_page_add_rules(cw_page *, cw_rules *);
+/* Only those of that name. */
+void cw_page_remove_rules_named(cw_page *, const char *name);
+/* Scripts and styles in a world of their own, as for an extension: only where the address
+   matches a pattern of `allow` and none of `block` (NULL-ended; NULL for all). A NULL world is the page's own.
+   They are kept by `group`, to take them away together. */
+void cw_page_add_world_script(cw_page *, const char *group, const char *world, const char *script, const char *const *allow, const char *const *block, bool all_frames, bool at_start);
+void cw_page_add_world_style(cw_page *, const char *group, const char *world, const char *css, const char *const *allow, const char *const *block, bool all_frames);
+void cw_page_remove_group(cw_page *, const char *group);
+/* Runs a script in `world` (NULL: the page's) and tells what it ended with, as JSON, or why it failed. */
+void cw_page_evaluate(cw_page *, const char *world, const char *script, const char *source, void *context, void (*then)(void *, const char *json, const char *error));
+/* Scripts of `world` (NULL: of the page itself) may send `name` messages that are answered. */
+void cw_page_listen(cw_page *, const char *name, const char *world);
+void cw_page_on_ask(cw_page *, void *context, void (*asks)(void *, const char *name, const char *json, cw_reply *));
+/* Runs `body` as an async function in `world` with `argument` (JSON) as `value`, and tells what it returned, as JSON, or NULL. */
+void cw_page_call(cw_page *, const char *world, const char *body, const char *argument, void *context, void (*then)(void *, const char *json));
 void cw_page_remove_rules(cw_page *);
 void cw_page_set_agent(cw_page *, const char *agent);
 void cw_page_set_javascript(cw_page *, bool);

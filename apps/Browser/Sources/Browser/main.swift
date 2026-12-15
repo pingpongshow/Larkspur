@@ -9,6 +9,8 @@ app.name = "Browser"
 app.version = "0.1"
 app.loop.acceptPosts()
 app.mainMenu = MainMenu.make()
+// Before the first page, which gets what they put into pages.
+Extensions.shared.start()
 app.onSettings = { SettingsWindow.show() }
 app.onReopen = { if BrowserWindow.all.isEmpty { BrowserWindow.open() } }
 app.atEnd { BrowserWindow.end() }
