@@ -96,7 +96,7 @@ Looked at on 2026-12-14 on a mini PC (Ryzen 5 3500U, 3440x1440 at 100 Hz), first
 - At rest the processor is idle 99.9 % of the time; about 1.2 GB of memory are in use.
 - Network cable, finding Wi-Fi networks, sound devices and Bluetooth work. Our browser plays films with sound, and links from other apps open in it. Joining Wi-Fi was tried with pretended radios in the same PC.
 - No service has failed. No account without a password; remote login takes keys only.
-- The final image (0.1.202612142139) was looked at again: nothing failed or crashed, only remote login and the search for printers are open to the network, the system files are read-only, and the browser runs each page in a sandbox.
+- The final image (0.1.202612142139, and on 2026-12-15 0.1.202612150332) was looked at again: nothing failed or crashed, only remote login and the search for printers are open to the network, the system files are read-only, and the browser runs each page in a sandbox.
 - Sleep (S3) and waking by the clock work. The lock screen is there, and picture, sound and network go on. The messages about ACPI come from the maker's firmware.
 
 ## Interface: how it was looked at
