@@ -5,6 +5,19 @@ import LarkspurSystem
 /// The window server writes this file.
 enum DisplaySettings { static let store = SettingsStore<[String: Displays.Choice]>("displays", initial: [:]) }
 
+/// Warmer colours in the evening. The window server reads this file, and ends what was set by hand.
+struct NightLightSettings: Codable, Equatable {
+    /// "off", "sun" from sunset to sunrise, or "custom".
+    var schedule = "off"
+    /// Minutes after midnight.
+    var from = 22 * 60, to = 7 * 60
+    /// 0 is a little warmer, 1 the warmest.
+    var warmth = 0.5
+    /// Turned on or off by hand at `since`, until the schedule says otherwise or the next morning.
+    var manual: Bool?, since: Double?
+    static let store = SettingsStore<NightLightSettings>("night-light", initial: .init())
+}
+
 final class DisplaysPage: Page {
     private var chosen = "", arrangement: Arrangement!, arrangementCard: Card!
     private let hint = Inset(Label("Drag the displays to where they stand on your desk.", font: Font(size: 12), isSecondary: true, alignment: .center))
@@ -18,6 +31,21 @@ final class DisplaysPage: Page {
     private lazy var lightRow = Row("Brightness", share: 0.6, ends(light, "Dim", "Bright"))
     private lazy var rateRow = Row("Refresh rate", rate)
     private lazy var mainRow = Row("Main display", note: "It has the Dock, and new windows open there.", main)
+    private static let rotations = [0, 90, 180, 270]
+    private lazy var rotation = PopUpButton(["Standard", "90°", "180°", "270°"]) { [unowned self] i in choose(rotation: Self.rotations[i]) }
+    private lazy var useAs = PopUpButton([]) { [unowned self] i in choose(useAs: i) }
+    private lazy var useAsRow = Row("Use as", useAs)
+    private var mirrorChoices: [String] = []
+    // Night light
+    private lazy var schedule = PopUpButton(["Off", "Sunset to Sunrise", "Custom"]) { [unowned self] i in changeNight { $0.schedule = ["off", "sun", "custom"][i] } }
+    private lazy var nightNow = Switch { [unowned self] on in changeNight { ($0.manual, $0.since) = (on, Date().timeIntervalSince1970) } }
+    private lazy var nightNowRow = Row("Now", nightNow)
+    private lazy var warmth = Slider(NightLightSettings.store.settings.warmth) { [unowned self] v in changeNight { $0.warmth = v } }
+    private lazy var fromRow = Row("From", from)
+    private lazy var toRow = Row("To", to)
+    private lazy var from = timeFields { [unowned self] m in changeNight { $0.from = m } }
+    private lazy var to = timeFields { [unowned self] m in changeNight { $0.to = m } }
+    private var nightCard: Card!, nightNote: Note!
     private var scales: [Double] = [], resolutions: [[Int]] = [], rates: [Int] = []
     private weak var question: Window?
     private let left = Label("", font: Font(size: 12), isSecondary: true, alignment: .center)
@@ -25,8 +53,12 @@ final class DisplaysPage: Page {
     override func build() {
         arrangement = Arrangement { [unowned self] in chosen = $0; refresh() } onMove: { [unowned self] in move($0, $1, $2) }
         arrangementCard = add(nil, [Inset(Tall(arrangement, 190), Insets(0)), hint])
-        add(nil, [whichRow, Row("Size of text and controls", size), Row("Resolution", resolution), rateRow, lightRow, mainRow],
+        (rotation.accessibilityLabel, useAs.accessibilityLabel, schedule.accessibilityLabel, nightNow.accessibilityLabel, warmth.accessibilityLabel) = ("Rotation", "Use as", "Schedule", "Night Light now", "Colour temperature")
+        add(nil, [whichRow, useAsRow, Row("Size of text and controls", size), Row("Resolution", resolution), rateRow, Row("Rotation", rotation), lightRow, mainRow],
             note: "The resolution that a display suggests looks sharpest. To make everything larger or smaller, change the size instead.")
+        nightCard = add("Night Light", [Row("Schedule", schedule), fromRow, toRow, nightNowRow, Row("Colour temperature", share: 0.6, ends(warmth, "Less warm", "More warm"))])
+        nightNote = Note("")
+        add(nightNote)
         watch(Backlight.shared.observe { [unowned self] in refresh() })
         Backlight.shared.look()
     }
@@ -38,7 +70,9 @@ final class DisplaysPage: Page {
     override func refresh() {
         let all = displays.all
         if current == nil { chosen = all.first { $0.isMain }?.identity ?? all.first?.identity ?? "" }
-        arrangement.show(all, chosen)
+        // One that shows another lies where that one does.
+        arrangement.show(all.filter { $0.mirrors.isEmpty }, chosen)
+        showNightLight()
         whichRow.isHidden = all.count < 2
         hint.isHidden = all.count < 2
         mainRow.isHidden = all.count < 2
@@ -63,6 +97,14 @@ final class DisplaysPage: Page {
         main.isOn = now.isMain
         // Another one has to be chosen instead.
         main.isEnabled = !now.isMain
+        rotation.selected = Self.rotations.firstIndex(of: now.rotation) ?? 0
+        // Only one that is a place of its own can be shown by another.
+        let others = all.filter { d in d.identity != now.identity && d.mirrors.isEmpty && !all.contains(where: { o in o.mirrors == now.identity && o.identity == d.identity }) }
+        mirrorChoices = others.map(\.identity)
+        let showsOthers = all.contains { $0.mirrors == now.identity }
+        set(useAs, ["Extended display"] + others.map { "Mirror for \(Self.title($0))" }, mirrorChoices.firstIndex(of: now.mirrors).map { $0 + 1 } ?? 0)
+        useAsRow.isHidden = all.count < 2 || showsOthers && now.mirrors.isEmpty
+        mainRow.isHidden = all.count < 2 || !now.mirrors.isEmpty
         showTrial()
     }
     private func set(_ button: PopUpButton, _ choices: [String], _ selected: Int) {
@@ -95,6 +137,16 @@ final class DisplaysPage: Page {
         guard !mode.isCurrent else { return }
         change(display.identity, trial: true) { $0.mode = mode.isPreferred ? nil : [mode.width, mode.height, mode.refresh] }
     }
+    private func choose(rotation degrees: Int) {
+        guard let now = current, now.rotation != degrees else { return }
+        change(now.identity, trial: true) { $0.rotation = degrees == 0 ? nil : degrees }
+    }
+    private func choose(useAs i: Int) {
+        guard let now = current else { return }
+        let source = i == 0 ? nil : mirrorChoices.indices.contains(i - 1) ? mirrorChoices[i - 1] : nil
+        guard source != (now.mirrors.isEmpty ? nil : now.mirrors) else { return }
+        change(now.identity, trial: true) { ($0.mirror, $0.main) = (source, source == nil ? $0.main : nil) }
+    }
     private func makeMain(_ on: Bool) {
         guard on, let now = current else { return }
         var all = choices()
@@ -113,6 +165,55 @@ final class DisplaysPage: Page {
         var all = choices()
         all[identity]?.position = [Int(x.rounded()), Int(y.rounded())]
         displays.set(all, trial: false)
+    }
+
+    // MARK: Night light
+
+    private func timeFields(_ changed: @escaping (Int) -> Void) -> NumberFields {
+        let region = RegionSettings.store.settings, names = DateFormatter()
+        names.locale = region.locale
+        let uses24 = region.uses24Hours ?? region.regionUses24Hours
+        let parts: [NumberFields.Part] = uses24 ? [.init("Hour", 0...23, after: ":"), .init("Minute", 0...59)]
+            : [.init("Hour", 1...12, digits: 1, after: ":"), .init("Minute", 0...59), .init("Half of the day", [names.amSymbol, names.pmSymbol])]
+        let fields = NumberFields(parts, values: uses24 ? [0, 0] : [12, 0, 0])
+        fields.onChange = { (v: [Int]) in
+            let hour: Int = uses24 ? v[0] : v[0] % 12 + 12 * v[2]
+            changed(hour * 60 + v[1])
+        }
+        return fields
+    }
+    private func show(_ minutes: Int, in fields: NumberFields) {
+        let region = RegionSettings.store.settings, (hour, minute) = (minutes / 60, minutes % 60)
+        let values = region.uses24Hours ?? region.regionUses24Hours ? [hour, minute] : [(hour + 11) % 12 + 1, minute, hour / 12]
+        if fields.values != values { fields.set(values) }
+    }
+    private func changeNight(_ edit: (inout NightLightSettings) -> Void) {
+        NightLightSettings.store.change(edit)
+    }
+    private func showNightLight() {
+        let s = NightLightSettings.store.settings, all = displays.all
+        schedule.selected = ["off", "sun", "custom"].firstIndex(of: s.schedule) ?? 0
+        (fromRow.isHidden, toRow.isHidden) = (s.schedule != "custom", s.schedule != "custom")
+        show(s.from, in: from)
+        show(s.to, in: to)
+        // Set by hand, it lasts until the schedule says otherwise.
+        let isOn = displays.isNightLightOn
+        nightNow.isOn = isOn
+        let time = DateFormatter()
+        time.locale = RegionSettings.store.settings.locale
+        time.setLocalizedDateFormatFromTemplate(RegionSettings.store.settings.uses24Hours ?? RegionSettings.store.settings.regionUses24Hours ? "Hm" : "hm")
+        func at(_ minutes: Int) -> String { time.string(from: Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()) }
+        switch (s.schedule, isOn) {
+        case ("sun", true): nightNowRow.setNote("Until sunrise")
+        case ("sun", false): nightNowRow.setNote("From sunset")
+        case ("custom", true): nightNowRow.setNote("Until \(at(s.to))")
+        case ("custom", false): nightNowRow.setNote("From \(at(s.from))")
+        default: nightNowRow.setNote(isOn ? "Until \(at(7 * 60)) tomorrow" : "")
+        }
+        warmth.set(s.warmth)
+        let none = !all.isEmpty && !all.contains(where: \.canWarm)
+        nightNote.text = none ? "These displays can’t change their colours. It works with most built-in displays and monitors on a cable, not in a virtual machine." : "Night Light makes the colours warmer, which can be kinder to the eyes in the evening. Screenshots stay as they are."
+        nightCard.isHidden = all.isEmpty
     }
 
     /// Whoever sees nothing any more cannot find a button. So it goes back by itself.

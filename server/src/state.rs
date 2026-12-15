@@ -172,6 +172,7 @@ pub struct Larkspur {
     pub look: Look,
     pub devices: Devices,
     pub displays: Displays,
+    pub night_light: crate::night_light::NightLight,
     pub held_chord: Option<HeldChord>,
     pub screen_reader: ScreenReader,
     pub windows_opened: i32,
@@ -215,7 +216,7 @@ impl Larkspur {
         PointerGesturesState::new::<Self>(&dh);
         TextInputManagerState::new::<Self>(&dh);
         dh.create_global::<Self, LarkspurAppManagerV1, _>(3, ());
-        dh.create_global::<Self, LarkspurDisplaysV1, _>(1, ());
+        dh.create_global::<Self, LarkspurDisplaysV1, _>(2, ());
         dh.create_global::<Self, LarkspurMaterialManagerV1, _>(1, ());
         dh.create_global::<Self, LarkspurWindowManagerV1, _>(3, ());
         dh.create_global::<Self, LarkspurShellV1, _>(1, ());
@@ -308,6 +309,7 @@ impl Larkspur {
             look: Look::default(),
             devices: Devices::default(),
             displays: Displays::default(),
+            night_light: Default::default(),
             held_chord: None,
             screen_reader: ScreenReader::start(),
             windows_opened: 0,

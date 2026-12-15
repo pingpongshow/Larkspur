@@ -77,7 +77,7 @@ public enum SettingsApp {
             switch self {
             case .wifi: ["Wireless", "Internet", "WLAN", "Password", "Hotspot"]
             case .bluetooth: ["Headphones", "Pair", "Wireless Mouse"]
-            case .network: ["Ethernet", "Internet", "VPN", "IP Address", "DNS", "Router"]
+            case .network: ["Ethernet", "Internet", "VPN", "IP Address", "DNS", "Router", "Firewall", "802.1X", "Subnet Mask"]
             case .appearance: ["Dark Mode", "Light Mode", "Accent Color", "Theme"]
             case .wallpaper: ["Background", "Desktop Picture"]
             case .dock: ["Magnification", "Minimize", "Icon Size", "Hide the Dock"]

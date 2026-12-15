@@ -98,7 +98,7 @@ impl Look {
 
 /// The city that the time zone is named after, as degrees north and east. Near
 /// enough for the sun, and nobody has to be asked where they are.
-fn home_of_clock() -> Option<(f64, f64)> {
+pub fn home_of_clock() -> Option<(f64, f64)> {
     let zone = std::env::var("TZ").ok().map(|zone| zone.trim_start_matches(':').to_owned()).filter(|zone| !zone.is_empty());
     let zone = zone.or_else(|| {
         let file = fs::canonicalize("/etc/localtime").ok()?;
@@ -126,7 +126,7 @@ fn coordinates(text: &str) -> Option<(f64, f64)> {
 
 /// Whether the sun is down, to about a minute. `now` is in seconds since 1970.
 /// Where the place is not known, night is from 19 to 7 o'clock UTC.
-fn is_night(now: f64, place: Option<(f64, f64)>) -> bool {
+pub fn is_night(now: f64, place: Option<(f64, f64)>) -> bool {
     let Some((north, east)) = place else { return !(7.0..19.0).contains(&(now / 3600.0).rem_euclid(24.0)) };
     let days = now / 86_400.0 - 10_957.5;
     let anomaly = (357.529 + 0.985_600_28 * days).to_radians();
@@ -170,6 +170,7 @@ pub fn follow(handle: &LoopHandle<'static, Larkspur>, state: &mut Larkspur) {
     // The sun moves by itself, and so may the time zone.
     let clock = handle.insert_source(Timer::from_duration(Duration::from_secs(30)), |_, _, state| {
         state.update_look();
+        state.update_night_light();
         state.wallpapers.check_power();
         TimeoutAction::ToDuration(Duration::from_secs(30))
     });
@@ -188,6 +189,7 @@ impl Larkspur {
         self.reload_displays();
         self.reload_lock();
         self.update_look();
+        self.update_night_light();
     }
 
     fn update_look(&mut self) {

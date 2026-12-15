@@ -38,11 +38,13 @@ static const struct wl_message larkspur_displays_v1_events[] = {
 	{ "place", "iiiiu", larkspur_displays_v1_types + 0 },
 	{ "done", "", larkspur_displays_v1_types + 0 },
 	{ "trial", "u", larkspur_displays_v1_types + 0 },
+	{ "options", "2usu", larkspur_displays_v1_types + 0 },
+	{ "night_light", "2u", larkspur_displays_v1_types + 0 },
 };
 
 WL_PRIVATE const struct wl_interface larkspur_displays_v1_interface = {
-	"larkspur_displays_v1", 1,
+	"larkspur_displays_v1", 2,
 	4, larkspur_displays_v1_requests,
-	6, larkspur_displays_v1_events,
+	8, larkspur_displays_v1_events,
 };
 

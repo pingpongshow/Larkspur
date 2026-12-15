@@ -99,6 +99,30 @@ struct larkspur_displays_v1_listener {
 	void (*trial)(void *data,
 		      struct larkspur_displays_v1 *larkspur_displays_v1,
 		      uint32_t seconds);
+	/**
+	 * more about the screen last described
+	 *
+	 * After its place. `mirrors` is the identity of the screen that
+	 * it shows the same as, or empty. `warms` is 1 if its colours can
+	 * be made warmer at night.
+	 * @param rotation 0, 90, 180 or 270, clockwise
+	 * @since 2
+	 */
+	void (*options)(void *data,
+			struct larkspur_displays_v1 *larkspur_displays_v1,
+			uint32_t rotation,
+			const char *mirrors,
+			uint32_t warms);
+	/**
+	 * whether the colours are warmer now
+	 *
+	 * After all screens, before `done`; as `night-light.json` and
+	 * the time make it.
+	 * @since 2
+	 */
+	void (*night_light)(void *data,
+			    struct larkspur_displays_v1 *larkspur_displays_v1,
+			    uint32_t on);
 };
 
 /**
@@ -141,6 +165,14 @@ larkspur_displays_v1_add_listener(struct larkspur_displays_v1 *larkspur_displays
  * @ingroup iface_larkspur_displays_v1
  */
 #define LARKSPUR_DISPLAYS_V1_TRIAL_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_displays_v1
+ */
+#define LARKSPUR_DISPLAYS_V1_OPTIONS_SINCE_VERSION 2
+/**
+ * @ingroup iface_larkspur_displays_v1
+ */
+#define LARKSPUR_DISPLAYS_V1_NIGHT_LIGHT_SINCE_VERSION 2
 
 /**
  * @ingroup iface_larkspur_displays_v1
@@ -196,7 +228,11 @@ larkspur_displays_v1_destroy(struct larkspur_displays_v1 *larkspur_displays_v1)
  * screens as names:
  *
  * {"IDENTITY": {"mode": [WIDTH, HEIGHT, MILLIHERTZ], "scale": NUMBER,
- * "position": [X, Y], "main": true}, ...}
+ * "position": [X, Y], "main": true,
+ * "rotation": 0, 90, 180 or 270, "mirror": "IDENTITY"}, ...}
+ *
+ * Rotation is clockwise. A screen that mirrors another shows the same as
+ * that one, as large as it fits, and is not a place of its own.
  *
  * Everything in it is optional, and what is left out is as the screen
  * itself suggests. Screens that are not named stay as they are.

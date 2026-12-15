@@ -48,6 +48,7 @@ final class SettingsWindow {
     private func follow() {
         let refresh = { SettingsWindow.refresh() }
         AppearanceSettings.store.onChange = refresh
+        NightLightSettings.store.onChange = refresh
         WallpaperSettings.store.onChange = refresh
         DockSettings.store.onChange = refresh
         KeyboardSettings.store.onChange = refresh

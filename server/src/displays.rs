@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use smithay::{
     output::{Mode, Scale},
     reexports::wayland_server::{backend::ClientId, Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource},
-    utils::{Logical, Point, Rectangle, Size},
+    utils::{Logical, Point, Rectangle, Size, Transform},
 };
 
 use crate::{
@@ -36,6 +36,34 @@ pub struct Choice {
     pub position: Option<[i32; 2]>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub main: bool,
+    /// Clockwise, in degrees: 0, 90, 180 or 270.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<u32>,
+    /// The identity of the screen that this one shows the same as.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mirror: Option<String>,
+}
+
+impl Choice {
+    /// Wayland counts the other way round: a picture turned clockwise is a screen turned against it.
+    pub fn transform(&self) -> Transform {
+        match self.rotation {
+            Some(90) => Transform::_270,
+            Some(180) => Transform::_180,
+            Some(270) => Transform::_90,
+            _ => Transform::Normal,
+        }
+    }
+}
+
+/// Clockwise, as the user knows it.
+pub fn degrees(transform: Transform) -> u32 {
+    match transform {
+        Transform::_270 => 90,
+        Transform::_180 => 180,
+        Transform::_90 => 270,
+        _ => 0,
+    }
 }
 
 type Choices = HashMap<String, Choice>;
@@ -45,8 +73,8 @@ pub struct Displays {
     choices: Choices,
     trial: Option<Trial>,
     listeners: Vec<LarkspurDisplaysV1>,
-    /// What they were told last.
-    told: Vec<Description>,
+    /// What they were told last, and whether the night light was on.
+    told: (Vec<Description>, bool),
 }
 
 struct Trial {
@@ -67,6 +95,9 @@ struct Description {
     scale: f64,
     natural: f64,
     area: Rectangle<i32, Logical>,
+    rotation: u32,
+    mirrors: String,
+    warms: bool,
 }
 
 impl Displays {
@@ -158,6 +189,11 @@ impl Larkspur {
             if scale != screen.scale() {
                 screen.output.change_current_state(None, None, Some(Scale::Fractional(scale)), None);
             }
+            if choice.transform() != screen.output.current_transform() {
+                screen.output.change_current_state(None, Some(choice.transform()), None, None);
+                screen.reset_buffers();
+                tracing::info!("screen {} is turned {}°", screen.name, degrees(choice.transform()));
+            }
             screen.needs_redraw = true;
         }
         self.arrange();
@@ -174,7 +210,9 @@ impl Larkspur {
 
     fn set_displays(&mut self, owner: &LarkspurDisplaysV1, new: Choices, is_trial: bool) {
         let mut choices = self.displays.choices.clone();
-        for (identity, choice) in new {
+        for (identity, mut choice) in new {
+            choice.rotation = choice.rotation.filter(|r| [90, 180, 270].contains(r));
+            choice.mirror = choice.mirror.filter(|m| *m != identity && !m.is_empty());
             if choice == Choice::default() {
                 choices.remove(&identity);
             } else {
@@ -232,10 +270,10 @@ impl Larkspur {
         if self.displays.listeners.is_empty() {
             return;
         }
-        let all: Vec<_> = (0..self.screens.len()).map(|i| self.describe(i)).collect();
+        let all = ((0..self.screens.len()).map(|i| self.describe(i)).collect(), self.night_light.is_on());
         if all != self.displays.told {
             self.displays.told = all;
-            self.displays.listeners.iter().for_each(|listener| tell(listener, &self.displays.told));
+            self.displays.listeners.iter().for_each(|listener| tell(listener, &self.displays.told.0, self.displays.told.1));
         }
     }
 
@@ -259,11 +297,14 @@ impl Larkspur {
             scale: screen.scale(),
             natural: screen.natural.1,
             area: self.area(i),
+            rotation: degrees(screen.output.current_transform()),
+            mirrors: self.mirror_source(i).map(|s| self.screens[s].identity.clone()).unwrap_or_default(),
+            warms: screen.warms,
         }
     }
 }
 
-fn tell(listener: &LarkspurDisplaysV1, all: &[Description]) {
+fn tell(listener: &LarkspurDisplaysV1, all: &[Description], night: bool) {
     for (i, d) in all.iter().enumerate() {
         listener.display(d.identity.clone(), d.name.clone(), d.title.clone(), d.is_internal as u32);
         for (mode, is_preferred, is_current) in &d.modes {
@@ -271,6 +312,12 @@ fn tell(listener: &LarkspurDisplaysV1, all: &[Description]) {
         }
         listener.scale(d.scale, d.natural);
         listener.place(d.area.loc.x, d.area.loc.y, d.area.size.w, d.area.size.h, (i == 0) as u32);
+        if listener.version() >= 2 {
+            listener.options(d.rotation, d.mirrors.clone(), d.warms as u32);
+        }
+    }
+    if listener.version() >= 2 {
+        listener.night_light(night as u32);
     }
     listener.done();
 }
@@ -278,8 +325,8 @@ fn tell(listener: &LarkspurDisplaysV1, all: &[Description]) {
 impl GlobalDispatch<LarkspurDisplaysV1, ()> for Larkspur {
     fn bind(state: &mut Self, _: &DisplayHandle, _: &Client, new: New<LarkspurDisplaysV1>, _: &(), init: &mut DataInit<'_, Self>) {
         let listener = init.init(new, ());
-        state.displays.told = (0..state.screens.len()).map(|i| state.describe(i)).collect();
-        tell(&listener, &state.displays.told);
+        state.displays.told = ((0..state.screens.len()).map(|i| state.describe(i)).collect(), state.night_light.is_on());
+        tell(&listener, &state.displays.told.0, state.displays.told.1);
         state.displays.listeners.push(listener);
     }
 

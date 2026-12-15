@@ -107,7 +107,7 @@ public class MarkControl: PressControl {
 public final class Checkbox: MarkControl {
     public enum State: Sendable { case off, on, mixed }
     /// Mixed stands for several things of which some are on. A click never sets it.
-    public var state: State { didSet { if state != oldValue { amount.target = state == .off ? 0 : 1; setNeedsDisplay() } } }
+    public var state: State { didSet { if state != oldValue { amount.target = state == .off ? 0 : 1; setNeedsDisplay(); accessibilityChanged() } } }
     public var onChange: (Bool) -> Void
     private var amount: Spring
 
@@ -252,7 +252,8 @@ public final class RadioButton: MarkControl {
 
 /// Turns something on or off at once. It can be clicked or slid.
 public final class Switch: Control {
-    public var isOn: Bool { didSet { if isOn != oldValue { position.target = isOn ? 1 : 0; setNeedsDisplay() } } }
+    // Screen readers are told also when the app changes it.
+    public var isOn: Bool { didSet { if isOn != oldValue { position.target = isOn ? 1 : 0; setNeedsDisplay(); accessibilityChanged() } } }
     public var onChange: (Bool) -> Void
     private var position: Spring
     private var press = Spring(0, response: 0.2, damping: 1)

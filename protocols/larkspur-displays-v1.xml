@@ -8,7 +8,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_displays_v1" version="1">
+  <interface name="larkspur_displays_v1" version="2">
     <description summary="the screens"/>
     <request name="destroy" type="destructor"/>
     <request name="set">
@@ -17,7 +17,11 @@
         screens as names:
 
           {"IDENTITY": {"mode": [WIDTH, HEIGHT, MILLIHERTZ], "scale": NUMBER,
-                        "position": [X, Y], "main": true}, ...}
+                        "position": [X, Y], "main": true,
+                        "rotation": 0, 90, 180 or 270, "mirror": "IDENTITY"}, ...}
+
+        Rotation is clockwise. A screen that mirrors another shows the same as
+        that one, as large as it fits, and is not a place of its own.
 
         Everything in it is optional, and what is left out is as the screen
         itself suggests. Screens that are not named stay as they are.
@@ -65,6 +69,22 @@
         0 once the trial is over, either way.
       </description>
       <arg name="seconds" type="uint"/>
+    </event>
+    <event name="options" since="2">
+      <description summary="more about the screen last described">
+        After its place. `mirrors` is the identity of the screen that it shows
+        the same as, or empty. `warms` is 1 if its colours can be made warmer at
+        night.
+      </description>
+      <arg name="rotation" type="uint" summary="0, 90, 180 or 270, clockwise"/>
+      <arg name="mirrors" type="string"/>
+      <arg name="warms" type="uint"/>
+    </event>
+    <event name="night_light" since="2">
+      <description summary="whether the colours are warmer now">
+        After all screens, before `done`; as `night-light.json` and the time make it.
+      </description>
+      <arg name="on" type="uint"/>
     </event>
   </interface>
 </protocol>

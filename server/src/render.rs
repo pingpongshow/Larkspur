@@ -259,6 +259,14 @@ impl Larkspur {
         // Saving a picture for a test takes longer than drawing, and only tests do it.
         let is_photo = self.screenshot.as_ref().is_some_and(|(id, _)| *id == self.screens[i].id);
         let drawn = self.render(i);
+        if matches!(drawn, Ok(true)) {
+            // Those that show the same have something new too.
+            for m in 0..self.screens.len() {
+                if self.mirror_source(m) == Some(i) {
+                    self.screens[m].needs_redraw = true;
+                }
+            }
+        }
         let on_display = matches!(self.screens[i].target, Target::Display { .. });
         match drawn {
             Ok(true) if on_display => {
@@ -324,13 +332,20 @@ impl Larkspur {
 
     /// Returns whether there is a new picture. A display has then been sent it.
     fn render(&mut self, i: usize) -> Result<bool, Box<dyn std::error::Error>> {
-        let (elements, pointer, tools) = self.build_scene(i)?;
-        self.fulfil_captures(i, &elements, pointer, tools);
-        let covered = self.is_covered(i);
+        let source = self.mirror_source(i);
+        let (elements, covered) = match source {
+            // The same as another, in its own pixels.
+            Some(s) => (self.build_scene_in(s, self.mirror_view(i, s))?.0, self.is_covered(s)),
+            None => {
+                let (elements, pointer, tools) = self.build_scene(i)?;
+                self.fulfil_captures(i, &elements, pointer, tools);
+                (elements, self.is_covered(i))
+            }
+        };
         let screen = &mut self.screens[i];
         let renderer = &mut self.backend.renderer;
         let photo = self.screenshot.take_if(|(id, _)| *id == screen.id).map(|(_, path)| path);
-        let size = screen.pixels();
+        let size = screen.buffer_pixels();
         let black = [0.0, 0.0, 0.0, 1.0];
 
         let (surface, adaptive) = match &mut screen.target {
@@ -383,6 +398,19 @@ impl Larkspur {
             scale: screen.scale(),
             pixels: screen.pixels(),
         };
+        self.build_scene_in(i, view)
+    }
+
+    /// Screen `i` shows what `source` does, as large as it fits and in the middle.
+    fn mirror_view(&self, i: usize, source: usize) -> View {
+        let (area, pixels) = (self.area(source).to_f64(), self.screens[i].pixels());
+        let scale = (f64::from(pixels.w) / area.size.w.max(1.0)).min(f64::from(pixels.h) / area.size.h.max(1.0));
+        let pad = Point::<f64, Physical>::from(((f64::from(pixels.w) - area.size.w * scale) / 2.0, (f64::from(pixels.h) - area.size.h * scale) / 2.0));
+        let pad = Point::<f64, Physical>::from((pad.x.floor(), pad.y.floor())).to_logical(scale);
+        View { screen: self.screens[i].id, area: Rectangle::new(area.loc - pad, area.size), scale, pixels }
+    }
+
+    fn build_scene_in(&mut self, i: usize, view: View) -> Result<(Vec<SceneElement>, usize, Range<usize>), Box<dyn std::error::Error>> {
         if self.lock.hides_all() {
             return self.build_lock(i, view);
         }

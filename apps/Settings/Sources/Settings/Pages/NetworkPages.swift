@@ -70,9 +70,7 @@ final class WiFiPage: Page {
             .button("Cancel", role: .cancel).show(on: owner.window)
     }
     private func join(_ wiFi: Network.WiFi) {
-        if wiFi.security == .enterprise, !wiFi.isKnown {
-            Alert("“\(wiFi.name)” needs a name and a certificate.", message: "Networks of this kind cannot be set up here yet.").show(on: owner.window)
-        } else if wiFi.isKnown || wiFi.security == .open { attempt(wiFi, nil) } else { ask(wiFi, "") }
+        if wiFi.security == .enterprise, !wiFi.isKnown { signIn(wiFi, "") } else if wiFi.isKnown || wiFi.security == .open { attempt(wiFi, nil) } else { ask(wiFi, "") }
     }
     private func ask(_ wiFi: Network.WiFi, _ problem: String) {
         let field = TextField(placeholder: "Password", isSecure: true)
@@ -83,19 +81,27 @@ final class WiFiPage: Page {
         alert.button("Cancel", role: .cancel)
         alert.show(on: owner.window).focus(field)
     }
+    private func signIn(_ wiFi: Network.WiFi, _ problem: String) {
+        EnterpriseSheet.show(wiFi, problem: problem, on: owner.window) { [weak self] signIn in
+            guard let self else { return }
+            joining = wiFi.name
+            refresh()
+            network.join(wiFi, signIn: signIn) { [weak self] failure in self?.joined(wiFi, failure, isEnterprise: true) }
+        }
+    }
+    private func joined(_ wiFi: Network.WiFi, _ failure: Network.Failure?, isEnterprise: Bool = false) {
+        joining = nil
+        refresh()
+        switch failure {
+        case nil: break
+        case .password: if isEnterprise { signIn(wiFi, "The name or the password is not right, or the network did not accept the certificate.") } else { ask(wiFi, "The password is not right.") }
+        case .other(let text): Alert("“\(wiFi.name)” cannot be joined.", message: text, style: .warning).show(on: owner.window)
+        }
+    }
     private func attempt(_ wiFi: Network.WiFi, _ password: String?) {
         joining = wiFi.name
         refresh()
-        network.join(wiFi, password: password) { [weak self] failure in
-            guard let self else { return }
-            joining = nil
-            refresh()
-            switch failure {
-            case nil: break
-            case .password: ask(wiFi, "The password is not right.")
-            case .other(let text): Alert("“\(wiFi.name)” cannot be joined.", message: text, style: .warning).show(on: owner.window)
-            }
-        }
+        network.join(wiFi, password: password) { [weak self] failure in self?.joined(wiFi, failure) }
     }
     private func askForName() {
         let name = TextField(placeholder: "Name"), password = TextField(placeholder: "Password, if it has one", isSecure: true)
@@ -117,7 +123,15 @@ final class WiFiPage: Page {
 }
 
 final class NetworkPage: Page {
-    private let network = Network.shared
+    private let network = Network.shared, firewall = Firewall.shared
+    private var firewallCard: Card!, isChanging = false
+    private lazy var fireOn = Switch { [unowned self] on in changeFirewall { $0.isOn = on } }
+    private lazy var blockAll = Switch { [unowned self] on in changeFirewall { $0.blocksAll = on } }
+    private lazy var stealth = Switch { [unowned self] on in changeFirewall { $0.isStealthy = on } }
+    private lazy var remoteLogin = Switch { [unowned self] on in changeFirewall { $0.allowsRemoteLogin = on } }
+    private lazy var blockAllRow = Row("Block all incoming connections", note: "Not even printers and other computers can find this one.", blockAll)
+    private lazy var stealthRow = Row("Stealth mode", note: "It does not answer pings, nor tell that nothing is there.", stealth)
+    private lazy var remoteRow = Row("Allow remote login (SSH)", note: "Only where remote login is turned on.", remoteLogin)
     private var links: [Network.Link]?, card: Card!, vpns: Card!, vpnRows: [(vpn: Network.VPN, toggle: Switch, row: Row)] = []
     private let empty = Row("No network is set up")
     private var cards: [(title: Heading, card: Card)] = []
@@ -140,7 +154,12 @@ final class NetworkPage: Page {
             cards.append((title, add(nil, [])))
         }
         vpns = add("VPN", [addRow], note: "A VPN is added with the file that its administrator or provider gives you, for WireGuard (.conf) or OpenVPN (.ovpn).")
+        (fireOn.accessibilityLabel, blockAll.accessibilityLabel, stealth.accessibilityLabel, remoteLogin.accessibilityLabel) = ("Firewall", "Block all incoming connections", "Stealth mode", "Allow remote login")
+        firewallCard = add("Firewall", [Row("Firewall", icon: Mark(.lock), fireOn), blockAllRow, stealthRow, remoteRow],
+                           note: "With the firewall on, only answers to what this computer asked for come in, and what is allowed here. Finding printers and other computers stays possible unless all is blocked.")
         watch(network.observe { [unowned self] in refresh() })
+        watch(firewall.observe { [unowned self] in showFirewall() })
+        showFirewall()
     }
     override func refresh() {
         network.readLinks { [weak self] new in
@@ -172,6 +191,37 @@ final class NetworkPage: Page {
             row.setNote(vpn.kind + (state == .connecting ? ", connecting…" : state == .connected ? ", connected" : ""))
         }
     }
+    private func showFirewall() {
+        let now = firewall.choices
+        firewallCard.isHidden = !firewall.exists
+        guard !isChanging else { return }
+        (fireOn.isOn, blockAll.isOn, stealth.isOn, remoteLogin.isOn) = (now.isOn, now.blocksAll, now.isStealthy, now.allowsRemoteLogin)
+        for row in [blockAllRow, stealthRow, remoteRow] { row.isHidden = !now.isOn }
+        remoteRow.isHidden = !now.isOn || now.blocksAll
+        setNeedsLayout()
+    }
+    private func changeFirewall(_ edit: (inout Firewall.Choices) -> Void) {
+        var new = firewall.choices
+        edit(&new)
+        isChanging = true
+        firewall.set(new) { [weak self] problem in
+            guard let self else { return }
+            isChanging = false
+            showFirewall()
+            if let problem, !problem.isEmpty { Alert("The firewall was not changed.", message: problem, style: .warning).show(on: owner.window) }
+        }
+    }
+    private func addressesRow(_ link: Network.Link) -> View {
+        let button = Button("Configure…") { [unowned self] in
+            network.addresses(of: link) { [weak self] now in
+                guard let self else { return }
+                guard let now else { _ = Alert("The addresses of \(link.title) can’t be set now.", style: .warning).show(on: owner.window); return }
+                AddressesSheet.show(link, now, on: owner.window, page: self)
+            }
+        }
+        button.accessibilityLabel = "Configure addresses of \(link.title)"
+        return Row("Addresses", note: link.isManual ? "Set by hand" : "Given by the network (DHCP)", button)
+    }
     private func show(_ links: [Network.Link]) {
         for (i, (title, card)) in cards.enumerated() {
             let link = links.indices.contains(i) ? links[i] : nil, isEmpty = links.isEmpty && i == 0
@@ -183,7 +233,7 @@ final class NetworkPage: Page {
             card.show([Row("Status", icon: Mark(link.isWiFi ? .wiFi : .wired, isOn: link.state == .connected), Label(state, font: Font(size: 13), isSecondary: true))] + [
                 fact("IP address", link.address), fact("IPv6 address", link.newAddress), fact("Router", link.router), fact("DNS servers", link.names.joined(separator: ", ")),
                 fact("Speed", link.speed >= 1000 ? String(format: "%g Gbit/s", Double(link.speed) / 1000) : link.speed > 0 ? "\(link.speed) Mbit/s" : ""), fact("Hardware address", link.hardware),
-            ].compactMap { $0 })
+            ].compactMap { $0 } + (link.canBeSet ? [addressesRow(link)] : []))
         }
         setNeedsLayout()
     }

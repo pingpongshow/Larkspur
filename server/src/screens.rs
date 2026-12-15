@@ -66,8 +66,11 @@ pub struct Screen {
     /// What it can show, and what is best for it unless the user disagrees.
     pub modes: Vec<control::Mode>,
     pub natural: (Option<control::Mode>, f64),
-    global: GlobalId,
+    /// None while it shows the same as another: then apps do not see it.
+    global: Option<GlobalId>,
     pub target: Target,
+    /// Its colours can be made warmer, by the curves of the display.
+    pub warms: bool,
     pub tracker: OutputDamageTracker,
     pub wallpaper: Wallpaper,
     pub mirrors: Vec<Mirror>,
@@ -105,8 +108,25 @@ impl Screen {
         self.output.current_scale().fractional_scale()
     }
 
+    /// As one looks at it, turned as the user wants.
     pub fn pixels(&self) -> Size<i32, Physical> {
+        self.output.current_transform().transform_size(self.buffer_pixels())
+    }
+
+    /// As the display has them, whichever way it is turned.
+    pub fn buffer_pixels(&self) -> Size<i32, Physical> {
         self.output.current_mode().map(|m| m.size).unwrap_or_default()
+    }
+
+    /// Everything is drawn anew, as after turning it.
+    pub fn reset_buffers(&mut self) {
+        match &mut self.target {
+            Target::Display { surface, .. } => surface.reset_buffers(),
+            Target::Virtual { texture, .. } => *texture = None,
+        }
+        self.tracker = OutputDamageTracker::from_output(&self.output);
+        self.wallpaper = Wallpaper::default();
+        self.needs_redraw = true;
     }
 
     /// Time between two refreshes.
@@ -186,6 +206,10 @@ impl Larkspur {
     pub fn screen_at(&self, at: Point<f64, Logical>) -> usize {
         let distance = |i: &usize| {
             let area = self.area(*i).to_f64();
+            // One that shows another is not a place.
+            if area.is_empty() {
+                return f64::MAX;
+            }
             if area.contains(at) {
                 return -1.0;
             }
@@ -321,7 +345,9 @@ impl Larkspur {
         self.arrange();
         for (output, global) in gone {
             self.space.unmap_output(&output);
-            self.retire(global);
+            if let Some(global) = global {
+                self.retire(global);
+            }
         }
         // First the desktops, as windows go back to them.
         (0..self.screens.len()).for_each(|i| self.return_desks(i));
@@ -413,8 +439,15 @@ impl Larkspur {
             },
         );
         output.set_preferred(mode);
-        output.change_current_state(Some(mode), None, Some(Scale::Fractional(scale)), Some((0, 0).into()));
-        let global = output.create_global::<Larkspur>(&self.display_handle);
+        output.change_current_state(Some(mode), Some(choice.transform()), Some(Scale::Fractional(scale)), Some((0, 0).into()));
+        let global = Some(output.create_global::<Larkspur>(&self.display_handle));
+        let warms = match &target {
+            Target::Display { surface, crtc, .. } => {
+                use smithay::reexports::drm::control::Device as _;
+                surface.surface().get_crtc(*crtc).is_ok_and(|info| info.gamma_length() > 1)
+            }
+            Target::Virtual { .. } => false,
+        };
         if !self.screens.known.contains(&identity) {
             // The one built into a laptop is the main one.
             let at = if is_internal { 0 } else { self.screens.known.len() };
@@ -433,6 +466,7 @@ impl Larkspur {
             natural,
             global,
             target,
+            warms,
             wallpaper: Wallpaper::default(),
             mirrors: Vec::new(),
             needs_redraw: true,
@@ -451,8 +485,11 @@ impl Larkspur {
     pub fn arrange(&mut self) {
         let known = self.screens.known.clone();
         let choices: HashMap<_, _> = self.screens.iter().map(|s| (s.id, self.displays.choice(&s.identity))).collect();
-        self.screens.sort_by_key(|s| (!choices[&s.id].main, known.iter().position(|k| *k == s.identity)));
-        let wanted: Vec<_> = self.screens.iter().map(|s| {
+        let mirrors: HashSet<u32> = (0..self.screens.len()).filter(|i| self.mirror_source(*i).is_some()).map(|i| self.screens[i].id).collect();
+        // Those that show another come last, and are no place of their own.
+        self.screens.sort_by_key(|s| (mirrors.contains(&s.id), !choices[&s.id].main, known.iter().position(|k| *k == s.identity)));
+        let shown = self.screens.len() - mirrors.len();
+        let wanted: Vec<_> = self.screens[..shown].iter().map(|s| {
             let size = s.pixels().to_f64().to_logical(s.scale()).to_i32_ceil();
             (size, choices[&s.id].position.map(|[x, y]| (x, y).into()))
         }).collect();
@@ -460,6 +497,25 @@ impl Larkspur {
             screen.output.change_current_state(None, None, None, Some(at));
             self.space.map_output(&screen.output, at);
         }
+        let mut retired = Vec::new();
+        for (i, screen) in self.screens.iter_mut().enumerate() {
+            if i >= shown {
+                self.space.unmap_output(&screen.output);
+                retired.extend(screen.global.take());
+            } else if screen.global.is_none() {
+                screen.global = Some(screen.output.create_global::<Larkspur>(&self.display_handle));
+            }
+        }
+        retired.into_iter().for_each(|global| self.retire(global));
+        self.apply_night_light();
+    }
+
+    /// The screen that this one shows the same as: one that is a place of its own.
+    pub fn mirror_source(&self, i: usize) -> Option<usize> {
+        let wants = |i: usize| self.displays.choice(&self.screens[i].identity).mirror;
+        let source = wants(i)?;
+        let s = self.screens.iter().position(|s| s.identity == source)?;
+        (s != i && wants(s).is_none()).then_some(s)
     }
 
     /// Apps may still be about to use a screen that is gone, so it stays a while.
@@ -480,6 +536,7 @@ impl Larkspur {
             }
             screen.frame_pending = false;
         }
+        self.forget_night_light();
         self.needs_redraw = true;
     }
 

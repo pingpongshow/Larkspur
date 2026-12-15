@@ -31,6 +31,7 @@ mod logind;
 mod material;
 mod menus;
 mod motion;
+mod night_light;
 mod overview;
 mod protocols;
 mod remote;

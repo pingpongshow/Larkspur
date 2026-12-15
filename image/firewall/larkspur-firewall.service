@@ -1,0 +1,44 @@
+[Unit]
+Description=Firewall: keeps out what nobody asked for
+Documentation=file:///usr/share/doc/larkspur
+# The rules are there before the network is.
+DefaultDependencies=no
+Before=network-pre.target
+Wants=network-pre.target
+After=dbus.socket local-fs.target
+Requires=dbus.socket
+
+[Service]
+Type=notify
+BusName=org.larkspur.Firewall1
+ExecStart=/usr/lib/larkspur/bin/larkspur-firewall
+User=larkspur-firewall
+StateDirectory=larkspur-firewall
+StateDirectoryMode=0700
+# Only what it takes to change the rules of the network.
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=sysinit.target

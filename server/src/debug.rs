@@ -178,7 +178,9 @@ impl Larkspur {
                     };
                     let hz = 1.0 / screen.period().as_secs_f64();
                     let (at, size) = (area.loc, area.size);
-                    format!("{} {} {} {} {} {} {hz:.0} {kind}\n", screen.name, at.x, at.y, size.w, size.h, screen.scale())
+                    let turned = crate::displays::degrees(screen.output.current_transform());
+                    let shows = self.mirror_source(i).map_or("-".to_owned(), |s| self.screens[s].name.clone());
+                    format!("{} {} {} {} {} {} {hz:.0} {kind} {turned} {shows}\n", screen.name, at.x, at.y, size.w, size.h, screen.scale())
                 })
                 .collect(),
             ("screen-add", what) => {

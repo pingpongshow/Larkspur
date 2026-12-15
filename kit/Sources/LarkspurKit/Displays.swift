@@ -15,25 +15,37 @@ import Foundation
         public var modes: [Mode] = [], scale = 1.0, naturalScale = 1.0
         /// In points, as the screens lie beside each other.
         public var frame = Rect(0, 0, 0, 0), isMain = false
+        /// Clockwise: 0, 90, 180 or 270.
+        public var rotation = 0
+        /// The identity of the one that it shows the same as, or empty.
+        public var mirrors = ""
+        /// Its colours can be made warmer at night.
+        public var canWarm = false
         public var mode: Mode? { modes.first(where: \.isCurrent) }
     }
     /// What the user wants. Nothing means as the screen itself suggests.
     public struct Choice: Codable, Equatable {
         public var mode: [Int]?, scale: Double?, position: [Int]?, main: Bool?
+        /// Clockwise, in degrees; nothing for none.
+        public var rotation: Int?
+        /// The identity of the display that this one shows the same as.
+        public var mirror: String?
         public init() {}
     }
 
     public private(set) var all: [Display] = []
     /// How long until a change that nobody has confirmed is taken back, or 0.
     public private(set) var trial = 0
+    /// The colours are warmer now.
+    public private(set) var isNightLightOn = false
     public var onChange: () -> Void = {}
-    private var object: OpaquePointer?, next: [Display] = []
+    private var object: OpaquePointer?, next: [Display] = [], nextNight = false
 
     public init() {}
     public func connect() {
         Application.shared.forEachGlobal { [unowned self] registry, name, interface in
             guard interface == "larkspur_displays_v1", object == nil else { return }
-            object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_displays_v1(), 1))
+            object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_displays_v1(), 2))
             larkspur_displays_v1_add_listener(object, Self.listener, Unmanaged.passUnretained(self).toOpaque())
         }
     }
@@ -69,11 +81,17 @@ import Foundation
         },
         done: { data, _ in
             let me = from(data)
-            (me.all, me.next) = (me.next, [])
+            (me.all, me.next, me.isNightLightOn) = (me.next, [], me.nextNight)
             me.onChange()
         },
         trial: { data, _, seconds in
             from(data).trial = Int(seconds)
             from(data).onChange()
-        }))
+        },
+        options: { data, _, rotation, mirrors, warms in
+            let me = from(data)
+            guard !me.next.isEmpty else { return }
+            (me.next[me.next.count - 1].rotation, me.next[me.next.count - 1].mirrors, me.next[me.next.count - 1].canWarm) = (Int(rotation), text(mirrors), warms != 0)
+        },
+        night_light: { data, _, on in from(data).nextNight = on != 0 }))
 }

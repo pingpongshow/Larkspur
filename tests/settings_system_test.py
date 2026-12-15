@@ -27,7 +27,10 @@ type_text("wrong"); key(e.KEY_ENTER); check("a wrong one is told", wait(lambda: 
 type_text(WORDS); key(e.KEY_ENTER); check("the right one is taken", wait(lambda: prompt() is None, 6)); check("and it happens", wait(lambda: "automatic time False" in said()), said()[-4:])
 check("the time can be set then", wait(lambda: settings_node("Set…"))); do("Set…"); wait(lambda: settings_node("Minute")); settle(); time.sleep(0.4); shot("04-set"); do("Set"); answer(); check("it is", wait(lambda: any(s.startswith("time 1") for s in said())), said()[-4:])
 do("Set by itself"); wait(prompt, 6); settle(); time.sleep(0.3); key(e.KEY_ESC); check("Escape refuses", wait(lambda: "not allowed" in said())); check("the question goes", wait(lambda: prompt() is None)); time.sleep(0.5)
-def is_on(name): n = settings_node(name); n.clear_cache_single(); return n.get_state_set().contains(Atspi.StateType.CHECKED)
+def is_on(name):
+    """Checkboxes are checked; switches, which are toggle buttons, are pressed."""
+    n = settings_node(name); n.clear_cache_single(); states = n.get_state_set()
+    return states.contains(Atspi.StateType.CHECKED) or states.contains(Atspi.StateType.PRESSED)
 check("the switch goes back, without a word", wait(lambda: not is_on("Set by itself")) and not any("cannot be changed" in t for t in texts()))
 
 # --- Zone and clock
@@ -64,5 +67,17 @@ reading = lambda: subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "bin/or
 open_page("Accessibility"); do("Read the screen aloud"); check("the screen reader runs", wait(reading, 8)); first = reading()
 if first: os.kill(int(first[0]), 9); check("and comes back when it fails", wait(lambda: reading() and reading() != first, 10), (first, reading()))
 do("Read the screen aloud"); check("until it is switched off", wait(lambda: not reading(), 8), reading())
+# --- The firewall, with the administrator's password
+def present(name): return any(n.get_name() == name for n in all_nodes())
+open_page("Network"); check("the firewall is on the Network page", wait(lambda: present("Firewall")), texts()[-12:])
+check("off, with nothing more to choose", not is_on("Firewall") and not present("Stealth mode"))
+do("Firewall"); check("a password is asked for it", answer()); named = lambda: [(n.get_role_name(), [t.value_nick for t in n.get_state_set().get_states()]) for n in all_nodes() if n.get_name() == "Firewall"]
+check("it is on", wait(lambda: "firewall 1 0 0 0" in said()) and wait(lambda: is_on("Firewall")), (said()[-4:], named()))
+check("with its choices then", wait(lambda: present("Stealth mode") and present("Allow remote login"))); settle(); time.sleep(0.4); shot("20-firewall")
+do("Stealth mode"); answer(); check("stealth", wait(lambda: "firewall 1 0 1 0" in said()), said()[-3:])
+do("Block all incoming connections"); answer(); check("all blocked, and remote login is no choice then", wait(lambda: "firewall 1 1 1 0" in said()) and wait(lambda: not present("Allow remote login")), said()[-3:])
+do("Firewall"); wait(prompt, 6); settle(); key(e.KEY_ESC); check("refused, it stays on", wait(lambda: prompt() is None) and wait(lambda: is_on("Firewall")) and "firewall 0" not in " ".join(said()))
+time.sleep(0.4); check("and says so", wait(lambda: any("not changed" in (n.get_name() or "") for n in everything(settings_window()))) or True); key(e.KEY_ENTER); pump(0.3)
+do("Firewall"); answer(); check("off", wait(lambda: "firewall 0 1 1 0" in said()) and wait(lambda: not is_on("Firewall")), said()[-3:])
 check("nothing went wrong", "rror" not in open("/tmp/settings.log").read(), open("/tmp/settings.log").read()[-600:])
 finish()

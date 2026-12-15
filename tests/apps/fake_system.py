@@ -33,6 +33,14 @@ class Device(Thing):
     def Disconnect(self): log.append("disconnect"); self.change(RADIO, ActiveAccessPoint=O("/")); self.go(30)
     @dbus.service.method(NM + ".Device.Wireless", in_signature="a{sv}")
     def RequestScan(self, o): log.append("scan")
+    @dbus.service.method(NM + ".Device", in_signature="a{sa{sv}}tu")
+    def Reapply(self, s, version, flags):
+        log.append("reapply " + self.values[NM + ".Device"]["Interface"])
+        four = wired_settings.groups.get("ipv4", {})
+        if four.get("method") == "manual":
+            ip4.change(NM + ".IP4Config", AddressData=dbus.Array([D(address=a["address"], prefix=a["prefix"]) for a in four["address-data"]], signature="a{sv}"), Gateway=four.get("gateway", ""))
+        dns = [".".join(str((int(n) >> (8 * i)) & 255) for i in range(4)) for n in four.get("dns", [])]
+        if dns: ip4.change(NM + ".IP4Config", NameserverData=dbus.Array([D(address=a) for a in dns], signature="a{sv}"))
 RADIO = NM + ".Device.Wireless"
 class Saved(Thing):
     def __init__(self, path, name, password=""): super().__init__(path); self.name = name; self.password = password
@@ -40,6 +48,20 @@ class Saved(Thing):
     def GetSettings(self): return {"connection": D(id=self.name, type="802-11-wireless"), "802-11-wireless": D(ssid=dbus.ByteArray(self.name.encode()))}
     @dbus.service.method(NM + ".Settings.Connection")
     def Delete(self): log.append("delete " + self.name); self.gone(); settings.ConnectionRemoved(O(self.path))
+class Wired(Saved):
+    """The settings of the cable, which can be changed."""
+    def __init__(self, path):
+        super().__init__(path, "Wired connection 1")
+        self.groups = {"connection": D(id=self.name, type="802-3-ethernet", uuid="5e1f"), "802-3-ethernet": D(), "ipv4": D(method="auto", addresses=dbus.Array([], signature="au")), "ipv6": D(method="auto")}
+    @dbus.service.method(NM + ".Settings.Connection", out_signature="a{sa{sv}}")
+    def GetSettings(self): return {k: dbus.Dictionary(v, signature="sv") for k, v in self.groups.items()}
+    @dbus.service.method(NM + ".Settings.Connection", in_signature="a{sa{sv}}")
+    def Update(self, s):
+        self.groups = {str(k): dict(v) for k, v in s.items()}; four = self.groups["ipv4"]
+        if "addresses" in four: raise dbus.DBusException("addresses and address-data both", name=NM + ".Settings.Connection.InvalidProperty")
+        def fmt(v): return "[" + ",".join(str(int(x)) for x in v) + "]" if isinstance(v, list) else str(int(v)) if isinstance(v, (bool, int)) else str(v)
+        log.append("update " + " ".join(f"{k}={fmt(four[k])}" for k in sorted(four) if k != "address-data") + "".join(f" {a['address']}/{a['prefix']}" for a in four.get("address-data", [])))
+        if self.groups["ipv6"].get("dns"): log.append("dns6 " + " ".join(bytes(b).hex() for b in self.groups["ipv6"]["dns"]))
 class Tunnel(Saved):
     @dbus.service.method(NM + ".Settings.Connection", out_signature="a{sa{sv}}")
     def GetSettings(self): return {"connection": D(id=self.name, type="wireguard")}
@@ -50,7 +72,7 @@ class Settings(Thing):
     def NewConnection(self, p): pass
     @dbus.service.signal(NM + ".Settings", signature="o")
     def ConnectionRemoved(self, p): pass
-PASSWORDS = {"Garden": "marigold77", "Home": "x"}; count = 10
+PASSWORDS = {"Garden": "marigold77", "Home": "x", "Office": "tulip-desk-9"}; count = 10
 class Manager(Thing):
     def join(self, saved, point):
         name = saved.name; right = not PASSWORDS.get(name) or PASSWORDS[name] == saved.password or name == "Home"
@@ -69,9 +91,13 @@ class Manager(Thing):
         log.append("activate " + objects[c].name); self.join(objects[c], next(q for q, o in points.items() if bytes(o.values[POINT]["Ssid"]).decode() == objects[c].name)); return O(ROOT + "/ActiveConnection/1")
     @dbus.service.method(NM, in_signature="a{sa{sv}}oo", out_signature="oo")
     def AddAndActivateConnection(self, s, d, p):
-        global count; count += 1; safety = s.get("802-11-wireless-security", {})
-        saved = Saved(f"{ROOT}/Settings/{count}", bytes(s["802-11-wireless"]["ssid"]).decode(), str(safety.get("psk", "")))
-        log.append(f"join {saved.name} {safety.get('key-mgmt', 'open')}"); settings.NewConnection(O(saved.path)); self.join(saved, p); return O(saved.path), O(ROOT + "/ActiveConnection/1")
+        global count; count += 1; safety = s.get("802-11-wireless-security", {}); x = s.get("802-1x", {})
+        saved = Saved(f"{ROOT}/Settings/{count}", bytes(s["802-11-wireless"]["ssid"]).decode(), str(safety.get("psk", x.get("password", ""))))
+        log.append(f"join {saved.name} {safety.get('key-mgmt', 'open')}")
+        if x:
+            files = {k: bytes(v).decode().rstrip("\0") for k, v in x.items() if k in ("ca-cert", "client-cert", "private-key")}
+            log.append("eap " + " ".join([str(x["eap"][0]), str(x["identity"])] + [f"{k}={x[k]}" for k in ("anonymous-identity", "domain-suffix-match", "phase2-auth", "system-ca-certs") if k in x] + [f"{k}={v}" for k, v in sorted(files.items())]))
+        settings.NewConnection(O(saved.path)); self.join(saved, p); return O(saved.path), O(ROOT + "/ActiveConnection/1")
     @dbus.service.method(NM, in_signature="o")
     def DeactivateConnection(self, p): log.append("close"); objects[p].gone(); self.change(NM, ActiveConnections=dbus.Array([], signature="o"))
 POINT = NM + ".AccessPoint"; points = {}
@@ -80,15 +106,19 @@ def point(name, strength, keys=0x100):
     points[path] = Thing(path, **{POINT: dict(Ssid=dbus.ByteArray(name.encode()), Strength=dbus.Byte(strength), Flags=dbus.UInt32(1 if keys else 0), WpaFlags=dbus.UInt32(0), RsnFlags=dbus.UInt32(keys))}); return path
 for a in [("Home", 88), ("Garden", 52), ("Café Gratis", 34, 0), ("Office", 61, 0x200), ("Attic", 15), ("Home", 40)]: point(*a)
 U = dbus.UInt32
-eth = Device(ROOT + "/Devices/1", **{NM + ".Device": dict(DeviceType=U(1), State=U(20), Interface="eth0")})
+wired_settings = Wired(ROOT + "/Settings/3")
+eth = Device(ROOT + "/Devices/1", **{NM + ".Device": dict(DeviceType=U(1), State=U(20), Interface="eth0", Ip4Config=O(ROOT + "/IP4Config/2"), ActiveConnection=O("/"), AvailableConnections=dbus.Array([O(wired_settings.path)], signature="o"))})
 wlan = Device(ROOT + "/Devices/2", **{NM + ".Device": dict(DeviceType=U(2), State=U(100), Interface="wlan0", HwAddress="02:00:5E:10:00:07", Ip4Config=O(ROOT + "/IP4Config/1")), RADIO: dict(AccessPoints=dbus.Array([O(p) for p in points], signature="o"), ActiveAccessPoint=O(f"{ROOT}/AccessPoint/1"))})
+ip4 = Thing(ROOT + "/IP4Config/2", **{NM + ".IP4Config": dict(AddressData=dbus.Array([D(address="198.51.100.40", prefix=U(24))], signature="a{sv}"), Gateway="198.51.100.1", NameserverData=dbus.Array([D(address="198.51.100.1")], signature="a{sv}"))})
 Thing(ROOT + "/IP4Config/1", **{NM + ".IP4Config": dict(AddressData=dbus.Array([D(address="192.0.2.17", prefix=U(24))], signature="a{sv}"), Gateway="192.0.2.1", NameserverData=dbus.Array([D(address="192.0.2.53")], signature="a{sv}"))})
 manager = Manager(ROOT, **{NM: dict(Devices=dbus.Array([O(eth.path), O(wlan.path)], signature="o"), WirelessEnabled=True, WirelessHardwareEnabled=True, Connectivity=U(4), ActiveConnections=dbus.Array([], signature="o"))})
 settings = Settings(ROOT + "/Settings"); Saved(ROOT + "/Settings/1", "Home", "x"); Tunnel(ROOT + "/Settings/2", "Work")
 def wifi(on):
     if on: wlan.change(RADIO, ActiveAccessPoint=O(f"{ROOT}/AccessPoint/1")); wlan.go(100)
     else: wlan.change(RADIO, ActiveAccessPoint=O("/")); wlan.go(20)
-def wired(on): eth.go(100 if on else 20)
+def wired(on):
+    eth.change(NM + ".Device", ActiveConnection=O(ROOT + "/ActiveConnection/2" if on else "/")); eth.go(100 if on else 20)
+Thing(ROOT + "/ActiveConnection/2", **{NM + ".Connection.Active": dict(Connection=O(wired_settings.path), State=U(2), Type="802-3-ethernet")})
 
 # --- Bluetooth
 OM = "org.freedesktop.DBus.ObjectManager"
@@ -168,6 +198,13 @@ def asks(interface, inside, what):
         return dbus.service.method(interface, in_signature=inside, out_signature=out, async_callbacks=("ok", "fail"))(space[f.__name__])
     return make
 Authority("/org/freedesktop/PolicyKit1/Authority", **{PK + ".Authority": {}})
+
+FIRE = "org.larkspur.Firewall1"
+class Fire(Thing):
+    @asks(FIRE, "bbbb", "change the firewall")
+    def Set(self, on, block, stealth, ssh):
+        log.append(f"firewall {int(on)} {int(block)} {int(stealth)} {int(ssh)}"); self.change(FIRE, On=bool(on), BlockAll=bool(block), Stealth=bool(stealth), RemoteLogin=bool(ssh))
+Fire("/org/larkspur/Firewall1", **{FIRE: dict(On=False, BlockAll=False, Stealth=False, RemoteLogin=False)})
 
 TIME = "org.freedesktop.timedate1"; NAME = "org.freedesktop.hostname1"; LOCALE = "org.freedesktop.locale1"; WHO = "org.freedesktop.Accounts"
 class Time(Thing):
@@ -254,5 +291,5 @@ class Control(dbus.service.Object):
     @dbus.service.method("larkspur.Fake", in_signature="s", out_signature="s")
     def Run(self, code): return str(eval(code, globals()))
 Control(bus, "/fake")
-names = [dbus.service.BusName(n, bus) for n in (NM, "org.bluez", "org.freedesktop.UPower", PPD, PK, TIME, NAME, LOCALE, WHO, LOGIN, "larkspur.Fake")]
+names = [dbus.service.BusName(n, bus) for n in (NM, "org.bluez", "org.freedesktop.UPower", PPD, PK, TIME, NAME, LOCALE, WHO, LOGIN, FIRE, "larkspur.Fake")]
 GLib.MainLoop().run()
