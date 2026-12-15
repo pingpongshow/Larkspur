@@ -12,3 +12,16 @@ import CGraphics
     /// What is drawn until the matching `restore` casts a shadow.
     public func saveShadow(y: Double, blur: Double, _ color: Color) { mg_canvas_save_shadow(handle, Float(y), Float(blur), color.c) }
 }
+
+@_spi(Compat) extension View {
+    /// The view and those in it, drawn with the view's top left at the canvas's origin,
+    /// as for printing or a snapshot.
+    public func drawSnapshot(_ canvas: Canvas) {
+        canvas.translated(-frame.x, -frame.y) { drawTree(canvas, dirty: frame) }
+    }
+}
+
+@_spi(Compat) extension TextView {
+    /// The text offset nearest a point in the view, for AppKit's layout manager.
+    public func textOffset(at p: Point) -> Int { offset(at: p) }
+}
