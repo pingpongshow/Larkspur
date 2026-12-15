@@ -90,6 +90,7 @@ class IconsView: ItemsView {
     var dotEdge: Color { theme.fieldBackground }
     /// `isPlain` if nothing is behind the name.
     func drawName(on canvas: Canvas, isPlain: Bool, _ body: () -> Void) { body() }
+    func drawIcon(of view: ItemView, in r: Rect, on canvas: Canvas) { view.drawIcon(canvas, in: r) }
 
     private func arrange(_ width: Double) {
         let room = max(cell.width, width - 2 * contentInset)
@@ -137,7 +138,7 @@ class IconsView: ItemsView {
         let file = view.item.file, width = view.bounds.width, icon = iconRect(width)
         let isMarked = view.isSelected || view.isTarget, isStrong = view.isSelected && hasKeyboard || view.isTarget
         if isMarked { canvas.fill(icon.insetBy(-5, -4), radius: 8, iconMark) }
-        view.drawIcon(canvas, in: icon)
+        drawIcon(of: view, in: icon, on: canvas)
         guard !view.isRenamed else { return }
         let dots = TagColor.width(file.tags), color = isStrong ? theme.onAccent : nameColor(file)
         let layout = view.nameLayout(width: width - 12 - dots, color: color, lines: 2, alignment: .center), lines = lines(index, view)

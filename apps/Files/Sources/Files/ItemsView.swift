@@ -83,7 +83,10 @@ class ItemsView: View {
     var scroller: ScrollView? { superview?.superview as? ScrollView }
     var visible: Rect { scroller?.visibleRect ?? bounds }
     func index(of path: String) -> Int? { places[path] }
-    var selectedFiles: [FileEntry] { items.lazy.filter { self.selection.contains($0.file.path) }.map(\.file) }
+    /// A pile on the desktop stands for its files.
+    var selectedFiles: [FileEntry] { items.filter { selection.contains($0.file.path) }.flatMap { expand($0.file) } }
+    /// The files that an item stands for: itself, or those of a pile.
+    func expand(_ file: FileEntry) -> [FileEntry] { [file] }
     var selectedIndexes: [Int] { selection.compactMap { places[$0] }.sorted() }
 
     func show(_ new: [Item]) {
@@ -435,7 +438,7 @@ class ItemsView: View {
     private(set) var renaming: (path: String, field: TextField)?
     func beginRenaming() {
         renameSoon?.cancel()
-        guard selection.count == 1, let path = selection.first, let i = places[path], renaming == nil, owner != nil, path != "/", !items[i].file.isDisk, !items[i].file.isInstalled else { return }
+        guard selection.count == 1, let path = selection.first, let i = places[path], renaming == nil, owner != nil, path != "/", !items[i].file.isDisk, !items[i].file.isStack, !items[i].file.isStack, !items[i].file.isInstalled else { return }
         scroll(to: i)
         let file = items[i].file, field = TextField(file.title)
         field.accessibilityLabel = "Name"

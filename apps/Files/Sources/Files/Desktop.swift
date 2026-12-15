@@ -25,6 +25,8 @@ final class Desktop: FilesPane {
     private var landing: (point: Point, screen: String?, until: Double)?
     /// What was there last time.
     private var known: Set<String>?
+    /// The piles that are open, by path, and the files of each.
+    private var opened: Set<String> = [], stacks: [String: [FileEntry]] = [:]
 
     var place: Place { .folder(path) }
     var folder: String? { path }
@@ -88,14 +90,31 @@ final class Desktop: FilesPane {
     func update(animated: Bool = false) {
         guard !floors.isEmpty, listing.isLoaded else { return }
         let files = settings.showsFiles ? listing.files : [], all = disks + files
-        if let sorting = settings.sorting {
+        if settings.usesStacks {
+            // Piles first, each followed by its files while it is open, then the others.
+            let (piles, alone) = DesktopStacks.gather(files, by: settings.stacksBy)
+            stacks = Dictionary(piles.map { ($0.entry.path, $0.files) }) { a, _ in a }
+            opened.formIntersection(stacks.keys)
+            var shown = disks
+            for pile in piles { shown.append(pile.entry); if opened.contains(pile.entry.path) { shown += pile.files } }
+            shown += alone
+            // Files that come meanwhile are not new once the piles are gone.
+            (known, landing) = (Set(all.map(Self.key)), nil)
+            for (i, floor) in floors.enumerated() {
+                let grid = floor.icons.grid
+                (floor.icons.stacks, floor.icons.opened) = i == 0 ? (stacks, opened) : ([:], [])
+                floor.icons.show(i == 0 ? shown.enumerated().map { ($1, grid.point($0)) } : [], animated: animated)
+            }
+        } else if let sorting = settings.sorting {
             let order = FileOrder(sorting, ascending: ![.modified, .created, .size].contains(sorting))
             let sorted = disks + order.sorted(files)
             for (i, floor) in floors.enumerated() {
                 let grid = floor.icons.grid
+                (floor.icons.stacks, floor.icons.opened) = ([:], [])
                 floor.icons.show(i == 0 ? sorted.enumerated().map { ($1, grid.point($0)) } : [], animated: animated)
             }
         } else {
+            for floor in floors { (floor.icons.stacks, floor.icons.opened) = ([:], []) }
             if let landing, landing.until < EventLoop.now { self.landing = nil }
             var new: [String: DesktopSettings.Spot] = [:]
             let names = Set(floors.compactMap { name(of: $0) }), keys = Set(all.map(Self.key)), came = known.map { keys.subtracting($0) } ?? []
@@ -126,7 +145,7 @@ final class Desktop: FilesPane {
 
     /// The icons were dropped somewhere else on the desktop.
     func move(_ files: [String: Point], in icons: DesktopIcons) {
-        guard settings.sorting == nil, let floor = floors.first(where: { $0.icons === icons }) else { return }
+        guard settings.sorting == nil, !settings.usesStacks, let floor = floors.first(where: { $0.icons === icons }) else { return }
         let grid = icons.grid, screen = name(of: floor)
         var taken = icons.points.filter { files[$0.key] == nil }.map(\.value)
         var new: [String: DesktopSettings.Spot] = [:]
@@ -163,6 +182,7 @@ final class Desktop: FilesPane {
     }
     private func sort(by key: FileOrder.Key?) {
         // They stay where the order has put them.
+        if settings.usesStacks { useStacks(false) }
         if key == nil, let old = settings.sorting { cleanUp(by: old) }
         store.change { $0.sorting = key }
     }
@@ -188,6 +208,35 @@ final class Desktop: FilesPane {
     }
 
     // MARK: What the files ask for
+
+    // MARK: Stacks
+
+    /// A pile opens where it lies, and the others move aside.
+    func toggle(_ stack: String) {
+        guard stacks[stack] != nil else { return }
+        if opened.remove(stack) == nil { opened.insert(stack) }
+        update(animated: true)
+    }
+    func useStacks(_ isOn: Bool, by key: DesktopStacks.Key? = nil) {
+        opened = []
+        store.change { settings in
+            settings.usesStacks = isOn
+            if let key { settings.stacksBy = key }
+            // The piles come in order, not where icons were put.
+            if isOn { settings.sorting = nil }
+        }
+    }
+    func stackItems() -> [MenuItem] {
+        DesktopStacks.Key.allCases.map { key in
+            MenuItem(key.title, state: settings.stacksBy == key ? .on : .off) { [self] in useStacks(true, by: key) }
+        }
+    }
+    /// Opening a pile shows its files instead of opening them all.
+    func open(_ files: [FileEntry], from view: ItemsView) {
+        let chosen = view.selectedIndexes.map { view.items[$0].file }
+        if !chosen.isEmpty, chosen.allSatisfy(\.isStack) { return chosen.forEach { toggle($0.path) } }
+        open(files)
+    }
 
     func selectionChanged(in view: ItemsView) {
         if !view.selection.isEmpty {
@@ -236,7 +285,7 @@ final class Desktop: FilesPane {
             + Self.orders.map { key in MenuItem(Self.title(key), state: now == key ? .on : .off) { [self] in sort(by: key) } }
     }
     func cleanUpItems() -> [MenuItem] { Self.orders.map { key in MenuItem(Self.title(key)) { [self] in cleanUp(by: key) } } }
-    var canCleanUp: Bool { settings.sorting == nil }
+    var canCleanUp: Bool { settings.sorting == nil && !settings.usesStacks }
 
     func menu(for files: [FileEntry], in view: ItemsView) -> Menu {
         if !files.isEmpty { return MainMenu.context(files, in: self) }
@@ -245,7 +294,9 @@ final class Desktop: FilesPane {
             .separator, MenuItem("Get Info") { [path] in InfoWindow.show([path]) },
             MenuItem("Paste", isEnabled: Clipboard.shared.hasFiles && canChangeFolder) { [path] in Operations.shared.paste(into: path, on: nil) },
             MenuItem("Change Wallpaper…", symbol: .picture) { SettingsApp.open(.wallpaper) },
-            .separator, MenuItem("Sort By", submenu: Menu(sortItems())),
+            .separator, MenuItem("Use Stacks", state: settings.usesStacks ? .on : .off) { [self] in useStacks(!settings.usesStacks) },
+            MenuItem("Group Stacks By", submenu: Menu(stackItems())),
+            MenuItem("Sort By", submenu: Menu(sortItems())),
             MenuItem("Clean Up", isEnabled: canCleanUp) { [self] in cleanUp() },
             MenuItem("Clean Up By", submenu: Menu(cleanUpItems())),
             MenuItem("Show View Options") { DesktopOptions.show() },
@@ -257,6 +308,13 @@ final class Desktop: FilesPane {
 final class DesktopIcons: IconsView {
     private(set) var points: [String: Point] = [:]
     var onResize: () -> Void = {}
+    /// The files of each pile, and the piles that are open.
+    var stacks: [String: [FileEntry]] = [:] { didSet { tops = tops.filter { stacks[$0.key] != nil } } }
+    var opened: Set<String> = [] { didSet { if opened != oldValue { redrawFiles() } } }
+    /// Which file of a pile lies on top while one scrolls through it.
+    private var tops: [String: Int] = [:], scrolled = 0.0
+    private var pictures: [String: Image] = [:]
+    private var stackPress: (path: String, at: Point)?
     private var desktop: Desktop? { owner as? Desktop }
 
     // On a picture, letters are white with a shadow, whatever the appearance.
@@ -269,6 +327,67 @@ final class DesktopIcons: IconsView {
         guard isPlain else { return body() }
         // One keeps the letters sharp, the other sets them off from what is bright.
         canvas.shadowed(y: 0.5, blur: 0.6, Color(0, 0, 0, 0.75)) { canvas.shadowed(y: 1, blur: 3, Color(0, 0, 0, 0.55), body) }
+    }
+
+    // MARK: Stacks
+
+    override func expand(_ file: FileEntry) -> [FileEntry] { file.isStack ? stacks[file.path] ?? [] : [file] }
+
+    /// A few of its files, one on another, the newest on top.
+    override func drawIcon(of view: ItemView, in r: Rect, on canvas: Canvas) {
+        let file = view.item.file
+        guard file.isStack else { return super.drawIcon(of: view, in: r, on: canvas) }
+        let members = stacks[file.path] ?? []
+        guard !members.isEmpty else { return }
+        if opened.contains(file.path) { canvas.fill(r.insetBy(-3, -3), radius: r.width * 0.22, Color(1, 1, 1, 0.24)) }
+        let top = min(tops[file.path] ?? 0, members.count - 1)
+        let shown = [top] + members.indices.filter { $0 != top }.prefix(2)
+        // Cards fanned a little, as a pile on a table, the top one straight.
+        let side = (r.width * 0.78).rounded(), turns = [0.0, -7, 6], shifts = [0.0, -0.05, 0.06]
+        for (depth, i) in shown.enumerated().reversed() {
+            guard let image = picture(of: members[i], points: side) else { continue }
+            let scale = min(side / Double(image.width), side / Double(image.height))
+            let w = Double(image.width) * scale, h = Double(image.height) * scale
+            let fit = Rect(r.x + (r.width - w) / 2 + r.width * shifts[depth], r.y + r.height - h - r.height * 0.06, w, h)
+            canvas.rotated(turns[depth], around: Point(fit.x + w / 2, fit.y + h)) {
+                canvas.shadowed(y: 1, blur: 3, Color(0, 0, 0, depth == 0 ? 0.35 : 0.25)) { canvas.draw(image, in: fit) }
+            }
+        }
+    }
+    private func picture(of file: FileEntry, points: Double) -> Image? {
+        let pixels = max(16, Int((points * (base?.scale ?? 1)).rounded()))
+        if let image = pictures[file.path], max(image.width, image.height) >= pixels { return image }
+        let new = Icons.shared.image(file.subject, pixels: pixels) { [weak self] image in self?.pictures[file.path] = image; self?.redrawFiles() }
+        if let new { pictures[file.path] = new }
+        return new ?? pictures[file.path]
+    }
+
+    override func mouseDown(_ event: MouseEvent) {
+        stackPress = nil
+        if let i = index(at: event.location), items[i].file.isStack, event.modifiers.isDisjoint(with: [.command, .shift]) {
+            // The second click of a double click would open all of them.
+            if event.clickCount > 1 { return }
+            stackPress = (items[i].file.path, event.location)
+        }
+        super.mouseDown(event)
+    }
+    override func mouseUp(_ event: MouseEvent) {
+        super.mouseUp(event)
+        if let press = stackPress, abs(event.location.x - press.at.x) + abs(event.location.y - press.at.y) < 5 { desktop?.toggle(press.path) }
+        stackPress = nil
+    }
+    /// Scrolling over a closed pile goes through its files.
+    override func scroll(_ event: ScrollEvent) -> Bool {
+        guard let i = index(at: event.location), items[i].file.isStack, !opened.contains(items[i].file.path),
+              let count = stacks[items[i].file.path]?.count, count > 1 else { return super.scroll(event) }
+        let path = items[i].file.path
+        scrolled += event.phase == .wheel ? event.delta.y * 16 : event.delta.y
+        let steps = Int(scrolled / 16)
+        guard steps != 0 else { return true }
+        scrolled -= Double(steps) * 16
+        tops[path] = (((tops[path] ?? 0) + steps) % count + count) % count
+        if let view = view(i) { view.setNeedsDisplay() }
+        return true
     }
 
     /// What is left beside the menu bar and the Dock.

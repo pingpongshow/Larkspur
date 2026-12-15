@@ -20,6 +20,8 @@ public struct FileEntry: Equatable, Sendable {
     /// In seconds since 1970. `created` is 0 where the disk does not keep it.
     public var modified = 0.0, created = 0.0
     public var tags: [String] = []
+    /// Several files of the desktop shown as one pile; see DesktopStacks.
+    public var isStack = false
 
     /// Nil if there is no such file.
     public init?(_ path: String) {
@@ -43,6 +45,10 @@ public struct FileEntry: Equatable, Sendable {
             if AppsFolder.isEntry(file) || AppsFolder.isEntry(path), let entry = DesktopEntry(contentsOf: file) { (isApp, size, title) = (true, 0, entry.name) }
         }
     }
+    /// A pile of files on the desktop. Its path is no place on a disk.
+    public init(stack title: String, key: String) {
+        (path, name, self.title, isStack) = (DesktopStacks.prefix + key, title, title, true)
+    }
     /// The size of a folder or an app is not known before someone looks into it.
     public var hasSize: Bool { !isFolder && !isApp }
     /// An app that came with the system or a store, which keeps it where it is.
@@ -51,7 +57,7 @@ public struct FileEntry: Equatable, Sendable {
     /// Such as `txt`; empty for a folder.
     public var ending: String { isFolder ? "" : (name as NSString).pathExtension.lowercased() }
     /// What it is, in words, such as “PNG image”.
-    public var kind: String { isServer ? "Server" : isDisk ? "Disk" : isBroken ? "Broken link" : isApp ? "App" : isFolder ? "Folder" : FileKinds.shared.description(ofFileNamed: name) }
+    public var kind: String { isStack ? "Stack" : isServer ? "Server" : isDisk ? "Disk" : isBroken ? "Broken link" : isApp ? "App" : isFolder ? "Folder" : FileKinds.shared.description(ofFileNamed: name) }
     /// The folder that it is in.
     public var folder: String { isInstalled ? AppsFolder.folder(of: path) : (path as NSString).deletingLastPathComponent }
     /// A folder in words, from the home folder on.

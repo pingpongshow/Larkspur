@@ -25,6 +25,16 @@ public final class Canvas {
         mg_canvas_restore(handle)
     }
 
+    /// Turns clockwise around a point, in degrees.
+    public func rotated(_ degrees: Double, around p: Point, _ body: () -> Void) {
+        mg_canvas_save(handle)
+        mg_canvas_translate(handle, Float(p.x), Float(p.y))
+        mg_canvas_rotate(handle, Float(degrees))
+        mg_canvas_translate(handle, Float(-p.x), Float(-p.y))
+        body()
+        mg_canvas_restore(handle)
+    }
+
     public func clipped(to rect: Rect, radius: Double = 0, _ body: () -> Void) {
         mg_canvas_save(handle)
         mg_canvas_clip(handle, rect.c, Float(radius))

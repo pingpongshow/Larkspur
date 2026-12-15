@@ -88,6 +88,10 @@ enum MainMenu {
             submenu("Sort By") { pane?.sortItems() ?? sortItems() },
             live("Clean Up", if: { Desktop.inUse?.canCleanUp == true }) { Desktop.inUse?.cleanUp() },
             submenu("Clean Up By", if: { Desktop.inUse != nil }) { Desktop.inUse?.cleanUpItems() ?? [] },
+            live("Use Stacks", Shortcut("0", [.command, .control]), if: { Desktop.inUse != nil }, state: { DesktopSettings.store.settings.usesStacks ? .on : .off }) {
+                Desktop.inUse?.useStacks(!DesktopSettings.store.settings.usesStacks)
+            },
+            submenu("Group Stacks By", if: { Desktop.inUse != nil }) { Desktop.inUse?.stackItems() ?? [] },
             submenu("Columns", if: { FilesSettings.now.layout == .list }) { columnItems() },
             separator,
             live("Show Path Bar", Shortcut("p", option), title: { FilesSettings.now.showsPathBar ? "Hide Path Bar" : "Show Path Bar" }) { FilesSettings.change { $0.showsPathBar.toggle() } },

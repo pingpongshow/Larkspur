@@ -17,6 +17,9 @@ public struct DesktopSettings: Codable, Equatable {
     public var sorting: FileOrder.Key?
     /// They line up where they are dropped.
     public var snaps = true
+    /// Files are gathered into piles, which open in place.
+    public var usesStacks = false
+    public var stacksBy = DesktopStacks.Key.kind
     /// By name.
     public var spots: [String: Spot] = [:]
 
@@ -29,7 +32,7 @@ public struct DesktopSettings: Codable, Equatable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
-        get(.showsFiles, &showsFiles); get(.showsDisks, &showsDisks); get(.iconSize, &iconSize); get(.snaps, &snaps); get(.spots, &spots)
+        get(.showsFiles, &showsFiles); get(.showsDisks, &showsDisks); get(.iconSize, &iconSize); get(.snaps, &snaps); get(.spots, &spots); get(.usesStacks, &usesStacks); get(.stacksBy, &stacksBy)
         sorting = try? c.decode(FileOrder.Key.self, forKey: .sorting)
         iconSize = iconSize.isFinite ? max(Self.sizes.lowerBound, min(Self.sizes.upperBound, iconSize)) : 64
         spots = spots.filter { $0.value.x.isFinite && $0.value.y.isFinite }
