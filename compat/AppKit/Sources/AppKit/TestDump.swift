@@ -22,6 +22,7 @@ enum TestDump {
             var out: [String: Any] = ["title": w.title, "frame": numbers(w.frame), "key": w.isKeyWindow]
             if let root = w.contentView { out["views"] = views(root, in: w) }
             if let sheet = w.attachedSheet { out["sheet"] = sheet.title }
+            if let tabs = w.tabbedWindows { out["tabs"] = tabs.map(\.title) }
             return out
         }
         var all: [String: Any] = ["windows": windows]
@@ -40,11 +41,14 @@ enum TestDump {
         // In the window's surface, from its top left, title bar included: where a pointer goes.
         let p = v.host.convertToWindow(Point(0, 0))
         me["frame"] = [p.x, p.y, Double(v.bounds.width), Double(v.bounds.height)]
+        if v.host.frame.width != Double(v.bounds.width) || v.host.frame.height != Double(v.bounds.height) { me["hostSize"] = [v.host.frame.width, v.host.frame.height] }
         switch v {
         case let p as NSPopUpButton: me["title"] = p.titleOfSelectedItem ?? ""
         case let b as NSButton: me["title"] = b.title; me["state"] = b.state.rawValue; me["enabled"] = b.isEnabled
         case let t as NSTextField: me["text"] = t.stringValue; if let p = t.placeholderString { me["placeholder"] = p }
-        case let t as NSTextView: me["text"] = t.string
+        case let t as NSTextView:
+            me["text"] = t.string
+            if let k = t.kitView { me["kitFrame"] = [k.frame.x, k.frame.y, k.frame.width, k.frame.height] }
         case let t as NSTableView:
             me["rows"] = t.numberOfRows
             me["selected"] = Array(t.selectedRowIndexes)

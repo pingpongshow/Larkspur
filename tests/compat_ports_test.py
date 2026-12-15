@@ -37,7 +37,9 @@ class Session:
     """sway without a screen, with a seat for the pointer and the keyboard."""
     def __init__(self):
         shutil.rmtree(RUN, ignore_errors=True); os.makedirs(RUN, mode=0o700)
-        open(f"{RUN}/sway.conf", "w").write("output HEADLESS-1 resolution 1280x800\ndefault_border none\nfocus_follows_mouse no\n")
+        open(f"{RUN}/sway.conf", "w").write("output HEADLESS-1 resolution 1280x800\ndefault_border none\nfocus_follows_mouse no\n"
+            # Windows keep the size they ask for, as on a desktop, instead of tiling.
+            "for_window [app_id=\".*\"] floating enable\n")
         self.env = {**os.environ, "XDG_RUNTIME_DIR": RUN, "WLR_BACKENDS": "headless", "WLR_LIBINPUT_NO_DEVICES": "1", "WLR_RENDERER": "pixman"}
         self.env.pop("WAYLAND_DISPLAY", None); self.env.pop("DISPLAY", None)
         self.sway = subprocess.Popen(["sway", "-c", f"{RUN}/sway.conf"], env=self.env, stdout=open(f"{RUN}/sway.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
@@ -150,12 +152,76 @@ def cows_bulls(s):
     app.press(next(f for f in app.views(cls="NSTextField") if f.get("placeholder")), "Bulls and Cows"); s.key("super", "a"); s.type("5678")
     check("Command-A selects the field's text, so typing replaces it", wait(lambda: any(f.get("text") == "5678" for f in app.views(cls="NSTextField"))), app.views(cls="NSTextField"))
     app.press(go, "Bulls and Cows")
-    check("a second guess goes on top", wait(lambda: app.views(cls="NSTableView")[0]["rows"] == 2) and "5678" in [v.get("text") for v in app.views(cls="NSTextField")][1:], [v.get("text") for v in app.views(cls="NSTextField")])
+    check("a second guess goes on top", wait(lambda: app.views(cls="NSTableView")[0]["rows"] == 2 and "5678" in [v.get("text") for v in app.views(cls="NSTextField")][1:]), [v.get("text") for v in app.views(cls="NSTextField")])
     s.shot("cows-bulls-played")
     check("Cows and Bulls did not crash", app.alive() and not app.crashed(), app.crashed())
     app.quit()
 
-TESTS = [("CowsBulls", cows_bulls)]
+def swift_find_files(s):
+    # The app lists the account's home folder (Foundation's, from the password file, not $HOME),
+    # then a folder made here.
+    import pwd
+    home = pwd.getpwuid(os.getuid()).pw_dir
+    folder = f"{RUN}/files"; os.makedirs(f"{folder}/inner", exist_ok=True)
+    for name in ("alpha.txt", "beta.txt"): open(f"{folder}/{name}", "w").close()
+    app = App(s, "SwiftFindFiles")
+    ws = wait(lambda: app.windows(), 10)
+    if not check("Find Files opens its window from the storyboard", ws and ws[0]["title"] == "Find Files", ws): return
+    title = "Find Files"
+    # viewDidAppear fills both fields with the home folder and lists it: the outlet to the
+    # path field is its cell, not the field.
+    fields = app.views(cls="NSTextField")
+    check("viewDidAppear puts the home folder in both fields", [f.get("text") for f in fields if f.get("placeholder")].count(home) == 2, fields)
+    expected = len(os.listdir(home))
+    check("the table lists the home folder", wait(lambda: app.views(cls="NSTableView")[0]["rows"] == expected), (app.views(cls="NSTableView"), expected))
+    texts = [v.get("text") for v in app.views(cls="NSTextView")]
+    first = sorted(os.listdir(home))
+    check("each row is an NSText with the file's path", any(t and t.startswith(home + "/") and t[len(home) + 1:] in first for t in texts), texts)
+    s.shot("swift-find-files-start")
+    path = next(f for f in app.views(cls="NSTextField") if f.get("placeholder") == "Enter path ")
+    app.press(path, title); s.key("super", "a"); s.type(folder)
+    app.press(next(b for b in app.views(cls="NSButton") if b["title"] == "Find Files"), title)
+    check("Find Files lists the folder typed", wait(lambda: app.views(cls="NSTableView")[0]["rows"] == 3), app.views(cls="NSTableView"))
+    s.shot("swift-find-files-folder")
+    check("Find Files did not crash", app.alive() and not app.crashed(), app.crashed())
+    app.quit()
+
+def multi_tabbed(s):
+    app = App(s, "MultiTabbed")
+    ws = wait(lambda: app.windows(), 10)
+    if not check("MultiTabbed opens a window made from its second storyboard", ws and ws[0]["title"] == "Window #1", ws): return
+    check("its main menu comes from the main storyboard", "File" in app.dump().get("menu", []), app.dump().get("menu"))
+    s.key("super", "t")
+    def tabs():
+        shown = app.windows()
+        return shown[0].get("tabs") if len(shown) == 1 else None
+    check("File > New Tab (Command-T) reaches the window controller and adds a tab", wait(lambda: tabs() == ["Window #1", "Window #2"]), app.windows())
+    check("the new tab is the one shown", wait(lambda: app.windows()[0]["title"] == "Window #2"), app.windows())
+    s.key("super", "t")
+    check("a third tab", wait(lambda: len(tabs() or []) == 3), app.windows())
+    s.shot("multi-tabbed")
+    # The tab bar (the kit's): tabs share the width after 8 points at the left and the "+"
+    # at the right; it sits under the title bar, above the content.
+    def bar_point(i=None):
+        w = app.windows()[0]; x, y = app.where(w["title"])
+        width, top = w["frame"][2], w["views"][0]["frame"][1] - 36
+        if i is None: return x + width - 20, y + top + 18
+        step = (width - 16 - 36 + 4) / len(w["tabs"])
+        return x + 8 + step * i + (step - 4) / 2, y + top + 18
+    s.click(*bar_point(0))
+    check("clicking a tab brings it to the front", wait(lambda: app.windows()[0]["title"] == "Window #1"), app.windows())
+    s.click(*bar_point())
+    check("the tab bar's + sends newWindowForTab: to the window controller", wait(lambda: len(tabs() or []) == 4 and app.windows()[0]["title"] == "Window #4"), app.windows())
+    s.key("super", "w")
+    check("Command-W closes the tab shown", wait(lambda: len(tabs() or []) == 3), app.windows())
+    s.key("super", "w")
+    check("and again; with two left, the other tab is in front", wait(lambda: len(tabs() or []) == 2), app.windows())
+    s.key("super", "w")
+    check("closing the last but one leaves a window without a tab bar", wait(lambda: len(app.windows()) == 1 and "tabs" not in app.windows()[0] and app.windows()[0]["views"][0]["frame"][1] == 38), app.windows())
+    check("MultiTabbed did not crash", app.alive() and not app.crashed(), app.crashed())
+    app.quit()
+
+TESTS = [("CowsBulls", cows_bulls), ("SwiftFindFiles", swift_find_files), ("MultiTabbed", multi_tabbed)]
 
 if __name__ == "__main__":
     session = Session()

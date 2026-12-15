@@ -27,7 +27,8 @@ open class NSCell: NSObject, NSCopying, NSCoding, @unchecked Sendable {
     public enum BackgroundStyle: Int, Sendable { case normal, emphasized, raised, lowered }
     public struct HitResult: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
         public static let contentArea = HitResult(rawValue: 1), editableTextArea = HitResult(rawValue: 2), trackableArea = HitResult(rawValue: 4) }
-    open var objectValue: Any?
+    /// Set on the cell itself (an outlet to a cell, as some apps have), the control shows it too.
+    open var objectValue: Any? { didSet { (controlView as? NSControl)?.cellChanged() } }
     open var stringValue: String {
         get { if let s = objectValue as? String { return s }; if let a = objectValue as? NSAttributedString { return a.string }
             if let f = formatter, let o = objectValue { return f.string(for: o) ?? "" }
@@ -557,9 +558,13 @@ open class NSButton: NSControl, NSUserInterfaceValidations {
         guard inner == nil else { return }
         let r = bounds
         if isBordered, !isTransparent {
-            let path = bezelStyle == .circular ? NSBezierPath(ovalIn: r.insetBy(dx: 1, dy: 1)) : NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: 5, yRadius: 5)
+            // Square styles are square, with a hairline edge; the rest are rounded.
+            let square = [.shadowlessSquare, .smallSquare, .texturedSquare].contains(bezelStyle)
+            let path = bezelStyle == .circular ? NSBezierPath(ovalIn: r.insetBy(dx: 1, dy: 1))
+                : square ? NSBezierPath(rect: r.insetBy(dx: 0.5, dy: 0.5)) : NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: 5, yRadius: 5)
             (isHighlighted || state == .on && buttonCell.buttonType != .momentaryPushIn ? NSColor.selectedControlColor : NSColor.controlColor).setFill()
             path.fill()
+            if square || bezelStyle == .circular { NSColor.separatorColor.setStroke(); path.lineWidth = 1; path.stroke() }
         } else if isHighlighted {
             NSColor.labelColor.withAlphaComponent(0.1).setFill()
             NSBezierPath(roundedRect: r, xRadius: 5, yRadius: 5).fill()

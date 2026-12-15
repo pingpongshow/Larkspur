@@ -179,18 +179,35 @@ open class NSText: NSView {
     public static let didChangeNotification = Notification.Name("NSTextDidChangeNotification")
     public static let movementUserInfoKey = "NSTextMovement"
     public enum Movement: Int, Sendable { case other = 0, `return` = 0x10, tab = 0x11, backtab = 0x12, left = 0x13, right = 0x14, up = 0x15, down = 0x16, cancel = 0x17 }
-    open var string: String { get { "" } set {} }
-    open var isEditable = true
-    open var isSelectable = true
-    open var isRichText = true
+    /// Made as itself, an NSText is a working text view on the Mac: here it holds one that
+    /// fills it and does the work. Subclasses (NSTextView) do it themselves.
+    private var plain: NSTextView?
+    public override init(frame: NSRect) {
+        super.init(frame: frame)
+        if type(of: self) == NSText.self { makePlain() }
+    }
+    public required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        if type(of: self) == NSText.self { makePlain() }
+    }
+    private func makePlain() {
+        let t = NSTextView(frame: bounds)
+        t.autoresizingMask = [.width, .height]
+        addSubview(t)
+        plain = t
+    }
+    open var string: String { get { plain?.string ?? "" } set { plain?.string = newValue } }
+    open var isEditable = true { didSet { plain?.isEditable = isEditable } }
+    open var isSelectable = true { didSet { plain?.isSelectable = isSelectable } }
+    open var isRichText = true { didSet { plain?.isRichText = isRichText } }
     open var importsGraphics = false
     open var isFieldEditor = false
     open var usesFontPanel = true
-    open var drawsBackground = true
-    open var backgroundColor = NSColor.textBackgroundColor
-    open var textColor: NSColor?
-    open var font: NSFont?
-    open var alignment = NSTextAlignment.natural
+    open var drawsBackground = true { didSet { plain?.drawsBackground = drawsBackground } }
+    open var backgroundColor = NSColor.textBackgroundColor { didSet { plain?.backgroundColor = backgroundColor } }
+    open var textColor: NSColor? { didSet { plain?.textColor = textColor } }
+    open var font: NSFont? { didSet { plain?.font = font } }
+    open var alignment = NSTextAlignment.natural { didSet { plain?.alignment = alignment } }
     open var baseWritingDirection = NSWritingDirection.natural
     open var maxSize = NSSize(width: 1e7, height: 1e7)
     open var minSize = NSSize.zero
@@ -198,11 +215,11 @@ open class NSText: NSView {
     open var isHorizontallyResizable = false
     open weak var delegate: AnyObject?
     open func selectAll_(_ sender: Any?) {}
-    open func sizeToFit() {}
-    open func scrollRangeToVisible(_ r: NSRange) {}
-    open func replaceCharacters(in r: NSRange, with s: String) {}
-    open func setTextColor(_ c: NSColor?, range: NSRange) {}
-    open func setFont(_ f: NSFont, range: NSRange) {}
+    open func sizeToFit() { plain?.sizeToFit() }
+    open func scrollRangeToVisible(_ r: NSRange) { plain?.scrollRangeToVisible(r) }
+    open func replaceCharacters(in r: NSRange, with s: String) { plain?.replaceCharacters(in: r, with: s) }
+    open func setTextColor(_ c: NSColor?, range: NSRange) { plain?.setTextColor(c, range: range) }
+    open func setFont(_ f: NSFont, range: NSRange) { plain?.setFont(f, range: range) }
     open func checkSpelling(_ sender: Any?) {}
     open func showGuessPanel(_ sender: Any?) {}
     open func toggleRuler(_ sender: Any?) {}
@@ -260,7 +277,7 @@ open class NSTextView: NSText, NSTextInputClient, NSUserInterfaceValidations {
     public private(set) var layoutManager: NSLayoutManager?
     open var textContainer: NSTextContainer? { didSet { textContainer?.textView = self } }
     var kit: TextView? { kitView }
-    private var kitView: TextView?
+    private(set) var kitView: TextView?
     /// For the field editor of a text field: the field whose text this is.
     weak var fieldOwner: NSTextField?
     open var textContainerInset = NSSize(width: 0, height: 0) { didSet { kitView?.textInset = Size(Double(textContainerInset.width) + 5, Double(textContainerInset.height)) } }
@@ -351,6 +368,9 @@ open class NSTextView: NSText, NSTextInputClient, NSUserInterfaceValidations {
         super.syncHostFrame()
         kitView?.frame = host.bounds
         if textContainer?.widthTracksTextView ?? true { textContainer?.size.width = frame.width }
+        // The kit's text view wraps at the width it was last measured for, which a scroll view
+        // does for it; one that stands alone is measured here as its size changes.
+        if !(superview is NSClipView), let k = kitView { _ = k.naturalSize(forWidth: Double(frame.width)) }
     }
     override var kitFocusTarget: View { kitView ?? host }
     open override var acceptsFirstResponder: Bool { isSelectable || isEditable }

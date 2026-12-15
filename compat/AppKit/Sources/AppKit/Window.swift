@@ -6,7 +6,11 @@ final class WindowRoot: View {
     unowned(unsafe) let owner: NSWindow
     init(_ owner: NSWindow) { self.owner = owner; super.init() }
     override func layout() {
-        if let superview { frame = superview.bounds }
+        if let superview {
+            let top = Double(owner.tabBarHeight)
+            frame = Rect(0, top, superview.bounds.width, max(0, superview.bounds.height - top))
+            if let bar = owner.tabGroup?.bar, bar.superview === superview { bar.frame = Rect(0, 0, superview.bounds.width, top) }
+        }
         owner.rootResized(to: NSSize(width: frame.width, height: frame.height))
     }
     override var acceptsFocus: Bool { true }
@@ -190,7 +194,10 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
     static func titleHeight(_ mask: StyleMask) -> CGFloat {
         mask.contains(.titled) && !mask.contains(.fullSizeContentView) ? CGFloat(Theme.titleBarHeight) : 0
     }
-    var titleHeight: CGFloat { kit.map { CGFloat($0.isFullHeight ? 0 : $0.titleBarHeight) } ?? NSWindow.titleHeight(styleMask) }
+    /// The title bar and, while the window is one of several tabs, the tab bar under it.
+    var titleHeight: CGFloat { (kit.map { CGFloat($0.isFullHeight ? 0 : $0.titleBarHeight) } ?? NSWindow.titleHeight(styleMask)) + tabBarHeight }
+    /// What the Larkspur window holds: the content and the tab bar.
+    var kitContentSize: Size { Size(Double(contentRectSize.width), Double(contentRectSize.height + tabBarHeight)) }
 
     // MARK: Content
 
@@ -231,7 +238,7 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
     open var contentLayoutRect: NSRect { NSRect(origin: .zero, size: contentRectSize) }
     public private(set) lazy var contentLayoutGuide: Any? = contentView?.safeAreaLayoutGuide
 
-    open var title = "" { didSet { kit?.title = title.isEmpty ? NSApplication.shared.appName : title } }
+    open var title = "" { didSet { kit?.title = title.isEmpty ? NSApplication.shared.appName : title; tabGroup?.refresh() } }
     open var subtitle = ""
     open var representedURL: URL? { didSet { kit?.document = (representedURL, isDocumentEdited) } }
     open var representedFilename: String { get { representedURL?.path ?? "" } set { representedURL = newValue.isEmpty ? nil : URL(fileURLWithPath: newValue) } }
@@ -359,7 +366,7 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
         _frame = rect
         if old.size != rect.size {
             contentView?.frame = NSRect(origin: .zero, size: contentRectSize)
-            kit?.resizeContent(to: Size(Double(contentRectSize.width), Double(contentRectSize.height)))
+            kit?.resizeContent(to: kitContentSize)
             post(NSWindow.didResizeNotification, delegate?.windowDidResize)
         }
         if old.origin != rect.origin { post(NSWindow.didMoveNotification, delegate?.windowDidMove) }
@@ -444,7 +451,7 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
         guard kit == nil else { return }
         let size = contentRectSize
         layoutIfNeeded()
-        let content = Size(Double(contentRectSize.width), Double(contentRectSize.height))
+        let content = kitContentSize
         _ = size
         let kind: Window.Kind
         if let parent = sheetParent, let parentKit = parent.kit { kind = .sheet(on: parentKit) }
@@ -460,18 +467,47 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
         let w = Window(title: title.isEmpty ? NSApplication.shared.appName : title, size: content, minimumSize: minimum, kind: kind,
                        toolbar: toolbar?.isVisible == true ? toolbar?.kitToolbar() : nil, isFullHeight: styleMask.contains(.fullSizeContentView))
         kit = w
+        attach(w, isSheet: { if case .sheet = kind { return true }; return false }())
+    }
+    /// Puts the window into a Larkspur window: its own, or the one its tab group shows.
+    private func attach(_ w: Window, isSheet: Bool = false) {
         w.content.addSubview(root)
+        w.title = title.isEmpty ? NSApplication.shared.appName : title
         w.document = (representedURL, isDocumentEdited)
         w.hasClearTitleBar = titlebarAppearsTransparent
-        w.shouldClose = { [weak self] in self?.userWantsToClose() ?? true }
+        // The close button closes the tab in front when there are several.
+        w.shouldClose = { [weak self] in
+            guard let self else { return true }
+            if self.tabGroupWindows.count > 1 { self.performClose(nil); return false }
+            return self.userWantsToClose()
+        }
         w.onClose = { [weak self] in self?.kitClosed() }
-        if case .sheet = kind {} else if styleMask.contains(.titled) {
+        if !isSheet, styleMask.contains(.titled) {
             w.onCloseTab = tabGroupWindows.count > 1 ? { [weak self] in self?.performClose(nil) } : nil
         }
+        tabGroup?.placeBar()
         // What has the keyboard.
         if let r = firstResponder as? NSView { focusKit(on: r) }
         else if let initial = initialFirstResponder { _ = makeFirstResponder(initial) }
         else { w.focus(root) }
+    }
+    /// Shows the window in the Larkspur window that showed another tab of its group, which
+    /// stays where it is on the screen; the other is hidden.
+    func takeOver(from old: NSWindow) {
+        guard let w = old.kit, old !== self else { return }
+        old.kit = nil
+        old.root.removeFromSuperview()
+        old.activityChanged()
+        NSApplication.shared.windowHidden(old)
+        if let mine = kit { kit = nil; root.removeFromSuperview(); mine.onClose = {}; mine.close() }
+        let oldSize = _frame.size
+        _frame = old._frame
+        if oldSize != _frame.size { contentView?.frame = NSRect(origin: .zero, size: contentRectSize) }
+        kit = w
+        layoutIfNeeded()
+        attach(w)
+        NSApplication.shared.windowShown(self)
+        activityChanged()
     }
     /// Shows the window under a new Larkspur window, for changes that need one.
     func rebuild() {
@@ -488,6 +524,11 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
     }
     open func orderFront(_ sender: Any?) {
         guard !isEmbedded else { return }
+        // A tab behind another: it comes to the front of its group's window.
+        if kit == nil, let group = tabGroup, let shown = group.selectedWindow, shown !== self, shown.kit != nil {
+            group.select(self)
+            return
+        }
         if kit == nil {
             makeKit()
             NSApplication.shared.windowShown(self)
@@ -561,8 +602,9 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
         NSApp.afterWindowClosed()
     }
     open func performClose(_ sender: Any?) {
-        guard isVisible else { return }
+        guard isVisible || tabGroupWindows.count > 1 else { return }
         if userWantsToClose() {
+            leaveTabGroup()
             let w = kit
             kit = nil
             root.removeFromSuperview()
@@ -572,6 +614,7 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
         }
     }
     open func close() {
+        leaveTabGroup(closing: true)
         guard isVisible else { NSApplication.shared.windowClosed(self); return }
         post(NSWindow.willCloseNotification, delegate?.windowWillClose)
         let w = kit
@@ -644,24 +687,70 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
 
     // MARK: Tabs
 
-    /// Windows shown as tabs of one another. Larkspur's window server shows each as a tab.
+    /// Windows shown as tabs of one another, as on the Mac: one Larkspur window shows the tab
+    /// in front, with a tab bar under its title bar while there is more than one; the others
+    /// are hidden (not visible) until chosen.
     var tabGroupWindows: [NSWindow] { tabGroup?.windows ?? [self] }
     var tabGroup: NSWindowTabGroup?
-    open var tabbedWindows: [NSWindow]? { tabGroup.map { $0.windows } }
+    var tabBarHeight: CGFloat { tabGroup?.barShown == true ? CGFloat(TabBar.height) : 0 }
+    open var tabbedWindows: [NSWindow]? { tabGroup.flatMap { $0.windows.count > 1 ? $0.windows : nil } }
     open var tab: NSWindowTab { NSWindowTab(self) }
     open func addTabbedWindow(_ window: NSWindow, ordered: OrderingMode) {
-        let group = tabGroup ?? { let g = NSWindowTabGroup(identifier: tabbingIdentifier); g.add(self); tabGroup = g; return g }()
-        group.add(window)
+        guard window !== self, ordered != .out else { return }
+        if window.tabGroup != nil { window.moveTabOut() }
+        if window.isVisible { window.orderOut(nil) }
+        let group = tabGroup ?? {
+            let g = NSWindowTabGroup(identifier: tabbingIdentifier)
+            g.insert(self, at: 0)
+            g.selectedWindow = self
+            tabGroup = g
+            return g
+        }()
+        let at = (group.windows.firstIndex { $0 === self } ?? group.windows.count - 1) + (ordered == .below ? 0 : 1)
         window.tabGroup = group
-        window.setFrame(NSRect(origin: _frame.origin, size: _frame.size), display: true)
-        window.makeKeyAndOrderFront(nil)
-        for w in group.windows { w.kit?.onCloseTab = group.windows.count > 1 ? { [weak w] in w?.performClose(nil) } : nil }
+        window._frame = _frame
+        window.contentView?.frame = NSRect(origin: .zero, size: window.contentRectSize)
+        group.insert(window, at: at)
+        group.refresh()
+        if ordered == .above, isVisible { group.select(window) }
+    }
+    /// The window's frame gains or loses the tab bar; its content keeps its size.
+    func tabBarChanged(by delta: CGFloat) {
+        _frame.size.height += delta
+        kit?.resizeContent(to: kitContentSize)
+        root.setNeedsLayout()
+    }
+    /// Takes the window out of its group; another tab takes its place on the screen.
+    private func leaveTabGroup(closing: Bool = false) {
+        guard let group = tabGroup else { return }
+        let index = group.windows.firstIndex { $0 === self } ?? 0
+        let shown = group.selectedWindow === self && kit != nil
+        group.remove(self)
+        if group.barShown { _frame.size.height -= CGFloat(TabBar.height) }
+        tabGroup = nil
+        if shown, !group.windows.isEmpty {
+            let next = group.windows[min(index, group.windows.count - 1)]
+            group.selectedWindow = next
+            next.takeOver(from: self)
+        } else if group.selectedWindow === self {
+            group.selectedWindow = group.windows.first
+        }
+        group.refresh()
+        if group.windows.count == 1 { group.windows[0].tabGroup = nil; group.remove(group.windows[0]) }
+    }
+    /// Out of the group and into a window of its own.
+    func moveTabOut() {
+        let shown = isVisible
+        leaveTabGroup()
+        if shown { makeKeyAndOrderFront(nil) }
     }
     open func selectNextTab(_ sender: Any?) { tabGroup?.select(offset: 1, from: self) }
     open func selectPreviousTab(_ sender: Any?) { tabGroup?.select(offset: -1, from: self) }
-    open func moveTabToNewWindow(_ sender: Any?) { tabGroup?.remove(self); tabGroup = nil }
+    open func moveTabToNewWindow(_ sender: Any?) { moveTabOut() }
     open func mergeAllWindows(_ sender: Any?) {
-        for w in NSApp.windows where w !== self && w.isVisible && w.tabbingIdentifier == tabbingIdentifier && w.tabGroup !== tabGroup { addTabbedWindow(w, ordered: .above) }
+        for w in NSApp.windows where w !== self && (w.isVisible || w.tabGroup != nil) && w.tabbingIdentifier == tabbingIdentifier && (w.tabGroup == nil || w.tabGroup !== tabGroup) {
+            addTabbedWindow(w, ordered: .above)
+        }
     }
     open func newWindowForTab(_ sender: Any?) {}
 
@@ -973,18 +1062,74 @@ extension NSResponder {
 open class NSWindowTabGroup: NSObject, @unchecked Sendable {
     public let identifier: NSWindow.TabbingIdentifier
     public private(set) var windows: [NSWindow] = []
-    public var selectedWindow: NSWindow?
+    /// The tab in front.
+    public internal(set) var selectedWindow: NSWindow?
     public var isOverviewVisible = false
-    public var isTabBarVisible: Bool { windows.count > 1 }
+    public var isTabBarVisible: Bool { barShown }
+    /// Whether the windows' frames make room for the bar now.
+    private(set) var barShown = false
     init(identifier: String) { self.identifier = identifier }
-    func add(_ w: NSWindow) { if !windows.contains(where: { $0 === w }) { windows.append(w) } }
+
+    lazy var bar: TabBar = {
+        let b = TabBar()
+        b.onSelect = { [unowned self] i in if i < windows.count { select(windows[i]) } }
+        b.onClose = { [unowned self] i in if i < windows.count { windows[i].performClose(nil) } }
+        b.onMove = { [unowned self] from, to in
+            guard from < windows.count, to < windows.count else { return }
+            windows.insert(windows.remove(at: from), at: to)
+        }
+        // The "+": the Mac sends newWindowForTab: up from the window in front.
+        b.onNew = { [unowned self] in
+            guard let front = selectedWindow else { return }
+            _ = NSApp.sendAction(Selector("newWindowForTab:"), to: nil, from: front)
+        }
+        return b
+    }()
+
+    func insert(_ w: NSWindow, at i: Int) {
+        windows.removeAll { $0 === w }
+        windows.insert(w, at: min(max(0, i), windows.count))
+    }
     func remove(_ w: NSWindow) { windows.removeAll { $0 === w } }
-    public func addWindow(_ w: NSWindow) { windows.first?.addTabbedWindow(w, ordered: .above) }
-    public func insertWindow(_ w: NSWindow, at i: Int) { addWindow(w) }
-    public func removeWindow(_ w: NSWindow) { remove(w); w.tabGroup = nil }
+    public func addWindow(_ w: NSWindow) { (selectedWindow ?? windows.last)?.addTabbedWindow(w, ordered: .above) }
+    public func insertWindow(_ w: NSWindow, at i: Int) {
+        addWindow(w)
+        insert(w, at: i)
+        refresh()
+    }
+    public func removeWindow(_ w: NSWindow) { if w.tabGroup === self { w.moveTabOut() } }
+
+    /// Brings a tab to the front, in the Larkspur window that showed the one before.
+    func select(_ w: NSWindow) {
+        guard windows.contains(where: { $0 === w }) else { return }
+        let before = selectedWindow
+        selectedWindow = w
+        if let before, before !== w, before.kit != nil { w.takeOver(from: before) }
+        else if w.kit == nil { w.orderFront(nil) }
+        refresh()
+        w.makeKey()
+    }
     func select(offset: Int, from w: NSWindow) {
         guard let i = windows.firstIndex(where: { $0 === w }), !windows.isEmpty else { return }
-        windows[(i + offset + windows.count) % windows.count].makeKeyAndOrderFront(nil)
+        select(windows[(i + offset + windows.count) % windows.count])
+    }
+    /// The bar and the frames after a change.
+    func refresh() {
+        let show = windows.count > 1
+        if show != barShown {
+            barShown = show
+            for w in windows { w.tabBarChanged(by: show ? CGFloat(TabBar.height) : -CGFloat(TabBar.height)) }
+        }
+        bar.show(windows.map { TabBar.Tab(ObjectIdentifier($0), $0.title.isEmpty ? NSApplication.shared.appName : $0.title) },
+                 selected: windows.firstIndex { $0 === selectedWindow } ?? 0)
+        for w in windows { w.kit?.onCloseTab = show ? { [weak w] in w?.performClose(nil) } : nil }
+        placeBar()
+    }
+    /// In the Larkspur window of the tab in front, while there is more than one.
+    func placeBar() {
+        guard barShown, let front = selectedWindow, let kit = front.kit else { bar.removeFromSuperview(); return }
+        if bar.superview !== kit.content { bar.removeFromSuperview(); kit.content.addSubview(bar) }
+        front.root.setNeedsLayout()
     }
 }
 open class NSWindowTab: NSObject, @unchecked Sendable {

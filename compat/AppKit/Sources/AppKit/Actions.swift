@@ -112,7 +112,6 @@ enum Actions {
         ObjCRuntime.register("mergeAllWindows:", NSWindow.self) { _ = $0.mergeAllWindows($1.first ?? nil); return nil }
         ObjCRuntime.register("miniaturize:", NSWindow.self) { _ = $0.miniaturize($1.first ?? nil); return nil }
         ObjCRuntime.register("moveTabToNewWindow:", NSWindow.self) { _ = $0.moveTabToNewWindow($1.first ?? nil); return nil }
-        ObjCRuntime.register("newWindowForTab:", NSWindow.self) { _ = $0.newWindowForTab($1.first ?? nil); return nil }
         ObjCRuntime.register("orderBack:", NSWindow.self) { _ = $0.orderBack($1.first ?? nil); return nil }
         ObjCRuntime.register("orderFront:", NSWindow.self) { _ = $0.orderFront($1.first ?? nil); return nil }
         ObjCRuntime.register("orderOut:", NSWindow.self) { _ = $0.orderOut($1.first ?? nil); return nil }
@@ -133,7 +132,6 @@ enum Actions {
         ObjCRuntime.register("undo:", NSWindow.self) { _ = $0.undo($1.first ?? nil); return nil }
         ObjCRuntime.register("zoom:", NSWindow.self) { _ = $0.zoom($1.first ?? nil); return nil }
         ObjCRuntime.register("dismissController:", NSWindowController.self) { _ = $0.dismissController($1.first ?? nil); return nil }
-        ObjCRuntime.register("newWindowForTab:", NSWindowController.self) { _ = $0.newWindowForTab($1.first ?? nil); return nil }
         ObjCRuntime.register("showWindow:", NSWindowController.self) { _ = $0.showWindow($1.first ?? nil); return nil }
     }
 }

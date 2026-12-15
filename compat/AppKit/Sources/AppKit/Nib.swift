@@ -175,6 +175,7 @@ final class NibLoader {
     private var made: [AnyObject] = []
     /// View controllers the file makes (not its owner), for viewDidLoad.
     private var controllers: [NSViewController] = []
+    private var windowControllers: [NSWindowController] = []
     private var connections: [(XMLElement, AnyObject)] = []
     private var constraintLists: [(XMLElement, NSView)] = []
     private var later: [() -> Void] = []
@@ -200,6 +201,8 @@ final class NibLoader {
         // A controller whose view came with it from the file has it loaded now, outlets and all:
         // as on the Mac, it hears viewDidLoad once, after awakeFromNib and before its window shows.
         for vc in controllers where vc.isViewLoaded { vc.viewDidLoad() }
+        // So with a window controller and the window that came with it: windowDidLoad.
+        for wc in windowControllers where wc.isWindowLoaded { wc.windowDidLoad() }
         for w in visibleWindows { w.makeKeyAndOrderFront(nil) }
         return top
     }
@@ -341,6 +344,7 @@ final class NibLoader {
             wc.storyboardStore = storyboard
             o = wc
             objects[attr(e, "id") ?? ""] = wc
+            windowControllers.append(wc)
             if let we = keyed(e, "window"), let w = make(we, parent: wc) as? NSWindow { visibleWindows.removeAll { $0 === w }; wc.window = w }
             later.append { [unowned self] in self.relationships(e, wc) }
         case "application":
@@ -647,6 +651,8 @@ final class NibLoader {
         if let t = attr(e, "tag").flatMap(Int.init) { c.tag = t }
         let cell = keyed(e, "cell")
         if let cell { cellAttributes(c, cell) }
+        // Outlets may point at the cell.
+        if let cell, let id = attr(cell, "id"), let object = c.cell { objects[id] = object; record(cell, object) }
         if yes(e, "enabled") == false || cell.flatMap({ yes($0, "enabled") }) == false { c.isEnabled = false }
         if let ce = cell, yes(ce, "continuous") == true { c.isContinuous = true }
     }
