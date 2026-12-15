@@ -7,8 +7,8 @@ public struct PaperSize: Equatable, Sendable {
     public init(_ name: String, _ width: Double, _ height: Double) { (self.name, self.width, self.height) = (name, width, height) }
 
     public static let a4 = PaperSize("A4", 595.28, 841.89)
-    public static let letter = PaperSize("US Letter", 612, 792)
-    public static let legal = PaperSize("US Legal", 612, 1008)
+    public static let letter = PaperSize(tr("US Letter"), 612, 792)
+    public static let legal = PaperSize(tr("US Legal"), 612, 1008)
     public static let a5 = PaperSize("A5", 419.53, 595.28)
     public static let all = [a4, letter, legal, a5]
 

@@ -35,6 +35,8 @@ extension Key {
         public var enabled: Bool?
         public var state: String?
         public var symbol: String?
+        /// The English of a translated title, for the drawing that goes with it.
+        public var english: String?
         public var key: String?
         public var modifiers: UInt8?
         public var command: String?
@@ -65,6 +67,7 @@ extension Key {
             if !item.isEnabled { out.enabled = false }
             if item.state != .off { out.state = item.state == .on ? "on" : "mixed" }
             out.symbol = item.symbol?.path
+            if item.symbol == nil, case let english = Language.english(of: item.title), english != item.title { out.english = english }
             if let shortcut = item.shortcut { (out.key, out.modifiers) = (shortcut.key.name, shortcut.modifiers.rawValue) }
             out.command = item.command?.rawValue
             if let submenu = item.submenu {
@@ -103,6 +106,7 @@ extension Key {
             }
             if let color = item.color.flatMap({ UInt32($0, radix: 16) }) { return MenuItem(title, color: Color(hex: color & 0xFFFFFF), state: state, action: action) }
             let out = MenuItem(title, symbol: symbol, shortcut: shortcut, isEnabled: item.enabled ?? true, state: state, action: action)
+            out.english = item.english
             out.command = item.command.flatMap(SystemCommand.init(rawValue:))
             return out
         }

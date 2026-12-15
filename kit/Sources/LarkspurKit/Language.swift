@@ -107,6 +107,7 @@ public enum Language {
     nonisolated(unsafe) private static var chosen = fromEnvironment()
     /// By language, then by module.
     nonisolated(unsafe) private static var catalogs: [String: [String: Catalog]] = [:]
+    nonisolated(unsafe) private static var originals: [String: String] = [:]
 
     /// "Settings" for "Settings/Pages/TimePages.swift".
     static func module(of file: StaticString) -> String {
@@ -120,10 +121,12 @@ public enum Language {
         let key = context.map { "[\($0)] " + text.key } ?? text.key
         let language = code
         guard language != "en", let found = entry(key, module: module, language: language) else { return format(text.key, text.values) }
+        let out: String
         switch found {
-        case .text(let pattern): return format(pattern, text.values)
-        case .plural(let forms): return format(forms["other"] ?? text.key, text.values)
+        case .text(let pattern): out = format(pattern, text.values)
+        case .plural(let forms): out = format(forms["other"] ?? text.key, text.values)
         }
+        return remember(out, english: text)
     }
 
     static func translate(_ other: LocalText, one: LocalText, count: Int, context: String?, module: String) -> String {
@@ -133,12 +136,28 @@ public enum Language {
         guard language != "en", let found = entry(key, module: module, language: language) else { return format(english.key, english.values) }
         // The forms of a translation may use any of the values of either English form.
         let values = other.values.count >= one.values.count ? other.values : one.values
+        let out: String
         switch found {
-        case .text(let pattern): return format(pattern, values)
-        case .plural(let forms):
-            let category = pluralCategory(count, language: language)
-            return format(forms[category] ?? forms["other"] ?? other.key, values)
+        case .text(let pattern): out = format(pattern, values)
+        case .plural(let forms): out = format(forms[pluralCategory(count, language: language)] ?? forms["other"] ?? other.key, values)
         }
+        return remember(out, english: english)
+    }
+
+    /// The English of a text that was translated in this program, such as "Save As…" for
+    /// "Sichern unter …": for what goes by the English, as the drawings beside menu items.
+    public static func english(of text: String) -> String { lock.withLock { originals[text] } ?? text }
+
+    private static func remember(_ shown: String, english: LocalText) -> String {
+        let source = format(english.key, english.values)
+        if shown != source {
+            lock.withLock {
+                // Texts with the names of files in them would pile up.
+                if originals.count > 4000 { originals = [:] }
+                originals[shown] = source
+            }
+        }
+        return shown
     }
 
     /// A translation that the source cannot name with a literal, such as a name that is

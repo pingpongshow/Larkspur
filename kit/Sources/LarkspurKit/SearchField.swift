@@ -16,7 +16,7 @@ public final class SearchField: View {
     private var isHovered = false { didSet { setNeedsDisplay() } }
     private static let button = 32.0
 
-    public init(_ placeholder: String = "Search") {
+    public init(_ placeholder: String = tr("Search")) {
         field = TextField(placeholder: placeholder, isPlain: true)
         clear = Clear()
         super.init()
@@ -110,7 +110,7 @@ public final class SearchField: View {
         override func mouseDown(_ event: MouseEvent) { isPressed = true }
         override func mouseUp(_ event: MouseEvent) { isPressed = false; if bounds.contains(event.location) { action() } }
         override var accessibility: Accessibility? {
-            var element = Accessibility(.button, label: "Clear")
+            var element = Accessibility(.button, label: tr("Clear"))
             element.actions = [.press]
             return element
         }

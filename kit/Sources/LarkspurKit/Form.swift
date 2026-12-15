@@ -201,7 +201,7 @@ public final class Rule: View {
 public final class Fact: View {
     private let name: Label, value: Label, column: Double
     public init(_ name: String, _ value: String, column: Double = 62) {
-        self.name = Label(name + ":", font: Font(size: 11), isSecondary: true, alignment: .trailing)
+        self.name = Label(tr("\(name):", context: "label"), font: Font(size: 11), isSecondary: true, alignment: .trailing)
         self.value = Label(value, font: Font(size: 11), maxLines: 3)
         self.column = column
         super.init()

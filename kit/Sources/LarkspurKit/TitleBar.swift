@@ -69,7 +69,7 @@ final class TitleBar: MaterialView {
             return cache.draw(window?.title ?? "", in: toolbar.titleArea, font: Font(size: 15, weight: 700), color: color, on: canvas)
         }
         // Keep clear of the buttons on both sides so the title stays centred.
-        let title = (window?.title ?? "") + (window?.document.isEdited == true ? " — Edited" : "")
+        let title = window.map { window in window.document.isEdited ? tr("\(window.title) — Edited") : window.title } ?? ""
         cache.draw(title, in: bounds.insetBy(group.frame.x + group.frame.width + 10, 0),
                    font: Font(size: bounds.height < Theme.titleBarHeight ? 11 : 13, weight: 600),
                    color: color, alignment: .center, on: canvas)
@@ -102,7 +102,7 @@ final class WindowButton: View {
     init(_ kind: Kind) { self.kind = kind; super.init() }
 
     override var accessibility: Accessibility? {
-        var element = Accessibility(.button, label: kind == .close ? "Close" : kind == .minimize ? "Minimize" : "Zoom")
+        var element = Accessibility(.button, label: kind == .close ? tr("Close") : kind == .minimize ? tr("Minimize") : tr("Zoom"))
         element.actions = [.press]
         element.isEnabled = isEnabled
         return element

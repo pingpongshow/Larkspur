@@ -12,15 +12,15 @@ public final class Chooser {
     public func show(on window: Window) {
         let size = Size(400, 420), sheet = Window(title: title, size: size, minimumSize: size, kind: .sheet(on: window))
         // This object lives as long as what the views do with it.
-        let table = TableView(list: found.count, style: .plain) { self.all[self.found[$0]].title }, field = SearchField("Search")
+        let table = TableView(list: found.count, style: .plain) { self.all[self.found[$0]].title }, field = SearchField(tr("Search"))
         table.accessibilityLabel = list
-        table.emptyMessage = "No Results"
+        table.emptyMessage = tr("No Results")
         let choose = { [unowned sheet, unowned table] in
             guard let i = table.selectedRows.first, self.found.indices.contains(i) else { return }
             self.onChoose(self.found[i])
             sheet.close()
         }
-        let add = Button(confirm, style: .prominent) { choose() }, cancel = Button("Cancel") { [unowned sheet] in sheet.close() }
+        let add = Button(confirm, style: .prominent) { choose() }, cancel = Button(tr("Cancel")) { [unowned sheet] in sheet.close() }
         (add.isDefault, cancel.isCancel, add.isEnabled) = (true, true, chosen != nil)
         table.onSelect = { [unowned add] in add.isEnabled = !$0.isEmpty }
         table.onOpen = { _ in choose() }

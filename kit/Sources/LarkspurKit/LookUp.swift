@@ -11,7 +11,7 @@ public enum LookUp {
     public static func item(for text: String) -> MenuItem? {
         let word = text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         guard isAvailable, fits(word) else { return nil }
-        return MenuItem("Look Up “\(word)”") { show(word) }
+        return MenuItem(tr("Look Up “\(word)”")) { show(word) }
     }
     static func fits(_ word: String) -> Bool {
         (1...40).contains(word.count) && word.contains(where: \.isLetter) && !word.contains(where: \.isNewline) && word.split(separator: " ").count <= 4 && !word.contains("/") && !word.contains("@")

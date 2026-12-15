@@ -35,7 +35,7 @@ import Foundation
     /// Tells an opening that was overtaken by another.
     private var attempt = 0
     private var titles: [TitleView] = []
-    private let more = Entry("More", symbol: .chevronsRight, menu: Menu())
+    private let more = Entry(tr("More"), symbol: .chevronsRight, menu: Menu())
     /// How many titles there is room for; the others are in a menu at the end.
     private var fitting = 0
     private var flashing: Int?

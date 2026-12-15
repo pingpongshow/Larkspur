@@ -86,7 +86,7 @@ public final class HelpButton: PressControl {
         drawFocusRing(canvas)
     }
     public override var accessibility: Accessibility? {
-        var out = Accessibility(.button, label: "Help")
+        var out = Accessibility(.button, label: tr("Help"))
         out.actions = [.press]
         return out
     }

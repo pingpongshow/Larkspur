@@ -24,7 +24,7 @@ public final class Toolbar: View {
     public init(leading: [View] = [], trailing: [View] = [], center: View? = nil, search: SearchField? = nil) {
         self.leading = leading; self.trailing = trailing; self.center = center; self.search = search
         showsTitle = center == nil
-        more = ToolbarButton(.more, "More") {}
+        more = ToolbarButton(.more, tr("More")) {}
         super.init()
         for view in leading + [center].compactMap({ $0 }) + trailing + [more] + [search].compactMap({ $0 }) { addSubview(view) }
         more.menuOnPress = { [unowned self] in

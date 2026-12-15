@@ -5,7 +5,7 @@ public final class ShortcutField: PressControl {
     public var onChange: (Shortcut?) -> Void
     /// Takes keys that type text too, not only those with Command and the like.
     public var allowsPlainKeys = false
-    public var placeholder = "None" { didSet { setNeedsDisplay() } }
+    public var placeholder = tr("None") { didSet { setNeedsDisplay() } }
     public private(set) var isRecording = false {
         didSet {
             guard isRecording != oldValue else { return }
@@ -64,7 +64,7 @@ public final class ShortcutField: PressControl {
         onChange(new)
     }
 
-    private var text: String { isRecording ? "Type Shortcut" : shortcut?.description ?? placeholder }
+    private var text: String { isRecording ? tr("Type Shortcut") : shortcut?.description ?? placeholder }
     public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(130, 26) }
     public override var accessibility: Accessibility? {
         var element = Accessibility(.button, value: text)

@@ -46,7 +46,7 @@ public final class Alert {
 
     @discardableResult
     public func show(on window: Window? = nil) -> Window {
-        if buttons.isEmpty { button("OK") }
+        if buttons.isEmpty { button(tr("OK")) }
         // A question that one has asked for oneself needs no sound.
         if style == .warning, buttons.count == 1 { Sound.alert() }
         let width = 280.0, inner = width - 40

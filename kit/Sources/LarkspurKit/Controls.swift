@@ -521,7 +521,7 @@ public final class Spinner: View {
     public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(18, 18) }
     public override var accessibility: Accessibility? {
         guard isSpinning else { return nil }
-        var element = Accessibility(.progress, label: "In progress")
+        var element = Accessibility(.progress, label: tr("In progress"))
         element.number = .init(nil, 0...1)
         return element
     }

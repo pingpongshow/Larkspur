@@ -15,14 +15,14 @@ extension MenuItem {
     }
 
     /// The File menu with the app's items; Close Window follows.
-    public static func file(_ items: [MenuItem]) -> MenuItem { MenuItem(.file, "File", items) }
+    public static func file(_ items: [MenuItem]) -> MenuItem { MenuItem(.file, tr("File"), items) }
     /// The Edit menu with more items after the standard ones.
-    public static func edit(_ items: [MenuItem]) -> MenuItem { MenuItem(.edit, "Edit", items) }
+    public static func edit(_ items: [MenuItem]) -> MenuItem { MenuItem(.edit, tr("Edit"), items) }
     /// The View menu; Enter Full Screen follows.
-    public static func view(_ items: [MenuItem]) -> MenuItem { MenuItem(.view, "View", items) }
+    public static func view(_ items: [MenuItem]) -> MenuItem { MenuItem(.view, tr("View"), items) }
     /// The Window menu with more items after the standard ones; the list of windows follows.
-    public static func window(_ items: [MenuItem]) -> MenuItem { MenuItem(.window, "Window", items) }
-    public static func help(_ items: [MenuItem]) -> MenuItem { MenuItem(.help, "Help", items) }
+    public static func window(_ items: [MenuItem]) -> MenuItem { MenuItem(.window, tr("Window"), items) }
+    public static func help(_ items: [MenuItem]) -> MenuItem { MenuItem(.help, tr("Help"), items) }
 }
 
 /// An app's menus as the menu bar shows them: its own, completed with those
@@ -43,14 +43,14 @@ final class AppMenuBar {
 
     private lazy var appMenu: MenuItem = {
         let item = MenuItem(.app, app.name, [])
-        let about = MenuItem("About \(app.name)") { AboutWindow.show() }
-        let settings = MenuItem("Settings…", shortcut: Shortcut(",")) { [unowned self] in app.onSettings?() }
+        let about = MenuItem(tr("About \(app.name)")) { AboutWindow.show() }
+        let settings = MenuItem(tr("Settings…"), shortcut: Shortcut(",")) { [unowned self] in app.onSettings?() }
         let rest = [
-            MenuItem("Hide \(app.name)", Shortcut("h"), command: .hide) { [unowned self] in app.hide() },
-            MenuItem("Hide Others", Shortcut("h", [.command, .option]), command: .hideOthers),
-            MenuItem("Show All", command: .showAll),
+            MenuItem(tr("Hide \(app.name)"), Shortcut("h"), command: .hide) { [unowned self] in app.hide() },
+            MenuItem(tr("Hide Others"), Shortcut("h", [.command, .option]), command: .hideOthers),
+            MenuItem(tr("Show All"), command: .showAll),
         ]
-        let quit = MenuItem("Quit \(app.name)", Shortcut("q"), command: .quit) { [unowned self] in app.requestQuit() }
+        let quit = MenuItem(tr("Quit \(app.name)"), Shortcut("q"), command: .quit) { [unowned self] in app.requestQuit() }
         item.submenu!.willOpen = { [unowned self] in
             $0.items = [about, .separator] + (app.onSettings == nil ? [] : [settings, .separator]) + rest + (app.staysOpen ? [] : [.separator, quit])
         }
@@ -62,18 +62,18 @@ final class AppMenuBar {
     private lazy var standardView = MenuItem.view([])
     private lazy var standardWindow = MenuItem.window([])
 
-    private lazy var closeItem = MenuItem("Close Window", Shortcut("w"), command: .close) { [unowned self] in app.activeWindow?.requestClose() }
-    private lazy var closeTabItem = MenuItem("Close Tab", shortcut: Shortcut("w")) { [unowned self] in app.activeWindow?.onCloseTab?() }
-    private lazy var fullscreenItem = MenuItem("Enter Full Screen", Shortcut("f", [.command, .control]), command: .fullscreen) { [unowned self] in
+    private lazy var closeItem = MenuItem(tr("Close Window"), Shortcut("w"), command: .close) { [unowned self] in app.activeWindow?.requestClose() }
+    private lazy var closeTabItem = MenuItem(tr("Close Tab"), shortcut: Shortcut("w")) { [unowned self] in app.activeWindow?.onCloseTab?() }
+    private lazy var fullscreenItem = MenuItem(tr("Enter Full Screen"), Shortcut("f", [.command, .control]), command: .fullscreen) { [unowned self] in
         app.activeWindow?.toggleFullscreen()
     }
-    private lazy var minimizeItem = MenuItem("Minimize", Shortcut("m"), command: .minimize) { [unowned self] in app.activeWindow?.minimize() }
-    private lazy var zoomItem = MenuItem("Zoom", command: .zoom) { [unowned self] in app.activeWindow?.toggleMaximized() }
-    private lazy var frontItem = MenuItem("Bring All to Front", command: .bringAllToFront)
+    private lazy var minimizeItem = MenuItem(tr("Minimize"), Shortcut("m"), command: .minimize) { [unowned self] in app.activeWindow?.minimize() }
+    private lazy var zoomItem = MenuItem(tr("Zoom"), command: .zoom) { [unowned self] in app.activeWindow?.toggleMaximized() }
+    private lazy var frontItem = MenuItem(tr("Bring All to Front"), command: .bringAllToFront)
     private lazy var editItems: [(EditCommand, String, MenuItem)] = [
-        (.undo, "Undo", Shortcut("z")), (.redo, "Redo", Shortcut("z", [.command, .shift])),
-        (.cut, "Cut", Shortcut("x")), (.copy, "Copy", Shortcut("c")), (.paste, "Paste", Shortcut("v")),
-        (.delete, "Delete", nil), (.selectAll, "Select All", Shortcut("a")),
+        (.undo, tr("Undo"), Shortcut("z")), (.redo, tr("Redo"), Shortcut("z", [.command, .shift])),
+        (.cut, tr("Cut"), Shortcut("x")), (.copy, tr("Copy"), Shortcut("c")), (.paste, tr("Paste"), Shortcut("v")),
+        (.delete, tr("Delete"), nil), (.selectAll, tr("Select All"), Shortcut("a")),
     ].map { command, title, shortcut in
         (command, title, MenuItem(title, shortcut: shortcut) { [unowned self] in target(of: command)?.perform(command) })
     }
@@ -101,7 +101,7 @@ final class AppMenuBar {
             let items = editItems.map(\.2)
             return (Array(items[..<2]) + [.separator] + items[2...], [])
         case .view:
-            fullscreenItem.title = window?.isFullscreen == true ? "Exit Full Screen" : "Enter Full Screen"
+            fullscreenItem.title = window?.isFullscreen == true ? tr("Exit Full Screen") : tr("Enter Full Screen")
             fullscreenItem.isEnabled = window?.isResizable == true
             return ([], [fullscreenItem])
         case .window:
@@ -205,12 +205,12 @@ enum AboutWindow {
         let name = Label(app.name, font: Font(size: 17, weight: 700), alignment: .center)
         name.isHeading = true
         var views: [View] = [name]
-        if !app.version.isEmpty { views.append(Label("Version \(app.version)", font: Font(size: 12), isSecondary: true, alignment: .center)) }
+        if !app.version.isEmpty { views.append(Label(tr("Version \(app.version)"), font: Font(size: 12), isSecondary: true, alignment: .center)) }
         if !app.copyright.isEmpty { views.append(Label(app.copyright, font: Font(size: 11), isSecondary: true, alignment: .center, maxLines: 0)) }
         let stack = Stack(.vertical, spacing: 6, insets: Insets(24), alignment: .fill, views)
         let width = 280.0
         let size = Size(width, stack.naturalSize(forWidth: width).height.rounded(.up))
-        let window = Window(title: "About \(app.name)", size: size, minimumSize: size)
+        let window = Window(title: tr("About \(app.name)"), size: size, minimumSize: size)
         stack.frame = Rect(size: size)
         window.content.addSubview(stack)
         open = window

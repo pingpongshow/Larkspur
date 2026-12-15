@@ -255,7 +255,7 @@ public final class TableView: View {
             let rows = table.selection.rows, paths = files(rows)
             guard !paths.isEmpty else { return }
             moved = rows
-            let words = rows.count == 1 ? table.columns.lazy.map { $0.text(hit) }.first { !$0.isEmpty } ?? "" : "\(rows.count) items"
+            let words = rows.count == 1 ? table.columns.lazy.map { $0.text(hit) }.first { !$0.isEmpty } ?? "" : tr("\(rows.count) items", one: "\(rows.count) item", count: rows.count)
             let label = TextLayout(words, font: Font(size: 12, weight: 500), color: theme.text, maxWidth: 260), size = Size(label.width + 24, 28)
             beginDrag(files: paths, size: size, grab: Point(12, 14), ended: { [weak self] _ in self?.moved = nil }) { [theme] canvas in
                 canvas.fill(Rect(0, 0, size.width, size.height), radius: 8, theme.windowBackground.opacity(0.94))

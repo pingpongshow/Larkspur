@@ -225,7 +225,7 @@ public final class GridView: View {
             pressed = nil
             let dragged = owner.selection.rows.contains(i) ? owner.selection.rows : [i], paths = files(dragged)
             guard !paths.isEmpty else { return }
-            let label = TextLayout(paths.count == 1 ? (paths[0] as NSString).lastPathComponent : "\(paths.count) items", font: Font(size: 12, weight: 500), color: theme.text, maxWidth: 240)
+            let label = TextLayout(paths.count == 1 ? (paths[0] as NSString).lastPathComponent : tr("\(paths.count) items", one: "\(paths.count) item", count: paths.count), font: Font(size: 12, weight: 500), color: theme.text, maxWidth: 240)
             let size = Size(label.width + 24, 28)
             beginDrag(files: paths, size: size, grab: Point(12, 14)) { [theme] canvas in
                 canvas.fill(Rect(0, 0, size.width, size.height), radius: 8, theme.windowBackground.opacity(0.94))

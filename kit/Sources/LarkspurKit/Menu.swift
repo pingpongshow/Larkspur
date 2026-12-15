@@ -25,7 +25,7 @@ public struct Shortcut: Equatable, Sendable {
         case .returnKey: out += "↩"
         case .tab: out += "⇥"
         case .escape: out += "⎋"
-        case .space: out += "Space"
+        case .space: out += tr("Space", context: "key")
         case .deleteBackward: out += "⌫"
         case .deleteForward: out += "⌦"
         case .function(let n): out += "F\(n)"
@@ -53,6 +53,8 @@ public final class MenuItem {
     public var update: ((MenuItem) -> Void)?
     /// What the system does for this item instead of `action`.
     var command: SystemCommand?
+    /// The English of a title that another program translated, for the drawing beside it.
+    var english: String?
     /// Which of the standard menus this is the title of.
     var role: Role?
     enum Role { case app, file, edit, view, window, help }
@@ -191,7 +193,7 @@ public final class Menu {
     private(set) var hasStandardSymbols = true
 
     /// The drawing beside an item.
-    func symbol(of item: MenuItem) -> Symbol? { item.symbol ?? (hasStandardSymbols && item.kind == .item ? MenuSymbols.find(item.title) : nil) }
+    func symbol(of item: MenuItem) -> Symbol? { item.symbol ?? (hasStandardSymbols && item.kind == .item ? MenuSymbols.find(item.english ?? item.title) : nil) }
 
     private func open(from view: View, _ place: Popup.Place, minimumWidth: Double = 0, highlight: Int? = nil, onClose: @escaping () -> Void = {}) {
         MenuSession.current?.close()
@@ -647,7 +649,7 @@ final class MenuPopup: Popup {
             }
             if item.kind == .dots {
                 // Below them what a click would do.
-                let name = item.picked.map { (item.dots[$0].state == .on ? "Remove “" : "Add “") + item.dots[$0].title + "”" } ?? item.title
+                let name = item.picked.map { i in let title = item.dots[i].title; return item.dots[i].state == .on ? tr("Remove “\(title)”") : tr("Add “\(title)”") } ?? item.title
                 title.draw(name, in: Rect(side, 25, bounds.width - 2 * side, 18), font: Font(size: 11.5), color: theme.text.opacity(0.62), on: canvas)
                 return
             }

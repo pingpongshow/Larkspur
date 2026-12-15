@@ -8,15 +8,15 @@ public enum AccentColor: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .blue: "Blue"
-        case .teal: "Teal"
-        case .green: "Green"
-        case .yellow: "Yellow"
-        case .orange: "Orange"
-        case .red: "Red"
-        case .pink: "Pink"
-        case .purple: "Purple"
-        case .slate: "Slate"
+        case .blue: tr("Blue")
+        case .teal: tr("Teal")
+        case .green: tr("Green")
+        case .yellow: tr("Yellow")
+        case .orange: tr("Orange")
+        case .red: tr("Red")
+        case .pink: tr("Pink")
+        case .purple: tr("Purple")
+        case .slate: tr("Slate")
         }
     }
     /// Deep enough for white text on it, and to be seen on a window.

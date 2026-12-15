@@ -117,6 +117,15 @@ import Testing
         Language.program = "TestProgram"
     }
 
+    @Test func english() {
+        Language.use("de")
+        #expect(tr("Cancel") == "Abbrechen")
+        #expect(Language.english(of: "Abbrechen") == "Cancel")
+        let name = "Brief.txt"
+        #expect(Language.english(of: tr("Move “\(name)” to the Trash?")) == "Move “Brief.txt” to the Trash?")
+        #expect(Language.english(of: "Unknown") == "Unknown")
+    }
+
     @Test func environment() {
         #expect(Language.fromEnvironment(["LANG": "fr_CA.UTF-8"]) == "fr")
         #expect(Language.fromEnvironment(["LANG": "de_DE.UTF-8", "LC_MESSAGES": "es_ES.UTF-8"]) == "es")

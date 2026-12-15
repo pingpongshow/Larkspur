@@ -20,7 +20,7 @@ public final class TabBar: View {
     public var menu: (Int) -> Menu? = { _ in nil }
 
     private var items: [TabItem] = []
-    private let add = ToolbarButton(.plus, "New Tab") {}
+    private let add = ToolbarButton(.plus, tr("New Tab")) {}
     public private(set) var selected = 0
     private static let gap = 4.0, side = 8.0
 
@@ -83,7 +83,7 @@ public final class TabBar: View {
         canvas.fill(bounds, theme.titleBar)
         canvas.fill(Rect(0, bounds.height - 1, bounds.width, 1), theme.separator)
     }
-    public override var accessibility: Accessibility? { Accessibility(.tabList, label: "Tabs") }
+    public override var accessibility: Accessibility? { Accessibility(.tabList, label: tr("Tabs")) }
 }
 
 private final class TabItem: View {
@@ -176,7 +176,7 @@ private final class CloseMark: PressControl {
     override func mouseEntered() { isHovered = true }
     override func mouseExited() { isHovered = false }
     override var accessibility: Accessibility? {
-        var element = Accessibility(.button, label: "Close Tab")
+        var element = Accessibility(.button, label: tr("Close Tab"))
         element.actions = [.press]
         return element
     }
