@@ -22,6 +22,7 @@ enum MainMenu {
                 MenuItem(tr("Save As…"), shortcut: Shortcut("s"), isEnabled: isPage) { w?.savePage() },
                 MenuItem(tr("Export as PDF…"), isEnabled: isPage && WebPage.canPrint) { w?.printPage(toPDF: true) }, .separator,
                 MenuItem(tr("Print…"), shortcut: Shortcut("p"), isEnabled: isPage && WebPage.canPrint) { w?.printPage(toPDF: false) }, .separator,
+                MenuItem(tr("Add to Dock…"), isEnabled: isPage && w?.session.isPrivate == false && w?.webApp == nil) { if let w { WebApps.ask(w) } }, .separator,
                 MenuItem(tr("Import Bookmarks…")) {
                     FileDialog.open(tr("Import"), [.init(tr("Bookmarks"), ["html", "htm"])], on: w?.window) {
                         guard let path = $0?.files.first, let html = try? String(contentsOfFile: path, encoding: .utf8) else { return }
@@ -51,8 +52,10 @@ enum MainMenu {
             weak let w = BrowserWindow.front, tab = w?.tab
             let isPage = tab.map { !$0.isEmpty } ?? false
             return [
-                MenuItem(w?.showsSidebar == true ? tr("Hide Sidebar") : tr("Show Sidebar"), shortcut: Shortcut("l", [.command, .shift]), isEnabled: w != nil) { w?.toggleSidebar() },
-                MenuItem(tr("Show Tab Overview"), shortcut: Shortcut("\\", [.command, .shift]), isEnabled: w != nil) { w?.showOverview(true) }, .separator,
+                MenuItem(w?.showsSidebar == true ? tr("Hide Sidebar") : tr("Show Sidebar"), shortcut: Shortcut("l", [.command, .shift]), isEnabled: w != nil && w?.webApp == nil) { w?.toggleSidebar() },
+                MenuItem(tr("Show Tab Overview"), shortcut: Shortcut("\\", [.command, .shift]), isEnabled: w != nil) { w?.showOverview(true) },
+                MenuItem(BrowserSettings.now.tabsInSidebar ? tr("Show Tabs Above the Page") : tr("Show Tabs in Sidebar"), isEnabled: w != nil && w?.webApp == nil) { w?.setTabsInSidebar(!BrowserSettings.now.tabsInSidebar) },
+                MenuItem(BrowserSettings.now.showsFavoritesBar ? tr("Hide Favorites Bar") : tr("Show Favorites Bar"), shortcut: Shortcut("b", [.command, .shift]), isEnabled: w?.webApp == nil) { BrowserSettings.store.change { $0.showsFavoritesBar.toggle() } }, .separator,
                 MenuItem(tab?.reader != nil ? tr("Hide Reader") : tr("Show Reader"), shortcut: Shortcut("r", [.command, .shift]), isEnabled: tab?.canRead == true || tab?.reader != nil) { tab?.read() }, .separator,
                 MenuItem(tr("Stop"), shortcut: Shortcut("."), isEnabled: tab?.page.isLoading ?? false) { tab?.page.stop() },
                 MenuItem(tr("Reload Page"), shortcut: Shortcut("r"), isEnabled: isPage) { tab?.reload() },
@@ -70,7 +73,8 @@ enum MainMenu {
                 MenuItem(tr("Show All History"), shortcut: Shortcut("y")) { (w ?? BrowserWindow.open()).showSidebar(.history) }, .separator,
                 MenuItem(tr("Back"), shortcut: Shortcut("["), isEnabled: w?.tab.canMove(-1) ?? false) { w?.move(-1) },
                 MenuItem(tr("Forward"), shortcut: Shortcut("]"), isEnabled: w?.tab.canMove(1) ?? false) { w?.move(1) },
-                MenuItem(tr("Reopen Last Closed Tab"), shortcut: Shortcut("t", [.command, .shift]), isEnabled: BrowserWindow.canReopen) { BrowserWindow.reopen() }, .separator,
+                MenuItem(tr("Reopen Last Closed Tab"), shortcut: Shortcut("t", [.command, .shift]), isEnabled: BrowserWindow.canReopen) { BrowserWindow.reopen() },
+                MenuItem(tr("Recently Closed"), submenu: Menu(BrowserWindow.recentlyClosed.map { one in MenuItem(String(one.title.prefix(60))) { BrowserWindow.reopen(one.index) } })), .separator,
             ] + recent + (recent.isEmpty ? [] : [.separator]) + [MenuItem(tr("Clear History…")) { PrivacyReport.askToForget(w) }]
         }
         func fillMarks() -> [MenuItem] {
@@ -89,13 +93,17 @@ enum MainMenu {
                 MenuItem(tr("New Folder…")) { BookmarkMenu.newFolder(w?.window) },
             ] + (marks.now.favorites.isEmpty ? [] : [.separator] + items(marks.now.favorites)) + (marks.now.other.isEmpty ? [] : [.separator] + items(marks.now.other))
         }
-        let many = [
-            MenuItem(tr("Show Next Tab"), shortcut: Shortcut("]", [.command, .shift])) { BrowserWindow.front?.step(1) },
-            MenuItem(tr("Show Previous Tab"), shortcut: Shortcut("[", [.command, .shift])) { BrowserWindow.front?.step(-1) },
-        ]
+        func fillWindow() -> [MenuItem] {
+            weak let w = BrowserWindow.front, tab = w?.tab
+            return [
+                MenuItem(tr("Show Next Tab"), shortcut: Shortcut("]", [.command, .shift])) { BrowserWindow.front?.step(1) },
+                MenuItem(tr("Show Previous Tab"), shortcut: Shortcut("[", [.command, .shift])) { BrowserWindow.front?.step(-1) }, .separator,
+                MenuItem(tab?.isPinned == true ? tr("Unpin Tab") : tr("Pin Tab"), isEnabled: w?.webApp == nil && (tab.map { !$0.isEmpty || $0.isPinned } ?? false)) { if let w, let tab { w.pin(tab, !tab.isPinned) } },
+            ]
+        }
         return Menu([
             menu(.file(fillFile()), fillFile), menu(.edit(fillEdit()), fillEdit), menu(.view(fillView()), fillView), menu(MenuItem(tr("History"), submenu: Menu(fillHistory())), fillHistory),
-            menu(MenuItem(tr("Bookmarks"), submenu: Menu(fillMarks())), fillMarks), .window(many),
+            menu(MenuItem(tr("Bookmarks"), submenu: Menu(fillMarks())), fillMarks), menu(.window(fillWindow()), fillWindow),
         ])
     }
 }

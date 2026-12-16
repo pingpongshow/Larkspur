@@ -25,6 +25,23 @@ A web browser on the WebKit engine, with Larkspur's own windows, tabs and menus.
 
 - **Tabs** (⌘T), tab groups, **Tab Overview** (⇧⌘\\), **private windows** (⇧⌘N), a sidebar with
   bookmarks (⌥⌘B), history (⌘Y) and reading list (⇧⌘D), find in page (⌘F), and downloads in the toolbar.
+- Tabs are separate rounded shapes with the site's icon, and the tab bar takes on the colour a page
+  gives itself. **Pin a tab** (Window › Pin Tab, or the tab's menu) to keep it small at the front; a
+  link to another site from a pinned tab opens in a new tab. A speaker in a tab turns its sound off
+  and on. **View › Show Tabs in Sidebar** lists the tabs down the side instead, and **History ›
+  Recently Closed** brings back tabs and windows.
+- The **Favorites Bar** (⇧⌘B) shows your favourites under the toolbar; folders open as menus.
+- The **start page** can be changed with the button at its bottom corner: choose which sections show
+  (Favorites, Often Visited, Reading List, Recently Closed, Privacy Report) and a background, such as
+  the desktop picture.
+- **Hide Distracting Items…** in the page menu (Aa) hides what you click on a site, and it stays
+  hidden there; **Show Hidden Items** brings it all back.
+- When Larkspur is dark, a moon in the address field offers to show a light site dark as well; the
+  choice is kept for the site.
+- **File › Add to Dock…** makes a site an app of its own: in the Dock and Applications, in a window
+  without tabs, with its own cookies and history. Links to other sites open in Browser.
+- Browser › Settings › Tabs chooses where tabs are shown, the colour and icons in them, and whether
+  tabs nobody looked at for a day, a week or a month close by themselves. Pinned tabs stay.
 - **Two fingers** sideways go back and forward; pinch to zoom. **Reader** shows an article
   without clutter.
 - **Privacy:** trackers that follow you across sites are blocked, each site runs in a process of

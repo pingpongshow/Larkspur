@@ -54,5 +54,8 @@
   "Yellow": "Gelb",
   "Zoom": "Zoomen",
   "{0} items": {"one": "{0} Objekt", "other": "{0} Objekte"},
-  "{0} — Edited": "{0} — Bearbeitet"
+  "{0} — Edited": "{0} — Bearbeitet",
+  "Pinned": "Angeheftet",
+  "Turn Sound Off": "Ton ausschalten",
+  "Turn Sound On": "Ton einschalten"
 }

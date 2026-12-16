@@ -103,6 +103,23 @@ In terminals and Emacs they go to the program instead, and Settings › Keyboard
 | ⌘F | Search |
 | ⇧⌘N | New Folder |
 
+## Browser
+
+| Shortcut | What it does |
+|---|---|
+| ⌘T / ⇧⌘N | New tab / new private window |
+| ⌘L | Go to the address field |
+| ⇧⌘] / ⇧⌘[ | Next / previous tab |
+| ⇧⌘T | Reopen the last closed tab |
+| ⇧⌘\\ | Tab Overview |
+| ⇧⌘L | Show or hide the sidebar |
+| ⇧⌘B | Show or hide the Favorites Bar |
+| ⇧⌘R | Reader |
+| ⌘D / ⇧⌘D | Add a bookmark / add to the reading list |
+| ⌘Y | History |
+| ⌘F | Find on the page |
+| ⌘+ / ⌘- / ⌘0 | Larger / smaller / actual size |
+
 ## Linux apps
 
 Linux apps expect Control where Larkspur uses Command. The window server translates: ⌘C reaches

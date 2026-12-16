@@ -232,7 +232,12 @@ public final class WebPage {
         var e = cw_page_events()
         // It stays for good, as WebKit may still say something at the very end. It is small.
         e.context = Unmanaged.passRetained(box).toOpaque()
-        e.picture = { c, p in if let view = page(c)?.view { view.take(p!.pointee) } else if p!.pointee.fence >= 0 { close(p!.pointee.fence) } }
+        e.picture = { c, p in
+            if let view = page(c)?.view { return view.take(p!.pointee) }
+            if p!.pointee.fence >= 0 { close(p!.pointee.fence) }
+            // Nobody shows it, but WebKit waits to hear that it was drawn before it draws again.
+            if let page = page(c) { cw_page_drawn(page.handle, p!.pointee.buffer) }
+        }
         e.buffer_gone = { WebPageView.sheets[$0!] = nil }
         e.news = { c, n in page(c)?.onNews([.title, .address, .progress, .loading, .sound, .color, .icon, .capture, .target][Int(n.rawValue)]) }
         e.load = { c, l in page(c)?.onLoad([.starts, .moves, .shows, .ends][Int(l.rawValue)]) }

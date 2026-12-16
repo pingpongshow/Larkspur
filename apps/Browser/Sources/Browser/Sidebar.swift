@@ -9,12 +9,14 @@ final class Sidebar: View {
     enum Part: Int, CaseIterable { case bookmarks, later, history }
     private(set) var part = Part.bookmarks
     private let parts: SegmentedControl, search = SearchField(tr("Search")), list = SideList()
+    /// The window's tabs, when they are shown here.
+    let tabList = SideTabs()
     private var open = Set<String>()
 
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         parts = SegmentedControl([tr("Bookmarks"), tr("Later"), tr("History")])
         super.init(frame: frame)
-        for v in [parts, search, list] as [View] { addSubview(v) }
+        for v in [tabList, parts, search, list] as [View] { addSubview(v) }
         parts.onChange = { [unowned self] in part = Part(rawValue: $0)!; search.text = ""; refresh(); list.scrollToStart() }
         search.onChange = { [unowned self] _ in refresh() }
         search.onClear = { [unowned self] in refresh() }
@@ -22,11 +24,23 @@ final class Sidebar: View {
     }
     func show(_ new: Part) { parts.select(new.rawValue); part = new; refresh() }
     func edit() { search.edit() }
+    /// The tabs take the top, up to most of the height, and the rest is below.
     override func layout() {
         let w = bounds.width
-        parts.frame = Rect(10, 8, w - 20, 24)
-        search.frame = Rect(10, 40, w - 20, 28)
-        list.frame = Rect(0, 74, w, max(0, bounds.height - 74))
+        tabList.isHidden = !BrowserSettings.now.tabsInSidebar
+        var y = 0.0
+        if !tabList.isHidden {
+            let h = tabList.height(w, limit: (bounds.height * 0.62).rounded())
+            tabList.frame = Rect(0, 0, w, h)
+            y = h + 4
+        }
+        parts.frame = Rect(10, y + 8, w - 20, 24)
+        search.frame = Rect(10, y + 40, w - 20, 28)
+        list.frame = Rect(0, y + 74, w, max(0, bounds.height - y - 74))
+    }
+    func tabsChanged() {
+        if BrowserSettings.now.tabsInSidebar, !isHidden { tabList.refresh(); setNeedsLayout() }
+        if part == .bookmarks { refresh() }
     }
 
     func refresh() {
@@ -224,7 +238,12 @@ enum BookmarkMenu {
 
 /// Tabs that belong together, kept under a name.
 final class TabGroups {
-    struct Saved: Codable, Equatable { var address: String, title: String, state: Data? }
+    struct Saved: Codable, Equatable {
+        var address: String, title: String, state: Data?
+        var isPinned: Bool?
+        /// When it was last looked at, in seconds since 1970.
+        var seen: Double?
+    }
     struct Group: Codable, Equatable { var id: String, name: String, tabs: [Saved], current: Int }
     static let shared = TabGroups()
     private(set) var all: [Group] = []

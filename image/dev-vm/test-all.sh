@@ -213,6 +213,8 @@ run "Snapshots" SHELL_BAR=1 FILES=1 APP="sleep infinity" ./test.sh snapshots_tes
   run "Browser extensions" SHELL_BAR=1 APP="sleep infinity" ./test.sh browser_extensions_test
   run "Browser and the system" SHELL_BAR=1 STATUS=1 APP="sleep infinity" ./test.sh web_system_test
   run "Browser, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh web_browser_test browser_dark
+  run "Browser as Safari" SHELL_BAR=1 APP="sleep infinity" ./test.sh browser_tabs_test
+  run "Browser as Safari, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh browser_tabs_test browser_tabs_dark
 }
 run "Questions of the keyring" SHELL_BAR=1 APP="sleep infinity" ./test.sh keyring_test
 run "Mail" SHELL_BAR=1 APP="sleep infinity" ./test.sh mail_test

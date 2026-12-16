@@ -10,6 +10,8 @@ final class BrowserWindow {
     static let shared = WebSession(folder: BrowserFiles.folder + "/pages", cache: BrowserFiles.cache + "/pages")
 
     let window: Window, session: WebSession
+    /// The site this program is, as an app of its own.
+    let webApp = WebApps.current
     /// How extensions know it.
     let number = Extensions.number()
     let extensionsBar = ExtensionsBar()
@@ -20,7 +22,7 @@ final class BrowserWindow {
     private var ungrouped: (tabs: [TabGroups.Saved], current: Int) = ([], 0)
 
     private let address = AddressField(), bar = TabBar(), find = FindBar(), holder = Holder(), view = WebPageView(), problem = ProblemView(), target = TargetLabel()
-    private let start = StartPage(), overview = Overview(), sidebar = Sidebar(), suggestions = SuggestionList(), split: SplitView, words = SearchWords()
+    private let start = StartPage(), overview = Overview(), sidebar = Sidebar(), suggestions = SuggestionList(), split: SplitView, words = SearchWords(), favorites = FavoritesBar()
     private let back: ToolbarButton, forward: ToolbarButton, downloads = DownloadsButton(), overviewButton: ToolbarButton, toolbar: Toolbar
     private var isClosed = false
     private var fullscreenTab: Tab?, swipe: Swipe!, finding: EventLoop.Timer?
@@ -30,7 +32,7 @@ final class BrowserWindow {
     static func open(_ address: String? = nil, isPrivate: Bool = false, token: String? = nil) -> BrowserWindow {
         let w = BrowserWindow(isPrivate)
         all.append(w)
-        w.add(address: address ?? (isPrivate || BrowserSettings.now.home.isEmpty ? nil : BrowserSettings.now.home))
+        w.add(address: address ?? WebApps.current?.address ?? (isPrivate || BrowserSettings.now.home.isEmpty ? nil : BrowserSettings.now.home))
         w.window.activate(token: token)
         return w
     }
@@ -39,18 +41,29 @@ final class BrowserWindow {
         session = isPrivate ? WebSession(folder: nil) : Self.shared
         (back, forward, overviewButton) = (ToolbarButton(.chevronLeft, tr("Back")) {}, ToolbarButton(.chevronRight, tr("Forward")) {}, ToolbarButton(.grid, tr("Tab Overview")) {})
         let side = ToolbarButton(.sidebar, tr("Sidebar")) {}, new = ToolbarButton(.plus, tr("New Tab")) {}, share = ToolbarButton(.share, tr("Share")) {}
-        toolbar = Toolbar(leading: [side, back, forward] + (isPrivate ? [PrivateSign()] : []), trailing: [extensionsBar, downloads, share, new, overviewButton], center: address)
-        window = Window(title: isPrivate ? tr("Private Browsing") : tr("Browser"), size: Size(1180, 760), minimumSize: Size(480, 300), toolbar: toolbar)
+        // In groups on plates of their own, as in today's Safari. A web app has only what it needs, and its title.
+        let reload = ToolbarButton(.redo, tr("Reload Page")) {}
+        if let app = WebApps.current {
+            toolbar = Toolbar(leading: [ToolbarCapsule([back, forward])], trailing: [downloads, ToolbarCapsule([reload, share])])
+            window = Window(title: app.name, size: Size(1100, 740), minimumSize: Size(400, 300), toolbar: toolbar)
+        } else {
+            toolbar = Toolbar(leading: [ToolbarCapsule([side]), ToolbarCapsule([back, forward])] + (isPrivate ? [PrivateSign()] : []), trailing: [extensionsBar, downloads, ToolbarCapsule([share, new, overviewButton])], center: address)
+            window = Window(title: isPrivate ? tr("Private Browsing") : tr("Browser"), size: Size(1180, 760), minimumSize: Size(480, 300), toolbar: toolbar)
+        }
         let now = BrowserSettings.now
         split = SplitView(side: SidebarBackground(sidebar), main: holder, length: now.sidebarWidth, limits: 236...400)
         split.minimumMain = 300
         (holder.owner, holder.clipsToBounds) = (self, true)
         (start.owner, overview.owner, sidebar.owner) = (self, self, self)
-        for v in [view, start, problem, bar, find, target, overview, suggestions] as [View] { holder.addSubview(v) }
+        sidebar.tabList.owner = self
+        for v in [view, start, problem, favorites, bar, find, target, overview, suggestions] as [View] { holder.addSubview(v) }
         for v in [start, problem, bar, find, target, overview, suggestions] as [View] { v.isHidden = true }
+        favorites.owner = self
+        favorites.isHidden = !now.showsFavoritesBar
         window.content.addSubview(Filling(split))
         window.keepsToolbar = true
-        split.setCollapsed(!now.showsSidebar || isPrivate, animated: false)
+        split.setCollapsed(!now.showsSidebar || isPrivate || webApp != nil, animated: false)
+        if webApp != nil { split.isBare = true }
         extensionsBar.owner = self
         if !isPrivate {
             extensionsBar.refresh()
@@ -62,7 +75,9 @@ final class BrowserWindow {
         view.onSideways = { [unowned self] in swipe.scroll($0) }
 
         side.action = { [unowned self] in toggleSidebar() }
+        reload.action = { [unowned self] in tab.reload(all: Application.shared.modifiers.contains(.shift)) }
         split.onChange = { [unowned self] in
+            guard self.webApp == nil else { return }
             BrowserSettings.store.change { $0.sidebarWidth = self.split.length; if !isPrivate { $0.showsSidebar = !self.split.isCollapsed } }
             sidebar.refresh()
         }
@@ -93,14 +108,16 @@ final class BrowserWindow {
         }
         address.pageMenu = { [unowned self] in pageMenu() }
         address.onRead = { [unowned self] in tab.read() }
+        address.onDark = { [unowned self] in toggleDark() }
         address.siteInfo = { [unowned self] _ in
             Alert(tr("“\(Address.short(tab.address))” is not protected"), message: tr("What you enter here, such as passwords, could be read by others on the way."), style: .warning).button(tr("OK")).show(on: window)
         }
         bar.onSelect = { [unowned self] in select($0) }
+        bar.onSound = { [unowned self] in tabs[$0].page.isMuted.toggle(); updateTabs() }
         bar.onClose = { [unowned self] in close(tabs[$0]) }
         bar.onNew = { [unowned self] in add() }
         bar.onMove = { [unowned self] from, to in tabs.insert(tabs.remove(at: from), at: to); current = bar.selected; keep() }
-        bar.menu = { [unowned self] in tabMenu(tabs[$0]) }
+        bar.menu = { [unowned self] in menu(for: tabs[$0]) }
         find.onChange = { [unowned self] text in
             finding?.cancel()
             if text.isEmpty { tab.shown.find(nil); return find.show(nil) }
@@ -134,7 +151,7 @@ final class BrowserWindow {
     static func shelfChanged() {
         guard !isWaiting else { return }
         isWaiting = true
-        Application.shared.loop.post { isWaiting = false; for w in all { w.sidebar.refresh(); if !w.start.isHidden { w.start.refresh() } } }
+        Application.shared.loop.post { isWaiting = false; for w in all { w.sidebar.refresh(); w.favorites.refresh(); if !w.start.isHidden { w.start.refresh() } } }
     }
     private static var isWaiting = false
 
@@ -146,7 +163,18 @@ final class BrowserWindow {
         insert(tab, selected: selected, after: after)
     }
     func insert(_ tab: Tab, selected: Bool, after: Tab? = nil) {
-        let place = after.flatMap { a in tabs.firstIndex { $0 === a } }.map { $0 + 1 } ?? tabs.count
+        // A site that is an app has no tabs: what would be one is a window of its own.
+        if webApp != nil, !tabs.isEmpty {
+            let w = BrowserWindow(session.isPrivate)
+            Self.all.append(w)
+            tab.owner = w
+            w.insert(tab, selected: true)
+            return w.window.activate(token: nil)
+        }
+        let wanted = after.flatMap { a in tabs.firstIndex { $0 === a } }.map { $0 + 1 } ?? tabs.count
+        // Pinned tabs come first; others go after them.
+        let pins = tabs.prefix { $0.isPinned }.count
+        let place = tab.isPinned ? min(wanted, pins) : max(wanted, pins)
         tabs.insert(tab, at: place)
         if !selected, place <= current, tabs.count > 1 { current += 1 }
         Extensions.shared.tabCreated(tab)
@@ -159,6 +187,7 @@ final class BrowserWindow {
         if view.page != nil, tabs.indices.contains(current), tabs[current].shown === view.page, i != current { tab.takePicture(); endFinding(focus: false) }
         let changes = i != current || tabs.count == 1
         current = i
+        tab.seen = Date().timeIntervalSince1970
         tab.wake()
         view.page = tab.shown
         if changes { Extensions.shared.tabActivated(tab); extensionsBar.refresh() }
@@ -194,18 +223,44 @@ final class BrowserWindow {
         updateTabs()
         keep()
     }
-    private func updateTabs() {
-        let wasHidden = bar.isHidden
-        bar.isHidden = tabs.count < 2 || fullscreenTab != nil || !overview.isHidden
-        bar.show(tabs.map { TabBar.Tab(ObjectIdentifier($0), ($0.page.usesCamera || $0.page.usesMicrophone ? "● " : $0.page.isMuted ? "🔇 " : $0.page.makesSound ? "🔊 " : "") + $0.title) }, selected: current)
+    /// Whether the tabs are in the sidebar now, which is open.
+    var hasTabsInSidebar: Bool { BrowserSettings.now.tabsInSidebar && !split.isCollapsed && fullscreenTab == nil && webApp == nil }
+    func updateTabs() {
+        let wasHidden = (bar.isHidden, favorites.isHidden)
+        bar.isHidden = tabs.count < 2 && !tabs.contains(where: \.isPinned) || fullscreenTab != nil || !overview.isHidden || hasTabsInSidebar
+        favorites.isHidden = !BrowserSettings.now.showsFavoritesBar || fullscreenTab != nil || webApp != nil
+        bar.show(tabs.map { tab in
+            let page = tab.page, sound: TabBar.Sound = page.isMuted ? .muted : page.makesSound ? .playing : .none
+            return TabBar.Tab(ObjectIdentifier(tab), (page.usesCamera || page.usesMicrophone ? "● " : "") + tab.title, icon: tab.icon, isPinned: tab.isPinned, sound: sound)
+        }, selected: current)
         window.onCloseTab = tabs.count > 1 ? { [unowned self] in close(tab) } : nil
-        if wasHidden != bar.isHidden { holder.setNeedsLayout() }
-        if sidebar.part == .bookmarks { sidebar.refresh() }
+        if wasHidden != (bar.isHidden, favorites.isHidden) { holder.setNeedsLayout() }
+        sidebar.tabsChanged()
+        updateTint()
     }
-    private func tabMenu(_ tab: Tab) -> Menu {
+    /// The page's own color behind the tabs, as Safari has.
+    private func updateTint() {
+        guard tabs.indices.contains(current) else { return }
+        let color = BrowserSettings.now.colorsTabBar && !tab.isEmpty && tab.reader == nil && tab.problem == nil ? tab.page.color : nil
+        bar.tint = color.flatMap { $0.a > 0.5 ? Color($0.r, $0.g, $0.b) : nil }
+        favorites.tint = bar.isHidden || hasTabsInSidebar ? nil : bar.tint
+    }
+    func pin(_ tab: Tab, _ yes: Bool) {
+        guard tab.isPinned != yes, let from = tabs.firstIndex(where: { $0 === tab }) else { return }
+        let shown = self.tab
+        tabs.remove(at: from)
+        tab.isPinned = yes
+        let pins = tabs.prefix { $0.isPinned }.count
+        tabs.insert(tab, at: pins)
+        current = tabs.firstIndex { $0 === shown } ?? current
+        updateTabs()
+        keep()
+    }
+    func menu(for tab: Tab) -> Menu {
         let groups = TabGroups.shared.all.filter { $0.id != group }
         return Menu([
             MenuItem(tr("New Tab")) { [unowned self] in add() }, .separator,
+            MenuItem(tab.isPinned ? tr("Unpin Tab") : tr("Pin Tab"), isEnabled: !tab.isEmpty || tab.isPinned) { [unowned self, unowned tab] in pin(tab, !tab.isPinned) },
             MenuItem(tr("Reload")) { [unowned tab] in tab.reload() },
             MenuItem(tr("Duplicate Tab")) { [unowned self, unowned tab] in insert(Tab(self, tab.saved), selected: true, after: tab) },
             MenuItem(tab.page.isMuted ? tr("Turn Sound On") : tr("Turn Sound Off")) { [unowned self, unowned tab] in tab.page.isMuted.toggle(); updateTabs() },
@@ -218,6 +273,23 @@ final class BrowserWindow {
             MenuItem(tr("Close Other Tabs"), isEnabled: tabs.count > 1) { [unowned self, unowned tab] in for t in tabs where t !== tab { close(t) } },
         ])
     }
+    // MARK: How sites look
+
+    private func updateDark() {
+        var state = address.state
+        let isDark = Theme.appearance == .dark && !tab.isEmpty && AllSites.of(tab.address).dark == true
+        (state.canDarken, state.isDarkened) = (tab.isLight && !isDark && tab.reader == nil, isDark)
+        address.state = state
+    }
+    func toggleDark() {
+        guard !tab.isEmpty, Theme.appearance == .dark else { return }
+        AllSites.change(tab.address) { $0.dark = $0.dark == true ? nil : true }
+    }
+    /// What was chosen for sites changed: every page gets it anew.
+    static func sitesChanged() {
+        for w in all { for t in w.tabs { SiteLooks.apply(to: t.page) }; w.update() }
+    }
+
     func showOverview(_ yes: Bool) {
         guard yes == overview.isHidden else { return }
         if yes { tab.takePicture(); overview.appear() } else { overview.isHidden = true; window.focus(tab.isEmpty ? nil : view) }
@@ -251,6 +323,25 @@ final class BrowserWindow {
     private enum Closed { case tab(TabGroups.Saved, Int), window([TabGroups.Saved], Int) }
     private static var closed: [Closed] = []
     static var canReopen: Bool { !closed.isEmpty }
+    /// What was closed, the last first, for the History menu.
+    static var recentlyClosed: [(title: String, index: Int)] {
+        closed.enumerated().reversed().prefix(15).map { i, one in
+            switch one {
+            case .tab(let saved, _): ((saved.title.isEmpty ? Address.short(saved.address) : saved.title), i)
+            case .window(let saved, _): (tr("Window with \(saved.count) Tabs", one: "Window with 1 Tab", count: saved.count), i)
+            }
+        }
+    }
+    /// Where a closed tab was, to show its site's icon.
+    static func closedAddress(_ index: Int) -> String? {
+        guard closed.indices.contains(index), case .tab(let saved, _) = closed[index] else { return nil }
+        return saved.address
+    }
+    static func reopen(_ index: Int) {
+        guard closed.indices.contains(index) else { return }
+        closed.append(closed.remove(at: index))
+        reopen()
+    }
     static func forgetClosed() { closed = [] }
     static func reopen() {
         switch closed.popLast() {
@@ -280,6 +371,15 @@ final class BrowserWindow {
         let now = all.filter { !$0.session.isPrivate && !$0.tabs.isEmpty }.map { w in Kept(tabs: w.group == nil ? w.tabs.filter { !$0.isEmpty }.map(\.saved) : w.ungrouped.tabs, current: w.group == nil ? w.current : w.ungrouped.current) }.filter { !$0.tabs.isEmpty }
         if let data = try? JSONEncoder().encode(now) { try? SafeFile.write(data, to: path) }
     }
+    /// Tabs nobody looked at for the days chosen in the settings. Pinned ones and those in front stay.
+    static func closeOld() {
+        let days = BrowserSettings.now.closesTabs
+        guard days > 0 else { return }
+        let limit = Date().timeIntervalSince1970 - Double(days) * 86400
+        for w in all where !w.session.isPrivate {
+            for t in w.tabs where !t.isPinned && t !== w.tab && t.seen < limit { w.close(t) }
+        }
+    }
     static func end() { for w in all { w.keepGroup() }; store(); isEnding = true }
     /// Those of the last time. False if there are none.
     static func restore(token: String? = nil) -> Bool {
@@ -302,15 +402,18 @@ final class BrowserWindow {
         update()
         window.focus(view)
     }
-    private func update() {
+    fileprivate func update() {
+        guard !isClosed, tabs.indices.contains(current) else { return }
         let page = tab.page
-        window.title = tab.title
+        window.title = webApp.map { tab.isEmpty ? $0.name : tab.title } ?? tab.title
         (back.isEnabled, forward.isEnabled) = (tab.canMove(-1), tab.canMove(1))
         var state = address.state
         (state.address, state.isLoading, state.progress, state.isBad) = (tab.isEmpty ? "" : tab.address, page.isLoading, page.progress, tab.problem?.isUnsafe == true || page.protection == .bad)
         (state.canRead, state.isReading) = (tab.canRead && tab.problem == nil, tab.reader != nil)
         address.state = state
         if let p = tab.problem { problem.show(p) } else { problem.forget() }
+        updateTint()
+        updateDark()
         let wasEmpty = !start.isHidden
         problem.isHidden = tab.problem == nil
         start.isHidden = !tab.isEmpty
@@ -325,7 +428,7 @@ final class BrowserWindow {
         fullscreenTab = yes ? tab : nil
         (view.isFullscreen, window.keepsToolbar) = (yes, !yes)
         if window.isFullscreen != yes { window.toggleFullscreen() }
-        split.isBare = yes
+        split.isBare = yes || webApp != nil
         updateTabs()
         holder.setNeedsLayout()
     }
@@ -336,7 +439,26 @@ final class BrowserWindow {
         })
     }
     var showsSidebar: Bool { !split.isCollapsed }
-    func toggleSidebar() { split.setCollapsed(!split.isCollapsed); sidebar.refresh() }
+    func toggleSidebar() { guard webApp == nil else { return }; opensSidebarForTabs = false; split.setCollapsed(!split.isCollapsed); sidebar.refresh(); updateTabs() }
+    /// Tabs in the sidebar, or in a bar above the page.
+    /// The sidebar was opened to show the tabs, and closes again without them.
+    private var opensSidebarForTabs = false
+    func setTabsInSidebar(_ yes: Bool) {
+        BrowserSettings.store.change { $0.tabsInSidebar = yes }
+        if yes, split.isCollapsed { split.setCollapsed(false); opensSidebarForTabs = true }
+        else if !yes, opensSidebarForTabs, !split.isCollapsed { split.setCollapsed(true) }
+        if !yes { opensSidebarForTabs = false }
+        for w in Self.all { w.settingsChanged() }
+    }
+    /// Something in the settings changed, here or in another window.
+    func settingsChanged() {
+        sidebar.refresh()
+        favorites.refresh()
+        if !start.isHidden { start.refresh() }
+        updateTabs()
+        updateTint()
+        holder.setNeedsLayout()
+    }
     func showSidebar(_ part: Sidebar.Part) {
         if !split.isCollapsed, sidebar.part == part { return toggleSidebar() }
         split.setCollapsed(false)
@@ -387,7 +509,10 @@ final class BrowserWindow {
             MenuItem(tr("Show Reader"), symbol: .document, isEnabled: tab.canRead) { [unowned self] in tab.read() }, .separator,
             MenuItem(tr("Larger (\(Int((page.zoom * 100).rounded())) %)"), symbol: .zoomIn) { [unowned self] in zoom(1.15) }, MenuItem(tr("Smaller"), symbol: .zoomOut) { [unowned self] in zoom(1 / 1.15) },
             MenuItem(tr("Actual Size"), symbol: .actualSize, isEnabled: abs(page.zoom - 1) > 0.001) { [unowned self] in zoom(nil) }, .separator,
-            MenuItem(tr("Find on Page…"), symbol: .search) { [unowned self] in startFinding() },
+            MenuItem(tr("Find on Page…"), symbol: .search) { [unowned self] in startFinding() }, .separator,
+            MenuItem(tr("Hide Distracting Items…"), symbol: .eyeClosed, isEnabled: !tab.isEmpty) { [unowned self] in tab.pickToHide() },
+            MenuItem(tr("Show Hidden Items"), symbol: .eye, isEnabled: !(site.hidden ?? []).isEmpty) { [unowned self] in AllSites.change(here) { $0.hidden = nil }; tab.reload() },
+            MenuItem(tr("Use Dark Mode on This Site"), symbol: .moon, isEnabled: Theme.appearance == .dark, state: site.dark == true ? .on : .off) { [unowned self] in toggleDark() }, .separator,
             MenuItem(tr("Block Followers on This Site"), symbol: .lock, isEnabled: BrowserSettings.now.blocks, state: BrowserSettings.now.blocks && site.blocks != false ? .on : .off) { [unowned self] in AllSites.change(here) { $0.blocks = $0.blocks == false ? nil : false }; tab.blocksChanged() },
             MenuItem(tr("Ask Again for Permissions"), symbol: .question, isEnabled: !site.allowed.isEmpty) { AllSites.change(here) { $0.allowed = [:] } },
         ] + (page.usesCamera || page.usesMicrophone ? [MenuItem(tr("Stop Camera and Microphone"), symbol: .camera) { page.stopCapture() }] : []))
@@ -696,7 +821,11 @@ final class BrowserWindow {
 
     /// Places the bars, and the page below them.
     final class Holder: View {
-        override func themeChanged() { super.themeChanged(); for t in owner.tabs { t.showArticle() } }
+        override func themeChanged() {
+            super.themeChanged()
+            for t in owner.tabs { t.showArticle(); SiteLooks.apply(to: t.page); t.lookAtLight() }
+            owner.update()
+        }
         unowned var owner: BrowserWindow!
         var slide = 0.0 { didSet { shift = Spring(slide, response: 0.28, damping: 1); setNeedsLayout(); setNeedsDisplay() } }
         private var shift = Spring(0, response: 0.28, damping: 1)
@@ -708,7 +837,8 @@ final class BrowserWindow {
         }
         override func layout() {
             var y = 0.0
-            if !owner.bar.isHidden { owner.bar.frame = Rect(0, 0, bounds.width, TabBar.height); y = TabBar.height }
+            if !owner.favorites.isHidden { owner.favorites.frame = Rect(0, 0, bounds.width, FavoritesBar.height); y = FavoritesBar.height }
+            if !owner.bar.isHidden { owner.bar.frame = Rect(0, y, bounds.width, TabBar.height); y += TabBar.height }
             if !owner.find.isHidden { owner.find.frame = Rect(0, y, bounds.width, FindBar.height); y += FindBar.height }
             let rest = Rect(0, y, bounds.width, max(0, bounds.height - y))
             for v in [owner.problem, owner.start, owner.overview] as [View] { v.frame = rest }

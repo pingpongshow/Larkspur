@@ -21,6 +21,8 @@ open class WebPageView: View, TextInputClient {
     deinit { dropFence(); page?.view = nil }
 
     private func pageChanged(from old: WebPage?) {
+        // What it drew last and was not shown yet counts as shown, or it would wait for that forever.
+        if let old, let buffer = shown?.buffer, isNew || fence != nil { cw_page_drawn(old.handle, buffer) }
         dropFence()
         if let old, old.view === self { old.view = nil; cw_page_show(old.handle, false, false, false) }
         // Its last picture comes back at once, instead of nothing until it draws again.

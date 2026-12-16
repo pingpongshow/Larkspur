@@ -14,6 +14,14 @@ final class Tab {
     struct Problem { var title, message: String, button: String, action: () -> Void, other: (title: String, action: () -> Void)? = nil, isUnsafe = false, isInstead = false }
     /// What was last seen of it, for the overview.
     var picture: Image?
+    /// Small, at the start of the tabs. Links to other sites open beside it.
+    var isPinned = false
+    /// When it was last looked at.
+    var seen = Date().timeIntervalSince1970
+    /// A light page, while the system is dark.
+    private(set) var isLight = false
+    /// The user is choosing what to hide on it.
+    private(set) var isPicking = false
     /// Where it is going, before anything has come.
     private(set) var wanted = ""
     /// Another page opened it, and may write into it without any address.
@@ -32,7 +40,8 @@ final class Tab {
     /// One from before. It is loaded when it is first looked at.
     convenience init(_ owner: BrowserWindow, _ saved: TabGroups.Saved) {
         self.init(owner)
-        (kept, wanted) = (saved, saved.address)
+        (kept, wanted, isPinned) = (saved, saved.address, saved.isPinned == true)
+        if let time = saved.seen { seen = time }
     }
     func wake() {
         guard let saved = kept else { return }
@@ -40,7 +49,17 @@ final class Tab {
         if let state = saved.state, page.restore(state) { return }
         if !saved.address.isEmpty { load(saved.address) }
     }
-    var saved: TabGroups.Saved { kept ?? TabGroups.Saved(address: isEmpty ? "" : address, title: title, state: isEmpty ? nil : page.state) }
+    var saved: TabGroups.Saved {
+        var out = kept ?? TabGroups.Saved(address: isEmpty ? "" : address, title: title, state: isEmpty ? nil : page.state)
+        (out.isPinned, out.seen) = (isPinned ? true : nil, seen)
+        return out
+    }
+    /// For the tab bar: the site's own picture, or its first letter.
+    var icon: TabBar.Icon? {
+        guard !isEmpty, BrowserSettings.now.showsTabIcons || isPinned else { return nil }
+        let here = address, name = title, known = SiteIcons.of(here) != nil
+        return TabBar.Icon(Address.short(here) + (known ? "+" : "")) { canvas, r in SiteIcons.draw(here, name, in: r, on: canvas, Theme.current) }
+    }
 
     /// What somebody asked for, until it shows. Who is asked, or gets a password, is always `page.address`.
     private var isAwaited = false
@@ -106,6 +125,16 @@ final class Tab {
                 owner.add(address: visit.address, selected: visit.modifiers.contains(.shift), after: self)
                 return .ignore
             }
+            // A web app is its site; others open in the browser.
+            if let app = owner.webApp, visit.isByUser, !visit.isNewWindow, Address.short(visit.address) != app.site, !Address.short(visit.address).hasSuffix("." + app.site) {
+                Launcher.openFiles([visit.address])
+                return .ignore
+            }
+            // A pinned tab stays with its site.
+            if isPinned, visit.isByUser, !visit.isNewWindow, !page.address.isEmpty, Address.short(visit.address) != Address.short(page.address) {
+                owner.add(address: visit.address, selected: true, after: self)
+                return .ignore
+            }
             return .use
         }
         page.onOpen = { [unowned self] visit, make in
@@ -128,12 +157,15 @@ final class Tab {
         page.onNotificationGone = { [unowned self] number in SiteNotification.takeBack(page, number) }
         page.onMessage = { [unowned self] name, text in
             if name == Protection.message { return owner.protected(self) }
+            if name == SiteLooks.message { return picked(text) }
             // A string within JSON, as what comes is one.
             guard name == Passwords.message, let inner = try? JSONDecoder().decode(String.self, from: Data(text.utf8)), let m = try? JSONDecoder().decode(Passwords.Message.self, from: Data(inner.utf8)) else { return }
             owner.passwords(self, m)
         }
         page.add(script: Passwords.watch, message: Passwords.message)
         page.add(ownScript: Protection.answer)
+        page.add(script: "", message: SiteLooks.message)
+        SiteLooks.apply(to: page)
         page.add(script: Protection.watch, message: Protection.message, atStart: true)
         if BrowserSettings.now.blocks { Privacy.whenReady { [weak self] in self?.chooseRules() } }
         if !owner.session.isPrivate { Extensions.shared.adopt(self) }
@@ -144,7 +176,7 @@ final class Tab {
     private func loaded(_ load: WebPage.Load) {
         switch load {
         case .starts:
-            problem = nil
+            (problem, isLight, isPicking) = (nil, false, false)
             leaveReader()
             canRead = false
             chooseRules()
@@ -168,9 +200,38 @@ final class Tab {
             }
             takePicture()
             owner.keep()
+            lookAtLight()
         case .moves: break
         }
         owner.changed(self)
+    }
+
+    // MARK: How it looks
+
+    /// Whether the dark look could help.
+    func lookAtLight() {
+        guard Theme.appearance == .dark, AllSites.of(page.address).dark != true, !isEmpty else { if isLight { isLight = false; owner.changed(self) }; return }
+        page.run(SiteLooks.isLight) { [weak self] answer in
+            guard let self else { return }
+            isLight = answer == "true"
+            owner.changed(self)
+        }
+    }
+    func pickToHide() {
+        guard !isEmpty, reader == nil else { return }
+        isPicking = true
+        page.run(SiteLooks.picker(hint: tr("Click what you want to hide."), done: tr("Done")))
+    }
+    private func picked(_ text: String) {
+        // A string within JSON, as what comes is one.
+        guard let inner = try? JSONDecoder().decode(String.self, from: Data(text.utf8)), let m = try? JSONDecoder().decode(SiteLooks.Picked.self, from: Data(inner.utf8)) else { return }
+        if m.done == true { isPicking = false; return }
+        guard isPicking, let selector = m.selector, !selector.isEmpty, selector.count < 400, !page.address.isEmpty else { return }
+        AllSites.change(page.address) { site in
+            var all = site.hidden ?? []
+            if !all.contains(selector), all.count < 200 { all.append(selector) }
+            site.hidden = all
+        }
     }
 
     // MARK: Reading

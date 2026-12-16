@@ -41,6 +41,10 @@ enum Privacy {
 struct SiteSettings: Codable, Equatable {
     var zoom: Double?, blocks: Bool?, reader: Bool?, keepsPassword: Bool?, knowsProtection: Bool?
     var allowed: [String: Bool] = [:]
+    /// Shown dark although it is light, as the rest of the system is.
+    var dark: Bool?
+    /// What the user hid on it, as CSS selectors.
+    var hidden: [String]?
     var isPlain: Bool { self == SiteSettings() }
 }
 struct AllSites: Codable, Equatable {

@@ -54,5 +54,8 @@
   "Yellow": "Amarillo",
   "Zoom": "Zoom",
   "{0} items": {"one": "{0} elemento", "many": "{0} de elementos", "other": "{0} elementos"},
-  "{0} — Edited": "{0} — Editado"
+  "{0} — Edited": "{0} — Editado",
+  "Pinned": "Fijada",
+  "Turn Sound Off": "Silenciar",
+  "Turn Sound On": "Activar sonido"
 }

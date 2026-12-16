@@ -54,5 +54,8 @@
   "Yellow": "Jaune",
   "Zoom": "Zoom",
   "{0} items": {"one": "{0} élément", "many": "{0} d’éléments", "other": "{0} éléments"},
-  "{0} — Edited": "{0} — Modifié"
+  "{0} — Edited": "{0} — Modifié",
+  "Pinned": "Épinglé",
+  "Turn Sound Off": "Couper le son",
+  "Turn Sound On": "Activer le son"
 }

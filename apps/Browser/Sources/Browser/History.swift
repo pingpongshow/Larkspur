@@ -84,11 +84,12 @@ final class History {
 }
 
 enum BrowserFiles {
+    /// A web app keeps its own, beside its program.
     static let folder: String = {
-        let path = (ProcessInfo.processInfo.environment["XDG_DATA_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.local/share") + "/larkspur/browser"
+        let path = WebApps.current.map { $0.folder + "/data" } ?? (ProcessInfo.processInfo.environment["XDG_DATA_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.local/share") + "/larkspur/browser"
         try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         chmod(path, 0o700)
         return path
     }()
-    static let cache: String = (ProcessInfo.processInfo.environment["XDG_CACHE_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.cache") + "/larkspur/browser"
+    static let cache: String = (ProcessInfo.processInfo.environment["XDG_CACHE_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.cache") + "/larkspur/browser" + (WebApps.current.map { "/web-apps/" + $0.id } ?? "")
 }

@@ -1,5 +1,6 @@
 import Foundation
 @_spi(Shell) import LarkspurKit
+import LarkspurSystem
 import LarkspurWeb
 
 /// What an empty tab shows: the way back to what one likes and uses.
@@ -7,27 +8,36 @@ final class StartPage: View {
     unowned var owner: BrowserWindow!
     private let column = Stack(.vertical, spacing: 14, alignment: .fill), scroller: ScrollView, middle: Middle
     private var followers: (names: Int, sites: Int)?
+    private let customize = ToolbarButton(.controls, tr("Customize Start Page")) {}
+    private var popover: Popover?
+    /// The picture behind it, and which one that is.
+    private var background: (key: String, image: Image?) = ("", nil)
 
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         middle = Middle(column)
         scroller = ScrollView(middle)
         super.init(frame: frame)
+        scroller.background = { _ in Color(0, 0, 0, 0) }
         addSubview(scroller)
+        addSubview(customize)
+        customize.action = { [unowned self] in showCustomize() }
     }
     func refresh() {
         guard !isHidden else { return }
-        let marks = Bookmarks.shared.now
+        let marks = Bookmarks.shared.now, look = BrowserSettings.now.start
         var views: [View] = []
+        customize.isHidden = owner.session.isPrivate
+        loadBackground()
         func title(_ s: String) -> View { Label(s, font: Font(size: 18, weight: 650)) }
         if owner.session.isPrivate {
             views += [title(tr("Private Browsing")), Note(tr("What you do in this window is not remembered once it is closed: no history, no cookies, nothing you searched for. Sites, your network and whoever runs it can still see your visits."), symbol: .moon)]
         }
-        if !marks.favorites.isEmpty {
+        if look.favorites, !marks.favorites.isEmpty {
             views += [title(tr("Favorites")), Tiles(marks.favorites.map { m in
                 Tiles.One(title: m.title, address: m.address, menu: { [unowned self] in BookmarkMenu.of(m, owner) }) { [unowned self] view in open(m, view) }
             })]
         }
-        if !owner.session.isPrivate {
+        if !owner.session.isPrivate, look.often {
             let often = History.shared.often(12).filter { v in !Bookmarks.all(marks.favorites).contains { $0.address.map(Address.short) == Address.short(v.address) } }.prefix(8)
             if !often.isEmpty {
                 views += [title(tr("Often Visited")), Tiles(often.map { v in
@@ -39,8 +49,16 @@ final class StartPage: View {
             }
         }
         let later = marks.later.filter { !$0.isRead }.prefix(3)
-        if !later.isEmpty { views += [title(tr("Reading List"))] + later.map { l in LaterRow(l) { [unowned self] in owner.tab.load(l.address) } } }
-        if !owner.session.isPrivate {
+        if look.later, !later.isEmpty { views += [title(tr("Reading List"))] + later.map { l in LaterRow(l) { [unowned self] in owner.tab.load(l.address) } } }
+        if !owner.session.isPrivate, look.closed {
+            let closed = BrowserWindow.recentlyClosed.prefix(4)
+            if !closed.isEmpty {
+                views += [title(tr("Recently Closed"))] + closed.map { one in
+                    LaterRow(Bookmarks.Later(address: BrowserWindow.closedAddress(one.index) ?? "", title: one.title, text: "", added: Date())) { BrowserWindow.reopen(one.index) }
+                }
+            }
+        }
+        if !owner.session.isPrivate, look.privacy {
             let words = followers.map { $0.names == 0 ? tr("No followers have been found yet. Those that see you on several sites are kept from knowing that it is you.") : tr("\($0.names) followers were kept from recognizing you on several sites.", one: "\($0.names) follower was kept from recognizing you on several sites.", count: $0.names) } ?? ""
             if !words.isEmpty { views += [title(tr("Privacy Report")), Note(words, symbol: .lock) { [unowned self] in PrivacyReport.show(owner) }] }
         }
@@ -64,16 +82,84 @@ final class StartPage: View {
         if let address = m.address { return MenuItem(m.title) { [unowned self] in owner.tab.load(address) } }
         return MenuItem(m.title, submenu: Menu((m.inside ?? []).map { item($0) }))
     }
-    override func layout() { scroller.frame = bounds }
-    override func draw(_ canvas: Canvas) { canvas.fill(bounds, owner.session.isPrivate ? theme.sidebar : theme.windowBackground) }
+    override func layout() {
+        scroller.frame = bounds
+        customize.frame = Rect(Theme.isRightToLeft ? 12 : bounds.width - 44, bounds.height - 40, 32, 28)
+    }
+    override func draw(_ canvas: Canvas) {
+        canvas.fill(bounds, owner.session.isPrivate ? theme.sidebar : theme.windowBackground)
+        guard let image = background.image else { return }
+        // Covering all of it, its middle in the middle.
+        let scale = max(bounds.width / Double(image.width), bounds.height / Double(image.height)), w = Double(image.width) * scale, h = Double(image.height) * scale
+        canvas.clipped(to: bounds) { canvas.draw(image, in: Rect((bounds.width - w) / 2, (bounds.height - h) / 2, w, h)) }
+    }
+
+    // MARK: What it shows
+
+    private func loadBackground() {
+        let chosen = owner.session.isPrivate ? "" : BrowserSettings.now.start.background
+        var path = chosen
+        if chosen == "wallpaper" {
+            let w = WallpaperSettings.store.settings
+            path = w.picture.hasPrefix("/") ? (WallpaperSettings.isFilm(w.picture) ? "" : w.picture) : WallpaperSettings.ours(isDark: Theme.appearance == .dark).first { $0.name == w.picture }?.file ?? ""
+        }
+        let key = path + (Theme.appearance == .dark ? "#dark" : "")
+        guard key != background.key else { return }
+        background = (key, nil)
+        middle.hasPanel = !path.isEmpty
+        setNeedsDisplay()
+        guard !path.isEmpty else { return }
+        Application.shared.loop.inBackground({ Image(path: path, fitting: 2560, 1600) }) { [weak self] image in
+            guard let self, background.key == key else { return }
+            background.image = image
+            setNeedsDisplay()
+        }
+    }
+    private func showCustomize() {
+        if let open = popover { return open.close() }
+        let look = BrowserSettings.now.start
+        func toggle(_ title: String, _ key: WritableKeyPath<BrowserSettings.StartLook, Bool>) -> Row {
+            let s = Switch(isOn: look[keyPath: key]) { on in BrowserSettings.store.change { $0.start[keyPath: key] = on } }
+            s.accessibilityLabel = title
+            return Row(title, s)
+        }
+        let kinds = [tr("None"), tr("Desktop Picture"), tr("Picture…")]
+        let chosen = look.background.isEmpty ? 0 : look.background == "wallpaper" ? 1 : 2
+        let picture = PopUpButton(kinds, selected: chosen) { [weak self] i in
+            switch i {
+            case 0: BrowserSettings.store.change { $0.start.background = "" }
+            case 1: BrowserSettings.store.change { $0.start.background = "wallpaper" }
+            default:
+                FileDialog.open(tr("Choose"), [.init(tr("Pictures"), Array(Thumbnail.endings).sorted())], on: self?.window) { answer in
+                    if let path = answer?.files.first { BrowserSettings.store.change { $0.start.background = path } } else { self?.popover?.close() }
+                }
+            }
+        }
+        picture.accessibilityLabel = tr("Background")
+        let content = Stack(.vertical, spacing: 12, insets: Insets(14), alignment: .fill, [
+            Card([toggle(tr("Favorites"), \.favorites), toggle(tr("Often Visited"), \.often), toggle(tr("Reading List"), \.later), toggle(tr("Recently Closed"), \.closed), toggle(tr("Privacy Report"), \.privacy)]),
+            Card([Row(tr("Background"), picture)]),
+        ])
+        let new = Popover(content, width: 300, of: customize, .next)
+        new.onClose = { [weak self] in self?.popover = nil }
+        popover = new
+        new.start()
+    }
 
     /// Keeps its content in the middle, not wider than it can be read.
     private final class Middle: View {
         let inner: View
+        /// What it shows lies on a panel, over a picture.
+        var hasPanel = false { didSet { if hasPanel != oldValue { setNeedsDisplay() } } }
         init(_ inner: View) { self.inner = inner; super.init(); addSubview(inner) }
+        override func draw(_ canvas: Canvas) {
+            guard hasPanel, !inner.subviews.isEmpty else { return }
+            let panel = inner.frame.insetBy(-20)
+            canvas.shadowed(y: 6, blur: 18, Color(0, 0, 0, 0.25)) { canvas.fill(panel, radius: 22, theme.windowBackground.opacity(0.9)) }
+        }
         private func width(_ w: Double) -> Double { min(760, w - 48) }
         override func naturalSize(forWidth width: Double?) -> Size { let w = width ?? 800; return Size(w, inner.naturalSize(forWidth: self.width(w)).height + 88) }
-        override func layout() { let w = width(bounds.width); inner.frame = Rect(((bounds.width - w) / 2).rounded(), 44, w, inner.naturalSize(forWidth: w).height) }
+        override func layout() { let w = width(bounds.width); inner.frame = Rect(((bounds.width - w) / 2).rounded(), 44, w, inner.naturalSize(forWidth: w).height); setNeedsDisplay() }
     }
 }
 

@@ -11,6 +11,30 @@ struct BrowserSettings: Codable, Equatable {
     var downloads = ""
     var blocks = true, keepsPasswords = true, showsSidebar = false, sidebarWidth = 260.0
     var reader = Reader.Look()
+    /// Tabs in a bar above the page, or in the sidebar.
+    var tabsInSidebar = false
+    /// The color of the page behind its tab, and the icons of sites in tabs.
+    var colorsTabBar = true, showsTabIcons = true
+    /// Tabs not looked at for so many days close by themselves; 0 for never. Pinned ones stay.
+    var closesTabs = 0
+    var showsFavoritesBar = false
+    var start = StartLook()
+    /// What the start page shows.
+    struct StartLook: Codable, Equatable {
+        var favorites = true, often = true, later = true, privacy = true, closed = true
+        /// "" for none, "wallpaper" for that of the desktop, or a picture's path.
+        var background = ""
+        init() {}
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self), first = StartLook()
+            favorites = try c.decodeIfPresent(Bool.self, forKey: .favorites) ?? first.favorites
+            often = try c.decodeIfPresent(Bool.self, forKey: .often) ?? first.often
+            later = try c.decodeIfPresent(Bool.self, forKey: .later) ?? first.later
+            privacy = try c.decodeIfPresent(Bool.self, forKey: .privacy) ?? first.privacy
+            closed = try c.decodeIfPresent(Bool.self, forKey: .closed) ?? first.closed
+            background = try c.decodeIfPresent(String.self, forKey: .background) ?? first.background
+        }
+    }
     static let store = SettingsStore<BrowserSettings>("browser", initial: .init())
     static var now: BrowserSettings { store.settings }
 
@@ -28,5 +52,11 @@ struct BrowserSettings: Codable, Equatable {
         showsSidebar = try c.decodeIfPresent(Bool.self, forKey: .showsSidebar) ?? first.showsSidebar
         sidebarWidth = try c.decodeIfPresent(Double.self, forKey: .sidebarWidth) ?? first.sidebarWidth
         reader = try c.decodeIfPresent(Reader.Look.self, forKey: .reader) ?? first.reader
+        tabsInSidebar = try c.decodeIfPresent(Bool.self, forKey: .tabsInSidebar) ?? first.tabsInSidebar
+        colorsTabBar = try c.decodeIfPresent(Bool.self, forKey: .colorsTabBar) ?? first.colorsTabBar
+        showsTabIcons = try c.decodeIfPresent(Bool.self, forKey: .showsTabIcons) ?? first.showsTabIcons
+        closesTabs = try c.decodeIfPresent(Int.self, forKey: .closesTabs) ?? first.closesTabs
+        showsFavoritesBar = try c.decodeIfPresent(Bool.self, forKey: .showsFavoritesBar) ?? first.showsFavoritesBar
+        start = try c.decodeIfPresent(StartLook.self, forKey: .start) ?? first.start
     }
 }

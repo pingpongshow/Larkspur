@@ -43,6 +43,10 @@ public final class Application {
     /// The name in the menu bar.
     /// Set it before the app runs if it is not that of the program.
     public var name = ProcessInfo.processInfo.processName
+    /// What the window server and the Dock know its windows by: the program,
+    /// unless it runs as another one, such as a site that is an app of its own.
+    /// Set it before the first window opens.
+    public var id = ProcessInfo.processInfo.processName
     /// Shown in the window about the app.
     public var version = "", copyright = ""
     /// Opens the app's settings. Adds an item for it to the app's menu.

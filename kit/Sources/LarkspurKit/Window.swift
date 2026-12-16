@@ -132,7 +132,7 @@ public final class Window: BaseHost {
         let me = Unmanaged.passUnretained(self).toOpaque()
         xdg_toplevel_add_listener(toplevel, Self.toplevelListener, me)
         xdg_toplevel_set_title(toplevel, title)
-        xdg_toplevel_set_app_id(toplevel, ProcessInfo.processInfo.processName)
+        xdg_toplevel_set_app_id(toplevel, Application.shared.id)
         xdg_toplevel_set_min_size(toplevel, Int32(minimumSize.width), Int32(minimumSize.height + titleBarHeight))
         if !isResizable {
             xdg_toplevel_set_max_size(toplevel, Int32(self.size.width), Int32(self.size.height))

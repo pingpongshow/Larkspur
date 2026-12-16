@@ -218,7 +218,7 @@ extension BrowserWindow {
         if !own.isEmpty { items += [.separator] + own }
         items.append(.separator)
         if r.ext.options != nil { items.append(MenuItem(tr("Options")) { Extensions.shared.openOptions(id) }) }
-        items.append(MenuItem(tr("Manage Extensions…")) { SettingsWindow.show(4) })
+        items.append(MenuItem(tr("Manage Extensions…")) { SettingsWindow.show(5) })
         items.append(MenuItem(tr("Remove “\(r.ext.name)”…")) { [weak self] in ExtensionInstaller.askToRemove(id, on: self?.window) })
         return Menu(items)
     }

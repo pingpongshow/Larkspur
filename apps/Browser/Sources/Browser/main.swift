@@ -3,9 +3,12 @@ import Foundation
 import LarkspurSystem
 
 signal(SIGPIPE, SIG_IGN)
+// Before anything reads where the browser keeps its files.
+WebApps.current = WebApps.load(CommandLine.arguments)
 let app = Application.shared
 var hasRestored = false
-app.name = tr("Browser")
+app.name = WebApps.current?.name ?? tr("Browser")
+if let web = WebApps.current { app.id = web.program }
 app.version = "0.1"
 app.loop.acceptPosts()
 app.mainMenu = MainMenu.make()
@@ -18,10 +21,13 @@ History.shared.onChange = BrowserWindow.shelfChanged
 Bookmarks.shared.onChange.append(BrowserWindow.shelfChanged)
 Bookmarks.shared.onProblem = { Alert(tr("Bookmarks can’t be saved."), message: $0, style: .warning).show(on: BrowserWindow.front?.window) }
 TabGroups.shared.onChange = BrowserWindow.shelfChanged
-let wanted = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("--") }.map { FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0).standardizedFileURL.path : $0 }
+AllSites.store.onChange = BrowserWindow.sitesChanged
+BrowserSettings.store.onChange = { for w in BrowserWindow.all { w.settingsChanged() } }
+app.loop.schedule(after: 30, every: 3600) { BrowserWindow.closeOld() }
+let wanted = CommandLine.arguments.dropFirst().enumerated().filter { i, one in !one.hasPrefix("--") && (i == 0 || CommandLine.arguments[i] != "--web-app") }.map(\.1).map { FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0).standardizedFileURL.path : $0 }
 // What the menu of the Dock asks for.
 let asks = CommandLine.arguments.contains("--private-window") ? "private" : CommandLine.arguments.contains("--new-window") ? "window" : nil
-AppService.start("org.larkspur.Browser", !wanted.isEmpty ? .action("open", wanted) : asks.map { .action($0, []) } ?? .activate) { request, token in
+AppService.start(WebApps.current?.entryID ?? "org.larkspur.Browser", !wanted.isEmpty ? .action("open", wanted) : asks.map { .action($0, []) } ?? .activate) { request, token in
     let isFirst = BrowserWindow.all.isEmpty
     if isFirst, BrowserSettings.now.opens == "tabs", !hasRestored { _ = BrowserWindow.restore(token: token) }
     hasRestored = true

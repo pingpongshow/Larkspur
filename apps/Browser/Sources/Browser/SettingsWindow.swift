@@ -12,7 +12,7 @@ enum SettingsWindow {
             w.onClose = { window = nil; Extensions.shared.onChange[ObjectIdentifier(SettingsWindow.self)] = nil }
             window = w
         }
-        Extensions.shared.onChange[ObjectIdentifier(SettingsWindow.self)] = { if part == 4 { fill() } }
+        Extensions.shared.onChange[ObjectIdentifier(SettingsWindow.self)] = { if part == 5 { fill() } }
         fill()
         window!.activate()
     }
@@ -32,9 +32,9 @@ enum SettingsWindow {
 
     private static func fill() {
         guard let window else { return }
-        let tabs = SegmentedControl([tr("General"), tr("Passwords"), tr("Privacy"), tr("Websites"), tr("Extensions")], selected: part)
+        let tabs = SegmentedControl([tr("General"), tr("Tabs"), tr("Passwords"), tr("Privacy"), tr("Websites"), tr("Extensions")], selected: part)
         tabs.onChange = { part = $0; fill() }
-        let shown = switch part { case 1: passwords(); case 2: privacy(); case 3: sites(); case 4: extensionsPane(window) { fill() }; default: general() }
+        let shown = switch part { case 1: tabsPane(); case 2: passwords(); case 3: privacy(); case 4: sites(); case 5: extensionsPane(window) { fill() }; default: general() }
         let views: [View] = [tabs] + shown
         let stack = Stack(.vertical, spacing: 12, insets: Insets(20), alignment: .fill, views)
         window.content.subviews.forEach { $0.removeFromSuperview() }
@@ -64,11 +64,23 @@ enum SettingsWindow {
         ])]
     }
 
+    private static func tabsPane() -> [View] {
+        let s = BrowserSettings.now
+        let days = [0, 1, 7, 30]
+        return [Card([
+            choice(tr("Tabs are shown"), [tr("Above the page"), tr("In the sidebar")], s.tabsInSidebar ? 1 : 0) { i in BrowserWindow.front?.setTabsInSidebar(i == 1) ?? set { $0.tabsInSidebar = i == 1 } },
+            toggle(tr("Color of the page in the tab bar"), tr("Behind the tabs, the color that the page says goes with it."), \.colorsTabBar),
+            toggle(tr("Icons of sites in tabs"), "", \.showsTabIcons),
+        ]), Card([
+            choice(tr("Close tabs"), [tr("By hand"), tr("After a day"), tr("After a week"), tr("After a month")], days.firstIndex(of: s.closesTabs) ?? 0) { i in set { $0.closesTabs = days[i] } },
+        ]), Label(tr("Tabs that were not looked at for so long close by themselves. Pinned tabs stay."), font: Font(size: 12), isSecondary: true, maxLines: 0)]
+    }
+
     private static var logins: [Keyring.Login]?
     private static func passwords() -> [View] {
         var views: [View] = [Card([toggle(tr("Offer to keep and fill in passwords"), tr("They are kept in your keyring, encrypted with your password."), \.keepsPasswords)]), Heading(tr("Kept Passwords"))]
         guard let all = logins else {
-            Application.shared.loop.inBackground({ Keyring.logins() }) { found in logins = found.sorted { ($0.host, $0.user) < ($1.host, $1.user) }; if part == 1 { fill() } }
+            Application.shared.loop.inBackground({ Keyring.logins() }) { found in logins = found.sorted { ($0.host, $0.user) < ($1.host, $1.user) }; if part == 2 { fill() } }
             return views + [Label(tr("Reading the keyring…"), isSecondary: true)]
         }
         // Read anew each time this is opened.
