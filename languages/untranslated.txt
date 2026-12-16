@@ -870,6 +870,23 @@
 "{0} × {1}"
 "{0}, {1}, {2}"
 
+[Terminal]
+""
+"\n"
+" "
+"/proc/{0}/cmdline"
+"/proc/{0}/cwd"
+"/proc/{0}/stat"
+"Basic"
+"Contrast"
+"JetBrains Mono"
+"Larkspur"
+"Meadow"
+"Midnight"
+"Ocean"
+"Paper"
+"{0}"
+
 [TextEditor]
 ""
 "Aa"

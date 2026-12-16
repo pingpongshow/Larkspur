@@ -74,9 +74,10 @@ final class Session {
             problem = engine.start(Self.shell, name: "-" + (Self.shell as NSString).lastPathComponent, environment: environment, folder: job.folder)
         } else if let program = Launcher.find(job.command[0]) {
             problem = engine.start(program, name: job.command[0], arguments: Array(job.command.dropFirst()), environment: environment, folder: job.folder)
-        } else { problem = "It is not installed." }
+        } else { problem = tr("It is not installed.") }
         if let problem {
-            engine.feed("“\(job.command.first ?? Self.shell)” can’t be started. \(problem)\r\n")
+            let command = job.command.first ?? Self.shell
+            engine.feed(tr("“\(command)” can’t be started. \(problem)") + "\r\n")
             update()
             return
         }
@@ -133,7 +134,7 @@ final class Session {
         case .closeIfClean where isClean: return onEnd()
         default: break
         }
-        let how = signal != 0 ? "Process ended: \(String(cString: strsignal(signal)))" : code == 0 ? "Process completed" : "Process ended with code \(code)"
+        let how = signal != 0 ? tr("Process ended: \(String(cString: strsignal(signal)))") : code == 0 ? tr("Process completed") : tr("Process ended with code \(code)")
         engine.feed("\u{1b}[?1049l\u{1b}[0m\r\n[\(how)]\r\n")
         update()
         onChange()
@@ -207,5 +208,5 @@ final class Session {
     private var given: String? { isShellInFront || titleOwner != engine.foreground || ownTitle?.isEmpty != false ? nil : ownTitle }
     private var place: String? { folder.map { $0 == NSHomeDirectory() ? "~" : $0 == "/" ? "/" : ($0 as NSString).lastPathComponent } }
     var title: String { [given ?? place, program.isEmpty ? nil : program].compactMap { $0 }.joined(separator: " — ") }
-    var tabTitle: String { given ?? (isShellInFront || program.isEmpty ? place : program) ?? "Terminal" }
+    var tabTitle: String { given ?? (isShellInFront || program.isEmpty ? place : program) ?? tr("Terminal") }
 }

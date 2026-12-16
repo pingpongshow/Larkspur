@@ -14,7 +14,7 @@ final class SettingsWindow {
     private let window: Window
     private let themes = ThemePicker()
     private let font: PopUpButton, size: Slider, sizeLabel = Label("", font: Font(size: 13), isSecondary: true)
-    private let cursor: PopUpButton, blinks = Switch(), columns = NumberField(20...400, "Columns"), lines = NumberField(4...200, "Rows")
+    private let cursor: PopUpButton, blinks = Switch(), columns = NumberField(20...400, tr("Columns")), lines = NumberField(4...200, tr("Rows"))
     private let history: PopUpButton, atEnd: PopUpButton, keepsFolder = Switch(), rings = Switch()
     private let families: [String], histories: [Int]
 
@@ -29,7 +29,7 @@ final class SettingsWindow {
         cursor = PopUpButton(TerminalSettings.Cursor.allCases.map(\.title))
         let number = NumberFormatter()
         number.numberStyle = .decimal
-        history = PopUpButton(histories.map { "\(number.string(from: $0 as NSNumber) ?? "\($0)") lines" })
+        history = PopUpButton(histories.map { n in let shown = number.string(from: n as NSNumber) ?? "\(n)"; return tr("\(shown) lines", one: "\(shown) line", count: n) })
         atEnd = PopUpButton(TerminalSettings.AtEnd.allCases.map(\.title))
 
         font.onChange = { i in TerminalSettings.change { $0.font = families[i] } }
@@ -46,17 +46,17 @@ final class SettingsWindow {
         themes.onChange = { new in TerminalSettings.change { $0.theme = new } }
 
         let stack = Stack(.vertical, spacing: 10, insets: Insets(top: 18, left: 20, bottom: 22, right: 20))
-        let look = Card([Row("Font", font), Row("Size", share: 0.42, sizeLabel, size), Row("Cursor", cursor), Row("Cursor blinks", blinks)])
+        let look = Card([Row(tr("Font"), font), Row(tr("Size"), share: 0.42, sizeLabel, size), Row(tr("Cursor"), cursor), Row(tr("Cursor blinks"), blinks)])
         let work = Card([
-            Row("New windows", note: "Columns and rows", columns, Label("×", font: Font(size: 13), isSecondary: true), lines),
-            Row("New windows and tabs start in the same folder", keepsFolder), Row("Keep above the window", history),
-            Row("When the shell ends", atEnd), Row("Play a sound when a program rings the bell", rings),
+            Row(tr("New windows"), note: tr("Columns and rows"), columns, Label(tr("×"), font: Font(size: 13), isSecondary: true), lines),
+            Row(tr("New windows and tabs start in the same folder"), keepsFolder), Row(tr("Keep above the window"), history),
+            Row(tr("When the shell ends"), atEnd), Row(tr("Play a sound when a program rings the bell"), rings),
         ])
-        for view in [Heading("Colors"), themes, Heading("Text"), look, Heading("Windows"), work] as [View] { stack.addSubview(view) }
+        for view in [Heading(tr("Colors")), themes, Heading(tr("Text")), look, Heading(tr("Windows")), work] as [View] { stack.addSubview(view) }
         stack.spacing(20, after: themes)
         stack.spacing(20, after: look)
         let height = stack.naturalSize(forWidth: 520).height.rounded(.up)
-        window = Window(title: "Terminal Settings", size: Size(520, height), minimumSize: Size(520, 240), kind: .settings)
+        window = Window(title: tr("Terminal Settings"), size: Size(520, height), minimumSize: Size(520, 240), kind: .settings)
         window.content.addSubview(Filling(ScrollView(stack)))
         window.onClose = { Self.open = nil }
         refresh()
@@ -66,7 +66,7 @@ final class SettingsWindow {
         themes.selected = now.theme
         font.selected = families.firstIndex(of: now.font) ?? 0
         size.set(now.size)
-        sizeLabel.text = "\(Int(now.size)) pt"
+        sizeLabel.text = tr("\(Int(now.size)) pt")
         sizeLabel.superview?.setNeedsLayout()
         cursor.selected = TerminalSettings.Cursor.allCases.firstIndex(of: now.cursor)!
         (blinks.isOn, keepsFolder.isOn, rings.isOn) = (now.blinks, now.keepsFolder, now.rings)
@@ -107,7 +107,7 @@ private final class ThemePicker: View {
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         super.init(frame: frame)
         for theme in ColorTheme.all {
-            let item = Item(theme.name) { [unowned self] in onChange(theme.name) }
+            let item = Item(theme.title) { [unowned self] in onChange(theme.name) }
             items.append(item)
             addSubview(item)
         }
@@ -123,7 +123,7 @@ private final class ThemePicker: View {
             item.frame = Rect(Theme.isRightToLeft ? bounds.width - x - Self.size.width : x, y, Self.size.width, Self.size.height)
         }
     }
-    override var accessibility: Accessibility? { Accessibility(.radioGroup, label: "Colors") }
+    override var accessibility: Accessibility? { Accessibility(.radioGroup, label: tr("Colors")) }
 
     private final class Item: PressControl {
         let name: String

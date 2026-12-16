@@ -29,7 +29,7 @@ final class TerminalWindow {
 
     private init(_ job: Job) {
         let now = TerminalSettings.now
-        window = Window(title: "Terminal", size: TerminalView.size(columns: now.columns, lines: now.lines, scale: 1), minimumSize: Size(240, 120))
+        window = Window(title: tr("Terminal"), size: TerminalView.size(columns: now.columns, lines: now.lines, scale: 1), minimumSize: Size(240, 120))
         window.firstSize = { TerminalView.size(columns: now.columns, lines: now.lines, scale: $0) }
         holder.owner = self
         (bar.isHidden, find.isHidden) = (true, true)
@@ -45,9 +45,9 @@ final class TerminalWindow {
         bar.menu = { [unowned self] i in
             let session = tabs[i]
             return Menu([
-                MenuItem("New Tab") { [unowned self] in add(Job(folder: Self.nextFolder)) }, .separator,
-                MenuItem("Close Tab") { [unowned self, unowned session] in if let i = index(of: session) { askToClose(i) } },
-                MenuItem("Close Other Tabs", isEnabled: tabs.count > 1) { [unowned self, unowned session] in closeOthers(session) },
+                MenuItem(tr("New Tab")) { [unowned self] in add(Job(folder: Self.nextFolder)) }, .separator,
+                MenuItem(tr("Close Tab")) { [unowned self, unowned session] in if let i = index(of: session) { askToClose(i) } },
+                MenuItem(tr("Close Other Tabs"), isEnabled: tabs.count > 1) { [unowned self, unowned session] in closeOthers(session) },
             ])
         }
         find.onChange = { [unowned self] in find.show(found: $0.isEmpty || session.view.find($0)); if $0.isEmpty { _ = session.view.find("") } }
@@ -56,7 +56,7 @@ final class TerminalWindow {
         window.shouldClose = { [unowned self] in
             let work = tabs.flatMap(\.work)
             if work.isEmpty { return true }
-            Self.ask(tabs.count > 1 ? "Do you want to close this window with \(tabs.count) tabs?" : "Do you want to close this window?", work, "Close", on: window) { [unowned self] in window.close() }
+            Self.ask(tabs.count > 1 ? tr("Do you want to close this window with \(tabs.count) tabs?", one: "Do you want to close this window with \(tabs.count) tabs?", count: tabs.count) : tr("Do you want to close this window?"), work, tr("Close"), on: window) { [unowned self] in window.close() }
             return false
         }
         window.onClose = { [unowned self] in
@@ -68,8 +68,8 @@ final class TerminalWindow {
     static func ask(_ title: String, _ work: [String], _ button: String, on window: Window?, _ action: @escaping () -> Void) {
         var names: [String] = []
         for name in work where !names.contains(name) { names.append(name) }
-        let list = names.prefix(5).joined(separator: ", ") + (names.count > 5 ? " and \(names.count - 5) more" : "")
-        Alert(title, message: "This ends what still runs in it: \(list).", style: .warning).button(button, action: action).button("Cancel", role: .cancel).show(on: window)
+        let first = names.prefix(5).joined(separator: ", "), list = names.count > 5 ? tr("\(first) and \(names.count - 5) more") : first
+        Alert(title, message: tr("This ends what still runs in it: \(list)."), style: .warning).button(button, action: action).button(tr("Cancel"), role: .cancel).show(on: window)
     }
 
     func add(_ job: Job) {
@@ -108,7 +108,7 @@ final class TerminalWindow {
         let session = tabs[i], work = session.work
         guard !work.isEmpty else { return close(i) }
         select(i)
-        Self.ask("Do you want to close this tab?", work, "Close", on: window) { [unowned self, unowned session] in if let i = index(of: session) { close(i) } }
+        Self.ask(tr("Do you want to close this tab?"), work, tr("Close"), on: window) { [unowned self, unowned session] in if let i = index(of: session) { close(i) } }
     }
     private func close(_ i: Int) {
         guard tabs.count > 1 else { return window.close() }
@@ -120,7 +120,7 @@ final class TerminalWindow {
     private func closeOthers(_ session: Session) {
         let others = tabs.filter { $0 !== session }, work = others.flatMap(\.work)
         let close = { [unowned self] in for other in others { if let i = index(of: other) { self.close(i) } } }
-        if work.isEmpty { close() } else { Self.ask("Do you want to close the other tabs?", work, "Close", on: window, close) }
+        if work.isEmpty { close() } else { Self.ask(tr("Do you want to close the other tabs?"), work, tr("Close"), on: window, close) }
     }
     private func titlesChanged() {
         let engine = session.engine
@@ -162,11 +162,11 @@ final class TerminalWindow {
             MenuItem(title, shortcut: shortcut, isEnabled: session.view.canPerform(command)) { [unowned self] in session.view.perform(command) }
         }
         return Menu((session.engine.selectedText.flatMap(LookUp.item).map { [$0, .separator] } ?? []) + [
-            edit("Copy", Shortcut("c"), .copy), edit("Paste", Shortcut("v"), .paste), .separator,
-            edit("Select All", Shortcut("a"), .selectAll),
-            MenuItem("Clear to Start", shortcut: Shortcut("k")) { [unowned self] in clear() }, .separator,
-            MenuItem("New Tab", shortcut: Shortcut("t")) { [unowned self] in add(Job(folder: Self.nextFolder)) },
-            MenuItem("Show Folder in Files", isEnabled: session.folder != nil) { [unowned self] in if let folder = session.folder { FilesApp.open([folder]) } },
+            edit(tr("Copy"), Shortcut("c"), .copy), edit(tr("Paste"), Shortcut("v"), .paste), .separator,
+            edit(tr("Select All"), Shortcut("a"), .selectAll),
+            MenuItem(tr("Clear to Start"), shortcut: Shortcut("k")) { [unowned self] in clear() }, .separator,
+            MenuItem(tr("New Tab"), shortcut: Shortcut("t")) { [unowned self] in add(Job(folder: Self.nextFolder)) },
+            MenuItem(tr("Show Folder in Files"), isEnabled: session.folder != nil) { [unowned self] in if let folder = session.folder { FilesApp.open([folder]) } },
         ])
     }
     /// The line one is typing on goes to the top, and what was above is gone.
@@ -178,20 +178,20 @@ final class TerminalWindow {
     /// Puts all that can be scrolled to into a file.
     /// All the text of the tab, in a typeface of fixed width.
     var printPages: PrintPages {
-        let pages = PrintPages(title: window.title.isEmpty ? "Terminal" : window.title)
+        let pages = PrintPages(title: window.title.isEmpty ? tr("Terminal") : window.title)
         let text = session.engine.allText.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
         pages.text(text, font: Font(size: 9, family: TerminalSettings.now.font))
         return pages
     }
     func export() {
         let folder = UserFolder.documents.path ?? NSHomeDirectory(), date = DateFormatter()
-        date.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let file = "\(folder)/Terminal \(date.string(from: Date())).txt"
+        date.dateFormat = "yyyy-MM-dd HH.mm.ss" // never shown
+        let file = folder + "/" + tr("Terminal \(date.string(from: Date()))") + ".txt"
         do {
             try session.engine.allText.write(toFile: file, atomically: true, encoding: .utf8)
-            Alert("The text was saved.", message: "It is in “\((file as NSString).lastPathComponent)” in \((folder as NSString).lastPathComponent).")
-                .button("OK").button("Show in Files") { FilesApp.show([file]) }.show(on: window)
-        } catch { Alert("The text can’t be saved.", message: error.localizedDescription, style: .warning).show(on: window) }
+            Alert(tr("The text was saved."), message: tr("It is in “\((file as NSString).lastPathComponent)” in \((folder as NSString).lastPathComponent)."))
+                .button(tr("OK")).button(tr("Show in Files")) { FilesApp.show([file]) }.show(on: window)
+        } catch { Alert(tr("The text can’t be saved."), message: error.localizedDescription, style: .warning).show(on: window) }
     }
 
     /// Places the bars, and the terminal below them.
@@ -214,13 +214,13 @@ final class TerminalWindow {
 final class FindBar: View {
     static let height = 40.0
     var onChange: (String) -> Void = { _ in }, onNext: (_ up: Bool) -> Void = { _ in }, onDone: () -> Void = {}
-    private let field = SearchField("Find"), status = Label("", font: Font(size: 12), isSecondary: true)
+    private let field = SearchField(tr("Find")), status = Label("", font: Font(size: 12), isSecondary: true)
     private let up: ToolbarButton, down: ToolbarButton, done: Button
     private let row: Stack
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
-        up = ToolbarButton(.chevronUp, "Find Previous") {}
-        down = ToolbarButton(.chevronDown, "Find Next") {}
-        done = Button("Done") {}
+        up = ToolbarButton(.chevronUp, tr("Find Previous")) {}
+        down = ToolbarButton(.chevronDown, tr("Find Next")) {}
+        done = Button(tr("Done")) {}
         row = Stack(.horizontal, spacing: 6, insets: Insets(top: 6, left: 10, bottom: 6, right: 10), [field, up, down, status, Spacer(), done])
         super.init(frame: frame)
         addSubview(row)
@@ -238,7 +238,7 @@ final class FindBar: View {
     func set(_ text: String) { field.text = text }
     func edit() { field.edit() }
     func show(found: Bool) {
-        status.text = found ? "" : "Not found"
+        status.text = found ? "" : tr("Not found")
         (up.isEnabled, down.isEnabled) = (found && !text.isEmpty, found && !text.isEmpty)
         row.setNeedsLayout()
     }

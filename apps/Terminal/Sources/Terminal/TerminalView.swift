@@ -435,8 +435,8 @@ final class TerminalView: View, TextInputClient {
         let menu = onMenu()
         if let link = engine.link(at: place(event.location)) {
             menu?.items.insert(contentsOf: [
-                MenuItem("Open Link") { [weak self] in self?.open(link) },
-                MenuItem("Copy Link") { Clipboard.shared.copy(link.address) },
+                MenuItem(tr("Open Link")) { [weak self] in self?.open(link) },
+                MenuItem(tr("Copy Link")) { Clipboard.shared.copy(link.address) },
                 .separator,
             ], at: 0)
         }
@@ -507,7 +507,7 @@ final class TerminalView: View, TextInputClient {
     // MARK: Accessibility
 
     override var accessibility: Accessibility? {
-        var element = Accessibility(.terminal, label: accessibilityLabel ?? "Terminal")
+        var element = Accessibility(.terminal, label: accessibilityLabel ?? tr("Terminal"))
         let shown = visibleLines, caret = (line: Int(engine.state.cursor_line), column: Int(engine.state.cursor_column))
         var lines: [Accessibility.Text.Line] = [], count = 0, caretAt: Int?
         for line in shown {

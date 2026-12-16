@@ -4,7 +4,20 @@ import LarkspurKit
 import LarkspurSystem
 
 struct ColorTheme {
+    /// Kept in the settings.
     var name: String
+    /// As the settings show it.
+    var title: String {
+        switch name {
+        case "Basic": tr("Basic", context: "theme")
+        case "Midnight": tr("Midnight", context: "theme")
+        case "Ocean": tr("Ocean", context: "theme")
+        case "Meadow": tr("Meadow", context: "theme")
+        case "Paper": tr("Paper", context: "theme")
+        case "Contrast": tr("Contrast", context: "theme")
+        default: name
+        }
+    }
     var text, background, cursor, selection: UInt32
     /// Black, red, green, yellow, blue, magenta, cyan, white, and the same brighter.
     var colors: [UInt32]
@@ -34,12 +47,12 @@ struct ColorTheme {
 struct TerminalSettings: Codable, Equatable {
     enum Cursor: String, Codable, CaseIterable {
         case block, bar, underline
-        var title: String { switch self { case .block: "Block"; case .bar: "Vertical Bar"; case .underline: "Underline" } }
+        var title: String { switch self { case .block: tr("Block"); case .bar: tr("Vertical Bar"); case .underline: tr("Underline", context: "cursor") } }
         var shape: lt_cursor_shape { switch self { case .block: LT_CURSOR_BLOCK; case .bar: LT_CURSOR_BAR; case .underline: LT_CURSOR_UNDERLINE } }
     }
     enum AtEnd: String, Codable, CaseIterable {
         case close, closeIfClean, stay
-        var title: String { switch self { case .close: "Close the window"; case .closeIfClean: "Close if the shell ended without an error"; case .stay: "Don’t close the window" } }
+        var title: String { switch self { case .close: tr("Close the window"); case .closeIfClean: tr("Close if the shell ended without an error"); case .stay: tr("Don’t close the window") } }
     }
     var theme = "Basic", font = "JetBrains Mono", size = 12.0
     var cursor = Cursor.block, blinks = true
