@@ -22,15 +22,15 @@ final class Work {
         // Some of it takes hours.
         Bus.system.call(DiskTree.service, id, DiskTree.prefix + face, member, arguments + [words], timeout: 200_000, canAsk: true) { result in
             done(result.mapError { error in
-                if error.name.hasSuffix("DeviceBusy") { return Failure(message: "It is in use. Quit the apps that have files of it open, and try again.") }
+                if error.name.hasSuffix("DeviceBusy") { return Failure(message: tr("It is in use. Quit the apps that have files of it open, and try again.")) }
                 return Failure(message: Self.plain(error.message), isQuiet: error.name.hasSuffix("NotAuthorizedDismissed"))
             })
         }
     }
     /// Without the names of programs and devices before what was wrong.
     static func plain(_ text: String) -> String {
-        if text.localizedCaseInsensitiveContains("not authorized") { return "Only an administrator can do this." }
-        if text.contains("No key available") || text.contains("Operation not permitted") && text.localizedCaseInsensitiveContains("luks") || text.localizedCaseInsensitiveContains("failed to activate device: incorrect passphrase") { return "The password is not right." }
+        if text.localizedCaseInsensitiveContains("not authorized") { return tr("Only an administrator can do this.") }
+        if text.contains("No key available") || text.contains("Operation not permitted") && text.localizedCaseInsensitiveContains("luks") || text.localizedCaseInsensitiveContains("failed to activate device: incorrect passphrase") { return tr("The password is not right.") }
         return text.split(separator: "\n").first.map(String.init) ?? text
     }
     private func begin(_ disk: String, _ title: String) { now[disk] = title; onChange() }
@@ -38,7 +38,7 @@ final class Work {
     /// Runs a task that has the disk for itself.
     func run(_ node: DiskNode, _ title: String, _ task: @escaping (Job) -> Void, then done: @escaping (Failure?) -> Void) {
         let disk = tree.whole(of: node.id)?.id ?? node.id
-        guard now[disk] == nil else { return done(Failure(message: "Something else is being done with this disk. Wait until it is finished.")) }
+        guard now[disk] == nil else { return done(Failure(message: tr("Something else is being done with this disk. Wait until it is finished."))) }
         begin(disk, title)
         task(Job(disk: disk) { [self] failure in end(disk); done(failure) })
     }
@@ -61,7 +61,7 @@ final class Work {
             // From the inside out.
             for one in node.all.reversed() {
                 if one.hasFiles, !one.mounts.isEmpty { steps += one.mounts.map { _ in (one.id, "Filesystem", "Unmount") } }
-                if one.isEncrypted, !one.children.isEmpty { steps.append((one.id, "Encrypted", "Lock")) }
+                if one.isEncrypted, !one.children.isEmpty { steps.append((one.id, "Encrypted", "Lock")) }  // Names on the bus, never shown.
             }
             func go(_ rest: ArraySlice<(String, String, String)>) {
                 guard let (id, face, member) = rest.first else { return next() }
@@ -83,7 +83,7 @@ final class Work {
         }
     }
     func erase(_ node: DiskNode, _ recipe: Recipe, _ done: @escaping (Failure?) -> Void) {
-        guard !node.isProtected else { return done(Failure(message: "Larkspur runs from this disk.")) }
+        guard !node.isProtected else { return done(Failure(message: tr("Larkspur runs from this disk."))) }
         run(node, "Erasing “\(node.name)”…") { [self] job in
             job.release(node) {
                 let thorough: [(String, BusValue)] = recipe.isThorough ? [("erase", .string("zero"))] : []
@@ -117,7 +117,7 @@ final class Work {
         run(disk, "Adding “\(recipe.name)”…") { [self] job in add(to: disk.id, at: offset, size: size, recipe, job) { job.end() } } then: { done($0) }
     }
     func delete(_ node: DiskNode, _ done: @escaping (Failure?) -> Void) {
-        guard !node.isProtected else { return done(Failure(message: "Larkspur needs this part.")) }
+        guard !node.isProtected else { return done(Failure(message: tr("Larkspur needs this part."))) }
         run(node, "Deleting “\(node.name)”…") { job in job.release(node) { job.call(node.id, "Partition", "Delete") { _ in job.end() } } } then: { done($0) }
     }
     func rename(_ node: DiskNode, _ name: String, _ done: @escaping (Failure?) -> Void) {
@@ -143,12 +143,12 @@ final class Work {
         run(node, "Changing the password…") { job in job.call(node.id, "Encrypted", "ChangePassphrase", [.string(old), .string(new)]) { _ in job.end() } } then: { done($0) }
     }
     func eject(_ node: DiskNode, _ done: @escaping (Failure?) -> Void) {
-        guard !node.isProtected else { return done(Failure(message: "Larkspur runs from this disk.")) }
+        guard !node.isProtected else { return done(Failure(message: tr("Larkspur runs from this disk."))) }
         run(node, "Ejecting “\(node.name)”…") { [self] job in
             job.release(node) { [self] in
                 if node.kind == .image { return job.call(node.id, "Loop", "Delete") { _ in job.end() } }
                 // Not every disk can do either, and it is safe to pull out already.
-                call(node.drive, "Drive", "Eject") { [self] _ in call(node.drive, "Drive", "PowerOff") { _ in job.end() } }
+                call(node.drive, "Drive", "Eject") { [self] _ in call(node.drive, "Drive", "PowerOff") { _ in job.end() } }  // Names on the bus, never shown.
             }
         } then: { done($0) }
     }
@@ -171,7 +171,7 @@ final class Work {
                     if wasOpen { mount(one.id) { next(rest.dropFirst()) } } else { next(rest.dropFirst()) }
                 }
                 job.release(one) { [self] in
-                    call(one.id, "Filesystem", "Check") { [self] result in
+                    call(one.id, "Filesystem", "Check") { [self] result in  // Names on the bus, never shown.
                         guard case .success(let values) = result else {
                             // There is no program that knows this format.
                             if case .failure(let failure) = result, failure.isQuiet { return job.end(failure) }
@@ -180,7 +180,7 @@ final class Work {
                         if values.first?.bool == true { return finish(.good) }
                         guard repairs else { return finish(.damaged) }
                         job.say("Repairing “\(one.name)”…")
-                        call(one.id, "Filesystem", "Repair") { result in if case .success(let values) = result, values.first?.bool == true { finish(.repaired) } else { finish(.damaged) } }
+                        call(one.id, "Filesystem", "Repair") { result in if case .success(let values) = result, values.first?.bool == true { finish(.repaired) } else { finish(.damaged) } }  // Names on the bus, never shown.
                     }
                 }
             }
@@ -192,15 +192,15 @@ final class Work {
 
     /// How small and how large a part can become, or why it cannot change.
     func limits(_ node: DiskNode, _ done: @escaping (Result<ClosedRange<Int64>, Failure>) -> Void) {
-        guard let disk = tree.whole(of: node.id), node.kind == .part, node.hasFiles, !node.isProtected else { return done(.failure(Failure(message: "The size of this part can’t be changed."))) }
+        guard let disk = tree.whole(of: node.id), node.kind == .part, node.hasFiles, !node.isProtected else { return done(.failure(Failure(message: tr("The size of this part can’t be changed.")))) }
         Bus.system.call(DiskTree.service, "/org/freedesktop/UDisks2/Manager", DiskTree.prefix + "Manager", "CanResize", [.string(node.format)]) { [self] result in
             guard case .success(let values) = result, let answer = values.first?.items, answer.count == 3, answer[0].bool == true, let ways = answer[1].int else {
-                return done(.failure(Failure(message: "The size of a part with \(Format.title(node.format)) can’t be changed. Copy what is on it, delete it and add a new one.")))
+                return done(.failure(Failure(message: tr("The size of a part with \(Format.title(node.format)) can’t be changed. Copy what is on it, delete it and add a new one."))))
             }
             let after = disk.gaps.first { $0.offset >= node.offset + node.size && $0.offset - node.offset - node.size <= 2 << 20 }.map { $0.offset + $0.size - node.offset } ?? node.size
             // 2 and 8: smaller while closed or open; 4 and 16: larger.
             let most = ways & (4 | 16) != 0 ? max(node.size, after) : node.size
-            guard ways & (2 | 8) != 0 else { return done(most > node.size ? .success(node.size...most) : .failure(Failure(message: "There is no free space behind this part."))) }
+            guard ways & (2 | 8) != 0 else { return done(most > node.size ? .success(node.size...most) : .failure(Failure(message: tr("There is no free space behind this part.")))) }
             func measure(_ place: String) {
                 var info = statvfs()
                 guard statvfs(place, &info) == 0 else { return done(.success(node.size...most)) }
@@ -221,7 +221,7 @@ final class Work {
             job.release(node) {
                 // What is damaged must not be moved around.
                 job.call(node.id, "Filesystem", "Check") { values in
-                    guard values.first?.bool == true else { return job.end(Failure(message: "The part is damaged. Check and repair it first.")) }
+                    guard values.first?.bool == true else { return job.end(Failure(message: tr("The part is damaged. Check and repair it first."))) }
                     if size < node.size {
                         // First what is in it, and a little smaller, then itself.
                         job.call(node.id, "Filesystem", "Resize", [.uint64(UInt64(size - (2 << 20)))]) { _ in
@@ -271,23 +271,23 @@ final class Work {
         }
         Foundation.close(file)
         openImage(path) { [self] result in
-            guard case .success(let id) = result, let node = tree.find(id) else { if case .failure = result { unlink(path); done(result) } else { done(.failure(Failure(message: "The new image can’t be opened."))) }; return }
+            guard case .success(let id) = result, let node = tree.find(id) else { if case .failure = result { unlink(path); done(result) } else { done(.failure(Failure(message: tr("The new image can’t be opened.")))) }; return }
             erase(node, recipe) { failure in done(failure.map(Result.failure) ?? .success(id)) }
         }
     }
 
     /// Everything on a disk into a file, or the other way round.
     func copy(_ node: DiskNode, file path: String, isRestoring: Bool, _ done: @escaping (Failure?) -> Void) {
-        guard !isRestoring || !node.isProtected else { return done(Failure(message: "Larkspur runs from this disk.")) }
+        guard !isRestoring || !node.isProtected else { return done(Failure(message: tr("Larkspur runs from this disk."))) }
         run(node, isRestoring ? "Writing to “\(node.name)”…" : "Making an image of “\(node.name)”…") { job in
             let start = {
                 job.call(node.id, "Block", isRestoring ? "OpenForRestore" : "OpenForBackup") { values in
-                    guard case .handle(let device)? = values.first?.plain else { return job.end(Failure(message: "The disk can’t be read.")) }
+                    guard case .handle(let device)? = values.first?.plain else { return job.end(Failure(message: tr("The disk can’t be read."))) }
                     let file = Foundation.open(path, isRestoring ? O_RDONLY | O_CLOEXEC : O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o600), loop = Application.shared.loop
                     var info = stat()
                     guard file >= 0, fstat(file, &info) == 0 else { let problem = String(cString: strerror(errno)); Foundation.close(device); return job.end(Failure(message: problem)) }
                     let size = isRestoring ? Int64(info.st_size) : node.size
-                    guard size <= node.size else { Foundation.close(device); Foundation.close(file); return job.end(Failure(message: "The image is larger than the disk.")) }
+                    guard size <= node.size else { Foundation.close(device); Foundation.close(file); return job.end(Failure(message: tr("The image is larger than the disk."))) }
                     loop.inBackground({ Self.copy(from: isRestoring ? file : device, to: isRestoring ? device : file, size: size, skipsEmpty: !isRestoring) { part in loop.post { job.show(part) } } }) { problem in
                         Foundation.close(device)
                         Foundation.close(file)
@@ -309,7 +309,7 @@ final class Work {
         while done < size {
             let n = pread(from, memory, min(length, Int(size - done)), off_t(done))
             if n < 0 { if errno == EINTR { continue }; return String(cString: strerror(errno)) }
-            if n == 0 { return "The end came too early." }
+            if n == 0 { return tr("The end came too early.") }
             if !(skipsEmpty && memcmp(memory, zero, n) == 0) {
                 var written = 0
                 while written < n {

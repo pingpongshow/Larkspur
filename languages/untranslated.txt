@@ -70,6 +70,20 @@
 "“{0}” is not available in content scripts."
 "“{0}” is not available in this browser."
 
+[DiskUtility]
+""
+"1 GB"
+"Btrfs"
+"Drive"
+"Encrypted"
+"Filesystem"
+"ISO 9660"
+"Manager"
+"Mount"
+"Swap"
+"Unmount"
+"not authorized"
+
 [Files]
 ""
 "."

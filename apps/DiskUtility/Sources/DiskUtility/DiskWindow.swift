@@ -9,15 +9,15 @@ final class DiskWindow {
         current!.window.activate(token: token)
     }
     let window: Window
-    private let side = SourceList<String>(), holder = DiskHolder(), new = ToolbarButton(.plus, "New Image") {}, tree = DiskTree.shared
+    private let side = SourceList<String>(), holder = DiskHolder(), new = ToolbarButton(.plus, tr("New Image")) {}, tree = DiskTree.shared
     private var observation: Observation?, isEmpty = true
     private(set) var selected: String?
     var node: DiskNode? { selected.flatMap(tree.find) }
 
     private init() {
-        window = Window(title: "Disk Utility", size: Size(880, 600), minimumSize: Size(660, 420), toolbar: Toolbar(trailing: [new]), isFullHeight: true)
+        window = Window(title: tr("Disk Utility"), size: Size(880, 600), minimumSize: Size(660, 420), toolbar: Toolbar(trailing: [new]), isFullHeight: true)
         window.content.addSubview(Filling(SplitView(side: SidebarBackground(side), main: BelowToolbar(holder), length: 230, limits: 180...340)))
-        side.accessibilityLabel = "Disks"
+        side.accessibilityLabel = tr("Disks")
         side.onSelect = { [unowned self] id in selected = id; refresh() }
         side.menuOf = { [unowned self] id in select(id); return node.map { Menu(Actions.items($0, self)) } }
         new.menuOnPress = { Menu(Actions.imageItems()) }
@@ -39,12 +39,12 @@ final class DiskWindow {
             }
         }
         let all = tree.all
-        side.groups = [("Inside", entries(all.filter { !$0.isExternal })), ("Plugged In", entries(all.filter { $0.isExternal && $0.kind != .image })), ("Images", entries(all.filter { $0.kind == .image }))]
+        side.groups = [(tr("Inside"), entries(all.filter { !$0.isExternal })), (tr("Plugged In"), entries(all.filter { $0.isExternal && $0.kind != .image })), (tr("Images"), entries(all.filter { $0.kind == .image }))]
         if selected.flatMap(tree.find) == nil { selected = all.first?.id; side.selected = selected }
         let disk = selected.flatMap(tree.whole)
         holder.show(node, of: disk, busy: disk.flatMap { disk in Work.shared.now[disk.id].map { ($0, Work.shared.part[disk.id] ?? tree.jobs.first { $0.progress != nil && !Set($0.objects).isDisjoint(with: disk.all.map(\.id)) }?.progress) } },
-                    nothing: !tree.hasLooked ? "" : tree.exists ? "No disks were found." : "The service for disks does not run.", self)
-        window.title = node?.name ?? "Disk Utility"
+                    nothing: !tree.hasLooked ? "" : tree.exists ? tr("No disks were found.") : tr("The service for disks does not run."), self)
+        window.title = node?.name ?? tr("Disk Utility")
         if isEmpty, node != nil { isEmpty = false; side.focus() }
         MainMenu.refresh()
     }
@@ -66,14 +66,14 @@ extension DiskNode {
     }
     var kindText: String {
         switch kind {
-        case .drive: isExternal ? "Disk that is plugged in" : "Disk inside the computer"
-        case .image: "Disk image"
-        case .part: isContainer ? "Room for more parts" : "Part \(number)"
-        case .unlocked: "Inside of an encrypted part"
+        case .drive: isExternal ? tr("Disk that is plugged in") : tr("Disk inside the computer")
+        case .image: tr("Disk image")
+        case .part: isContainer ? tr("Room for more parts") : tr("Part \(number)")
+        case .unlocked: tr("Inside of an encrypted part")
         }
     }
     var subtitle: String {
-        [FileSize.text(size), isWhole && !table.isEmpty ? table == "gpt" ? "GUID partition table" : table == "dos" ? "MBR partition table" : table : Format.title(format, version), kindText].joined(separator: " · ")
+        [FileSize.text(size), isWhole && !table.isEmpty ? table == "gpt" ? tr("GUID partition table") : table == "dos" ? tr("MBR partition table") : table : Format.title(format, version), kindText].joined(separator: " · ")
     }
     /// Used and free, of one that is open.
     var usage: (used: Int64, free: Int64)? {
@@ -125,24 +125,24 @@ final class DiskHolder: View {
         let buttons = Actions.buttons(node, owner)
         buttons.forEach { $0.isEnabled = $0.isEnabled && !isBusy }
         if !buttons.isEmpty { out.append(Flow(buttons)) }
-        if node.isProtected { out.append(Note(node.isWhole ? "Larkspur runs from this disk, so it can’t be erased here. Parts that Larkspur does not need can." : "Larkspur needs this to run, so it can’t be changed here.")) }
+        if node.isProtected { out.append(Note(node.isWhole ? tr("Larkspur runs from this disk, so it can’t be erased here. Parts that Larkspur does not need can.") : tr("Larkspur needs this to run, so it can’t be changed here."))) }
         if node.isWhole, !node.table.isEmpty {
             out.append(PartMap(node) { owner.select($0) })
             var rows: [View] = []
             let gaps = node.gaps.map { gap -> (Int64, View) in
-                let add = Button("Add…") { Actions.add(node, gap, owner) }
-                (add.accessibilityLabel, add.isEnabled) = ("Add a Part", !isBusy && !node.isReadOnly)
-                return (gap.offset, Row("Free Space", note: FileSize.text(gap.size), add))
+                let add = Button(tr("Add…")) { Actions.add(node, gap, owner) }
+                (add.accessibilityLabel, add.isEnabled) = (tr("Add a Part"), !isBusy && !node.isReadOnly)
+                return (gap.offset, Row(tr("Free Space"), note: FileSize.text(gap.size), add))
             }
             let parts = node.children.filter { !$0.isContainer }.map { part -> (Int64, View) in (part.offset, LinkRow(part.name, value: "\(FileSize.text(part.size)) · \(Format.title(part.format, part.version))") { owner.select(part.id) }) }
             rows = (parts + gaps).sorted { $0.0 < $1.0 }.map(\.1)
             if !rows.isEmpty { out.append(Card(rows)) }
         } else if let usage = node.usage { out.append(UsageBar(node.size, usage.used, usage.free)) }
         var facts: [(String, String)] = node.facts
-        if !node.mounts.isEmpty { facts.append(("Where", node.mounts.joined(separator: ", "))) }
-        facts += [("Device", node.device), ("Size", "\(FileSize.text(node.size)) (\(node.size.formatted()) bytes)")]
-        if node.isReadOnly { facts.append(("Can be changed", "No, it can only be read")) }
-        if !node.uuid.isEmpty { facts.append(("Number", node.uuid)) }
+        if !node.mounts.isEmpty { facts.append((tr("Where"), node.mounts.joined(separator: ", "))) }
+        facts += [(tr("Device"), node.device), (tr("Size"), tr("\(FileSize.text(node.size)) (\(node.size.formatted()) bytes)"))]
+        if node.isReadOnly { facts.append((tr("Can be changed"), tr("No, it can only be read"))) }
+        if !node.uuid.isEmpty { facts.append((tr("Number"), node.uuid)) }
         out.append(Card(facts.map { name, value in let label = Label(value, font: Font(size: 13), isSecondary: true, alignment: .trailing, maxLines: 2); return Row(name, label) }))
         return out
     }
@@ -199,7 +199,7 @@ private final class PartMap: View {
     init(_ disk: DiskNode, _ open: @escaping (String) -> Void) {
         (self.disk, self.open) = (disk, open)
         let parts = disk.children.filter { !$0.isContainer }.enumerated().map { i, part in (part.offset, (Optional(part.id), part.name, part.size, Optional(Color(hex: partColors[i % partColors.count])))) }
-        let gaps = disk.gaps.map { ($0.offset, (String?.none, "Free", $0.size, Color?.none)) }
+        let gaps = disk.gaps.map { ($0.offset, (String?.none, tr("Free"), $0.size, Color?.none)) }
         pieces = (parts + gaps).sorted { $0.0 < $1.0 }.map(\.1)
         texts = pieces.flatMap { _ in [CachedText(), CachedText()] }
         super.init()
@@ -232,7 +232,7 @@ private final class PartMap: View {
     override func mouseMoved(_ event: MouseEvent) { hovered = piece(event.location) }
     override func mouseExited() { hovered = nil }
     override func mouseDown(_ event: MouseEvent) { if let i = piece(event.location), let id = pieces[i].id { open(id) } }
-    override var accessibility: Accessibility? { Accessibility(.label, label: "Parts", value: pieces.map { "\($0.name), \(FileSize.text($0.size))" }.joined(separator: "; ")) }
+    override var accessibility: Accessibility? { Accessibility(.label, label: tr("Parts", context: "disk"), value: pieces.map { "\($0.name), \(FileSize.text($0.size))" }.joined(separator: "; ")) }
 }
 
 /// How full something is.
@@ -247,10 +247,10 @@ private final class UsageBar: View {
             canvas.fill(Rect(0, 0, w, 22), theme.text.opacity(0.09))
             canvas.fill(Rect(rtl ? w - filled : 0, 0, filled, 22), part > 0.92 ? Color(hex: 0xE5576B) : Color(hex: partColors[0]))
         }
-        texts[0].draw("\(FileSize.text(used)) used", in: Rect(rtl ? w / 2 : 0, 29, w / 2, 17), font: Font(size: 12.5), color: theme.text, on: canvas)
-        texts[1].draw("\(FileSize.text(free)) free", in: Rect(rtl ? 0 : w / 2, 29, w / 2, 17), font: Font(size: 12.5), color: theme.secondaryText, alignment: .trailing, on: canvas)
+        texts[0].draw(tr("\(FileSize.text(used)) used"), in: Rect(rtl ? w / 2 : 0, 29, w / 2, 17), font: Font(size: 12.5), color: theme.text, on: canvas)
+        texts[1].draw(tr("\(FileSize.text(free)) free"), in: Rect(rtl ? 0 : w / 2, 29, w / 2, 17), font: Font(size: 12.5), color: theme.secondaryText, alignment: .trailing, on: canvas)
     }
-    override var accessibility: Accessibility? { Accessibility(.label, label: "Use", value: "\(FileSize.text(used)) used, \(FileSize.text(free)) free") }
+    override var accessibility: Accessibility? { Accessibility(.label, label: tr("Use"), value: tr("\(FileSize.text(used)) used, \(FileSize.text(free)) free")) }
 }
 
 /// At the bottom, while something is done.
