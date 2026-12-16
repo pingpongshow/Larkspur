@@ -1,0 +1,40 @@
+# Printing and PDF
+
+[Help](README.md) › Printing and PDF
+
+## Adding a printer
+
+Printers on your network are usually found by themselves and need no driver. To add one, open
+**Settings › Printers**:
+
+- printers on the network appear under **In This Network**; click **Add** beside one
+- **Add by address…** takes an IP address or a name such as `printer.local`
+
+Settings shows what is waiting, can print a test page, and explains in plain words when
+something is wrong (out of paper, offline and so on).
+
+## Printing
+
+![The print dialog](../images/print-dialog.png)
+
+Choose **File › Print…** (⌘P). The same dialog is in every Larkspur app.
+
+- **Printer**, **copies**, **paper size** and **orientation**.
+- **Pages:** all, or a range such as `1–3, 7`. The dialog says how many pages there are.
+- **Print on both sides**, if the printer can.
+
+## Saving as a PDF
+
+Every app that prints can save a PDF instead, even without a printer:
+
+- In the print dialog, click **Save as PDF…** and choose where.
+- In Browser, **File › Export as PDF…** saves the page at once, with its text as real text.
+
+A PDF keeps the paper size and orientation you chose.
+
+## Print Center
+
+**Print Center** (in Utilities) shows what is waiting on all printers or one, and what was
+printed before. Documents can be held, moved to the front or cancelled; printers can be paused.
+
+![Print Center](../images/print-center.png)

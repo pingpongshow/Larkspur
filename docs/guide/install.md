@@ -1,0 +1,133 @@
+# Installing Larkspur
+
+[Help](README.md) › Installing Larkspur
+
+Larkspur starts from a USB stick. From there you can try it without changing anything on the
+computer, and install it when you are ready. The installer copies exactly the system you tried.
+
+## What a computer needs
+
+| | Needed | Recommended |
+|---|---|---|
+| Processor | 64-bit x86 (Intel or AMD) or 64-bit ARM, with UEFI firmware | A processor from the last eight years |
+| Memory | 4 GB | 8 GB or more |
+| Drive | 32 GB free for Larkspur | 64 GB or more |
+| Graphics | Any chip with a Mesa driver (Intel, AMD, many ARM chips) | Intel or AMD graphics |
+| Network | Not needed to install | Wi-Fi or Ethernet for updates, mail and the browser |
+
+- Graphics chips from NVIDIA have not been tried yet.
+- Secure Boot can stay on. Larkspur starts through Debian's signed boot programs and kernel.
+- A security chip (TPM 2.0) is used when there is one, but is not required.
+
+## Getting Larkspur
+
+There are no public downloads yet. Until there are, build the image yourself as described in
+[the developer guide](../development.md#building-an-image). The result is one file:
+`larkspur-x86-64.img` for PCs with Intel or AMD processors, or `larkspur-arm64.img` for ARM
+computers.
+
+## Making a USB stick
+
+You need a USB stick of 16 GB or more. **Everything on the stick is erased.**
+
+- **On Larkspur:** open Disk Utility, choose the stick in the sidebar, then choose **Write an
+  Image to It…** from the Disk menu (or right-click the stick) and pick the `.img` file.
+- **On another Linux system:** use its disk tool ("Restore Disk Image"), or in a terminal:
+
+  ```bash
+  sudo dd if=larkspur-x86-64.img of=/dev/sdX bs=4M status=progress conv=fsync
+  ```
+
+  Replace `/dev/sdX` with the stick. `lsblk` lists the drives; picking the wrong one erases it.
+- **Elsewhere:** any tool that writes a raw disk image works.
+
+## Starting from the stick
+
+1. Plug in the stick and turn on the computer.
+2. Open the firmware's boot menu. The key differs by maker: often F12, F11, F10, F8 or Esc,
+   pressed right after power on.
+3. Choose the USB stick.
+
+A welcome screen comes first, with two choices:
+
+![The welcome screen](../images/welcome.png)
+
+- **Try Larkspur** starts the full desktop. Nothing is written to the computer's drives, and
+  everything is forgotten when you turn it off. **Install Larkspur** stays in the Dock and in
+  Applications, so you can install at any time. Wi-Fi networks you joined go along.
+- **Install Larkspur** opens the installer at once.
+
+## Installing
+
+![The installer](../images/installer.png)
+
+The installer takes you through these steps: language and keyboard, disk, encryption, your
+account, a summary, then the installation itself.
+
+### Choosing a disk
+
+- If the computer has more than one disk, nothing is chosen for you. The USB stick you started
+  from is never offered.
+- Each disk shows its size and the systems and volumes found on it, so you know what would be
+  lost.
+- **Erase the whole disk** needs a second, explicit confirmation. Nothing is written before that.
+
+### Next to another system
+
+Larkspur can be installed beside Windows or another Linux system when the disk has a GPT
+partition table, a start (EFI) partition, and 32 GB of free space in one piece.
+
+- Larkspur never shrinks another system's volumes. If there is not enough free space, make room
+  in the other system first (in Windows: Disk Management › Shrink Volume), then start the
+  installer again.
+- A menu appears for five seconds at every start and lists the systems found.
+- A Windows system encrypted with BitLocker is started by the firmware itself, so it does not
+  ask for its recovery key.
+- If the installation fails, the partitions it made are removed again.
+
+### Encryption
+
+Encryption protects your files if the computer is lost or stolen. It is **off** unless you turn
+it on, and can be turned on or off later in Settings › Privacy & Security without moving any data.
+
+When it is on, the disk opens with **your account's password** when the computer starts, and
+you are logged in at the same time, so there is one password to type.
+
+| How the disk opens | Details |
+|---|---|
+| Password, with a security chip (TPM 2.0) | At least 6 characters. The chip stops guessing after a few dozen tries |
+| Password, without a chip | At least 12 characters, because a copied disk could be guessed at without limit |
+| Recovery key | Always made, and shown once. **Write it down and keep it somewhere safe** |
+| Recovery USB drive (optional) | A small key file on any USB drive. The disk opens while it is plugged in |
+
+See [Security and privacy](security.md#disk-encryption) for more.
+
+### Your account
+
+Your full name, an account name, a password, and a name for the computer on the network.
+This account is an administrator: its password is asked for before the system is changed.
+
+### Installing and the first start
+
+The progress shows each step. When it is done, remove the stick and restart. If anything
+fails, the installer says what went wrong and whether the disk had already been changed.
+
+## What is on the disk
+
+| Partition | Size | Holds |
+|---|---|---|
+| Start (EFI) | 1 GB | The boot programs and kernels |
+| System A | 8 GB | The system, read-only, checked as it is read |
+| System B | 8 GB | Empty at first. The next update is written here |
+| Larkspur | The rest | Your files, settings and apps (Btrfs, encryptable) |
+
+Because the system has two places, an update never changes the system that is running, and a
+failed update goes back by itself. See [Updates, snapshots and recovery](updates.md).
+
+## After installing
+
+- Join a network in the menu bar or in Settings › Wi-Fi.
+- Add mail, calendar and contact accounts in Settings › Internet Accounts.
+- Choose an appearance, wallpaper and accent colour in Settings › Appearance and Wallpaper.
+- Find more apps in **Software**. See [Installing apps](software.md).
+- Plug in a USB disk to use it for backups. See [Backup disk](updates.md#backup-disk).
