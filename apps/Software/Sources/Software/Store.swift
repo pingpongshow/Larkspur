@@ -142,8 +142,8 @@ final class Store {
                 next()
                 guard let problem, problem.kind != "stopped" else { return }
                 let name = byID[job.id]?.name ?? installed[job.id]?.name ?? job.id
-                let what = switch job.kind { case .install: "installed"; case .remove: "removed"; case .update: "updated" }
-                onProblem("“\(name)” can’t be \(what).", Self.words(problem))
+                let title = switch job.kind { case .install: tr("“\(name)” can’t be installed."); case .remove: tr("“\(name)” can’t be removed."); case .update: tr("“\(name)” can’t be updated.") }
+                onProblem(title, Self.words(problem))
             }
         }
     }
@@ -153,8 +153,8 @@ final class Store {
     struct Problem { var kind: String, text: String }
     static func words(_ p: Problem) -> String {
         switch p.kind {
-        case "network": "Flathub can’t be reached. Check the connection to the internet."
-        case "full": "There is not enough space on the disk."
+        case "network": tr("Flathub can’t be reached. Check the connection to the internet.")
+        case "full": tr("There is not enough space on the disk.")
         default: p.text
         }
     }
@@ -170,7 +170,7 @@ final class Store {
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = words
         (process.standardOutput, process.standardInput) = (output, FileHandle.nullDevice)
-        do { try process.run() } catch { loop.post { ended(Problem(kind: "other", text: "A part of Larkspur is missing.")) }; return nil }
+        do { try process.run() } catch { loop.post { ended(Problem(kind: "other", text: tr("A part of Larkspur is missing."))) }; return nil }
         Thread.detachNewThread {
             var rest = Data(), problem: Problem?, isDone = false
             while true {
@@ -184,7 +184,7 @@ final class Store {
                 }
             }
             process.waitUntilExit()
-            let last = problem ?? (isDone ? nil : Problem(kind: "other", text: "It ended before it was done."))
+            let last = problem ?? (isDone ? nil : Problem(kind: "other", text: tr("It ended before it was done.")))
             loop.post { ended(last) }
         }
         return process

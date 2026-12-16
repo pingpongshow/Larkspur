@@ -31,7 +31,7 @@ final class OfferPage: View {
             text = Label(offer.text, font: Font(size: 13.5), maxLines: 400)
             facts = Facts(offer)
             rights = RightsList()
-            titles = ["What It Can Reach", "Information"].map { let l = Label($0, font: Font(size: 15, weight: 700)); l.isHeading = true; return l }
+            titles = [tr("What It Can Reach"), tr("Information")].map { let l = Label($0, font: Font(size: 15, weight: 700)); l.isHeading = true; return l }
             super.init()
             for view in [head, shots, text, titles[0], rights, titles[1], facts] as [View?] { if let view { addSubview(view) } }
         }
@@ -62,7 +62,7 @@ final class OfferPage: View {
 }
 
 private final class Head: View {
-    private let offer: Offer, title: Label, maker: Label, summary: Label, buttons = [Button("") {}, Button("") {}, Button("Remove…") {}], bar = ProgressBar(), state = Label("", font: Font(size: 11.5), isSecondary: true)
+    private let offer: Offer, title: Label, maker: Label, summary: Label, buttons = [Button("") {}, Button("") {}, Button(tr("Remove…")) {}], bar = ProgressBar(), state = Label("", font: Font(size: 11.5), isSecondary: true)
     private let icon: IconView, remove: () -> Void
     init(_ offer: Offer, _ remove: @escaping () -> Void) {
         (self.offer, self.remove) = (offer, remove)
@@ -81,21 +81,21 @@ private final class Head: View {
         (bar.isHidden, state.isHidden) = (job == nil, job == nil)
         buttons.forEach { $0.isHidden = false }
         if let job {
-            let word = switch job.kind { case .install: "Installing"; case .remove: "Removing"; case .update: "Updating" }
-            state.text = job.isStopping ? "Stopping…" : !job.isRunning ? "Waiting…" : job.progress.map { "\(word), \(Int($0 * 100)) %" } ?? word + "…"
+            let word = switch job.kind { case .install: tr("Installing"); case .remove: tr("Removing"); case .update: tr("Updating") }
+            state.text = job.isStopping ? tr("Stopping…") : !job.isRunning ? tr("Waiting…") : job.progress.map { progress in let percent = tr("\(Int(progress * 100))%"); return tr("\(word), \(percent)") } ?? tr("\(word)…")
             bar.value = job.isStopping ? nil : job.isRunning ? job.progress : 0
             bar.accessibilityLabel = word
-            (buttons[0].title, buttons[0].style, buttons[0].isEnabled) = ("Stop", .standard, !job.isStopping)
+            (buttons[0].title, buttons[0].style, buttons[0].isEnabled) = (tr("Stop"), .standard, !job.isStopping)
             buttons[0].action = { [offer] in Store.shared.stop(offer.id) }
             (buttons[1].isHidden, buttons[2].isHidden) = (true, true)
         } else if here != nil {
-            (buttons[0].title, buttons[0].style, buttons[0].isEnabled) = ("Open", .prominent, true)
+            (buttons[0].title, buttons[0].style, buttons[0].isEnabled) = (tr("Open"), .prominent, true)
             buttons[0].action = { [offer] in openApp(offer.id, offer.name) }
             let hasUpdate = store.updates.contains(offer.id)
-            (buttons[1].title, buttons[1].isHidden) = ("Update", !hasUpdate)
+            (buttons[1].title, buttons[1].isHidden) = (tr("Update"), !hasUpdate)
             buttons[1].action = { [offer] in Store.shared.update([offer.id]) }
         } else {
-            (buttons[0].title, buttons[0].style, buttons[0].isEnabled) = ("Install", .prominent, store.hasList)
+            (buttons[0].title, buttons[0].style, buttons[0].isEnabled) = (tr("Install"), .prominent, store.hasList)
             buttons[0].action = { [offer] in Store.shared.install(offer) }
             (buttons[1].isHidden, buttons[2].isHidden) = (true, true)
         }
@@ -120,8 +120,8 @@ private final class Head: View {
 
 /// Starts it, and says so if that fails.
 func openApp(_ id: String, _ name: String) {
-    guard let entry = DesktopEntry.find(id) else { return Store.shared.onProblem("“\(name)” can’t be opened.", "It brings nothing that can be started from here.") }
-    Launcher.open(entry, started: { if case .failure(let f) = $0 { Store.shared.onProblem("“\(name)” can’t be opened.", f.message) } })
+    guard let entry = DesktopEntry.find(id) else { return Store.shared.onProblem(tr("“\(name)” can’t be opened."), tr("It brings nothing that can be started from here.")) }
+    Launcher.open(entry, started: { if case .failure(let f) = $0 { Store.shared.onProblem(tr("“\(name)” can’t be opened."), f.message) } })
 }
 
 final class IconView: View {
@@ -137,7 +137,7 @@ final class IconView: View {
 
 /// One picture of it at a time.
 private final class Shots: View {
-    private let offer: Offer, back = ToolbarButton(.chevronLeft, "Previous Picture") {}, next = ToolbarButton(.chevronRight, "Next Picture") {}
+    private let offer: Offer, back = ToolbarButton(.chevronLeft, tr("Previous Picture")) {}, next = ToolbarButton(.chevronRight, tr("Next Picture")) {}
     private var i = 0, pictures: [Int: Image] = [:], asked: Set<Int> = [], failed: Set<Int> = [], caption = CachedText(), words = CachedText()
     init(_ offer: Offer) {
         self.offer = offer
@@ -183,17 +183,17 @@ private final class Shots: View {
             let f = min((room.width - 16) / Double(p.width), (room.height - 16) / Double(p.height), 1.4), w = Double(p.width) * f, h = Double(p.height) * f
             canvas.draw(p, in: Rect(((room.width - w) / 2).rounded(), ((room.height - h) / 2).rounded(), w.rounded(), h.rounded()), radius: 5)
         } else {
-            words.draw(failed.contains(i) ? "This picture can’t be loaded." : "Loading…", in: Rect(0, room.height / 2 - 9, room.width, 18), font: Font(size: 12.5), color: theme.secondaryText, alignment: .center, on: canvas)
+            words.draw(failed.contains(i) ? tr("This picture can’t be loaded.") : tr("Loading…"), in: Rect(0, room.height / 2 - 9, room.width, 18), font: Font(size: 12.5), color: theme.secondaryText, alignment: .center, on: canvas)
         }
-        let n = offer.pictures.count, text = [n > 1 ? "\(i + 1) of \(n)" : "", offer.pictures[i].caption].filter { !$0.isEmpty }.joined(separator: " · ")
+        let n = offer.pictures.count, text = [n > 1 ? tr("\(i + 1) of \(n)") : "", offer.pictures[i].caption].filter { !$0.isEmpty }.joined(separator: " · ")
         caption.draw(text, in: Rect(40, bounds.height - 24, bounds.width - 80, 18), font: Font(size: 12), color: theme.secondaryText, alignment: .center, on: canvas)
     }
-    override var accessibility: Accessibility? { Accessibility(.group, label: "Picture \(i + 1) of \(offer.pictures.count)" + (offer.pictures[i].caption.isEmpty ? "" : ": " + offer.pictures[i].caption)) }
+    override var accessibility: Accessibility? { Accessibility(.group, label: tr("Picture \(i + 1) of \(offer.pictures.count)") + (offer.pictures[i].caption.isEmpty ? "" : ": " + offer.pictures[i].caption)) }
 }
 
 private final class RightsList: View {
     private var all: [Right] = [], labels: [Label] = [], isKnown = false
-    override init(frame: Rect = Rect(0, 0, 0, 0)) { super.init(frame: frame); make([Label("Asking Flathub…", font: Font(size: 13), isSecondary: true)]) }
+    override init(frame: Rect = Rect(0, 0, 0, 0)) { super.init(frame: frame); make([Label(tr("Asking Flathub…"), font: Font(size: 13), isSecondary: true)]) }
     private func make(_ new: [Label]) { labels.forEach { $0.removeFromSuperview() }; labels = new; new.forEach(addSubview); setNeedsLayout(); setNeedsDisplay() }
     func show(_ rights: [Right]) {
         (all, isKnown) = (rights, true)
@@ -217,15 +217,15 @@ private final class Facts: View {
     func show(_ download: Int64, _ size: Int64) {
         (names + rows.map(\.1)).forEach { $0.removeFromSuperview() }
         var all: [(String, String)] = []
-        if !offer.version.isEmpty { all.append(("Version", offer.version + (offer.date > 0 ? ", " + DateFormatter.localizedString(from: Date(timeIntervalSince1970: offer.date), dateStyle: .medium, timeStyle: .none) : ""))) }
-        if size > 0 { all.append(("Size", "\(sizeText(size)), \(sizeText(download)) to load. Parts that it shares with other apps may come on top.")) }
-        all.append(("License", offer.license.isEmpty ? "Not told" : offer.isOpen ? "Open source: " + offer.license : "Not open source"))
-        all.append(("From", "Flathub, as \(offer.id)"))
+        if !offer.version.isEmpty { all.append((tr("Version"), offer.version + (offer.date > 0 ? ", " + DateFormatter.localizedString(from: Date(timeIntervalSince1970: offer.date), dateStyle: .medium, timeStyle: .none) : ""))) }
+        if size > 0 { all.append((tr("Size"), tr("\(sizeText(size)), \(sizeText(download)) to load. Parts that it shares with other apps may come on top."))) }
+        all.append((tr("License"), offer.license.isEmpty ? tr("Not told") : offer.isOpen ? tr("Open source: \(offer.license)") : tr("Not open source")))
+        all.append((tr("From"), tr("Flathub, as \(offer.id)")))
         rows = all.map { ($0.0, Label($0.1, font: Font(size: 13), maxLines: 2)) }
         names = all.map { Label($0.0, font: Font(size: 13), isSecondary: true) }
         (names + rows.map(\.1)).forEach(addSubview)
         if site == nil, !offer.site.isEmpty {
-            site = Button("Website") { [offer] in _ = Launcher.run(["xdg-open", offer.site]) }
+            site = Button(tr("Website")) { [offer] in _ = Launcher.run(["xdg-open", offer.site]) }
             addSubview(site!)
         }
         setNeedsLayout()

@@ -823,6 +823,15 @@
 ""
 "/"
 
+[Software]
+""
+"other"
+"{0}/flatpak/appstream/flathub/{1}/active"
+
+[SoftwareWork]
+""
+"Larkspur software 2"
+
 [SystemInformation]
 "/dev/{0}"
 "/proc/asound/card{0}/{1}"

@@ -17,7 +17,7 @@ extension Symbol {
 
 enum Place: Hashable {
     case picks, all, shelf(Shelf), installed, updates
-    var title: String { switch self { case .picks: "Discover"; case .all: "All Apps"; case .shelf(let s): s.title; case .installed: "Installed"; case .updates: "Updates" } }
+    var title: String { switch self { case .picks: tr("Discover"); case .all: tr("All Apps"); case .shelf(let s): s.title; case .installed: tr("Installed"); case .updates: tr("Updates") } }
 }
 
 /// An app as a small card.
@@ -29,8 +29,8 @@ final class OfferTile: GridTile {
     override func refresh() { if let new = find(index) { offer = new }; setNeedsDisplay() }
     private var status: String {
         let s = Store.shared
-        if let job = s.job(offer.id) { return job.progress.map { "\(Int($0 * 100)) %" } ?? "Waiting" }
-        return s.updates.contains(offer.id) ? "Update" : s.installed[offer.id] != nil ? "Installed" : ""
+        if let job = s.job(offer.id) { return job.progress.map { tr("\(Int($0 * 100))%") } ?? tr("Waiting") }
+        return s.updates.contains(offer.id) ? tr("Update") : s.installed[offer.id] != nil ? tr("Installed") : ""
     }
     override var label: String { offer.name }
     override var note: String { [offer.summary, status].filter { !$0.isEmpty }.joined(separator: ", ") }
@@ -60,20 +60,20 @@ final class SoftwareWindow {
     let window: Window
     private(set) var place = Place.picks, page: OfferPage?
     private var offers: [Offer] = [], observation: Observation?, searched = ""
-    private let side = SourceList<Place>(), search = SearchField("Search Apps"), grid = GridView(tileWidth: 270), holder: Holder
-    private let back = ToolbarButton(.chevronLeft, "Back") {}, again = ToolbarButton(.round, "Look for Updates") {}, all = Button("Update All") {}, toolbar: Toolbar
+    private let side = SourceList<Place>(), search = SearchField(tr("Search Apps")), grid = GridView(tileWidth: 270), holder: Holder
+    private let back = ToolbarButton(.chevronLeft, tr("Back")) {}, again = ToolbarButton(.round, tr("Look for Updates")) {}, all = Button(tr("Update All")) {}, toolbar: Toolbar
     private var store: Store { .shared }
 
     private init() {
         holder = Holder(grid)
         toolbar = Toolbar(leading: [back], trailing: [all, again], search: search)
-        window = Window(title: "Software", size: Size(1060, 700), minimumSize: Size(680, 440), toolbar: toolbar, isFullHeight: true)
+        window = Window(title: tr("Software"), size: Size(1060, 700), minimumSize: Size(680, 440), toolbar: toolbar, isFullHeight: true)
         let split = SplitView(side: SidebarBackground(side), main: BelowToolbar(holder), length: 196, limits: 160...280)
         split.minimumMain = 460
         window.content.addSubview(Filling(split))
-        side.accessibilityLabel = "Places"
+        side.accessibilityLabel = tr("Places")
         side.onSelect = { [unowned self] in show($0) }
-        grid.accessibilityLabel = "Apps"
+        grid.accessibilityLabel = tr("Apps")
         (grid.gap, grid.margin) = (12, 22)
         grid.tileHeight = { _ in 84 }
         grid.opensAtOnce = true
@@ -104,12 +104,12 @@ final class SoftwareWindow {
 
     func refresh(isNew: Bool = false) {
         let n = store.updates.count
-        side.groups = [("", [.init(.picks, "Discover", .star), .init(.all, "All Apps", .grid)]),
-                       ("Groups", Shelf.allCases.map { s in
+        side.groups = [("", [.init(.picks, tr("Discover"), .star), .init(.all, tr("All Apps"), .grid)]),
+                       (tr("Groups"), Shelf.allCases.map { s in
                            let symbol: Symbol = switch s { case .work: .document; case .create: .brush; case .sound: .note; case .internet: .globe; case .games: .game; case .learn: .hat; case .science: .flask; case .develop: .code; case .tools: .wrench }
                            return .init(.shelf(s), s.title, symbol)
                        }),
-                       ("On This Computer", [.init(.installed, "Installed", .computer), .init(.updates, "Updates", .arrowDown, note: n == 0 ? "" : "\(n)")])]
+                       (tr("On This Computer"), [.init(.installed, tr("Installed"), .computer), .init(.updates, tr("Updates"), .arrowDown, note: n == 0 ? "" : "\(n)")])]
         side.selected = searched.isEmpty ? place : nil
         var sections: [GridView.Section] = [], new: [Offer] = []
         if !searched.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -132,16 +132,16 @@ final class SoftwareWindow {
         again.isEnabled = !store.isLooking
         all.isEnabled = !store.updates.isEmpty && store.updates.contains { store.job($0) == nil }
         toolbar.omitted = place == .updates && page == nil && searched.isEmpty ? [] : place == .installed && page == nil ? [all] : [all, again]
-        window.title = page?.offer.name ?? (searched.isEmpty ? place.title : "Search")
+        window.title = page?.offer.name ?? (searched.isEmpty ? place.title : tr("Search"))
         MainMenu.refresh()
         window.accessibilityNeedsUpdate()
     }
     private var empty: String {
-        if !searched.isEmpty { return "No app was found for “\(searched)”." }
+        if !searched.isEmpty { return tr("No app was found for “\(searched)”.") }
         switch place {
-        case .installed: return store.hasList ? "Apps that you install from here are shown here." : ""
-        case .updates: return store.isLooking ? "Looking for updates…" : !store.trouble.isEmpty ? store.trouble : "All apps are up to date."
-        default: return store.isLoading || store.isLooking ? "Loading the catalog of Flathub…" : store.trouble.isEmpty ? "The catalogue is empty." : store.trouble
+        case .installed: return store.hasList ? tr("Apps that you install from here are shown here.") : ""
+        case .updates: return store.isLooking ? tr("Looking for updates…") : !store.trouble.isEmpty ? store.trouble : tr("All apps are up to date.")
+        default: return store.isLoading || store.isLooking ? tr("Loading the catalog of Flathub…") : store.trouble.isEmpty ? tr("The catalogue is empty.") : store.trouble
         }
     }
     /// Those that are here, also when the catalogue knows nothing of them any more.
@@ -150,7 +150,7 @@ final class SoftwareWindow {
             if let known = store.byID[id] { return known }
             guard let app = store.installed[id] else { return nil }
             var o = Offer()
-            (o.id, o.ref, o.name, o.version, o.summary) = (id, app.ref, app.name, app.version, "No longer offered by Flathub")
+            (o.id, o.ref, o.name, o.version, o.summary) = (id, app.ref, app.name, app.version, tr("No longer offered by Flathub"))
             return o
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -167,13 +167,13 @@ final class SoftwareWindow {
 
     func remove(_ offer: Offer) {
         let data = NSHomeDirectory() + "/.var/app/" + offer.id, hasData = FileManager.default.fileExists(atPath: data)
-        let alert = Alert("Remove “\(offer.name)”?", message: hasData ? "Its settings and what it keeps for itself can stay for another time, or go to the Trash." : "It can be installed again at any time.", style: .warning)
-        let box = Checkbox("Move its data to the Trash", state: .off)
+        let alert = Alert(tr("Remove “\(offer.name)”?"), message: hasData ? tr("Its settings and what it keeps for itself can stay for another time, or go to the Trash.") : tr("It can be installed again at any time."), style: .warning)
+        let box = Checkbox(tr("Move its data to the Trash"), state: .off)
         if hasData { alert.extra = box }
-        alert.button("Remove", role: .destructive) {
+        alert.button(tr("Remove"), role: .destructive) {
             Store.shared.remove(offer.id)
             if hasData, box.state == .on { _ = Trash.move(data) }
-        }.button("Cancel", role: .cancel).show(on: window)
+        }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
 }
 
@@ -199,10 +199,10 @@ enum SettingsWindow {
     private static var window: Window?
     static func show() {
         if let window { return window.activate() }
-        let box = Checkbox("Keep apps up to date", state: SoftwareSettings.store.settings.keepsCurrent ? .on : .off)
+        let box = Checkbox(tr("Keep apps up to date"), state: SoftwareSettings.store.settings.keepsCurrent ? .on : .off)
         box.onChange = { isOn in SoftwareSettings.store.change { $0.keepsCurrent = isOn } }
-        let note = Label("Once a day, and not over a connection that costs money.", font: Font(size: 12), isSecondary: true, maxLines: 2)
-        let new = Window(title: "Software Settings", size: Size(400, 108), minimumSize: Size(400, 108), kind: .settings)
+        let note = Label(tr("Once a day, and not over a connection that costs money."), font: Font(size: 12), isSecondary: true, maxLines: 2)
+        let new = Window(title: tr("Software Settings"), size: Size(400, 108), minimumSize: Size(400, 108), kind: .settings)
         new.content.addSubview(Filling(Stack(.vertical, spacing: 6, insets: Insets(top: 22, left: 24, bottom: 22, right: 24), alignment: .leading, [box, note])))
         new.onClose = { window = nil }
         window = new
@@ -214,17 +214,17 @@ enum MainMenu {
     private static let file = MenuItem.file([]), view = MenuItem.view([])
     static func refresh() {
         let w = SoftwareWindow.current, offer = w?.page?.offer, s = Store.shared, isHere = offer.map { s.installed[$0.id] != nil && s.job($0.id) == nil } ?? false
-        file.submenu!.items = [MenuItem("Open App", shortcut: Shortcut("o"), isEnabled: isHere) { if let offer { openApp(offer.id, offer.name) } },
-                               MenuItem("Install", isEnabled: offer.map { s.installed[$0.id] == nil && s.job($0.id) == nil } ?? false) { if let offer { Store.shared.install(offer) } },
-                               MenuItem("Remove…", isEnabled: isHere) { if let offer { w?.remove(offer) } }, .separator,
-                               MenuItem("Look for Updates", shortcut: Shortcut("r"), isEnabled: !s.isLooking) { SoftwareWindow.show(); SoftwareWindow.current?.lookAgain() },
-                               MenuItem("Update All", isEnabled: !s.updates.isEmpty) { Store.shared.update(Array(Store.shared.updates)) }]
-        view.submenu!.items = [MenuItem("Back", shortcut: Shortcut("["), isEnabled: w?.page != nil) { w?.close() }, .separator,
-                               MenuItem("Discover", shortcut: Shortcut("1")) { SoftwareWindow.show(); SoftwareWindow.current?.show(.picks) }, MenuItem("All Apps", shortcut: Shortcut("2")) { SoftwareWindow.show(); SoftwareWindow.current?.show(.all) },
-                               MenuItem("Installed", shortcut: Shortcut("3")) { SoftwareWindow.show(); SoftwareWindow.current?.show(.installed) }, MenuItem("Updates", shortcut: Shortcut("4")) { SoftwareWindow.show(); SoftwareWindow.current?.show(.updates) }]
+        file.submenu!.items = [MenuItem(tr("Open App"), shortcut: Shortcut("o"), isEnabled: isHere) { if let offer { openApp(offer.id, offer.name) } },
+                               MenuItem(tr("Install"), isEnabled: offer.map { s.installed[$0.id] == nil && s.job($0.id) == nil } ?? false) { if let offer { Store.shared.install(offer) } },
+                               MenuItem(tr("Remove…"), isEnabled: isHere) { if let offer { w?.remove(offer) } }, .separator,
+                               MenuItem(tr("Look for Updates"), shortcut: Shortcut("r"), isEnabled: !s.isLooking) { SoftwareWindow.show(); SoftwareWindow.current?.lookAgain() },
+                               MenuItem(tr("Update All"), isEnabled: !s.updates.isEmpty) { Store.shared.update(Array(Store.shared.updates)) }]
+        view.submenu!.items = [MenuItem(tr("Back"), shortcut: Shortcut("["), isEnabled: w?.page != nil) { w?.close() }, .separator,
+                               MenuItem(tr("Discover"), shortcut: Shortcut("1")) { SoftwareWindow.show(); SoftwareWindow.current?.show(.picks) }, MenuItem(tr("All Apps"), shortcut: Shortcut("2")) { SoftwareWindow.show(); SoftwareWindow.current?.show(.all) },
+                               MenuItem(tr("Installed"), shortcut: Shortcut("3")) { SoftwareWindow.show(); SoftwareWindow.current?.show(.installed) }, MenuItem(tr("Updates"), shortcut: Shortcut("4")) { SoftwareWindow.show(); SoftwareWindow.current?.show(.updates) }]
     }
     static func make() -> Menu {
         refresh()
-        return Menu([file, .edit([MenuItem("Find App", shortcut: Shortcut("f")) { SoftwareWindow.show(); SoftwareWindow.current?.find() }]), view, .window([MenuItem("Software", shortcut: Shortcut("0")) { SoftwareWindow.show() }])])
+        return Menu([file, .edit([MenuItem(tr("Find App"), shortcut: Shortcut("f")) { SoftwareWindow.show(); SoftwareWindow.current?.find() }]), view, .window([MenuItem(tr("Software"), shortcut: Shortcut("0")) { SoftwareWindow.show() }])])
     }
 }

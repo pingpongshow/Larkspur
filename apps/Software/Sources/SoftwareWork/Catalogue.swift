@@ -1,5 +1,6 @@
 import CExpat
 import Foundation
+import LarkspurLanguage
 
 /// An app that can be had.
 public struct Offer: Equatable, Sendable {
@@ -153,11 +154,11 @@ public enum CatalogueCache {
 public enum Shelf: String, CaseIterable, Sendable {
     case work, create, sound, internet, games, learn, science, develop, tools
     public var title: String {
-        switch self { case .work: "Work"; case .create: "Drawing & Photos"; case .sound: "Music & Films"; case .internet: "Internet"; case .games: "Games"; case .learn: "Learning"; case .science: "Science"; case .develop: "Programming"; case .tools: "Tools" }
+        switch self { case .work: tr("Work"); case .create: tr("Drawing & Photos"); case .sound: tr("Music & Films"); case .internet: tr("Internet"); case .games: tr("Games"); case .learn: tr("Learning"); case .science: tr("Science"); case .develop: tr("Programming"); case .tools: tr("Tools") }
     }
     /// As AppStream calls its main kinds.
     private var kinds: Set<String> {
-        switch self { case .work: ["Office"]; case .create: ["Graphics"]; case .sound: ["AudioVideo", "Audio", "Video"]; case .internet: ["Network"]; case .games: ["Game"]; case .learn: ["Education"]; case .science: ["Science"]; case .develop: ["Development"]; case .tools: ["Utility", "System", "Settings"] }
+        switch self { case .work: ["Office"]; case .create: ["Graphics"]; case .sound: ["AudioVideo", "Audio", "Video"]; case .internet: ["Network"]; case .games: ["Game"]; case .learn: ["Education"]; case .science: ["Science"]; case .develop: ["Development"]; case .tools: ["Utility", "System", "Settings"] } // never shown
     }
     public func holds(_ offer: Offer) -> Bool { !kinds.isDisjoint(with: offer.kinds) }
 }
@@ -165,11 +166,11 @@ public enum Shelf: String, CaseIterable, Sendable {
 /// The ones that people look for first. Only those that the catalogue has for this computer are shown.
 public enum Picks {
     public static let all: [(title: String, ids: [String])] = [
-        ("Good to Have", ["org.libreoffice.LibreOffice", "org.videolan.VLC", "org.gimp.GIMP", "com.bitwarden.desktop", "org.mozilla.Thunderbird", "org.chromium.Chromium", "com.google.Chrome", "md.obsidian.Obsidian", "org.keepassxc.KeePassXC"]),
-        ("Talk to Others", ["org.signal.Signal", "org.telegram.desktop", "com.discordapp.Discord", "us.zoom.Zoom", "com.slack.Slack", "im.riot.Riot", "org.jitsi.jitsi-meet"]),
-        ("Make Something", ["org.blender.Blender", "org.inkscape.Inkscape", "org.kde.krita", "org.kde.kdenlive", "org.darktable.Darktable", "org.audacityteam.Audacity", "org.musescore.MuseScore", "com.obsproject.Studio", "org.freecad.FreeCAD"]),
-        ("Play", ["com.valvesoftware.Steam", "com.spotify.Client", "org.prismlauncher.PrismLauncher", "com.heroicgameslauncher.hgl", "net.supertuxkart.SuperTuxKart", "org.libretro.RetroArch", "org.luanti.luanti"]),
-        ("Learn and Program", ["net.ankiweb.Anki", "org.kde.marble", "org.stellarium.Stellarium", "org.geogebra.GeoGebra", "com.visualstudio.code", "org.zealdocs.Zeal", "io.podman_desktop.PodmanDesktop"]),
+        (tr("Good to Have"), ["org.libreoffice.LibreOffice", "org.videolan.VLC", "org.gimp.GIMP", "com.bitwarden.desktop", "org.mozilla.Thunderbird", "org.chromium.Chromium", "com.google.Chrome", "md.obsidian.Obsidian", "org.keepassxc.KeePassXC"]),
+        (tr("Talk to Others"), ["org.signal.Signal", "org.telegram.desktop", "com.discordapp.Discord", "us.zoom.Zoom", "com.slack.Slack", "im.riot.Riot", "org.jitsi.jitsi-meet"]),
+        (tr("Make Something"), ["org.blender.Blender", "org.inkscape.Inkscape", "org.kde.krita", "org.kde.kdenlive", "org.darktable.Darktable", "org.audacityteam.Audacity", "org.musescore.MuseScore", "com.obsproject.Studio", "org.freecad.FreeCAD"]),
+        (tr("Play"), ["com.valvesoftware.Steam", "com.spotify.Client", "org.prismlauncher.PrismLauncher", "com.heroicgameslauncher.hgl", "net.supertuxkart.SuperTuxKart", "org.libretro.RetroArch", "org.luanti.luanti"]),
+        (tr("Learn and Program"), ["net.ankiweb.Anki", "org.kde.marble", "org.stellarium.Stellarium", "org.geogebra.GeoGebra", "com.visualstudio.code", "org.zealdocs.Zeal", "io.podman_desktop.PodmanDesktop"]),
     ]
     public static func sections(_ offers: [String: Offer]) -> [(title: String, offers: [Offer])] {
         all.map { ($0.title, $0.ids.compactMap { offers[$0] }) }.filter { !$0.offers.isEmpty }
