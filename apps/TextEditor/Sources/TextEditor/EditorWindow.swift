@@ -17,7 +17,7 @@ final class EditorWindow {
     @discardableResult
     static func new(inTab: Bool = false) -> EditorWindow {
         let used = Set(all.flatMap(\.tabs).filter { $0.path == nil }.map(\.name))
-        let number = (1...).first { !used.contains($0 == 1 ? "Untitled" : "Untitled \($0)") }!
+        let number = (1...).first { !used.contains($0 == 1 ? tr("Untitled") : tr("Untitled \($0)")) }!
         return place(Document(number: number), inTab: inTab)
     }
     @discardableResult
@@ -48,29 +48,29 @@ final class EditorWindow {
     }
     private static func read(_ path: String, _ done: @escaping (Document) -> Void) {
         let name = (path as NSString).lastPathComponent
-        func fail(_ message: String) { Alert("“\(name)” can’t be opened.", message: message, style: .warning).show() }
+        func fail(_ message: String) { Alert(tr("“\(name)” can’t be opened."), message: message, style: .warning).show() }
         var info = stat()
         guard stat(path, &info) == 0 else {
             EditorSettings.change { $0.recent.removeAll { $0 == path } }
-            return fail("It can’t be found.")
+            return fail(tr("It can’t be found."))
         }
-        guard info.st_mode & S_IFMT == S_IFREG else { return fail(info.st_mode & S_IFMT == S_IFDIR ? "It is a folder." : "It isn’t a file with text.") }
-        guard let data = FileManager.default.contents(atPath: path) else { return fail("You don’t have permission to read it.") }
+        guard info.st_mode & S_IFMT == S_IFREG else { return fail(info.st_mode & S_IFMT == S_IFDIR ? tr("It is a folder.") : tr("It isn’t a file with text.")) }
+        guard let data = FileManager.default.contents(atPath: path) else { return fail(tr("You don’t have permission to read it.")) }
         func show() {
             do { done(try Document(path: path, data)) }
             catch let problem as TextFile.Problem { Alert(problem.title, message: problem.message, style: .warning).show() }
             catch { fail(error.localizedDescription) }
         }
         if TextFile.looksBinary(data) {
-            Alert("“\(name)” doesn’t look like text.", message: "Opened as text it shows strange characters, and saving it could damage it.", style: .warning)
-                .button("Cancel", role: .cancel).button("Open Anyway") { show() }.show()
+            Alert(tr("“\(name)” doesn’t look like text."), message: tr("Opened as text it shows strange characters, and saving it could damage it."), style: .warning)
+                .button(tr("Cancel"), role: .cancel).button(tr("Open Anyway")) { show() }.show()
         } else if data.count > 100_000_000 {
-            Alert("“\(name)” is very large.", message: "Opening and changing it can take a while.", style: .warning).button("Open", action: show).button("Cancel", role: .cancel).show()
+            Alert(tr("“\(name)” is very large."), message: tr("Opening and changing it can take a while."), style: .warning).button(tr("Open"), action: show).button(tr("Cancel"), role: .cancel).show()
         } else { show() }
     }
     static func askToOpen() {
         let folder = front?.document.path.map { ($0 as NSString).deletingLastPathComponent }
-        FileDialog.open("Open", [.init("All Files")], in: folder, on: front?.window) { if let files = $0?.files { open(files) } }
+        FileDialog.open(tr("Open"), [.init(tr("All Files"))], in: folder, on: front?.window) { if let files = $0?.files { open(files) } }
     }
 
     private init(_ document: Document) {
@@ -108,14 +108,14 @@ final class EditorWindow {
     }
     private func tabMenu(_ document: Document) -> Menu {
         Menu([
-            MenuItem("New Tab") { Self.new(inTab: true) }, .separator,
-            MenuItem("Close Tab") { [unowned self, unowned document] in if let i = index(of: document) { askToClose(i) } },
-            MenuItem("Close Other Tabs", isEnabled: tabs.count > 1) { [unowned self, unowned document] in
+            MenuItem(tr("New Tab")) { Self.new(inTab: true) }, .separator,
+            MenuItem(tr("Close Tab")) { [unowned self, unowned document] in if let i = index(of: document) { askToClose(i) } },
+            MenuItem(tr("Close Other Tabs"), isEnabled: tabs.count > 1) { [unowned self, unowned document] in
                 let others = tabs.filter { $0 !== document }
                 review(others.filter(\.isEdited)) { [unowned self] in for other in others { if let i = index(of: other) { close(i) } } }
             }, .separator,
-            MenuItem("Move Tab to New Window", isEnabled: tabs.count > 1) { [unowned self, unowned document] in if let i = index(of: document) { moveToWindow(i) } },
-            MenuItem("Show in Files", isEnabled: document.path != nil) { [unowned document] in if let path = document.path { FilesApp.show([path]) } },
+            MenuItem(tr("Move Tab to New Window"), isEnabled: tabs.count > 1) { [unowned self, unowned document] in if let i = index(of: document) { moveToWindow(i) } },
+            MenuItem(tr("Show in Files"), isEnabled: document.path != nil) { [unowned document] in if let path = document.path { FilesApp.show([path]) } },
         ])
     }
 
@@ -190,7 +190,7 @@ final class EditorWindow {
         if tabs.count > 1 { bar.show(tabs.map { .init(ObjectIdentifier($0), title($0), hasNews: $0.isEdited) }, selected: current) }
         status.encoding.text = document.encoding.title
         status.ending.text = document.ending.title
-        status.tabs.text = document.tabs.usesSpaces ? "Spaces: \(document.tabs.width)" : "Tabs: \(document.tabs.width)"
+        status.tabs.text = document.tabs.usesSpaces ? tr("Spaces: \(document.tabs.width)") : tr("Tabs: \(document.tabs.width)")
     }
     static func settingsChanged() {
         for window in all {
@@ -208,18 +208,18 @@ final class EditorWindow {
         if let i = index(of: document) { select(i) }
         window.activate()
         let next = { [weak self] in self?.review(Array(edited.dropFirst()), done) ?? () }
-        Alert("Do you want to save the changes you made to “\(document.name)”?", message: "Your changes will be lost if you don’t save them.", style: .warning)
-            .button("Save") { [weak self] in self?.save(document, then: next) }
-            .button("Don’t Save", role: .destructive) { next() }
-            .button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("Do you want to save the changes you made to “\(document.name)”?"), message: tr("Your changes will be lost if you don’t save them."), style: .warning)
+            .button(tr("Save")) { [weak self] in self?.save(document, then: next) }
+            .button(tr("Don’t Save"), role: .destructive) { next() }
+            .button(tr("Cancel"), role: .cancel).show(on: window)
     }
     /// `then` runs only if it was saved.
     func save(_ document: Document, then: @escaping () -> Void = {}) {
         guard let path = document.path else { return saveAs(document, then: then) }
         guard !document.isStale else {
-            Alert("“\(document.name)” was changed by another app.", message: "Saving replaces what it contains now with your version.", style: .warning)
-                .button("Save Anyway", role: .destructive) { [weak self] in self?.write(document, path, then) }
-                .button("Cancel", role: .cancel).button("Save As…") { [weak self] in self?.saveAs(document, then: then) }.show(on: window)
+            Alert(tr("“\(document.name)” was changed by another app."), message: tr("Saving replaces what it contains now with your version."), style: .warning)
+                .button(tr("Save Anyway"), role: .destructive) { [weak self] in self?.write(document, path, then) }
+                .button(tr("Cancel"), role: .cancel).button(tr("Save As…")) { [weak self] in self?.saveAs(document, then: then) }.show(on: window)
             return
         }
         write(document, path, then)
@@ -231,16 +231,16 @@ final class EditorWindow {
         } catch let problem as TextFile.Problem {
             let alert = Alert(problem.title, message: problem.message, style: .warning)
             if problem.message == Document.cannotEncode {
-                alert.button("Save as UTF-8") { [weak self] in self?.write(document, path, as: .utf8, then) }.button("Cancel", role: .cancel)
-            } else { alert.button("OK", role: .cancel).button("Save As…") { [weak self] in self?.saveAs(document, then: then) } }
+                alert.button(tr("Save as UTF-8")) { [weak self] in self?.write(document, path, as: .utf8, then) }.button(tr("Cancel"), role: .cancel)
+            } else { alert.button(tr("OK"), role: .cancel).button(tr("Save As…")) { [weak self] in self?.saveAs(document, then: then) } }
             alert.show(on: window)
-        } catch { Alert("“\(document.name)” can’t be saved.", message: error.localizedDescription, style: .warning).show(on: window) }
+        } catch { Alert(tr("“\(document.name)” can’t be saved."), message: error.localizedDescription, style: .warning).show(on: window) }
     }
     func saveAs(_ document: Document, then: @escaping () -> Void = {}) {
         let encodings = TextEncoding.all.map(\.encoding), chosen = encodings.firstIndex(of: document.encoding) ?? 0
-        let choice = FileDialog.Choice("encoding", "Text Encoding", options: TextEncoding.all.enumerated().map { ("\($0)", $1.title) }, selected: "\(chosen)")
+        let choice = FileDialog.Choice("encoding", tr("Text Encoding"), options: TextEncoding.all.enumerated().map { ("\($0)", $1.title) }, selected: "\(chosen)")
         let folder = document.path.map { ($0 as NSString).deletingLastPathComponent }
-        FileDialog.save("Save", name: document.path == nil ? document.name + ".txt" : document.name, in: folder, choices: [choice], on: window) { [weak self] answer in
+        FileDialog.save(tr("Save"), name: document.path == nil ? document.name + ".txt" : document.name, in: folder, choices: [choice], on: window) { [weak self] answer in
             guard let self, let answer, let path = answer.files.first else { return }
             let encoding = answer.choices["encoding"].flatMap(Int.init).flatMap { encodings.indices.contains($0) ? encodings[$0] : nil }
             write(document, path, as: encoding, then)
@@ -248,8 +248,8 @@ final class EditorWindow {
     }
     func revert() {
         let document = document
-        Alert("Do you want to go back to the saved version of “\(document.name)”?", message: "What you changed since then will be lost.", style: .warning)
-            .button("Revert", role: .destructive) { [weak self] in self?.reload(document) }.button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("Do you want to go back to the saved version of “\(document.name)”?"), message: tr("What you changed since then will be lost."), style: .warning)
+            .button(tr("Revert"), role: .destructive) { [weak self] in self?.reload(document) }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     private func reload(_ document: Document, as encoding: TextEncoding? = nil) {
         do { try document.reload(as: encoding) }
@@ -263,15 +263,15 @@ final class EditorWindow {
     var encodingItems: [MenuItem] {
         let document = document
         func list(_ action: @escaping (TextEncoding) -> Void) -> Menu { Menu(TextEncoding.all.map { title, encoding in choice(title, encoding == document.encoding) { action(encoding) } }) }
-        let reopen = MenuItem("Reopen With", submenu: list { [unowned self, unowned document] encoding in
+        let reopen = MenuItem(tr("Reopen With"), submenu: list { [unowned self, unowned document] encoding in
             guard document.isEdited else { return reload(document, as: encoding) }
-            Alert("Do you want to read “\(document.name)” again?", message: "What you changed since you saved it will be lost.", style: .warning)
-                .button("Read Again", role: .destructive) { [weak self] in self?.reload(document, as: encoding) }.button("Cancel", role: .cancel).show(on: window)
+            Alert(tr("Do you want to read “\(document.name)” again?"), message: tr("What you changed since you saved it will be lost."), style: .warning)
+                .button(tr("Read Again"), role: .destructive) { [weak self] in self?.reload(document, as: encoding) }.button(tr("Cancel"), role: .cancel).show(on: window)
         })
         reopen.isEnabled = document.path != nil
-        return [reopen, MenuItem("Save With", submenu: list { [unowned self, unowned document] encoding in
+        return [reopen, MenuItem(tr("Save With"), submenu: list { [unowned self, unowned document] encoding in
             if encoding.encode(document.view.text) == nil {
-                return Alert("This text can’t be saved as \(encoding.title).", message: Document.cannotEncode, style: .warning).show(on: window).activate()
+                return Alert(tr("This text can’t be saved as \(encoding.title)."), message: Document.cannotEncode, style: .warning).show(on: window).activate()
             }
             document.set(encoding)
         })]
@@ -279,8 +279,8 @@ final class EditorWindow {
     var endingItems: [MenuItem] { LineEnding.allCases.map { ending in choice(ending.title, ending == document.ending) { [unowned self] in document.set(ending) } } }
     var tabItems: [MenuItem] {
         let now = document.tabs
-        return [choice("Use Tabs", !now.usesSpaces) { [unowned self] in document.tabs.usesSpaces = false }, choice("Use Spaces", now.usesSpaces) { [unowned self] in document.tabs.usesSpaces = true }, .separator]
-            + Set(EditorSettings.widths + [now.width]).sorted().map { width in choice("\(width) Columns", width == now.width) { [unowned self] in document.tabs.width = width } }
+        return [choice(tr("Use Tabs"), !now.usesSpaces) { [unowned self] in document.tabs.usesSpaces = false }, choice(tr("Use Spaces"), now.usesSpaces) { [unowned self] in document.tabs.usesSpaces = true }, .separator]
+            + Set(EditorSettings.widths + [now.width]).sorted().map { width in choice(tr("\(width) Columns", one: "\(width) Column", count: width), width == now.width) { [unowned self] in document.tabs.width = width } }
     }
 
     // MARK: Finding
@@ -296,7 +296,7 @@ final class EditorWindow {
         guard !pattern.text.isEmpty else { return found([], moves: false) }
         if pattern.isExpression, (try? pattern.compiled()) == nil {
             document.view.marks = []
-            return find.show("Not a valid expression", found: 0)
+            return find.show(tr("Not a valid expression"), found: 0)
         }
         if text.utf8.count < 300_000 { return found(pattern.matches(in: text), moves: moves) }
         // A long text is searched beside, so that one can go on typing.
@@ -325,10 +325,10 @@ final class EditorWindow {
         guard !find.isHidden else { return }
         let view = document.view, marks = view.marks, selection = view.selectedRange
         guard !find.pattern.text.isEmpty else { return find.show("", found: 0) }
-        guard !marks.isEmpty else { return find.show("Not found", found: 0) }
+        guard !marks.isEmpty else { return find.show(tr("Not found"), found: 0) }
         let here = nearest(from: selection.lowerBound)
         view.currentMark = marks[here] == selection ? here : nil
-        find.show(view.currentMark.map { "\($0 + 1) of \(marks.count)" } ?? "\(marks.count) found", found: marks.count)
+        find.show(view.currentMark.map { tr("\($0 + 1) of \(marks.count)") } ?? tr("\(marks.count) found", one: "\(marks.count) found", count: marks.count), found: marks.count)
     }
     private func textChanged() {
         guard !find.isHidden, !find.pattern.text.isEmpty else { return }
@@ -341,10 +341,10 @@ final class EditorWindow {
     }
     private func selectionChanged() {
         let view = document.view, selection = view.selectedRange, (line, column) = view.position(of: selection.lowerBound)
-        var text = "Line \(line), Column \(column)"
+        var text = tr("Line \(line), Column \(column)")
         if !selection.isEmpty {
             let count = selection.count < 1_000_000 ? view.selectedText.count : selection.count
-            text += " — \(count.formatted()) selected"
+            text = tr("Line \(line), Column \(column) — \(count.formatted()) characters selected", one: "Line \(line), Column \(column) — \(count.formatted()) character selected", count: count)
         }
         status.show(text)
         if !find.isHidden, !view.marks.isEmpty { showCount() }
@@ -409,20 +409,20 @@ final class EditorWindow {
         // Where the caret was, by what changed before it.
         let moved = places.prefix { $0.range.upperBound <= start }.reduce(0) { $0 + $1.text.utf16.count - $1.range.count }
         view.replace(places, selecting: start + moved..<start + moved)
-        find.show("\(places.count) replaced", found: view.marks.count)
+        find.show(tr("\(places.count) replaced", one: "\(places.count) replaced", count: places.count), found: view.marks.count)
     }
 
     // MARK: Other commands
 
     func goToLine() {
         let view = document.view, field = TextField("\(view.position(of: view.selectedRange.lowerBound).line)")
-        field.accessibilityLabel = "Line"
-        let alert = Alert("Go to Line", message: "1 to \(view.lineCount.formatted())")
+        field.accessibilityLabel = tr("Line")
+        let alert = Alert(tr("Go to Line"), message: tr("1 to \(view.lineCount.formatted())"))
         alert.extra = field
-        alert.button("Go") { [weak view] in
+        alert.button(tr("Go")) { [weak view] in
             guard let view, let line = Int(field.text.trimmingCharacters(in: .whitespaces)), let range = view.range(ofLine: max(1, min(view.lineCount, line))) else { return Sound.alert() }
             view.reveal(range.lowerBound..<range.lowerBound)
-        }.button("Cancel", role: .cancel).show(on: window)
+        }.button(tr("Cancel"), role: .cancel).show(on: window)
         field.window?.focus(field)
         field.selectAll()
     }

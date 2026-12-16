@@ -679,6 +679,17 @@
 "~"
 "→"
 
+[TextEditor]
+""
+"Aa"
+"JetBrains Mono"
+"Unix (LF)"
+"Windows (CR LF)"
+"encoding"
+"search"
+"{0}"
+"{0} pt"
+
 [larkspur_books]
 "Larkspur Books"
 

@@ -11,7 +11,7 @@ app.version = "0.1"
 app.staysWithoutWindows = true
 app.loop.acceptPosts()
 app.mainMenu = MainMenu.make()
-app.dockMenu = Menu([MenuItem("New Document") { EditorWindow.new() }])
+app.dockMenu = Menu([MenuItem(tr("New Document")) { EditorWindow.new() }])
 app.onSettings = { SettingsWindow.show() }
 app.onReopen = { if EditorWindow.all.isEmpty { EditorWindow.new() } }
 app.shouldQuit = {
@@ -25,10 +25,10 @@ app.shouldQuit = {
     }
     if edited.isEmpty { return true }
     if edited.count == 1 { review(edited[...]); return false }
-    Alert("You have \(edited.count) documents with unsaved changes. Do you want to review them before quitting?", message: "If you don’t, your changes will be lost.", style: .warning)
-        .button("Review Changes…") { review(edited[...]) }
-        .button("Discard Changes", role: .destructive) { EditorWindow.all.flatMap(\.tabs).forEach { $0.dropDraft() }; app.quit() }
-        .button("Cancel", role: .cancel).show()
+    Alert(tr("You have \(edited.count) documents with unsaved changes. Do you want to review them before quitting?", one: "You have \(edited.count) document with unsaved changes. Do you want to review it before quitting?", count: edited.count), message: tr("If you don’t, your changes will be lost."), style: .warning)
+        .button(tr("Review Changes…")) { review(edited[...]) }
+        .button(tr("Discard Changes"), role: .destructive) { EditorWindow.all.flatMap(\.tabs).forEach { $0.dropDraft() }; app.quit() }
+        .button(tr("Cancel"), role: .cancel).show()
     return false
 }
 EditorSettings.store.onChange = { EditorWindow.settingsChanged(); SettingsWindow.refresh() }

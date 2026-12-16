@@ -5,7 +5,7 @@ import LarkspurSystem
 struct EditorSettings: Codable, Equatable {
     enum Opens: String, Codable, CaseIterable {
         case windows, tabs
-        var title: String { self == .windows ? "In a new window" : "In a new tab" }
+        var title: String { self == .windows ? tr("In a new window") : tr("In a new tab") }
     }
     var font = "JetBrains Mono", size = 13.0
     var wraps = true, showsNumbers = false, showsStatus = true, indents = true

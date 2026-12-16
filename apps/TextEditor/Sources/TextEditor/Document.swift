@@ -43,7 +43,7 @@ final class Document {
         let now = EditorSettings.now
         tabs = Tabs(width: now.tabWidth, usesSpaces: now.usesSpaces)
         view.keepsControlCharacters = true
-        view.accessibilityLabel = "Text"
+        view.accessibilityLabel = tr("Text")
         view.onChange = { [weak self] _ in self?.textChanged() }
         view.onSelect = { [weak self] in self?.onSelect() }
         settingsChanged()
@@ -52,7 +52,7 @@ final class Document {
     convenience init(path: String, _ data: Data, as encoding: TextEncoding? = nil) throws {
         self.init()
         guard let file = TextFile(data, as: encoding) else {
-            throw TextFile.Problem(title: "“\((path as NSString).lastPathComponent)” can’t be opened.", message: "It isn’t text in the encoding \((encoding ?? .utf8).title).")
+            throw TextFile.Problem(title: tr("“\((path as NSString).lastPathComponent)” can’t be opened."), message: tr("It isn’t text in the encoding \((encoding ?? .utf8).title)."))
         }
         self.path = path
         show(file)
@@ -83,7 +83,7 @@ final class Document {
         return Tabs(width: width, usesSpaces: true)
     }
 
-    var name: String { path.map { ($0 as NSString).lastPathComponent } ?? (number == 1 ? "Untitled" : "Untitled \(number)") }
+    var name: String { path.map { ($0 as NSString).lastPathComponent } ?? (number == 1 ? tr("Untitled") : tr("Untitled \(number)")) }
     /// Nothing was ever done with it, so another can take its place.
     var isUntouched: Bool { path == nil && !isEdited && view.text.isEmpty }
 
@@ -121,7 +121,7 @@ final class Document {
         guard let path = new ?? path else { return }
         let file = TextFile(text: view.text, encoding: chosen ?? encoding, ending: ending)
         guard let data = file.data else {
-            throw TextFile.Problem(title: "“\((path as NSString).lastPathComponent)” can’t be saved as \(file.encoding.title).", message: Self.cannotEncode)
+            throw TextFile.Problem(title: tr("“\((path as NSString).lastPathComponent)” can’t be saved as \(file.encoding.title)."), message: Self.cannotEncode)
         }
         try TextFile.write(data, to: path)
         let moved = path != self.path
@@ -130,14 +130,14 @@ final class Document {
         EditorSettings.opened(path)
         updateEdited()
     }
-    static let cannotEncode = "Some of its letters can’t be written in this encoding."
+    static let cannotEncode = tr("Some of its letters can’t be written in this encoding.")
     var canEncode: Bool { encoding == .utf8 || encoding.encode(view.text) != nil }
 
     /// Reads the file again, as it is now or in another encoding.
     func reload(as chosen: TextEncoding? = nil) throws {
         guard let path else { return }
         guard let data = FileManager.default.contents(atPath: path), let file = TextFile(data, as: chosen) else {
-            throw TextFile.Problem(title: "“\(name)” can’t be read\(chosen.map { " as \($0.title)" } ?? "").", message: chosen == nil ? "" : "It isn’t text in this encoding.")
+            throw TextFile.Problem(title: chosen.map { tr("“\(name)” can’t be read as \($0.title).") } ?? tr("“\(name)” can’t be read."), message: chosen == nil ? "" : tr("It isn’t text in this encoding."))
         }
         // One goes on reading where one was.
         let selection = view.selectedRange, offset = scroller.offset

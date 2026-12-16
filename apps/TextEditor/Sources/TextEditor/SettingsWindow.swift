@@ -24,7 +24,7 @@ final class SettingsWindow {
         let widths = Set(EditorSettings.widths + [now.tabWidth]).sorted()
         self.widths = widths
         font = PopUpButton(families)
-        width = PopUpButton(widths.map { "\($0) columns" })
+        width = PopUpButton(widths.map { tr("\($0) columns", one: "\($0) column", count: $0) })
         opens = PopUpButton(EditorSettings.Opens.allCases.map(\.title))
         font.onChange = { i in EditorSettings.change { $0.font = families[i] } }
         size.onChange = { new in EditorSettings.change { $0.size = new } }
@@ -35,14 +35,14 @@ final class SettingsWindow {
         opens.onChange = { i in EditorSettings.change { $0.opens = EditorSettings.Opens.allCases[i] } }
 
         let stack = Stack(.vertical, spacing: 10, insets: Insets(top: 18, left: 20, bottom: 22, right: 20))
-        let look = Card([Row("Font", font), Row("Size", share: 0.42, sizeLabel, size), Row("Wrap long lines", wraps), Row("Show line numbers", numbers), Row("Show status bar", status)])
-        let typing = Card([Row("Start new lines below the one before", indents), Row("Tab width", note: "Files that have their own keep it", width), Row("Insert spaces instead of tabs", spaces)])
-        let files = Card([Row("Open files", opens)])
-        for view in [Heading("Text"), look, Heading("Typing"), typing, Heading("Files"), files] as [View] { stack.addSubview(view) }
+        let look = Card([Row(tr("Font"), font), Row(tr("Size"), share: 0.42, sizeLabel, size), Row(tr("Wrap long lines"), wraps), Row(tr("Show line numbers"), numbers), Row(tr("Show status bar"), status)])
+        let typing = Card([Row(tr("Start new lines below the one before"), indents), Row(tr("Tab width"), note: tr("Files that have their own keep it"), width), Row(tr("Insert spaces instead of tabs"), spaces)])
+        let files = Card([Row(tr("Open files"), opens)])
+        for view in [Heading(tr("Text")), look, Heading(tr("Typing")), typing, Heading(tr("Files")), files] as [View] { stack.addSubview(view) }
         stack.spacing(20, after: look)
         stack.spacing(20, after: typing)
         let height = stack.naturalSize(forWidth: 500).height.rounded(.up)
-        window = Window(title: "Text Editor Settings", size: Size(500, height), minimumSize: Size(500, 240), kind: .settings)
+        window = Window(title: tr("Text Editor Settings"), size: Size(500, height), minimumSize: Size(500, 240), kind: .settings)
         window.content.addSubview(Filling(ScrollView(stack)))
         window.onClose = { Self.open = nil }
         refresh()

@@ -5,25 +5,25 @@ import Foundation
 final class FindBar: View {
     var onChange: () -> Void = {}, onNext: (_ up: Bool) -> Void = { _ in }, onDone: () -> Void = {}
     var onReplace: () -> Void = {}, onReplaceAll: () -> Void = {}
-    private let field = SearchField("Find"), new = TextField(placeholder: "Replace with"), status = Label("", font: Font(size: 12), isSecondary: true)
+    private let field = SearchField(tr("Find")), new = TextField(placeholder: tr("Replace with")), status = Label("", font: Font(size: 12), isSecondary: true)
     private let up: ToolbarButton, down: ToolbarButton, one: Button, all: Button, top: Stack, bottom: Stack
-    private let matchesCase = Chip("Aa", "Match Case"), words = Chip("Ab|", "Whole Words"), expression = Chip(".*", "Regular Expression")
+    private let matchesCase = Chip("Aa", tr("Match Case")), words = Chip("Ab|", tr("Whole Words")), expression = Chip(".*", tr("Regular Expression"))
     var replaces = false { didSet { bottom.isHidden = !replaces; superview?.setNeedsLayout() } }
     private static let row = 40.0
 
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
-        up = ToolbarButton(.chevronUp, "Find Previous") {}
-        down = ToolbarButton(.chevronDown, "Find Next") {}
-        let done = Button("Done") {}
-        one = Button("Replace") {}
-        all = Button("Replace All") {}
+        up = ToolbarButton(.chevronUp, tr("Find Previous")) {}
+        down = ToolbarButton(.chevronDown, tr("Find Next")) {}
+        let done = Button(tr("Done")) {}
+        one = Button(tr("Replace")) {}
+        all = Button(tr("Replace All")) {}
         top = Stack(.horizontal, spacing: 6, insets: Insets(top: 6, left: 10, bottom: 6, right: 10), [field, matchesCase, words, expression, up, down, status, Spacer(), done])
         bottom = Stack(.horizontal, spacing: 6, insets: Insets(top: 0, left: 10, bottom: 12, right: 10), [new, one, all, Spacer()])
         super.init(frame: frame)
         addSubview(top)
         addSubview(bottom)
         bottom.isHidden = true
-        new.accessibilityLabel = "Replace with"
+        new.accessibilityLabel = tr("Replace with")
         field.onChange = { [unowned self] _ in onChange() }
         field.onEnter = { [unowned self] in onNext(false) }
         field.onLeave = { [unowned self] in onDone() }
@@ -93,7 +93,7 @@ final class Chip: PressControl {
 final class StatusBar: View {
     static let height = 26.0
     let place = Label("", font: Font(size: 11), isSecondary: true)
-    let tabs = Choice("Indentation"), ending = Choice("Line Endings"), encoding = Choice("Text Encoding")
+    let tabs = Choice(tr("Indentation")), ending = Choice(tr("Line Endings")), encoding = Choice(tr("Text Encoding"))
     private let row: Stack
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         row = Stack(.horizontal, spacing: 4, insets: Insets(top: 0, left: 12, bottom: 0, right: 6), [place, Spacer(), tabs, ending, encoding])
@@ -128,7 +128,7 @@ final class StatusBar: View {
             drawFocusRing(canvas)
         }
         override var accessibility: Accessibility? {
-            var out = Accessibility(.button, label: "\(name): \(text)")
+            var out = Accessibility(.button, label: tr("\(name): \(text)"))
             out.actions = [.press]
             return out
         }
