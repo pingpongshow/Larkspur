@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs a whole image in the memory of a PC that runs from the test stick. Run on the Mac.
+# Runs a whole image in the memory of a PC that runs from the test stick. Run on the build host.
 #   memory.sh [VERSION]    from image/os/build.sh x86-64, by default the newest
 # HOST as for connect.sh. The PC changes over without starting again, so the kernel is
 # still that of the stick. No drive is written to, and after a restart all is as before.

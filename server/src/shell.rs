@@ -651,7 +651,7 @@ impl Larkspur {
         }
     }
 
-    /// Types a Mac shortcut into an app that does not know them.
+    /// Types a Command-key shortcut into an app that does not know them.
     fn press_shortcut(&mut self, key: &AppKey, name: &str, modifiers: u32) {
         self.finish_shell_menu();
         let Some(window) = self.active_window().filter(|w| app(w).as_ref() == Some(key)) else { return };

@@ -1,7 +1,7 @@
 import Foundation
 @_spi(Shell) @_spi(Compat) import LarkspurKit
 
-/// A typeface at a size. The Mac's own typefaces become Larkspur's: the system font is
+/// A typeface at a size. The original platform's typefaces become Larkspur's: the system font is
 /// Inter, the fixed-width ones JetBrains Mono, Times Noto Serif.
 open class NSFont: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
     public static var supportsSecureCoding: Bool { true }

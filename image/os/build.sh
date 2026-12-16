@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the system that people install, as an image for a USB stick. Run on the Mac.
+# Builds the system that people install, as an image for a USB stick. Run on the build host.
 #   build.sh [arm64|x86-64]           compile, package and build
 #   build.sh [arm64|x86-64] package   skip compiling
 # It stays in the dev VM, in ~/ARCH/os/out. `fetch` in place of `package` only copies it here.

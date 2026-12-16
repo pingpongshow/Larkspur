@@ -8,7 +8,7 @@
 | Test | Status |
 |---|---|
 | 1. Swift toolkit | **Passing on both.** On arm64 it draws with Skia on the GPU. On x86-64 it was tested under emulation, drawing on the CPU; never yet on a real PC. |
-| 2. Blur at full frame rate on an integrated GPU | **Built and correct; speed not proven.** It keeps up in the VM, which uses this Mac's fast GPU. The answer needs a real x86-64 PC, so this is deferred to early Phase 1. It blocks nothing: the window server can simplify the look without changing any app. |
+| 2. Blur at full frame rate on an integrated GPU | **Built and correct; speed not proven.** It keeps up in the VM, which uses the host's fast GPU. The answer needs a real x86-64 PC, so this is deferred to early Phase 1. It blocks nothing: the window server can simplify the look without changing any app. |
 | 3. Firefox, GTK and Electron apps with menus and Cmd shortcuts | **Passing on arm64** with Firefox ESR, GNOME Text Editor and a small Electron app. |
 
 ![Solid windows, with blur behind a floating panel](phase0-blur.png)
@@ -17,16 +17,16 @@
 
 - **Windows:** close, minimize, zoom, full screen, and resizing from every edge and corner.
   Animations can be reversed half way. Minimized windows wait in a simple shelf, which the Dock will replace.
-- **Typing in Swift apps:** text fields with selection, clipboard, undo, the Mac editing
+- **Typing in Swift apps:** text fields with selection, clipboard, undo, the Emacs-style editing
   shortcuts, password fields, accents, non-Latin keyboards, and Chinese input through fcitx5.
 - **Blur behind windows** (`larkspur-material-v1`): menus, floating panels and the shelf show
   a blurred, tinted picture of what is behind them, light or dark. It is redone only when something
   behind changes, never for typing on top. Windows, with their title bars and sidebars, are solid.
-- **Linux apps:** menus, context menus, clipboard in both directions, full screen, portals, and Mac
+- **Linux apps:** menus, context menus, clipboard in both directions, full screen, portals, and Command-key
   shortcuts (below).
 - **Sharp at any scale** from 1x up in quarter steps, light or dark. One setting per session for now.
 
-## Commands (run on the Mac)
+## Commands (run on the build host)
 
 | Command | What it does |
 |---|---|
@@ -40,7 +40,7 @@
 | `image/dev-vm/ssh.sh 'bash larkspur/image/x86-64/run.sh PROGRAM'` | Runs an x86-64 program under emulation (see the script) |
 | `image/dev-vm/test-all.sh` | Runs everything in every configuration, for milestones |
 
-The same on x86-64, natively, in a VM on a Linux server. Everything there is in the folder
+The same on x86-64, natively, in a VM on a home server. Everything there is in the folder
 `/mnt/vm/larkspur`, and nothing is installed on the server or changed in its settings:
 
 | Command | What it does |
@@ -59,13 +59,13 @@ keyboard while they run, so it is safe to watch.
 | Ctrl+Super+F | Full screen |
 | Ctrl+Alt+Backspace | Quit the session |
 
-## Mac shortcuts in Linux apps
+## Command-key shortcuts in Linux apps
 
 Cmd reaches a Linux app as Control, so Cmd-C, V, X, Z, A, F, T and the like work. Cmd and Option with
-the arrow and delete keys move and delete as on a Mac. Cmd-Q closes every window of the app. In a
+the arrow and delete keys move and delete by words and lines. Cmd-Q closes every window of the app. In a
 terminal, Cmd-C and Cmd-V copy and paste while Control still belongs to the program inside.
 
-Phase 2 added rules for each app, the Control keys of a Mac and settings; see [phase2.md](phase2.md).
+Phase 2 added rules for each app, the Emacs-style Control keys and settings; see [phase2.md](phase2.md).
 
 Limits: the apps' own menus still say "Ctrl". VS Code, Cmd-click and Chinese input inside Linux apps are
 not tested.
@@ -82,7 +82,7 @@ not tested.
 | One blur update at 4K, waiting for the GPU | 4.3 ms | 7.2 ms | 9.1 ms |
 | App drawing time | 0.9 ms | 3.2 ms | 84 ms |
 
-The blur row is per material, for the window pictured above on the build host.
+The blur row is per material, for the window pictured above, on the build host's GPU.
 
 Typical frames are cheap, but some are late, most often as a window starts to zoom or minimize.
 Timing each stage showed two causes:
@@ -121,4 +121,4 @@ The virtual display also has no real refresh signal. **Do not read these numbers
 - `larkspur-window-v1` is only a draft, to be built with the menu bar. `larkspur-app-v1` and
   `larkspur-material-v1` work, but are not frozen.
 - Blur: "reduce transparency" for accessibility is not built, and only one screen is handled.
-- macOS timing references are not recorded.
+- Timing references are not recorded.

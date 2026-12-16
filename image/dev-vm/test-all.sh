@@ -101,10 +101,10 @@ run "motion, no GPU" SHELL_BAR=1 LARKSPUR_SOFTWARE=1 APP="$gallery" ./test.sh mo
 run "motion, reduced" SHELL_BAR=1 LARKSPUR_REDUCE_MOTION=1 APP_KIND=calm APP="$gallery" ./test.sh motion_test motion_calm
 run "switching apps" SHELL_BAR=1 APP="$menus" ./test.sh switcher_test
 run "switching apps, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh switcher_test switcher_dark
-run "Mission Control" SHELL_BAR=1 APP="$menus" ./test.sh spaces_test
-run "Mission Control, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh spaces_test spaces_dark
-run "Mission Control, reduced motion" SHELL_BAR=1 LARKSPUR_REDUCE_MOTION=1 APP_KIND=calm APP="$menus" ./test.sh spaces_test spaces_calm
-run "Mission Control, several screens" SHELL_BAR=1 APP="$menus" ./test.sh spaces_screens_test
+run "Overview" SHELL_BAR=1 APP="$menus" ./test.sh spaces_test
+run "Overview, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh spaces_test spaces_dark
+run "Overview, reduced motion" SHELL_BAR=1 LARKSPUR_REDUCE_MOTION=1 APP_KIND=calm APP="$menus" ./test.sh spaces_test spaces_calm
+run "Overview, several screens" SHELL_BAR=1 APP="$menus" ./test.sh spaces_screens_test
 run "wallpaper" SHELL_BAR=1 APP="sleep infinity" ./test.sh wallpaper_test
 run "wallpaper, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh wallpaper_test wallpaper_dark
 run "notifications" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh notifications_test
@@ -125,6 +125,7 @@ run "login items in Settings" SHELL_BAR=1 STATUS=1 APP="sleep 1" ./test.sh setti
 run "camera and microphone in Settings" SHELL_BAR=1 STATUS=1 APP="sleep 1" ./test.sh settings_privacy_test
 run "software update" SHELL_BAR=1 STATUS=1 LARKSPUR_UPDATE_STATE=/tmp/shell/update/update.json ./test.sh settings_update_test
 run "installer" SHELL_BAR=1 APP="sleep infinity" ./test.sh installer_test
+for l in de fr es; do run "languages: $l" SHELL_BAR=1 DOC_DOCK=1 SHELL_ENV=LANG=${l}_$(echo $l | tr a-z A-Z).UTF-8 APP="sleep infinity" ./test.sh languages_test languages_$l; done
 run "installer, 4K at 2x, dark" SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh installer_test installer_dark
 ./ssh.sh 'bash larkspur/tests/apps/welcome_setup.sh' </dev/null
 run "welcome screen of the USB stick" LARKSPUR_SHELL=/tmp/welcome/start APP="sleep 1" ./test.sh welcome_test

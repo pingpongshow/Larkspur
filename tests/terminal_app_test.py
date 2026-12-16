@@ -37,7 +37,7 @@ def cell(line, column):
 check("it opens with a shell", wait(lambda: title() == "~ — bash — 80×24", 8), title()); check("which waits for something to do", wait(lambda: lines()[0] == "$"), screen()[:200])
 time.sleep(0.5); shot("01-open")
 type_text("echo Hello World"); key(e.KEY_ENTER); check("what one types runs", wait(lambda: lines()[:3] == ["$ echo Hello World", "Hello World", "$"]), lines()[:4])
-type_text("xyz"); key(CTRL, e.KEY_U); type_text("echo one two"); key(ALT, e.KEY_LEFT); type_text("and "); key(CMD, e.KEY_LEFT); key(CMD, e.KEY_RIGHT); type_text(" three"); key(e.KEY_ENTER); check("keys of a Mac edit the line", shows("\none and two three"), lines())
+type_text("xyz"); key(CTRL, e.KEY_U); type_text("echo one two"); key(ALT, e.KEY_LEFT); type_text("and "); key(CMD, e.KEY_LEFT); key(CMD, e.KEY_RIGHT); type_text(" three"); key(e.KEY_ENTER); check("Option and Command keys edit the line", shows("\none and two three"), lines())
 run(r'''printf '\e[1mBold\e[0m \e[3mItalic\e[0m \e[4mUnder\e[0m \e[4:3mCurly\e[0m \e[9mStruck\e[0m \e[7mReverse\e[0m\n'; for i in 0 1 2 3 4 5 6 7; do printf "\e[3${i}m████\e[9${i}m████\e[0m "; done; echo; for i in $(seq 0 60); do printf "\e[48;2;$((i*4));80;$((255-i*4))m "; done; printf '\e[0m\n┌──┬──┐\n│é │中文│ 👍🏽 ⣿ ▁▂▃▄▅▆▇█\n└──┴──┘\n' ''')
 check("boxes, accents and wide letters", shows("│é │中文│"), lines()); time.sleep(0.4); shot("02-colours")
 

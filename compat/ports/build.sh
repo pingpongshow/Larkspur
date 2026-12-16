@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds a ported Mac app into a Larkspur app bundle (docs/app-bundles.md).
+# Builds a ported AppKit app into a Larkspur app bundle (docs/app-bundles.md).
 #
 #   compat/ports/build.sh PORT [OUTPUT-FOLDER]
 #

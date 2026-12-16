@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Mac binaries through Darling in a Larkspur session (x86-64), level 3 of docs/phase5.md.
-An AppKit app built on a Mac opens through Darling's X11 drawing, xwayland-satellite and
+"""Darwin binaries through Darling in a Larkspur session (x86-64), level 3 of docs/phase5.md.
+An AppKit app built for Darwin opens through Darling's X11 drawing, xwayland-satellite and
 the window server; a click reaches its button. Needs Darling with
 compat/darling/patches applied, and the programs from compat/darling/samples built on a
-Mac (compat/darling/build-samples.sh) in SAMPLES.
+Darwin host (compat/darling/build-samples.sh) in SAMPLES.
 
   python3 compat/darling/session_test.py OUT [SAMPLES]   (from ~/larkspur, in the x86-64 VM)
 """
 import glob, os, signal, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tests"))
-SAMPLES = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser("~/mac"))
+SAMPLES = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser("~/darwin"))
 from rig import *
 
 display = next((":" + os.path.basename(p)[1:] for p in sorted(glob.glob("/tmp/.X11-unix/X*"))), None)
@@ -25,12 +25,12 @@ def wait(f, seconds=60):
 def log(): return open(LOG).read()
 
 # A command-line program first (level 2), with Darling's container started by it.
-# Paths are the Mac's inside Darling: the programs are given relative to SAMPLES. Output goes
+# Paths are Darwin's inside Darling: the programs are given relative to SAMPLES. Output goes
 # to a file, since the container that the first command starts would hold a pipe open.
 with open("/tmp/darling-cli.log", "w") as f:
     subprocess.run(["darling", "shell", "./hello-c", "one", "two"], cwd=SAMPLES, stdout=f, stderr=subprocess.STDOUT, timeout=300)
 out = open("/tmp/darling-cli.log").read()
-check("a Mac command-line program runs", out.strip().endswith("hello on Darwin, 2 arguments"), out)
+check("a Darwin command-line program runs", out.strip().endswith("hello on Darwin, 2 arguments"), out)
 
 # Wake the screen, which may have gone dark while idle.
 move(WIDTH / 2, HEIGHT / 2); time.sleep(0.3); move(WIDTH / 2 + 40, HEIGHT / 2); time.sleep(1)

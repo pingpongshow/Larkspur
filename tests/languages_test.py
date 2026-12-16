@@ -46,7 +46,15 @@ def named(path):
     """The name of a launcher in the language, as its .desktop file gives it."""
     text = open(f"{SOURCE}/image/session/files/{path}", encoding="utf-8").read()
     return re.search(rf"^Name\[{LANG}\]=(.*)$", text, re.M).group(1)
-def menu_titles(app): return {n.get_name() for n in app.nodes(None, ("menu",)) if n.get_name()}
+# The menus of an app are in the shell's menu bar, not in the app.
+def bar_items():
+    bar = next((w for w in children(shell()) if w.get_name() == T("Menu Bar", "larkspur_shell")), None)
+    return [n for n in everything(bar) if n.get_role_name() == "menu item" and n.get_name()] if bar else []
+def menu_titles(app): return {n.get_name() for n in bar_items()}
+def open_menu(title):
+    item = next((n for n in bar_items() if n.get_name() == title), None)
+    if not check(f"the menu bar has {title}", item is not None, sorted(menu_titles(None))): return
+    item.get_action_iface().do_action(0); check(f"{title} opens", wait(menus))
 def shows_menus(app, english, module):
     wanted = {T(t, module) for t in english}
     check(f"{app.exe}: the menus are {sorted(wanted)}", wait(lambda: wanted <= menu_titles(app), 6), sorted(menu_titles(app)))
@@ -69,15 +77,15 @@ for launcher in ("org.larkspur.Files.desktop", "org.larkspur.Settings.desktop", 
 # --- Calculator: menus and its window
 calculator = App("Calculator", T("Calculator", "Calculator"), "/tmp/languages-home"); shutil.rmtree(calculator.home, ignore_errors=True); os.makedirs(calculator.home)
 calculator.launch(); check("Calculator: the window is named in the language", wait(lambda: calculator.tops() and calculator.title() == T("Calculator", "Calculator"), 10), calculator.titles())
-shows_menus(calculator, ["Edit", "View", "Window", "Help"], "Calculator"); settle(); shot("03-calculator")
-calculator.pick(T("View", "Calculator")); pump(0.3); settle(); shot("04-calculator-view-menu"); key(e.KEY_ESC); pump(0.3)
+shows_menus(calculator, ["File", "Edit", "View", "Window"], "Calculator"); settle(); shot("03-calculator")
+open_menu(T("View", "Calculator")); pump(0.3); settle(); shot("04-calculator-view-menu"); key(e.KEY_ESC); wait(lambda: not popups())
 key(CMD, e.KEY_Q); wait(lambda: not calculator.tops())
 
 # --- Text Editor: menus, and the dialog when closing what was not saved
 editor = App("TextEditor", T("Text Editor", "TextEditor"), calculator.home)
 editor.launch(); check("Text Editor: a new text is untitled in the language", wait(lambda: editor.tops() and editor.title() == T("Untitled", "TextEditor"), 10), editor.titles())
-shows_menus(editor, ["File", "Edit", "Format", "View", "Window", "Help"], "TextEditor")
-editor.pick(T("File", "TextEditor")); pump(0.3); settle(); shot("05-editor-file-menu"); key(e.KEY_ESC); pump(0.3)
+shows_menus(editor, ["File", "Edit", "Format", "View", "Window"], "TextEditor")
+open_menu(T("File", "TextEditor")); pump(0.3); settle(); shot("05-editor-file-menu"); key(e.KEY_ESC); wait(lambda: not popups())
 type_text("Larkspur"); key(CMD, e.KEY_W)
 check("Text Editor: closing asks, in the language", wait(lambda: editor.has(T("Don’t Save", "TextEditor"), BUTTON), 6), editor.said())
 question = T("Do you want to save the changes you made to “{0}”?", "TextEditor").replace("{0}", T("Untitled", "TextEditor"))
@@ -89,7 +97,7 @@ editor.press(T("Don’t Save", "TextEditor")); check("Text Editor: and closes", 
 # --- Dictionary: a window with its notes
 dictionary = App("Dictionary", T("Dictionary", "Dictionary"), calculator.home)
 dictionary.launch(); check("Dictionary: the window is there", wait(lambda: dictionary.tops(), 10))
-shows_menus(dictionary, ["File", "Edit", "View", "Window", "Help"], "Dictionary"); settle(); pump(0.5); shot("07-dictionary")
+shows_menus(dictionary, ["File", "Edit", "View", "Window"], "Dictionary"); settle(); pump(0.5); shot("07-dictionary")
 key(CMD, e.KEY_Q); wait(lambda: not dictionary.tops())
 
 # --- Settings: the list of pages and a page
@@ -99,7 +107,8 @@ check("Settings: the page is named in the language", wait(lambda: window_title()
 texts = [n.get_name() for n in all_nodes() if n.get_name()]
 for page in ("Appearance", "Language & Region", "Sound", "Displays"):
     check(f"Settings: the page {page} is listed in the language", T(page, "Settings", "LarkspurSystem") in texts, texts[:60])
-check("Settings: none in English", not {"Appearance", "Language & Region", "Displays"} & set(texts), texts[:60])
+english = {t for t in ("Appearance", "Language & Region", "Displays", "Sound") if T(t, "Settings", "LarkspurSystem") != t}
+check("Settings: none in English", not english & set(texts), texts[:60])
 settle(); shot("08-settings-keyboard")
 next(n for n in all_nodes() if n.get_name() == T("Language & Region", "Settings", "LarkspurSystem") and n.get_role_name() == "list item").get_action_iface().do_action(0)
 check("Settings: Language & Region opens", wait(lambda: window_title() == T("Language & Region", "Settings", "LarkspurSystem"), 6), window_title()); settle(); pump(0.4); shot("09-settings-language")

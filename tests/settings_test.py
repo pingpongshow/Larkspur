@@ -56,7 +56,10 @@ if w == "1280" and before[5] == "1":  # the modes that the VM has then
 # Night light: a virtual machine cannot change the colours, and says so; the schedule and what is set by hand still work.
 check("night light", wait(lambda: settings_node("Schedule") and any("can’t change their colours" in t for t in texts())), texts()[-12:])
 pick("Schedule", "Custom"); check("from and to", wait(lambda: settings_node("From") and stored("night-light", lambda s: s.get("schedule") == "custom")), file("night-light"))
-pick("Schedule", "Off"); do("Night Light now"); check("on by hand", stored("night-light", lambda s: s.get("manual") is True and s.get("since")) and wait(lambda: any(t.startswith("Until") for t in texts())), (file("night-light"), texts()[-10:]))
+pick("Schedule", "Off")
+# The custom hours may include now; without a schedule it goes off, and only then is it turned on by hand.
+switched = lambda: settings_node("Night Light now").get_state_set().contains(Atspi.StateType.CHECKED)
+check("off without a schedule", wait(lambda: not switched()), file("night-light")); do("Night Light now"); check("on by hand", stored("night-light", lambda s: s.get("manual") is True and s.get("since")) and wait(lambda: any(t.startswith("Until") for t in texts())), (file("night-light"), texts()[-10:]))
 shot("08d-night"); do("Night Light now"); check("and off", stored("night-light", lambda s: s.get("manual") is False), file("night-light"))
 
 # --- Pointer and keyboard

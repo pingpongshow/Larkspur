@@ -8,7 +8,7 @@ index da5bdba..03a9b49 100644
  
 +#if os(Linux)
 +/// Linux keeps each interface's byte counts in /proc/net/dev (getifaddrs has no if_data).
-+/// The same interfaces as on the Mac: wired and wireless ones, and VPN tunnels.
++/// The same interfaces as the original app: wired and wireless ones, and VPN tunnels.
 +func currentNetworkBytes() -> (down: UInt64, up: UInt64) {
 +    guard let text = try? String(contentsOfFile: "/proc/net/dev", encoding: .utf8) else { return (0, 0) }
 +    var down: UInt64 = 0

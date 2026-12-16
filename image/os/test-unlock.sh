@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs with encryption in the emulated PC, and opens the disk in every way. Run on
-# the Mac, after build.sh. It wipes the virtual drives of pc.sh, and takes half an hour.
+# the build host, after build.sh. It wipes the virtual drives of pc.sh, and takes half an hour.
 #   test-unlock.sh [arm64|x86-64] [chip] PICTURES
 # With `chip` the PC has a security chip and the password is short (x86-64 only:
 # Debian's kernel for arm64 has no driver for the emulated one).

@@ -16,9 +16,9 @@ extension NSSortDescriptor {
         self.init(key: key, ascending: ascending)
         sortComparators[ObjectIdentifier(self)] = comparator
     }
-    /// The key it was made with; `key` on the Mac.
+    /// The key it was made with; `key` in AppKit.
     public var sortKey: String? { sortKeys[ObjectIdentifier(self)] }
-    /// As on the Mac (Foundation on Linux has the name, but only for key paths).
+    /// As in AppKit (Foundation on Linux has the name, but only for key paths).
     public var key: String? { sortKey }
     public var keyComparator: Comparator? { sortComparators[ObjectIdentifier(self)] }
     /// The same key, the other way round.
@@ -329,7 +329,7 @@ open class NSTableView: NSControl, NSUserInterfaceValidations, @unchecked Sendab
     /// Set by the protocols' default methods: the delegate does not have the method asked for.
     nonisolated(unsafe) static var notImplemented = false
 
-    /// Any object: the Mac's outline views take their own kind of data source here too.
+    /// Any object: AppKit's outline views take their own kind of data source here too.
     open weak var dataSource: AnyObject? {
         get { dataSourceStore }
         set { dataSourceStore = newValue; tableSource = newValue as? NSTableViewDataSource; needsReload = true; needsLayout = true }

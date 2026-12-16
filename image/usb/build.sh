@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the test system that starts from a USB stick. Run on the Mac.
+# Builds the test system that starts from a USB stick. Run on the build host.
 #   build.sh [x86-64|arm64]           compile, package and build
 #   build.sh [x86-64|arm64] package   skip compiling
 # The result is .local/larkspur-usb-x86-64.img or .local/larkspur-usb-arm64.img.

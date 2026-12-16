@@ -111,7 +111,7 @@ open class NSEvent: NSObject, NSCopying, @unchecked Sendable {
     }
     public func copy(with zone: NSZone? = nil) -> Any { self }
 
-    /// The key event as AppKit has it: Mac key codes, and the private-use characters of arrows and function keys.
+    /// The key event as AppKit has it: AppKit key codes, and the private-use characters of arrows and function keys.
     static func key(_ e: KeyEvent, down: Bool, window: NSWindow?) -> NSEvent {
         let (chars, code) = NSEvent.translate(e)
         let ignoring: String
@@ -428,7 +428,7 @@ extension NSEvent {
     public enum GestureAxis: Int, Sendable { case none, horizontal, vertical }
 }
 
-/// The Mac's standard key bindings: which key means which command of the text system.
+/// AppKit's standard key bindings: which key means which command of the text system.
 enum KeyBindings {
     static func command(for event: NSEvent) -> Selector? {
         guard let key = event.kitKey?.key else {

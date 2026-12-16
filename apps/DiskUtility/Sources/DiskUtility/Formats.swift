@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 
 /// What a disk can be made into.
 enum Format: String, CaseIterable {
@@ -6,11 +7,11 @@ enum Format: String, CaseIterable {
     var title: String { switch self { case .exfat: "exFAT"; case .btrfs: "Btrfs"; case .ext4: "Ext4"; case .ntfs: "NTFS"; case .vfat: "FAT32" } }
     var use: String {
         switch self {
-        case .exfat: "For sticks and disks that other computers read too: Larkspur, Mac and Windows."
-        case .btrfs: "For disks that stay with Larkspur. It notices damaged files and packs them smaller."
-        case .ext4: "For disks that all Linux systems read."
-        case .ntfs: "For disks that stay with Windows. A Mac only reads them."
-        case .vfat: "For old devices. A file can be no larger than 4 GB."
+        case .exfat: tr("For sticks and disks that other computers read too: Larkspur, Windows and others.")
+        case .btrfs: tr("For disks that stay with Larkspur. It notices damaged files and packs them smaller.")
+        case .ext4: tr("For disks that all Linux systems read.")
+        case .ntfs: tr("For disks that stay with Windows. Some systems only read them.")
+        case .vfat: tr("For old devices. A file can be no larger than 4 GB.")
         }
     }
     /// How long a name may be.
@@ -24,10 +25,10 @@ enum Format: String, CaseIterable {
     /// What is wrong with a name, if anything is.
     func problem(_ name: String) -> String? {
         let length = self == .ext4 || self == .btrfs ? name.utf8.count : name.utf16.count
-        if length > longest { return "A name for \(title) has at most \(longest) letters." }
-        if name.contains("/") || name.contains("\0") { return "A name can’t have “/” in it." }
-        if self == .vfat || self == .exfat || self == .ntfs, name.contains(where: { "\"*:<>?\\|".contains($0) }) { return "A name can’t have \" * : < > ? \\ | in it." }
-        if self == .vfat, !name.allSatisfy(\.isASCII) { return "A name for FAT32 has only plain letters and digits." }
+        if length > longest { return tr("A name for \(title) has at most \(longest) letters.") }
+        if name.contains("/") || name.contains("\0") { return tr("A name can’t have “/” in it.") }
+        if self == .vfat || self == .exfat || self == .ntfs, name.contains(where: { "\"*:<>?\\|".contains($0) }) { return tr("A name can’t have any of these signs in it: \("\" * : < > ? \\ |")") }
+        if self == .vfat, !name.allSatisfy(\.isASCII) { return tr("A name for FAT32 has only plain letters and digits.") }
         return nil
     }
     /// As it is stored.
@@ -36,18 +37,18 @@ enum Format: String, CaseIterable {
     /// What a format is called that is on a disk.
     static func title(_ type: String, _ version: String = "") -> String {
         switch type {
-        case "": "Not formatted"
+        case "": tr("Not formatted")
         case "vfat": version == "FAT16" || version == "FAT12" ? version : "FAT32"
-        case "crypto_LUKS": "Encrypted (LUKS\(version))"
+        case "crypto_LUKS": tr("Encrypted (LUKS\(version))")
         case "swap": "Swap"
         case "iso9660": "ISO 9660"
         case "udf": "UDF"
-        case "erofs": "EROFS, can only be read"
-        case "squashfs": "SquashFS, can only be read"
-        case "DM_verity_hash": "Checksums"
+        case "erofs": tr("EROFS, can only be read")
+        case "squashfs": tr("SquashFS, can only be read")
+        case "DM_verity_hash": tr("Checksums")
         case "apfs": "APFS"
-        case "hfsplus": "Mac OS Extended"
-        case "BitLocker": "Encrypted (BitLocker)"
+        case "hfsplus": "HFS+"
+        case "BitLocker": tr("Encrypted (BitLocker)")
         case "xfs": "XFS"
         default: Format(rawValue: type)?.title ?? type
         }

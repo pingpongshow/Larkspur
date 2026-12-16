@@ -2,7 +2,7 @@
 @_exported import ObjectiveC
 
 // Foundation on Linux has CGFloat, CGPoint, CGSize and CGRect. The rest of Core Graphics
-// that Mac apps use is here; drawing goes to whatever AppKit puts behind a CGContext.
+// that AppKit apps use is here; drawing goes to whatever AppKit puts behind a CGContext.
 
 public struct CGAffineTransform: Equatable, Hashable, Sendable {
     public var a, b, c, d, tx, ty: CGFloat

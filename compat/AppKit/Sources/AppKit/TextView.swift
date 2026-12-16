@@ -179,7 +179,7 @@ open class NSText: NSView, @unchecked Sendable {
     public static let didChangeNotification = Notification.Name("NSTextDidChangeNotification")
     public static let movementUserInfoKey = "NSTextMovement"
     public enum Movement: Int, Sendable { case other = 0, `return` = 0x10, tab = 0x11, backtab = 0x12, left = 0x13, right = 0x14, up = 0x15, down = 0x16, cancel = 0x17 }
-    /// Made as itself, an NSText is a working text view on the Mac: here it holds one that
+    /// Made as itself, an NSText is a working text view in AppKit: here it holds one that
     /// fills it and does the work. Subclasses (NSTextView) do it themselves.
     private var plain: NSTextView?
     public override init(frame: NSRect) {

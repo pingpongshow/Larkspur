@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 import LarkspurPages
 
 /// An account for mail. The password is kept in the keyring.
@@ -38,15 +39,14 @@ public enum Finder {
         var keepsSent = true, smtpPort = 465
     }
     private static let services: [(domains: [String], mx: String, Service)] = [
-        (["gmail.com", "googlemail.com"], "google.com", Service(title: "Google", imap: "imap.gmail.com", smtp: "smtp.gmail.com", hint: "Google needs an app password here. Turn on 2-Step Verification, then make one at myaccount.google.com/apppasswords.", keepsSent: false)),
-        (["icloud.com", "me.com", "mac.com"], "icloud.com", Service(title: "iCloud", imap: "imap.mail.me.com", smtp: "smtp.mail.me.com", hint: "Apple needs an app-specific password here, which you can make at account.apple.com. Your own password does not work.", smtpPort: 587)),
-        (["outlook.com", "hotmail.com", "live.com", "msn.com"], "outlook.com", Service(title: "Microsoft", imap: "outlook.office365.com", smtp: "smtp-mail.outlook.com", hint: "Microsoft does not let other programs in with a password any more, so this account can’t be used in Mail yet.", isClosed: true, smtpPort: 587)),
-        (["yahoo.com", "ymail.com", "yahoo.co.uk", "yahoo.de", "yahoo.fr"], "yahoodns.net", Service(title: "Yahoo", imap: "imap.mail.yahoo.com", smtp: "smtp.mail.yahoo.com", hint: "Yahoo needs an app password here, which you can make in the security settings of your account.")),
-        (["aol.com"], "aol.com", Service(title: "AOL", imap: "imap.aol.com", smtp: "smtp.aol.com", hint: "AOL needs an app password here, which you can make in the security settings of your account.")),
-        (["fastmail.com", "fastmail.fm"], "messagingengine.com", Service(title: "Fastmail", imap: "imap.fastmail.com", smtp: "smtp.fastmail.com", hint: "Fastmail needs an app password here, which you can make in its settings under Privacy & Security.")),
-        (["gmx.de", "gmx.net", "gmx.at", "gmx.ch"], "gmx.net", Service(title: "GMX", imap: "imap.gmx.net", smtp: "mail.gmx.net", hint: "Other programs have to be allowed in the settings of GMX first, under POP3 & IMAP.")),
-        (["gmx.com"], "gmx.com", Service(title: "GMX", imap: "imap.gmx.com", smtp: "mail.gmx.com", hint: "Other programs have to be allowed in the settings of GMX first, under POP3 & IMAP.")),
-        (["web.de"], "web.de", Service(title: "WEB.DE", imap: "imap.web.de", smtp: "smtp.web.de", hint: "Other programs have to be allowed in the settings of WEB.DE first, under POP3/IMAP.", smtpPort: 587)),
+        (["gmail.com", "googlemail.com"], "google.com", Service(title: "Google", imap: "imap.gmail.com", smtp: "smtp.gmail.com", hint: tr("Google needs an app password here. Turn on 2-Step Verification, then make one at myaccount.google.com/apppasswords."), keepsSent: false)),
+        (["outlook.com", "hotmail.com", "live.com", "msn.com"], "outlook.com", Service(title: "Microsoft", imap: "outlook.office365.com", smtp: "smtp-mail.outlook.com", hint: tr("Microsoft does not let other programs in with a password any more, so this account can’t be used in Mail yet."), isClosed: true, smtpPort: 587)),
+        (["yahoo.com", "ymail.com", "yahoo.co.uk", "yahoo.de", "yahoo.fr"], "yahoodns.net", Service(title: "Yahoo", imap: "imap.mail.yahoo.com", smtp: "smtp.mail.yahoo.com", hint: tr("Yahoo needs an app password here, which you can make in the security settings of your account."))),
+        (["aol.com"], "aol.com", Service(title: "AOL", imap: "imap.aol.com", smtp: "smtp.aol.com", hint: tr("AOL needs an app password here, which you can make in the security settings of your account."))),
+        (["fastmail.com", "fastmail.fm"], "messagingengine.com", Service(title: "Fastmail", imap: "imap.fastmail.com", smtp: "smtp.fastmail.com", hint: tr("Fastmail needs an app password here, which you can make in its settings under Privacy & Security."))),
+        (["gmx.de", "gmx.net", "gmx.at", "gmx.ch"], "gmx.net", Service(title: "GMX", imap: "imap.gmx.net", smtp: "mail.gmx.net", hint: tr("Other programs have to be allowed in the settings of GMX first, under POP3 & IMAP."))),
+        (["gmx.com"], "gmx.com", Service(title: "GMX", imap: "imap.gmx.com", smtp: "mail.gmx.com", hint: tr("Other programs have to be allowed in the settings of GMX first, under POP3 & IMAP."))),
+        (["web.de"], "web.de", Service(title: "WEB.DE", imap: "imap.web.de", smtp: "smtp.web.de", hint: tr("Other programs have to be allowed in the settings of WEB.DE first, under POP3/IMAP."), smtpPort: 587)),
         (["zoho.com"], "zoho.com", Service(title: "Zoho", imap: "imap.zoho.com", smtp: "smtp.zoho.com")),
         (["mailbox.org"], "mailbox.org", Service(title: "mailbox.org", imap: "imap.mailbox.org", smtp: "smtp.mailbox.org")),
         (["posteo.de", "posteo.net"], "posteo.de", Service(title: "Posteo", imap: "posteo.de", smtp: "posteo.de")),
@@ -66,7 +66,7 @@ public enum Finder {
         func ask(_ url: String) -> (Server, Server, String, Bool, String, Bool)? { Web.get(url, most: 200_000, seconds: 8).flatMap { read(String(decoding: $0, as: UTF8.self), email) } }
         if let f = ask("https://autoconfig.\(d)/mail/config-v1.1.xml") ?? ask("https://\(d)/.well-known/autoconfig/mail/config-v1.1.xml") { return [f] }
         let mx = Web.mailServer(d)
-        if let mx, let s = services.first(where: { mx == $0.mx || mx.hasSuffix("." + $0.mx) || $0.mx == "google.com" && mx.hasSuffix(".googlemail.com") || $0.mx == "icloud.com" && mx.hasSuffix(".mail.icloud.com") }) { return [made(s.2)] }
+        if let mx, let s = services.first(where: { mx == $0.mx || mx.hasSuffix("." + $0.mx) || $0.mx == "google.com" && mx.hasSuffix(".googlemail.com") }) { return [made(s.2)] }
         if let f = ask("https://autoconfig.thunderbird.net/v1.1/\(d)") { return [f] }
         if let mx, let f = ask("https://autoconfig.thunderbird.net/v1.1/" + mx.split(separator: ".").suffix(2).joined(separator: ".")) { return [f] }
         // Names that are usual. Only servers of the same domain with a valid certificate ever see the password.

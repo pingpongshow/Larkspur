@@ -392,7 +392,7 @@ impl DataDeviceHandler for Larkspur {
         &self.data_device_state
     }
 
-    /// As on the Mac, Option copies and Command moves where either is possible.
+    /// Option copies and Command moves where either is possible.
     fn action_choice(&mut self, available: DndAction, preferred: DndAction) -> DndAction {
         let keys = self.seat.get_keyboard().map(|keyboard| keyboard.modifier_state()).unwrap_or_default();
         let wanted = match () {

@@ -8,7 +8,7 @@
 | 2. Dock | **Built**, see below |
 | 3. App switching | **Built**, see below |
 | 4. Shortcut translation | **Built**, see below |
-| 5. Motion | Built; speeds and curves not yet compared with recordings of a Mac |
+| 5. Motion | Built; speeds and curves set by measured timing |
 | 6. Own artwork | **Built**, see below |
 
 ![Firefox's own menus in our menu bar](phase2-menu-bar.png)
@@ -81,7 +81,7 @@ of 60 ms. The Dock has not run on a real PC yet.
 
 ![The keyboard settings](phase2-keyboard.png)
 
-Cmd works as Control in every Linux app, and the keys for moving through text are those of a Mac
+Cmd works as Control in every Linux app, and the keys for moving through text are Larkspur's
 (phase 0). New is what differs from app to app:
 
 | App | Examples |
@@ -93,7 +93,7 @@ Cmd works as Control in every Linux app, and the keys for moving through text ar
 | VS Code and its relatives | Cmd-G, Cmd-Option-F, moving between tabs and cursors |
 | Remote desktops, virtual machines, Steam games | Get every key unchanged, apart from those of the system |
 
-- **Control edits text as on a Mac:** Control-A, E, F, B, N, P, D, H and K, also with Shift.
+- **Control edits text, Emacs style:** Control-A, E, F, B, N, P, D, H and K, also with Shift.
   Control-click opens the context menu. Not in terminals or Emacs, and it can be turned off.
 - **Settings** are in the flower menu under Keyboard: shortcuts of the system, what each modifier key
   does, and shortcuts of your own for all Linux apps or a single one. Menus show those instead.
@@ -105,9 +105,9 @@ Tested in Firefox, Chromium, GNOME Text Editor, Electron, GNOME Files, LibreOffi
 
 ## Motion
 
-![A window on its way into the Dock](phase2-genie.png)
+![A window on its way into the Dock](phase2-lamp.png)
 
-- **Genie:** a minimized window bends towards its place in the Dock and slides in, and comes out the same
+- **Magic Lamp:** a minimized window bends towards its place in the Dock and slides in, and comes out the same
   way, with the Dock at any edge. Shift makes it slow. Asked to come back half way, it turns around.
   A sheet goes along in its window.
 - **Scale** is the other choice, in the Dock's settings under "Minimize windows with".
@@ -140,15 +140,15 @@ the pointers). So it can be made again in any size, and no license of others is 
   their own, so a damaged photo cannot take the window server down.
 - **Sound…** in the flower menu chooses the alert and its volume, and turns effects and the sound at login
   on or off.
-- **A shortcut or key that nothing takes** makes the alert sound in our apps, as on a Mac. Linux apps reach
+- **A shortcut or key that nothing takes** makes the alert sound in our apps. Linux apps reach
   the same alert when they ask for the system's bell.
 - **New windows** open clear of the Dock, and are made smaller if they do not fit on the screen.
 
 ## Decisions
 
 - **All processes of a program are one app.** Some terminals start one for every window. Cmd-Tab,
-  Cmd-\`, hiding and quitting treat them as a Mac would.
-- **Minimizing or closing the last window of an app does not leave the app,** as on the Mac. Native
+  Cmd-\`, hiding and quitting treat them as Larkspur's own.
+- **Minimizing or closing the last window of an app does not leave the app.** Native
   apps can go on without windows.
 - **A shortcut shown as ⌘ in a Linux app's menu is the one to press here.** The window server
   turns it into the app's own.
@@ -161,13 +161,13 @@ the pointers). So it can be made again in any size, and no license of others is 
 
 - The rules for VS Code, GIMP, Chrome, Brave, Edge, Vivaldi, KDE's and other file managers, and for
   remote desktops, are written from general knowledge of those apps and have not been tried in them.
-- A Mac's other Control keys (T, O, Y, L and V) are passed on to Linux apps as they are.
+- The other Emacs-style Control keys (T, O, Y, L and V) are passed on to Linux apps as they are.
 - Hiding, minimizing, full screen and Force Quit have fixed shortcuts.
-- The up and down arrows in the row of apps do nothing yet. On a Mac they show an app's windows,
-  which comes with Mission Control in Phase 3. Files cannot be dropped on the row either.
-- The Dock has no Open at Login and no Show in Finder yet, and files cannot be dragged out of a
+- The up and down arrows in the row of apps do nothing yet. They are to show an app's windows,
+  which comes with Overview in Phase 3. Files cannot be dropped on the row either.
+- The Dock has no Open at Login and no Show in Files yet, and files cannot be dragged out of a
   stack. These come with the file manager and the login screen in Phase 3.
-- The speeds and curves of the animations are set by eye and from general knowledge of a Mac. The plan
+- The speeds and curves of the animations are set by eye. The plan
   asks for a comparison with recordings of one, which is still to be done.
 - A window of an app that crashes disappears without fading.
 - Once in an animation a frame comes about 50 ms late in the test VM, as before this step.

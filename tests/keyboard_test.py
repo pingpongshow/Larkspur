@@ -70,7 +70,7 @@ check("and an app gets what was chosen", wait(lambda: len(windows()) == n + 1), 
 tab(CMD); wait(lambda: front() != "foot"); settle()
 pick("App", "Foot"); pump(0.3); shot("10-foot")
 pick("Send keys unchanged", "Always"); check("an app can have its keys unchanged", stored(lambda s: {"id": "foot", "style": "raw", "keys": {}} in s["apps"]), file())
-pick("Send keys unchanged", "Automatic"); check("and have Mac keys again", stored(lambda s: len(s["apps"]) == 1), file())
+pick("Send keys unchanged", "Automatic"); check("and have translated keys again", stored(lambda s: len(s["apps"]) == 1), file())
 
 pick("App", "All Linux Apps"); pump(0.3)
 row_at = next(n for n in everything(window()) if "⌘E" in (n.get_name() or "")); click(*spot(row_at)); pump(0.2); shot("11-row"); press_on("Remove")

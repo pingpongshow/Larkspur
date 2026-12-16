@@ -6,7 +6,7 @@ from Flathub appear in Applications as well, but stay where their packages put t
 
 ## What is in it
 
-It is laid out like an app for the Mac, with the programs in folders of their own:
+It is a folder that ends in `.app`, with the programs in folders of their own:
 
 ```
 Notes.app/

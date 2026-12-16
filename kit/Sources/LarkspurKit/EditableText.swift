@@ -199,11 +199,11 @@ public class EditableText: Control, TextInputClient {
         let canCopy = editor.hasSelection && !isSecureEntry
         let lookUp = canCopy ? LookUp.item(for: editor.selectedText) : nil
         return Menu((lookUp.map { [$0, .separator] } ?? []) + [
-            MenuItem("Cut", shortcut: Shortcut("x"), isEnabled: canCopy && isEditable) { [weak self] in self?.cut() },
-            MenuItem("Copy", shortcut: Shortcut("c"), isEnabled: canCopy) { [weak self] in self?.copy() },
-            MenuItem("Paste", shortcut: Shortcut("v"), isEnabled: isEditable && Clipboard.shared.hasText) { [weak self] in self?.paste() },
+            MenuItem(tr("Cut"), shortcut: Shortcut("x"), isEnabled: canCopy && isEditable) { [weak self] in self?.cut() },
+            MenuItem(tr("Copy"), shortcut: Shortcut("c"), isEnabled: canCopy) { [weak self] in self?.copy() },
+            MenuItem(tr("Paste"), shortcut: Shortcut("v"), isEnabled: isEditable && Clipboard.shared.hasText) { [weak self] in self?.paste() },
             .separator,
-            MenuItem("Select All", shortcut: Shortcut("a"), isEnabled: editor.length > 0) { [weak self] in self?.selectAll() },
+            MenuItem(tr("Select All"), shortcut: Shortcut("a"), isEnabled: editor.length > 0) { [weak self] in self?.selectAll() },
         ])
     }
 
@@ -296,7 +296,7 @@ public class EditableText: Control, TextInputClient {
         return true
     }
 
-    /// The Control-key editing commands that work in every Mac text field.
+    /// The Control-key editing commands (Emacs style) of every text field.
     func emacs(_ c: Character) -> Bool {
         let p = editor.paragraph(at: editor.caret)
         switch c {

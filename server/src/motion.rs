@@ -35,7 +35,7 @@ use crate::{
 };
 
 /// How long a window takes into the Dock, in seconds, and with Shift held down.
-const GENIE: f64 = 0.46;
+const LAMP: f64 = 0.46;
 const SLOWLY: f64 = 8.0;
 /// Springs take roughly this long.
 const FADE_OUT: f64 = 0.2;
@@ -122,7 +122,7 @@ impl Ghost {
 }
 
 /// A window between its place and the Dock.
-pub struct Genie {
+pub struct Lamp {
     pub id: Id,
     pub commit: CommitCounter,
     pub still: Still,
@@ -146,7 +146,7 @@ fn stages(progress: f64) -> [f64; 3] {
     [ease(progress / 0.42), ease(progress / 0.55), ease((progress - 0.26) / 0.74)]
 }
 
-impl Genie {
+impl Lamp {
     /// Roughly where it is, for the mouse and for an animation that takes over.
     pub fn frame(&self) -> Frame {
         let [bend, near, far] = stages(self.progress);
@@ -348,7 +348,7 @@ impl Larkspur {
             let docked = self.is_minimized(&window);
             let mut st = state(&window);
             st.dissolve = None;
-            if st.genie.take().is_some() {
+            if st.lamp.take().is_some() {
                 st.visual = st.slot.filter(|_| docked).map(SpringRect::at);
             }
         }
@@ -378,7 +378,7 @@ impl Larkspur {
 
     /// The window is closing; what it showed last fades away.
     pub fn disappear(&mut self, window: &Window) {
-        if self.is_minimized(window) || !self.is_shown(window) || state(window).genie.is_some() {
+        if self.is_minimized(window) || !self.is_shown(window) || state(window).lamp.is_some() {
             return;
         }
         let frame = self.overview_look(window).map(|(frame, _)| frame).or_else(|| self.drawn_frame(window));
@@ -470,15 +470,15 @@ impl Larkspur {
 
     // --- The Dock
 
-    /// Whether windows go into the Dock like a genie. They shrink if the user
+    /// Whether windows curve into the Dock like smoke into a magic lamp. They shrink if the user
     /// prefers that, or onto our own shelf.
-    pub fn has_genie(&self) -> bool {
+    pub fn has_lamp(&self) -> bool {
         !self.shell.dock.is_missing() && !self.shell.dock.scales
     }
 
     /// Sends a window that was minimized or restored on its way. `still` is how it
     /// looked, and `home` where it was or will be.
-    pub fn send_genie(&mut self, window: &Window, still: Option<Still>, home: Frame, to_dock: bool) {
+    pub fn send_lamp(&mut self, window: &Window, still: Option<Still>, home: Frame, to_dock: bool) {
         let index = self.shelf.iter().position(|w| w == window);
         let slot = index.map(|i| self.slots()[i]).or(state(window).slot);
         let is_slow = self.seat.get_keyboard().unwrap().modifier_state().shift;
@@ -486,11 +486,11 @@ impl Larkspur {
         let mut st = state(window);
         (st.shown, st.next_shown) = (None, None);
         st.docked = false;
-        if let Some(genie) = st.genie.as_mut().filter(|_| !calm()) {
+        if let Some(lamp) = st.lamp.as_mut().filter(|_| !calm()) {
             // It turns around.
-            genie.to_dock = to_dock;
+            lamp.to_dock = to_dock;
             if !to_dock {
-                genie.home = home;
+                lamp.home = home;
             }
             return;
         }
@@ -506,13 +506,13 @@ impl Larkspur {
             return;
         }
         st.visual = None;
-        st.genie = Some(Genie {
+        st.lamp = Some(Lamp {
             id: Id::new(),
             commit: CommitCounter::default(),
             still,
             progress: if to_dock { 0.0 } else { 1.0 },
             to_dock,
-            duration: if is_slow { GENIE * SLOWLY } else { GENIE },
+            duration: if is_slow { LAMP * SLOWLY } else { LAMP },
             home,
             slot: SpringRect::at(slot),
             edge,
@@ -523,16 +523,16 @@ impl Larkspur {
 }
 
 impl crate::windows::WindowState {
-    /// Moves a genie on. Returns whether there is one that is still on its way.
-    pub fn advance_genie(&mut self, dt: f64, slot: Option<Frame>) -> bool {
-        let Some(genie) = &mut self.genie else { return false };
-        if genie.advance(dt, slot) {
+    /// Moves a lamp on. Returns whether there is one that is still on its way.
+    pub fn advance_lamp(&mut self, dt: f64, slot: Option<Frame>) -> bool {
+        let Some(lamp) = &mut self.lamp else { return false };
+        if lamp.advance(dt, slot) {
             self.slot = slot.or(self.slot);
             return true;
         }
-        let to_dock = genie.to_dock;
-        let home = genie.home;
-        self.genie = None;
+        let to_dock = lamp.to_dock;
+        let home = lamp.home;
+        self.lamp = None;
         self.arrive(to_dock, slot);
         if !to_dock && self.goal.is_some() {
             self.visual = Some(SpringRect::at(home));
@@ -553,7 +553,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_genie_starts_and_ends_exactly() {
+    fn the_lamp_starts_and_ends_exactly() {
         assert_eq!(stages(0.0), [0.0; 3]);
         assert_eq!(stages(1.0), [1.0; 3]);
         let mut last = [0.0; 3];

@@ -17,7 +17,7 @@ public final class Index {
         public var isPrivate: Bool
         public var isAsync: Bool
         public var throwsErrors: Bool
-        /// The selector the method has on a Mac.
+        /// The selector the method has in Objective-C.
         public var selector: String { objcName ?? Index.selector(name, parameters.map(\.label)) }
     }
     public struct Property: Equatable {
@@ -98,7 +98,7 @@ public final class Index {
         }
         return out
     }
-    /// Whether the class is an Objective-C class on a Mac: it comes down from NSObject.
+    /// Whether the class is an Objective-C class elsewhere: it comes down from NSObject.
     public func isObjCClass(_ name: String) -> Bool {
         let chain = ancestors(name)
         return chain.contains("NSObject") || chain.dropFirst().contains { classes[$0]?.fromApp == false && $0.hasPrefix("NS") }

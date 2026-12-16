@@ -32,15 +32,15 @@ extension FilesPane {
         let others = files.filter { file in !archives.contains { $0.path == file.path } }
         guard !others.isEmpty else { return }
         if let broken = others.first(where: \.isBroken) {
-            Alert("“\(broken.name)” can’t be opened because the original can’t be found.", style: .warning).show(on: Operations.usable(dialogWindow))
+            Alert(tr("“\(broken.name)” can’t be opened because the original can’t be found."), style: .warning).show(on: Operations.usable(dialogWindow))
             return
         }
         if place.search != nil { for file in others.prefix(20) { SearchService.used(file.path) } }
         FileApps.open(others.map(\.path), with: app) { [weak self] in Alert($0, message: $1, style: .warning).show(on: Operations.usable(self?.dialogWindow)) }
     }
 
-    func quickLook() { QuickLook.toggle(for: self) }
-    func escape(in view: ItemsView) -> Bool { QuickLook.close(for: self) }
+    func quickPreview() { QuickPreview.toggle(for: self) }
+    func escape(in view: ItemsView) -> Bool { QuickPreview.close(for: self) }
     func rename(_ file: FileEntry, to name: String) { Operations.shared.rename(file, to: name, on: dialogWindow) }
     func moveToTrash() {
         let files = selection.filter { !$0.isDisk }.map(\.path)
@@ -59,12 +59,12 @@ extension FilesPane {
         }
     }
     func title(of command: EditCommand, in view: ItemsView) -> String? {
-        let files = view.selectedFiles, what = files.count == 1 ? "“\(files[0].name)”" : "\(files.count) Items"
+        let files = view.selectedFiles, what = files.count == 1 ? "“\(files[0].name)”" : tr("\(files.count) Items")
         switch command {
-        case .undo: return Operations.shared.undoSteps.last.map { "Undo \($0.title)" }
-        case .redo: return Operations.shared.redoSteps.last.map { "Redo \($0.title)" }
-        case .copy: return files.isEmpty ? nil : "Copy \(what)"
-        case .cut: return files.isEmpty ? nil : "Cut \(what)"
+        case .undo: return Operations.shared.undoSteps.last.map { tr("Undo \($0.title)") }
+        case .redo: return Operations.shared.redoSteps.last.map { tr("Redo \($0.title)") }
+        case .copy: return files.isEmpty ? nil : tr("Copy \(what)")
+        case .cut: return files.isEmpty ? nil : tr("Cut \(what)")
         default: return nil
         }
     }

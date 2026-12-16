@@ -33,7 +33,7 @@ import Testing
         #expect(TextEncoding(name: "UTF-8").decode(Data([0x61, 0xFF])) == nil)
     }
     @Test func lineEndingsStay() throws {
-        for (text, ending) in [("a\r\nb\r\n", LineEnding.windows), ("a\rb\r", .oldMac), ("a\nb\n", .unix), ("", .unix), ("none", .unix)] {
+        for (text, ending) in [("a\r\nb\r\n", LineEnding.windows), ("a\rb\r", .oldStyle), ("a\nb\n", .unix), ("", .unix), ("none", .unix)] {
             let data = Data(text.utf8), file = try #require(TextFile(data))
             #expect(file.ending == ending && file.data == data && !file.text.contains("\r"))
         }

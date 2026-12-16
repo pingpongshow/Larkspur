@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// A disk of this computer, and what is on it.
 public struct Disk: Codable, Equatable {
@@ -9,18 +10,18 @@ public struct Disk: Codable, Equatable {
         /// What people call it.
         public var title: String {
             switch type {
-            case Disk.startType: return "Start partition"
-            case "e3c9e316-0b5c-4db8-817d-f92df00215ae": return "Reserved by Windows"
-            case "de94bba4-06d1-4d40-a16a-bfd50179d6ac": return "Windows recovery"
-            case "7c3457ef-0000-11aa-aa11-00306543ecac": return label.isEmpty ? "Mac volume" : "“\(label)” (Mac)"
+            case Disk.startType: return tr("Start partition")
+            case "e3c9e316-0b5c-4db8-817d-f92df00215ae": return tr("Reserved by Windows")
+            case "de94bba4-06d1-4d40-a16a-bfd50179d6ac": return tr("Windows recovery")
+            case "7c3457ef-0000-11aa-aa11-00306543ecac": return label.isEmpty ? tr("APFS volume") : tr("“\(label)” (APFS)")
             default: break
             }
-            if fileSystem == "BitLocker" { return "Windows, encrypted" }
+            if fileSystem == "BitLocker" { return tr("Windows, encrypted") }
             if !label.isEmpty { return "“\(label)”" }
-            if fileSystem == "crypto_LUKS" { return "Encrypted volume" }
-            if fileSystem == "ntfs" { return "Windows volume" }
-            if fileSystem == "swap" { return "Swap space" }
-            return name.isEmpty ? "Volume without a name" : "“\(name)”"
+            if fileSystem == "crypto_LUKS" { return tr("Encrypted volume") }
+            if fileSystem == "ntfs" { return tr("Windows volume") }
+            if fileSystem == "swap" { return tr("Swap space") }
+            return name.isEmpty ? tr("Volume without a name") : "“\(name)”"
         }
     }
     public var path: String, size: Int64, model: String, connection: String, isRemovable: Bool, isReadOnly: Bool, serial: String, table: String
@@ -37,20 +38,20 @@ public struct Disk: Codable, Equatable {
     static let ownTypes: Set<String> = ["4f68bce3-e8cd-4db1-96e7-fbcaf984b709", "b921b045-1df0-41c3-af44-4c6f280d3fae", "8484680c-9521-48c6-9c11-b0720656f69e", "b0e01050-ee5f-4390-949a-9101b17104e9",
                                         "77ff5f63-e7b6-4633-acf4-1565b864c0e6", "6e11a4e7-fbca-4ded-b9e9-e1a512bb664e", "bc13c2ff-59e6-4262-a352-b275fd6f7172"]
 
-    public var title: String { model.isEmpty ? connection == "usb" ? "USB disk" : "Disk" : model }
+    public var title: String { model.isEmpty ? connection == "usb" ? tr("USB disk") : tr("Disk") : model }
     public var systems: [String] {
         var found: [String] = []
         if parts.contains(where: { $0.type == "e3c9e316-0b5c-4db8-817d-f92df00215ae" || $0.fileSystem == "BitLocker" || $0.type == "de94bba4-06d1-4d40-a16a-bfd50179d6ac" }) { found.append("Windows") }
-        if parts.contains(where: { $0.type == "7c3457ef-0000-11aa-aa11-00306543ecac" }) { found.append("macOS") }
+        if parts.contains(where: { $0.type == "7c3457ef-0000-11aa-aa11-00306543ecac" }) { found.append(tr("APFS volumes")) }
         if parts.contains(where: \.isOfLarkspur) { found.append("Larkspur") }
         if parts.contains(where: { !$0.isOfLarkspur && ["ext4", "btrfs", "xfs", "crypto_LUKS", "LVM2_member"].contains($0.fileSystem) }) { found.append("Linux") }
         return found
     }
     /// Why Larkspur cannot go there, in words.
     public var trouble: String? {
-        if isOurs { return "Larkspur is running from this disk." }
-        if isReadOnly { return "This disk cannot be changed." }
-        if size < Self.least { return "This disk is too small." }
+        if isOurs { return tr("Larkspur is running from this disk.") }
+        if isReadOnly { return tr("This disk cannot be changed.") }
+        if size < Self.least { return tr("This disk is too small.") }
         if let part = parts.first(where: { !$0.mounts.isEmpty }) { return "\(part.title) on this disk is in use." }
         return nil
     }

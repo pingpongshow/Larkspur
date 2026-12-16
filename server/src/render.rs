@@ -448,7 +448,7 @@ impl Larkspur {
         let tools = first_tool..stack.elements.len();
         // A sheet is in the picture of its window while that comes out of the Dock.
         let go_along: Vec<_> = self.space.elements()
-            .filter(|w| is_sheet(w) && state(w).genie.is_none() && state(&self.base_of(w)).genie.is_some())
+            .filter(|w| is_sheet(w) && state(w).lamp.is_none() && state(&self.base_of(w)).lamp.is_some())
             .cloned()
             .collect();
 
@@ -485,7 +485,7 @@ impl Larkspur {
                     window_elements(&Look::default(), window, renderer, &self.scene, view, &mut stack);
                 }
                 // Those that come out of it are still in front of its glass.
-                for (look, view, window) in seen.iter().filter(|(.., w)| state(w).genie.is_some()) {
+                for (look, view, window) in seen.iter().filter(|(.., w)| state(w).lamp.is_some()) {
                     window_elements(look, window, renderer, &self.scene, *view, &mut stack);
                 }
                 let added = stack.elements.len() - before;
@@ -501,7 +501,7 @@ impl Larkspur {
         // Without a Dock, minimized windows and the panel behind them. Those on
         // their way to it can be seen in any case.
         for window in self.shelf.iter().filter(|_| !dock_is_drawn) {
-            let moving = { let st = state(window); st.genie.is_some() || st.visual.is_some_and(|v| !v.settled()) };
+            let moving = { let st = state(window); st.lamp.is_some() || st.visual.is_some_and(|v| !v.settled()) };
             let waits = !is_missing && self.shell.dock.dock.is_none();
             if shelf_visible || waits || moving {
                 window_elements(&Look::default(), window, renderer, &self.scene, view, &mut stack);
@@ -530,8 +530,8 @@ impl Larkspur {
             ghost_elements(ghost, &self.scene, view, &mut stack);
         }
         for (look, its_view, window) in &seen {
-            let in_genie = state(window).genie.is_some();
-            if !(in_genie && dock_is_drawn || go_along.contains(window)) {
+            let in_lamp = state(window).lamp.is_some();
+            if !(in_lamp && dock_is_drawn || go_along.contains(window)) {
                 window_elements(look, window, renderer, &self.scene, *its_view, &mut stack);
             }
             for ghost in self.ghosts.iter_mut().rev().filter(|g| matches!(&g.level, Level::Window(Some(above)) if above == window)) {
@@ -979,12 +979,12 @@ fn window_elements(
     let content = window.content();
     let scale = view.scale;
     let mut st = state(window);
-    if let Some(genie) = st.genie.as_mut().filter(|_| !look.is_small) {
-        stack.elements.push(genie.element(view, &scene.warp).into());
-        if let Some([corner, reach]) = genie.still.shadow.filter(|_| genie.shadow() > 0.0) {
-            let (strength, area) = (genie.shadow(), view.rect(genie.home));
+    if let Some(lamp) = st.lamp.as_mut().filter(|_| !look.is_small) {
+        stack.elements.push(lamp.element(view, &scene.warp).into());
+        if let Some([corner, reach]) = lamp.still.shadow.filter(|_| lamp.shadow() > 0.0) {
+            let (strength, area) = (lamp.shadow(), view.rect(lamp.home));
             let sheets = stack.sheets.len();
-            cast_shadow(&mut genie.shadows, (view.screen, None), scene, area, scale, [strength, corner, reach], sheets, stack);
+            cast_shadow(&mut lamp.shadows, (view.screen, None), scene, area, scale, [strength, corner, reach], sheets, stack);
         }
         return;
     }

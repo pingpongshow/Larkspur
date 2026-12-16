@@ -47,13 +47,13 @@ final class Browser: FilesPane {
         self.place = place
         self.chooser = chooser
         let now = FilesSettings.now
-        backButton = ToolbarButton(.back, "Back") {}
-        forwardButton = ToolbarButton(.forward, "Forward") {}
-        iconsButton = ToolbarButton(.grid, "as Icons") { FilesSettings.change { $0.layout = .icons } }
-        listButton = ToolbarButton(.list, "as List") { FilesSettings.change { $0.layout = .list } }
-        columnsButton = ToolbarButton(.columnsView, "as Columns") { FilesSettings.change { $0.layout = .columns } }
-        sortButton = ToolbarButton(.sort, "Sort") {}
-        folderButton = ToolbarButton(.newFolder, "New Folder") {}
+        backButton = ToolbarButton(.back, tr("Back")) {}
+        forwardButton = ToolbarButton(.forward, tr("Forward")) {}
+        iconsButton = ToolbarButton(.grid, tr("as Icons")) { FilesSettings.change { $0.layout = .icons } }
+        listButton = ToolbarButton(.list, tr("as List")) { FilesSettings.change { $0.layout = .list } }
+        columnsButton = ToolbarButton(.columnsView, tr("as Columns")) { FilesSettings.change { $0.layout = .columns } }
+        sortButton = ToolbarButton(.sort, tr("Sort")) {}
+        folderButton = ToolbarButton(.newFolder, tr("New Folder")) {}
         let toolbar = Toolbar(leading: [backButton, forwardButton], trailing: [iconsButton, listButton, columnsButton, sortButton, folderButton], search: searchField)
         if let chooser {
             folderButton.isHidden = true
@@ -88,7 +88,7 @@ final class Browser: FilesPane {
             let size = window.size
             if chooser != nil { FilesSettings.change { ($0.dialogWidth, $0.dialogHeight) = (size.width, size.height - self.window.titleBarHeight) } }
             else if !window.isMaximized, !window.isFullscreen { FilesSettings.change { ($0.windowWidth, $0.windowHeight) = (size.width, size.height - self.window.titleBarHeight) } }
-            QuickLook.close(for: self)
+            QuickPreview.close(for: self)
             Browser.all.removeAll { $0 === self }
             chooser?.closed()
         }
@@ -161,7 +161,7 @@ final class Browser: FilesPane {
         let hadKeyboard = activeView?.isFocused == true || window.focusedView == nil
         rebuild()
         if hadKeyboard { activeView?.focus() }
-        QuickLook.update(self)
+        QuickPreview.update(self)
     }
 
     // MARK: Searching
@@ -311,7 +311,7 @@ final class Browser: FilesPane {
             holder.show(scroller, header: header)
             new.onChange = { [unowned self] in listingChanged() }
             // A slow disk gets a sign that something is going on.
-            Application.shared.loop.schedule(after: 0.5) { [weak view, weak new] in if new?.isLoaded == false { view?.message = "Loading…" } }
+            Application.shared.loop.schedule(after: 0.5) { [weak view, weak new] in if new?.isLoaded == false { view?.message = tr("Loading…") } }
         }
         shown = settings.layout
         showSorting()
@@ -351,7 +351,7 @@ final class Browser: FilesPane {
         items.message = listing.problem ?? (listing.isLoaded && rows.isEmpty ? emptyText : "")
         if place.search != nil, listing.isLoaded, rows.isEmpty {
             SearchService.isGathering { [weak self, weak items] in
-                if $0, self?.items === items, items?.items.isEmpty == true { items?.message = "Your files are still being gathered. More may appear here soon." }
+                if $0, self?.items === items, items?.items.isEmpty == true { items?.message = tr("Your files are still being gathered. More may appear here soon.") }
             }
         }
         scroller?.setNeedsLayout()
@@ -370,11 +370,11 @@ final class Browser: FilesPane {
     }
     private var emptyText: String {
         switch place {
-        case .trash: "The Trash is empty."
-        case .recents: "Documents that you open appear here."
-        case .tag(let name): "No files with the tag “\(name)”."
+        case .trash: tr("The Trash is empty.")
+        case .recents: tr("Documents that you open appear here.")
+        case .tag(let name): tr("No files with the tag “\(name)”.")
         case .folder: ""
-        case .search(let search): search.words.isEmpty ? "Nothing found." : "Nothing found for “\(search.words)”."
+        case .search(let search): search.words.isEmpty ? tr("Nothing found.") : tr("Nothing found for “\(search.words)”.")
         }
     }
     private func selectWanted() {
@@ -416,7 +416,7 @@ final class Browser: FilesPane {
     func contentChanged() {
         updateBars()
         updateTitle()
-        QuickLook.update(self)
+        QuickPreview.update(self)
     }
     private func updateTitle() {
         window.title = chooser?.request.title ?? folder.map { Place.folder($0).title } ?? place.title

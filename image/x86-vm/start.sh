@@ -7,7 +7,7 @@ if on_host "virsh domstate $VM_NAME" >/dev/null 2>&1; then echo "$VM_NAME is alr
 sed "s|@ROOT@|$VM_ROOT|g; s|@NAME@|$VM_NAME|g" domain.xml | on_host "cat > $VM_ROOT/domain.xml"
 # passt ends with the VM. The VM gets its own address and cannot reach what
 # listens only on the server's 127.0.0.1. passt locks itself in before it starts, which
-# fails on the server's root in memory, so it gets a private view of the same files in "root".
+# fails on a server whose root lives in memory, so it gets a private view of the same files in "root".
 on_host "set -e; cd $VM_ROOT; rm -f passt.sock; mkdir -p root
   dns=\$(awk '/^nameserver/ { print \$2; exit }' /etc/resolv.conf)
   unshare --mount sh -c 'mount --rbind / root && cd root && mount --move . / && exec chroot . \"\$@\"' sh \

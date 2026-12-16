@@ -9,7 +9,7 @@ final class Levels {
     enum Kind { case volume, microphone, brightness }
     var screen: () -> Screen? = { Application.shared.screens.first }
     var announce: (String) -> Void = { _ in }
-    /// As on the Mac: sixteen steps, or quarters of them.
+    /// Sixteen steps, or quarters of them.
     private static let steps = 16.0, patience = 1.3
     private var repeating: EventLoop.Timer?, panel: ScreenPanel?, view: LevelView?, ends: EventLoop.Timer?
 
@@ -66,22 +66,22 @@ final class Levels {
         case .volume:
             let output = Audio.shared.output, now = output?.loudness ?? 0
             (symbol, level) = (now <= 0 ? .speakerMuted : now < 0.4 ? .speakerSoft : .speaker, output == nil ? nil : now)
-            text = output == nil ? "No Sound Output" : output!.isMuted ? "Muted" : "Volume \(Int((now * 100).rounded()))%"
+            text = output == nil ? tr("No Sound Output") : output!.isMuted ? tr("Muted") : tr("Volume \(Int((now * 100).rounded()))%")
         case .microphone:
             let input = Audio.shared.input, isOff = input?.isMuted ?? true
             (symbol, level) = (isOff ? .microphoneMuted : .microphone, nil)
-            text = input == nil ? "No Microphone" : isOff ? "Microphone Off" : "Microphone On"
+            text = input == nil ? tr("No Microphone") : isOff ? tr("Microphone Off") : tr("Microphone On")
         case .brightness:
             guard Backlight.shared.exists else { return }
             (symbol, level) = (.sun, Backlight.shared.level)
-            text = "Brightness \(Int((Backlight.shared.level * 100).rounded()))%"
+            text = tr("Brightness \(Int((Backlight.shared.level * 100).rounded()))%")
         }
         announce(text)
         guard let screen = screen() else { return }
         if panel == nil || panel?.screen !== screen {
             end()
             let view = LevelView()
-            guard let new = ScreenPanel("Level", on: screen, size: LevelView.size, fromTop: MenuBar.height, content: view) else { return }
+            guard let new = ScreenPanel(tr("Level"), on: screen, size: LevelView.size, fromTop: MenuBar.height, content: view) else { return }
             new.touchable = []
             view.onGone = { [unowned self] in Application.shared.loop.schedule(after: 0) { [weak self] in self?.end() } }
             (panel, self.view) = (new, view)

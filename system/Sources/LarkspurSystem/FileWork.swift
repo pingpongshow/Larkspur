@@ -1,5 +1,6 @@
 import CFiles
 import Foundation
+import LarkspurKit
 
 /// Copies or moves files, on a thread of its own. Nothing half done ever has the
 /// name of the finished file, and what gets replaced goes to the trash.
@@ -83,13 +84,13 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
         static var last: Problem {
             let code = errno
             let message = switch code {
-                case EACCES, EPERM: "You are not allowed to do this here."
-                case ENOSPC, EDQUOT: "There is not enough space."
-                case EROFS: "This disk cannot be changed."
-                case ENAMETOOLONG: "The name is too long for this disk."
-                case EFBIG: "The file is too large for this disk."
-                case EINVAL: "This disk does not allow such a name."
-                case ENOENT: "It is no longer there."
+                case EACCES, EPERM: tr("You are not allowed to do this here.")
+                case ENOSPC, EDQUOT: tr("There is not enough space.")
+                case EROFS: tr("This disk cannot be changed.")
+                case ENAMETOOLONG: tr("The name is too long for this disk.")
+                case EFBIG: tr("The file is too large for this disk.")
+                case EINVAL: tr("This disk does not allow such a name.")
+                case ENOENT: tr("It is no longer there.")
                 default: String(cString: strerror(code)) + "."
             }
             return Problem(message: message, code: code)
@@ -104,7 +105,7 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
     private func place(_ item: Item, isLast: Bool) throws {
         guard let from = FileEntry(item.from) else { errno = ENOENT; throw Problem.last }
         if from.isFolder, !from.isLink, (Self.real(Self.parent(item.to)) + "/").hasPrefix(Self.real(item.from) + "/") {
-            throw Problem(message: "A folder cannot be put into itself.")
+            throw Problem(message: tr("A folder cannot be put into itself."))
         }
         guard let there = FileEntry(item.to) else { return try put(item) }
         // A copy next to the original.
@@ -129,7 +130,7 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
         case .merge: try merge(item)
         case .replace:
             // Not if what is replaced holds the new one.
-            guard !(Self.real(item.from) + "/").hasPrefix(Self.real(item.to) + "/") else { throw Problem(message: "It is in the folder that it would replace.") }
+            guard !(Self.real(item.from) + "/").hasPrefix(Self.real(item.to) + "/") else { throw Problem(message: tr("It is in the folder that it would replace.")) }
             if kind == .copy || !Self.sameDisk(item.from, item.to) {
                 // The old one stays until the new one is complete.
                 let ready = try copy(item)
@@ -145,7 +146,7 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
 
     /// Puts what is in the way into the trash.
     private func clear(_ path: String) throws {
-        guard let place = Trash.move(path) else { throw Problem(message: "What is there already could not be moved to the Trash.") }
+        guard let place = Trash.move(path) else { throw Problem(message: tr("What is there already could not be moved to the Trash.")) }
         result.replaced.append(Item(from: path, to: place))
     }
 
@@ -173,7 +174,7 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
     }
     private func removeOriginal(_ item: Item) throws {
         // Not before the copy is safe, should the power fail or the stick be pulled.
-        guard cf_sync_disk(Self.parent(item.to)) == 0, Self.erase(item.from) else { throw Problem(message: "It was copied, but the original could not be removed.") }
+        guard cf_sync_disk(Self.parent(item.to)) == 0, Self.erase(item.from) else { throw Problem(message: tr("It was copied, but the original could not be removed.")) }
     }
 
     /// Fails if something has the name already.
@@ -195,7 +196,7 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
         var space = statvfs()
         if statvfs(folder, &space) == 0, space.f_blocks > 0 {
             let room = Int64(clamping: UInt64(space.f_bavail) * UInt64(space.f_frsize)), needed = size(of: item.from)
-            if needed > room { throw Problem(message: "There is not enough space: \(FileSize.text(needed - room)) more are needed.") }
+            if needed > room { throw Problem(message: tr("There is not enough space: \(FileSize.text(needed - room)) more are needed.")) }
         }
         let name = (item.to as NSString).lastPathComponent
         let ready = "\(folder)/.\(name.prefix(120)).\(UInt32.random(in: 0x1000...0xFFFF_FFFF)).part"
@@ -226,7 +227,7 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
             utimensat(AT_FDCWD, to, times, AT_SYMLINK_NOFOLLOW)
             return
         case S_IFIFO: guard mkfifo(to, info.st_mode & 0o7777) == 0 else { throw Problem.last }
-        default: throw Problem(message: "“\((from as NSString).lastPathComponent)” is not a file that can be copied.")
+        default: throw Problem(message: tr("“\((from as NSString).lastPathComponent)” is not a file that can be copied."))
         }
         let fd = open(to, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { throw Problem.last }
@@ -324,13 +325,15 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
         let tail = ending.isEmpty ? "" : "." + ending
         var first = 2
         // A copy of a copy counts on.
-        if let match = base.range(of: isCopy ? " copy( [0-9]+)?$" : " [0-9]+$", options: .regularExpression) {
+        // The word for a copy follows the name in every language there is so far: "Brief Kopie".
+        let copy = NSRegularExpression.escapedPattern(for: tr("\("") copy"))
+        if let match = base.range(of: isCopy ? copy + "( [0-9]+)?$" : " [0-9]+$", options: .regularExpression) {
             let number = Int(base[match].filter(\.isNumber)) ?? 1
             if number < 1000 { (base, first) = (String(base[..<match.lowerBound]), number + 1) }
         } else if isCopy { first = 1 }
         var info = stat()
         for n in first... {
-            let new = isCopy ? (n == 1 ? "\(base) copy" : "\(base) copy \(n)") : "\(base) \(n)"
+            let new = isCopy ? (n == 1 ? tr("\(base) copy") : tr("\(base) copy \(n)")) : "\(base) \(n)"
             let place = (folder == "/" ? "" : folder) + "/" + new + tail
             if lstat(place, &info) != 0 { return place }
         }
@@ -352,13 +355,14 @@ public final class FileWork: @unchecked Sendable { // `lock` guards what both si
 }
 
 public enum FileSize {
-    /// Such as “4.2 MB”, with thousands as everywhere on a Mac.
+    /// Such as “4.2 MB”, with thousands of 1000, not 1024.
     public static func text(_ bytes: Int64) -> String {
-        if bytes < 1000 { return bytes == 1 ? "1 byte" : "\(bytes) bytes" }
-        var value = Double(bytes), unit = 0
-        let units = ["bytes", "KB", "MB", "GB", "TB", "PB"]
+        if bytes < 1000 { return tr("\(bytes) bytes", one: "\(bytes) byte", count: Int(bytes)) }
+        var value = Double(bytes) / 1000, unit = 0
+        let units = [tr("KB"), tr("MB"), tr("GB"), tr("TB"), tr("PB")]
         while value >= 999.5, unit < units.count - 1 { value /= 1000; unit += 1 }
-        let digits = unit <= 1 || value >= 99.95 ? 0 : unit == 2 ? 1 : 2
-        return value.formatted(.number.precision(.fractionLength(0...digits))) + " " + units[unit]
+        let digits = unit == 0 || value >= 99.95 ? 0 : unit == 1 ? 1 : 2
+        let number = value.formatted(.number.precision(.fractionLength(0...digits)))
+        return tr("\(number) \(units[unit])", context: "size")
     }
 }

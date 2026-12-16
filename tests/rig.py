@@ -1,5 +1,5 @@
 """Virtual mouse and keyboard, and helpers shared by the end-to-end tests."""
-import subprocess, sys, time
+import json, os, subprocess, sys, time
 from evdev import AbsInfo, InputDevice, UInput, ecodes as e, list_devices
 import mdbg
 
@@ -102,7 +102,11 @@ def value(prefix):
     lines = [l[len(prefix):] for l in log() if l.startswith(prefix)]
     return lines[-1] if lines else None
 
-def shot(name): return mdbg.shot(f"{OUT}/{name}.png")
+def shot(name):
+    # DOC_SHOTS=1 keeps where the windows were, so pictures for the documentation can be cut to one.
+    if os.environ.get("DOC_SHOTS"):
+        with open(f"{OUT}/{name}.json", "w") as f: json.dump({"windows": windows(), "screen": mdbg.send("screen").strip()}, f)
+    return mdbg.shot(f"{OUT}/{name}.png")
 def stats(label):
     print(f"      {label}: " + mdbg.send("stats").strip().replace("\n", f"\n      {' ' * len(label)}  "))
 def cursor(): return mdbg.send("cursor").strip()

@@ -90,7 +90,7 @@ public protocol NSAppearanceCustomization: AnyObject {
     var effectiveAppearance: NSAppearance { get }
 }
 
-/// Beeps, as a Mac does for a key that does nothing.
+/// Beeps, as AppKit does for a key that does nothing.
 public func NSBeep() { Sound.alert() }
 
 public func NSLocalizedString(_ key: String, tableName: String? = nil, bundle: Bundle = .app, value: String = "", comment: String) -> String {
@@ -108,15 +108,14 @@ extension Notification.Name {
 /// What AppKit runs once before anything else: the main queue and Foundation's timers
 /// join LarkspurKit's loop, and bitmaps can be drawn.
 enum Startup {
-    nonisolated(unsafe) static var done = false
-    static func once() {
-        guard !done else { return }
-        done = true
+    // A static constant is made once, and other threads wait until it is there.
+    private static let started: Void = {
         Drawing.registerBitmaps()
         TestDump.install()
         NSResponder.registerStandardCommands()
         Actions.register()
-    }
+    }()
+    static func once() { _ = started }
 }
 
 extension Bundle {
@@ -126,8 +125,8 @@ extension Bundle {
     /// around it. `portkit` turns an app's `Bundle.main` into this.
     public static let app: Bundle = {
         let exe = URL(fileURLWithPath: (try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe")) ?? CommandLine.arguments[0]).standardizedFileURL
-        let macOS = exe.deletingLastPathComponent(), contents = macOS.deletingLastPathComponent()
-        let folder = macOS.lastPathComponent
+        let programs = exe.deletingLastPathComponent(), contents = programs.deletingLastPathComponent()
+        let folder = programs.lastPathComponent
         if folder == "MacOS" || folder == "Linux" || folder.hasPrefix("Linux-"), contents.lastPathComponent == "Contents", let b = Bundle(path: contents.deletingLastPathComponent().path) { return b }
         return .main
     }()

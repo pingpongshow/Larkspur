@@ -4,7 +4,7 @@ import LarkspurSystem
 
 enum Tab: String, Codable, CaseIterable {
     case world, alarms, stopwatch, timers
-    var title: String { switch self { case .world: "World Clock"; case .alarms: "Alarms"; case .stopwatch: "Stopwatch"; case .timers: "Timers" } }
+    var title: String { switch self { case .world: tr("World Clock"); case .alarms: tr("Alarms"); case .stopwatch: tr("Stopwatch"); case .timers: tr("Timers") } }
 }
 
 struct City: Codable, Equatable { var name: String, zone: String }
@@ -52,10 +52,10 @@ struct Alarm: Codable, Equatable {
     }
     func summary(_ calendar: Calendar) -> String {
         switch days {
-        case []: return "Once"
-        case Set(1...7): return "Every day"
-        case Set(2...6): return "Weekdays"
-        case [1, 7]: return "Weekends"
+        case []: return tr("Once")
+        case Set(1...7): return tr("Every day")
+        case Set(2...6): return tr("Weekdays")
+        case [1, 7]: return tr("Weekends")
         default:
             let names = calendar.shortWeekdaySymbols
             return (0..<7).map { ($0 + calendar.firstWeekday - 1) % 7 + 1 }.filter(days.contains).map { names[$0 - 1] }.joined(separator: ", ")
@@ -98,7 +98,7 @@ struct Stopwatch: Codable, Equatable {
 
 struct ClockSettings: Codable, Equatable {
     var tab = Tab.world
-    var cities: [City] = [City(name: "Cupertino", zone: "America/Los_Angeles"), City(name: "New York", zone: "America/New_York"), City(name: "London", zone: "Europe/London"), City(name: "Tokyo", zone: "Asia/Tokyo")]
+    var cities: [City] = [City(name: "San Francisco", zone: "America/Los_Angeles"), City(name: "New York", zone: "America/New_York"), City(name: "London", zone: "Europe/London"), City(name: "Tokyo", zone: "Asia/Tokyo")]
     var alarms: [Alarm] = [], timers: [Countdown] = [], stopwatch = Stopwatch()
     /// Lengths of timers, the last one first.
     var recent: [Double] = [], timerSound = ""
@@ -128,8 +128,9 @@ enum Span {
     }
     /// "1 hr 30 min".
     static func words(_ seconds: Double) -> String {
-        let s = Int(seconds.rounded()), parts = [(s / 3600, "hr"), (s / 60 % 60, "min"), (s % 60, "sec")].filter { $0.0 > 0 }
-        return parts.isEmpty ? "0 sec" : parts.map { "\($0.0) \($0.1)" }.joined(separator: " ")
+        let s = Int(seconds.rounded()), (h, m, rest) = (s / 3600, s / 60 % 60, s % 60)
+        let parts = (h > 0 ? [tr("\(h) hr")] : []) + (m > 0 ? [tr("\(m) min")] : []) + (rest > 0 ? [tr("\(rest) sec")] : [])
+        return parts.isEmpty ? tr("\(0) sec") : parts.joined(separator: " ")
     }
     /// "01:05.37", as on a stopwatch.
     static func exact(_ seconds: Double, point: String = Writing.point) -> String {
@@ -139,9 +140,10 @@ enum Span {
     /// How far a place is ahead: "+5 HRS", "−3:30 HRS".
     static func ahead(_ seconds: Int) -> String {
         let minutes = abs(seconds) / 60
-        if minutes == 0 { return "Same time" }
+        if minutes == 0 { return tr("Same time") }
         let amount = minutes % 60 == 0 ? "\(minutes / 60)" : String(format: "%d:%02d", minutes / 60, minutes % 60)
-        return "\(amount) \(amount == "1" ? "hour" : "hours") \(seconds > 0 ? "ahead" : "behind")"
+        let count = minutes % 60 == 0 ? minutes / 60 : 2
+        return seconds > 0 ? tr("\(amount) hours ahead", one: "\(amount) hour ahead", count: count) : tr("\(amount) hours behind", one: "\(amount) hour behind", count: count)
     }
 }
 enum Writing { static var point: String { RegionSettings.store.settings.locale.decimalSeparator ?? "." } }

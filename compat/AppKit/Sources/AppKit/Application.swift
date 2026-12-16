@@ -246,7 +246,7 @@ open class NSApplication: NSResponder, NSUserInterfaceValidations, NSMenuItemVal
         let files = AppService.files(Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-") })
         request = files.isEmpty ? .activate : .open(files)
         var first = true
-        let id = (Bundle.app.bundleIdentifier ?? "org.larkspur.mac." + ProcessInfo.processInfo.processName).replacingOccurrences(of: "-", with: "_")
+        let id = (Bundle.app.bundleIdentifier ?? "org.larkspur.port." + ProcessInfo.processInfo.processName).replacingOccurrences(of: "-", with: "_")
         let handle: (AppService.Request, String?) -> Void = { [unowned self] request, token in
             switch request {
             case .open(let files): open(files.map { URL(fileURLWithPath: $0) })

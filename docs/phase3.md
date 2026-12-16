@@ -6,7 +6,7 @@
 |---|---|
 | 1. Files | **Built**, see below |
 | 2. Search | **Built**, see below |
-| 3. Mission Control and Spaces | **Built**, see below |
+| 3. Overview and desktops | **Built**, see below |
 | 4. Notifications, Control Center, menu bar extras | **Built**, see below |
 | 5. Settings | **Built**, see below |
 | 6. Login and lock screen | **Built**, see below |
@@ -27,14 +27,14 @@ once, and everything that shows a folder leads to it: the Dock, the trash, other
 - **Beside the files:** favorites (drag folders in, out and around), disks, servers, the trash, tags.
 - **Selecting** with the mouse, a frame, Shift, Command, the arrows, or by typing a name.
 - **Copying and moving** by dragging, with the keyboard, or with the menus. Within a disk dragging
-  moves, to another disk it copies; Option and Command choose, as on a Mac. If a name is taken it
+  moves, to another disk it copies; Option and Command choose. If a name is taken it
   asks: replace, keep both, merge folders, or stop. What is replaced goes to the trash.
 - **Nothing is lost half way:** a copy gets its name only once it is complete, and after a move to
   another disk the original goes only once the copy is safely on the disk.
 - **Undo and redo** for moving, renaming, new folders, tags and the trash, 50 steps back.
 - **Spring-loaded folders:** hold files over a folder and it opens, and the next one in it. The window goes
   back afterwards. Escape calls any drag off, in all apps.
-- **Quick Look** with the space bar: pictures, PDF pages, videos as a still, text, folders. It follows the selection.
+- **Quick Preview** with the space bar: pictures, PDF pages, videos as a still, text, folders. It follows the selection.
 - **Get Info:** size, dates, name, tags, the app that opens it, permissions.
 - **Tags** are kept with the file (`user.xdg.tags`), where KDE's apps find them too.
 - **Disks** appear as they are plugged in and can be ejected (UDisks).
@@ -56,8 +56,8 @@ once, and everything that shows a folder leads to it: the Dock, the trash, other
 Files also shows the folder Desktop right on the wallpaper, with the disks and servers that are connected.
 
 - Icons lie where you put them, on every screen, also after a restart. They line up unless you choose otherwise, or sort themselves by name, kind, date, size or tags.
-- All that works in a window works there: dragging, renaming, Quick Look, tags, undo, the menus. A new folder appears where you clicked.
-- A click on the desktop turns to Files, as on a Mac. **View Options** (⌘J) sets the size and what is shown.
+- All that works in a window works there: dragging, renaming, Quick Preview, tags, undo, the menus. A new folder appears where you clicked.
+- A click on the desktop turns to Files. **View Options** (⌘J) sets the size and what is shown.
 - If Files ever falls over, it comes back by itself with everything in place.
 
 Not done: stacks, which gather files of one kind.
@@ -67,7 +67,7 @@ Not done: stacks, which gather files of one kind.
 - Several folders as tabs in one window.
 - Windows PCs that announce themselves only by WS-Discovery are not listed when browsing the network; Debian 13 has no package for it. Their address works.
 - Burning discs, sharing from the menu, and comments in Get Info.
-- A video only shows a still picture in Quick Look, until there is a player.
+- A video only shows a still picture in Quick Preview, until there is a player.
 
 ## Search
 
@@ -91,13 +91,13 @@ completes. What was chosen for some letters comes first the next time.
 Not done: searching mail, contacts and calendars (there are no such apps yet), and choosing folders to leave out,
 which comes with Settings (the service already obeys `~/.config/larkspur/search.json`).
 
-## Mission Control and Spaces
+## Overview and desktops
 
-![All windows side by side, with three desktops above them](phase3-mission-control.png)
+![All windows side by side, with three desktops above them](phase3-overview.png)
 
 | | Keys | Trackpad |
 |---|---|---|
-| Mission Control: all windows side by side | Control-Up, or the key with three windows on it | three or four fingers up |
+| Overview: all windows side by side | Control-Up, or the key with three windows on it | three or four fingers up |
 | The windows of the app in use, from all desktops | Control-Down | three or four fingers down |
 | The desktop without windows | F11 | spread four fingers |
 | The desktop to the left or right | Control-Left, Control-Right | three or four fingers sideways |
@@ -133,7 +133,7 @@ tried with a pretend trackpad; how they feel can only be judged on a laptop.
 - **The clock** opens the list of all of them, by app, below a calendar. They outlive a crash of the shell, but not the session.
 - **A right click** on one chooses banners, quiet delivery or nothing for its app.
 - **Do Not Disturb** is on until you turn it off, or for an hour, until the evening or the next morning. Urgent ones still come through.
-- **Control Center** is made of loose tiles of clear glass, as in macOS 26. Edit Controls lets you drag them around, add and remove them. It has Wi-Fi, Bluetooth, Do Not Disturb, battery, light, sound and what plays now, with a page for each that needs more:
+- **Control Center** is made of loose tiles of clear glass. Edit Controls lets you drag them around, add and remove them. It has Wi-Fi, Bluetooth, Do Not Disturb, battery, light, sound and what plays now, with a page for each that needs more:
   join networks, connect devices, choose speakers and microphone, and choose how much energy to use. A wrong password is told, and not kept.
 - **Battery** in the menu bar shows the charge, where the power comes from and which apps use much of it.
 - **Weather** in the menu bar shows now, the next hours and the week, for places you choose. Nothing is sent before you choose one; then the place
@@ -217,10 +217,10 @@ Not done: two people logged in at the same time, notifications on the lock scree
 `apps/Terminal` draws and handles everything itself; what a program's output means is worked out by `terminal/`, a small library
 around `alacritty_terminal`, the engine of a well-known terminal.
 
-- **Keys as on the Mac:** Command is for the app, Control is for the shell. Option and Command with the arrows move by words and to the
+- **Keys:** Command is for the app, Control is for the shell. Option and Command with the arrows move by words and to the
   ends of the line, and delete likewise.
 - **Tabs and windows.** New ones start in the same folder. Titles say the folder, what runs and the size. Closing something that still
-  runs asks first, and says what would end. Without windows it stays open, as on the Mac.
+  runs asks first, and says what would end. Without windows it stays open.
 - **Command-W closes a tab.** The window server closes windows by itself, so that it also works if an app hangs. Windows now tell it when they have tabs.
 - Find, history of 10,000 lines or more, links with Command, context menu, dragging files in, seven colour themes, any fixed-width font.
 - Box drawing and blocks are drawn as shapes, so lines meet at every size. Programs with 24-bit colour, mouse and full screen work.
@@ -389,7 +389,7 @@ Not done: joining cards that are there twice, a card for oneself, dragging into 
 
 ![Internet accounts](phase3-accounts.png)
 
-- **Settings ▸ Internet Accounts** adds a server with CalDAV or CardDAV, such as Nextcloud, Fastmail or iCloud. It finds the calendars and address books by itself.
+- **Settings ▸ Internet Accounts** adds a server with CalDAV or CardDAV, such as Nextcloud or Fastmail. It finds the calendars and address books by itself.
 - The **password** is kept in the keyring, never in a file. Without encryption a server is refused, unless it is this computer.
 - **One service** in the background, `larkspur-books`, syncs and reminds, also when no window is open. An event's notice can be put off, a reminder's can be ticked.
 - **Nothing is lost** without a network: changes wait. If the same entry was changed in both places, the server's version counts and ours is kept beside it.
@@ -477,7 +477,7 @@ Not done: books with copy protection, fonts inside books, reading by scrolling, 
 
 The tests run against a real server (Dovecot) in the virtual machine: `tests/apps/mail_server.py`.
 
-Not done: writing formatted text, rules, smart folders, encrypted or signed mail, POP3, printing, and moving messages between accounts. Microsoft accounts can't be used, as Microsoft only lets in programs that are registered with it; Google and Apple need an app password. Servers with a certificate of their own making are refused.
+Not done: writing formatted text, rules, smart folders, encrypted or signed mail, POP3, printing, and moving messages between accounts. Microsoft accounts can't be used, as Microsoft only lets in programs that are registered with it; Google, Yahoo and Fastmail need an app password. Servers with a certificate of their own making are refused.
 
 ## Weather
 

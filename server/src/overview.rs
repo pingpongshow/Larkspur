@@ -1,4 +1,4 @@
-//! Mission Control: all windows side by side, with the row of desktops above
+//! Overview: all windows side by side, with the row of desktops above
 //! them. The same machinery shows only the windows of one app, or moves all of
 //! them out of the way.
 //!
@@ -476,7 +476,7 @@ impl Larkspur {
     /// How a window is drawn in the overview: where, and how clearly.
     pub fn overview_look(&self, window: &Window) -> Option<(Frame, f32)> {
         let kind = self.overview.kind.as_ref()?;
-        if state(window).genie.is_some() {
+        if state(window).lamp.is_some() {
             return None;
         }
         let root = self.line_of(window).pop()?;

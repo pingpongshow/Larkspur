@@ -2,7 +2,7 @@ import Foundation
 import SwiftSyntax
 import SwiftParser
 
-/// Ports a folder of a Mac app's Swift: every file rewritten into `output`, with
+/// Ports a folder of an AppKit app's Swift: every file rewritten into `output`, with
 /// `PortRegistry.swift` beside them, and notes on what needs a hand.
 public struct AppPort {
     public var sources: [URL]

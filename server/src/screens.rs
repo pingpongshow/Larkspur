@@ -645,7 +645,7 @@ impl Larkspur {
             (st.shown, st.next_shown, st.goal, st.anchor) = (None, None, None, None);
             st.dissolve = None;
             if st.home.is_none() {
-                st.genie = None;
+                st.lamp = None;
             }
             if st.normal.is_some() {
                 st.normal = Some(new);

@@ -5,6 +5,8 @@ import tempfile
 NAME = "Study Printer"; out = tempfile.mkdtemp()
 def cups(*a): return subprocess.run(a, capture_output=True, text=True).stdout
 for old in ("Study_Printer", "localhost"): subprocess.run(["/usr/sbin/lpadmin", "-x", old], capture_output=True)
+# The printers it adds go again at the end, so that later tests start without one.
+import atexit; atexit.register(lambda: [subprocess.run(["/usr/sbin/lpadmin", "-x", old], capture_output=True) for old in ("Study_Printer", "localhost")])
 if os.path.exists(mine := os.path.expanduser("~/.cups/lpoptions")): os.remove(mine)  # which one is the default
 printer = subprocess.Popen(["/usr/sbin/ippeveprinter", "-p", "8631", "-M", "Larkspur", "-m", "Laser 9", "-l", "Upstairs", "-k", "-d", out, NAME], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1.5)
 atexit.register(printer.kill)

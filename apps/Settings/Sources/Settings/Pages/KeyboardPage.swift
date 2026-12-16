@@ -23,25 +23,25 @@ final class KeyboardPage: Page {
     private var shown = KeyboardSettings.App.all
     private var choices: [(id: String, name: String)] = []
     private var rules: [(from: String, to: String)] = []
-    private static let styles = ["", "raw", "mac"]
+    private static let styles = ["", "raw", "translated"]
     private var table: TableView!, removeButton: Button!, addButton: Button!, from: ShortcutField!, to: ShortcutField!
     private lazy var appButton = PopUpButton([]) { [unowned self] i in shown = choices[i].id; refresh() }
-    private lazy var style = PopUpButton(["Automatic", "Always", "Never"]) { [unowned self] i in store.change { [shown] in $0.change(shown) { $0.style = Self.styles[i] } } }
-    private lazy var styleRow = Row("Send keys unchanged", style)
+    private lazy var style = PopUpButton([tr("Automatic"), tr("Always"), tr("Never")]) { [unowned self] i in store.change { [shown] in $0.change(shown) { $0.style = Self.styles[i] } } }
+    private lazy var styleRow = Row(tr("Send keys unchanged"), style)
 
     override func build() {
-        sections([("Typing", typing), ("Shortcuts", shortcuts), ("Modifier Keys", modifierKeys), ("Linux Apps", appShortcuts)])
+        sections([(tr("Typing"), typing), (tr("Shortcuts"), shortcuts), (tr("Modifier Keys"), modifierKeys), (tr("Linux Apps"), appShortcuts)])
     }
 
     // MARK: Typing
 
     private func typing() {
-        add("Repeating Keys", [
-            Row("Delay until a key repeats", share: 0.6, ends(delay, "Long", "Short")),
-            Row("Speed", share: 0.6, ends(rate, "Slow", "Fast")),
-            Row("Try it here", share: 0.6, TextField(placeholder: "Hold a key")),
+        add(tr("Repeating Keys"), [
+            Row(tr("Delay until a key repeats"), share: 0.6, ends(delay, tr("Long"), tr("Short"))),
+            Row(tr("Speed"), share: 0.6, ends(rate, tr("Slow"), tr("Fast"))),
+            Row(tr("Try it here"), share: 0.6, TextField(placeholder: tr("Hold a key"))),
         ])
-        layouts = add("Layouts", [], note: "With more than one, the menu bar shows which is in use. Up to four can be used at a time.")
+        layouts = add(tr("Layouts"), [], note: tr("With more than one, the menu bar shows which is in use. Up to four can be used at a time."))
     }
     private func showLayouts(_ ids: [String]) {
         guard ids != shownLayouts else { return }
@@ -50,19 +50,19 @@ final class KeyboardPage: Page {
         func set(_ new: [String]) { store.change { $0.layouts = new == usual ? [] : new } }
         let rows = ids.enumerated().map { i, id -> View in
             let layout = KeyboardLayout.find(id)
-            let more = MoreButton("Options for \(layout.title)") {
+            let more = MoreButton(tr("Options for \(layout.title)")) {
                 Menu([
-                    MenuItem("Move Up", isEnabled: i > 0) { var new = ids; new.swapAt(i, i - 1); set(new) },
-                    MenuItem("Move Down", isEnabled: i < ids.count - 1) { var new = ids; new.swapAt(i, i + 1); set(new) },
+                    MenuItem(tr("Move Up"), isEnabled: i > 0) { var new = ids; new.swapAt(i, i - 1); set(new) },
+                    MenuItem(tr("Move Down"), isEnabled: i < ids.count - 1) { var new = ids; new.swapAt(i, i + 1); set(new) },
                     .separator,
-                    MenuItem("Remove", isEnabled: ids.count > 1) { set(ids.filter { $0 != id }) },
+                    MenuItem(tr("Remove"), isEnabled: ids.count > 1) { set(ids.filter { $0 != id }) },
                 ])
             }
             return Row(layout.title, more)
         }
-        let add = Button("Add…") { [unowned self] in
+        let add = Button(tr("Add…")) { [unowned self] in
             let rest = KeyboardLayout.all.filter { !ids.contains($0.id) }
-            Chooser("Add a Layout", list: "Layouts", choices: rest.map { ($0.title, $0.id) }, confirm: "Add") { set(ids + [rest[$0].id]) }.show(on: owner.window)
+            Chooser(tr("Add a Layout"), list: tr("Layouts"), choices: rest.map { ($0.title, $0.id) }, confirm: tr("Add")) { set(ids + [rest[$0].id]) }.show(on: owner.window)
         }
         add.isEnabled = ids.count < 4
         layouts.show(rows + [Inset(Stack(.horizontal, [Spacer(), add]), Insets(top: 8, left: 12, bottom: 8, right: 12))])
@@ -80,12 +80,12 @@ final class KeyboardPage: Page {
                 })
             }
             fields += new
-            let restore = Button("Restore Defaults") { [unowned self] in store.change { now in for action in actions { now.set(action.usual, for: action) } } }
+            let restore = Button(tr("Restore Defaults")) { [unowned self] in store.change { now in for action in actions { now.set(action.usual, for: action) } } }
             add(title, new.map { Row($0.0.title, $0.1) } + [Inset(Stack(.horizontal, [Spacer(), restore]), Insets(top: 8, left: 12, bottom: 8, right: 12))])
         }
-        group("System", KeyboardSettings.Action.allCases.filter { !$0.isForDesktops && !$0.isForPictures })
-        group("Windows and Desktops", KeyboardSettings.Action.allCases.filter(\.isForDesktops))
-        group("Screenshots", KeyboardSettings.Action.allCases.filter(\.isForPictures))
+        group(tr("System"), KeyboardSettings.Action.allCases.filter { !$0.isForDesktops && !$0.isForPictures })
+        group(tr("Windows and Desktops"), KeyboardSettings.Action.allCases.filter(\.isForDesktops))
+        group(tr("Screenshots"), KeyboardSettings.Action.allCases.filter(\.isForPictures))
     }
 
     private func modifierKeys() {
@@ -93,41 +93,41 @@ final class KeyboardPage: Page {
         roles = Role.keys.map { key in
             (key, PopUpButton(Role.allCases.map(\.title)) { [unowned self] i in store.change { $0.set(Role.allCases[i], for: key) } })
         }
-        add("What They Do", roles.map { Row($0.0.title, $0.1) })
-        add(nil, [Row("Swap Command and Option", note: "Puts Command next to the space bar on a keyboard made for Windows, where ⌘ is the Windows key and ⌥ is Alt.", swaps)])
+        add(tr("What They Do"), roles.map { Row($0.0.title, $0.1) })
+        add(nil, [Row(tr("Swap Command and Option"), note: tr("Puts Command next to the space bar on a keyboard made for Windows, where ⌘ is the Windows key and ⌥ is Alt."), swaps)])
     }
 
     private func appShortcuts() {
-        add(nil, [Row("Control key works as on a Mac", note: "Control-A and Control-E go to the start and end of a line, Control-K deletes the rest of it, and Control-click opens a menu. Terminals keep their own keys.", edits)])
+        add(nil, [Row(tr("Control key edits text"), note: tr("Control-A and Control-E go to the start and end of a line, Control-K deletes the rest of it, and Control-click opens a menu. Terminals keep their own keys."), edits)])
         table = TableView([
-            TableColumn("When you press", width: 200) { [unowned self] in Shortcut.describe(rules[$0].from) },
-            TableColumn("The app gets", isFlexible: true) { [unowned self] in Shortcut.describe(rules[$0].to) },
+            TableColumn(tr("When you press"), width: 200) { [unowned self] in Shortcut.describe(rules[$0].from) },
+            TableColumn(tr("The app gets"), isFlexible: true) { [unowned self] in Shortcut.describe(rules[$0].to) },
         ])
-        table.emptyMessage = "No shortcuts of your own"
-        table.accessibilityLabel = "Shortcuts"
+        table.emptyMessage = tr("No shortcuts of your own")
+        table.accessibilityLabel = tr("Shortcuts")
         from = ShortcutField(nil) { [unowned self] _ in updateButtons() }
         to = ShortcutField(nil) { [unowned self] _ in updateButtons() }
-        (from.placeholder, to.placeholder) = ("Press", "Gets")
-        (from.accessibilityLabel, to.accessibilityLabel) = ("Shortcut to press", "Shortcut the app gets")
+        (from.placeholder, to.placeholder) = (tr("Press"), tr("Gets"))
+        (from.accessibilityLabel, to.accessibilityLabel) = (tr("Shortcut to press"), tr("Shortcut the app gets"))
         to.allowsPlainKeys = true
-        addButton = Button("Add") { [unowned self] in
+        addButton = Button(tr("Add")) { [unowned self] in
             guard let press = from.shortcut?.text, let get = to.shortcut?.text else { return }
             store.change { [shown] in $0.change(shown) { $0.keys[press] = get } }
             from.set(nil)
             to.set(nil)
             updateButtons()
         }
-        removeButton = Button("Remove") { [unowned self] in
+        removeButton = Button(tr("Remove")) { [unowned self] in
             let gone = table.selectedRows.map { rules[$0].from }
             store.change { [shown] in $0.change(shown) { app in for key in gone { app.keys[key] = nil } } }
         }
         table.onSelect = { [unowned self] _ in updateButtons() }
         let arrow = Label("→", font: Font(size: 13))
         arrow.isAccessibilityHidden = true
-        add("Shortcuts of Apps", [
-            Row("App", appButton), styleRow, Inset(Tall(table, 170)),
+        add(tr("Shortcuts of Apps"), [
+            Row(tr("App"), appButton), styleRow, Inset(Tall(table, 170)),
             Inset(Stack(.horizontal, spacing: 8, [from, arrow, to, addButton, Spacer(), removeButton])),
-        ], note: "Larkspur translates ⌘ shortcuts for apps made for Linux. Some, such as remote desktops, need the keys as they are.")
+        ], note: tr("Larkspur translates ⌘ shortcuts for apps made for Linux. Some, such as remote desktops, need the keys as they are."))
     }
 
     // MARK: Keeping it current
@@ -140,7 +140,7 @@ final class KeyboardPage: Page {
         var seen: Set<String> = [KeyboardSettings.App.all, ""]
         choices = ids.filter { seen.insert($0).inserted }.map { (id: $0, name: DesktopEntry.find($0)?.name ?? $0) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        choices.insert((KeyboardSettings.App.all, "All Linux Apps"), at: 0)
+        choices.insert((KeyboardSettings.App.all, tr("All Linux Apps")), at: 0)
     }
     private func updateButtons() {
         addButton.isEnabled = from.shortcut != nil && to.shortcut != nil

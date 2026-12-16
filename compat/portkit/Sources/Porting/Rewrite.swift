@@ -205,7 +205,7 @@ final class Rewriter: SyntaxVisitor {
     }
 
     override func visit(_ node: IfConfigClauseSyntax) -> SyntaxVisitorContinueKind {
-        // Code for the Mac is code for Larkspur now.
+        // Code for the original platform is code for Larkspur now.
         if let c = node.condition {
             let text = c.trimmedDescription
             if text.contains("os(macOS)") || text.contains("os(OSX)") {

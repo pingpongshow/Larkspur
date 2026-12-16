@@ -48,7 +48,7 @@ mdbg.send(f"screen-remove {other[0]}"); calm(); time.sleep(0.4)
 r = rows(); check("what was seen joins the screen that is left, and other desktops its row", len(r) == 1 and {MENUS} in [s & {MENUS} for s in r[0][1]] and {"One"} in r[0][1], r)
 check("every window can be reached", set().union(*r[0][1]) == {MENUS, "One"}, r); check("and is in the screen", all(0 <= w[0] < WIDTH for w in windows()), windows())
 mdbg.send("screen-add 1600 1000 1"); calm(); time.sleep(0.8); check("the new screen works", len(rows()) == 2 and set().union(*[s for r in rows() for s in r[1]]) == {MENUS, "One"}, rows())
-key(CTRL, e.KEY_UP); calm(); check("also in Mission Control", is_open()); key(e.KEY_ESC); calm()
+key(CTRL, e.KEY_UP); calm(); check("also in Overview", is_open()); key(e.KEY_ESC); calm()
 
 # --- The shell ends while it is open
 key(CTRL, e.KEY_UP); calm(); subprocess.run(["pkill", "-9", "-x", "larkspur-shell"]); time.sleep(0.5); check("without the shell it closes", not is_open(), mdbg.send("overview"))

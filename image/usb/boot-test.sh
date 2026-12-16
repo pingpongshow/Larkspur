@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts the image in an emulated PC inside the dev VM. Run on the Mac.
+# Starts the image in an emulated PC inside the dev VM. Run on the build host.
 # The PC has Secure Boot on, starts from a USB stick and has an internal drive,
 # which must be the same afterwards. Emulation is slow: allow a few minutes.
 #   boot-test.sh start | ssh [COMMAND] | shot FILE.png | stop

@@ -34,7 +34,7 @@ open class NSDocument: NSObject, NSUserInterfaceValidations, @unchecked Sendable
     }
     private var undoStore: UndoManager?
     private var observers: [NSObjectProtocol] = []
-    /// Changes since the last save: undo takes one away, as on the Mac.
+    /// Changes since the last save: undo takes one away, as AppKit does.
     private var changeCount = 0 { didSet { if (oldValue == 0) != (changeCount == 0) { editedChanged() } } }
     open var isDocumentEdited: Bool { changeCount != 0 }
     open var hasUnautosavedChanges: Bool { isDocumentEdited }
@@ -297,7 +297,7 @@ open class NSDocument: NSObject, NSUserInterfaceValidations, @unchecked Sendable
         }
     }
     open func validateMenuItem(_ item: NSMenuItem) -> Bool { validateUserInterfaceItem(item) }
-    // The menu commands under their Mac names.
+    // The menu commands under their AppKit names.
     open func saveDocument(_ sender: Any?) { save(sender) }
     open func saveDocumentAs(_ sender: Any?) { saveAs(sender) }
     open func saveDocumentTo(_ sender: Any?) { saveTo(sender) }

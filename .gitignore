@@ -9,3 +9,5 @@ __pycache__/
 image/usb/.local/
 image/x86-vm/.local/
 image/os/.local/
+.local/
+.claude/

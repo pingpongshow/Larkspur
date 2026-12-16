@@ -40,9 +40,9 @@ enum Service {
         else if !request.command.isEmpty {
             let folder = folders.first.flatMap(local) ?? here
             (member, arguments) = ("ActivateAction", [.string("run"), .array("v", ([folder] + request.command).map { .variant(.string($0)) }), platform])
-        } else if !folders.isEmpty { (member, arguments) = ("Open", [.array("s", folders.map { .string($0) }), platform]) }
-        else { (member, arguments) = request.opensWindow ? ("ActivateAction", [.string("new-window"), .array("v", []), platform]) : ("Activate", [platform]) }
-        // As on the Mac, it also stays after its last window was closed.
+        } else if !folders.isEmpty { (member, arguments) = ("Open", [.array("s", folders.map { .string($0) }), platform]) } // never shown
+        else { (member, arguments) = request.opensWindow ? ("ActivateAction", [.string("new-window"), .array("v", []), platform]) : ("Activate", [platform]) } // Names on the bus, never shown.
+        // It also stays after its last window was closed.
         app.staysWithoutWindows = true
         Bus.session.call(TerminalApp.id, TerminalApp.path, FilesApp.standard, member, arguments, starts: false) { result in
             if case .success = result { return app.quit() }
@@ -67,7 +67,7 @@ enum Service {
                 // For a file, the folder it is in.
                 var isFolder: ObjCBool = false
                 guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) else {
-                    Alert("“\((path as NSString).lastPathComponent)” can’t be found.", style: .warning).show()
+                    Alert(tr("“\((path as NSString).lastPathComponent)” can’t be found."), style: .warning).show()
                     continue
                 }
                 open(Job(folder: isFolder.boolValue ? path : (path as NSString).deletingLastPathComponent))

@@ -5,6 +5,8 @@ from app_rig import *
 HOME = "/tmp/editor-home"; OUT = HOME + "/Documents/Letter.pdf"
 app = App("TextEditor", "Text Editor", HOME); files = App("Files", "Files", HOME)
 subprocess.run(["python3", os.path.expanduser("~/larkspur/tests/apps/editor_setup.py")], check=True)
+# Without a printer: one that another test left would be chosen.
+for old in ("Study_Printer", "localhost", "Larkdesk"): subprocess.run(["/usr/sbin/lpadmin", "-x", old], capture_output=True)
 app.launch(HOME + "/Documents/Letter.txt")
 check("it opens", wait(lambda: app.title() == "Letter.txt", 15), app.titles()); settle()
 key(CMD, e.KEY_P); check("the dialog", wait(lambda: app.has("Print “Letter.txt”"), 8), app.said()[-20:])

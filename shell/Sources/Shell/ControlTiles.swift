@@ -4,23 +4,23 @@ import LarkspurSystem
 
 /// What can be put into Control Center.
 enum ControlKind: String, CaseIterable {
-    case wiFi, music, bluetooth, wired, focus, dark, screenshot, missionControl, desktop, battery, lock, display, sound
+    case wiFi, music, bluetooth, wired, focus, dark, screenshot, overview, desktop, battery, lock, display, sound
 
     var title: String {
         switch self {
-        case .wiFi: "Wi-Fi"
-        case .music: "Now Playing"
-        case .bluetooth: "Bluetooth"
-        case .wired: "Network"
-        case .focus: "Do Not Disturb"
-        case .dark: "Dark Mode"
-        case .screenshot: "Screenshot"
-        case .missionControl: "Mission Control"
-        case .desktop: "Show Desktop"
-        case .battery: "Battery"
-        case .lock: "Lock Screen"
+        case .wiFi: tr("Wi-Fi")
+        case .music: tr("Now Playing")
+        case .bluetooth: tr("Bluetooth")
+        case .wired: tr("Network")
+        case .focus: tr("Do Not Disturb")
+        case .dark: tr("Dark Mode")
+        case .screenshot: tr("Screenshot")
+        case .overview: tr("Overview")
+        case .desktop: tr("Show Desktop")
+        case .battery: tr("Battery")
+        case .lock: tr("Lock Screen", context: "action")
         case .display: "Display"
-        case .sound: "Sound"
+        case .sound: tr("Sound")
         }
     }
     /// In cells of the grid.
@@ -32,7 +32,7 @@ enum ControlKind: String, CaseIterable {
         default: .init(1, 1)
         }
     }
-    static let usual: [ControlKind] = [.wiFi, .music, .bluetooth, .wired, .missionControl, .desktop, .dark, .screenshot, .focus, .battery, .display, .sound]
+    static let usual: [ControlKind] = [.wiFi, .music, .bluetooth, .wired, .overview, .desktop, .dark, .screenshot, .focus, .battery, .display, .sound]
 }
 
 /// Where the tiles go: each into the first gap that it fits into.
@@ -166,7 +166,7 @@ final class SwitchTile: ControlTile {
         override var acceptsFocus: Bool { hasMore && super.acceptsFocus }
         override var accessibility: Accessibility? {
             guard hasMore else { return nil }
-            var out = Accessibility(.button, label: "\(title) Details")
+            var out = Accessibility(.button, label: tr("\(title) Details"))
             out.description = status.text
             out.actions = [.press]
             return out
@@ -283,7 +283,7 @@ final class LevelTile: ControlTile {
 /// What plays now.
 final class PlayerTile: ControlTile {
     private let title = Label("", font: Font(size: 13, weight: 600)), artist = Label("", font: Font(size: 12), isSecondary: true)
-    private let back = GlassButton(.skipBack, "Previous", isPlain: true), play = GlassButton(.play, "Play", isPlain: true, size: 0.74), next = GlassButton(.skipForward, "Next", isPlain: true)
+    private let back = GlassButton(.skipBack, tr("Previous"), isPlain: true), play = GlassButton(.play, tr("Play"), isPlain: true, size: 0.74), next = GlassButton(.skipForward, tr("Next"), isPlain: true)
     private var player: MediaPlayers.Player?, art: Image?, artAddress = "", cover2 = Cover()
     init() {
         super.init(.music)
@@ -295,10 +295,10 @@ final class PlayerTile: ControlTile {
     }
     func show(_ new: MediaPlayers.Player?) {
         player = new
-        (title.text, artist.text) = (new?.title ?? "Not Playing", new?.artist ?? "")
+        (title.text, artist.text) = (new?.title ?? tr("Not Playing"), new?.artist ?? "")
         title.isSecondary = new == nil
         play.symbol = new?.isPlaying == true ? .pause : .play
-        play.accessibilityLabel = new?.isPlaying == true ? "Pause" : "Play"
+        play.accessibilityLabel = new?.isPlaying == true ? tr("Pause") : tr("Play")
         (back.isEnabled, play.isEnabled, next.isEnabled) = (new?.canGoBack == true, new != nil, new?.canGoNext == true)
         let address = new?.art ?? ""
         if address != artAddress {
@@ -392,7 +392,8 @@ fileprivate final class ArrangeCover: PressControl {
         drawFocusRing(canvas)
     }
     override var accessibility: Accessibility? {
-        var out = Accessibility(.button, label: (isShown ? "Remove " : "Add ") + tile.kind.title)
+        let title = tile.kind.title
+        var out = Accessibility(.button, label: isShown ? tr("Remove \(title)") : tr("Add \(title)"))
         out.actions = [.press]
         return out
     }
@@ -442,7 +443,7 @@ final class ControlOverview: ControlPage {
     private let battery = Battery.shared, players = MediaPlayers.shared, notices = Notifications.shared
     private let veil = MaterialView(.veil), moreGlass = MaterialView(.tile)
     private var tiles: [ControlKind: ControlTile] = [:]
-    private var edit: GlassWord!, more = Label("More Controls", font: Font(size: 12, weight: 600))
+    private var edit: GlassWord!, more = Label(tr("More Controls"), font: Font(size: 12, weight: 600))
     private var isArranging = false
     private var dragged: (kind: ControlKind, from: Rect, at: Point)?
     private static let inset = 8.0, top = 6.0
@@ -469,15 +470,15 @@ final class ControlOverview: ControlPage {
             AppearanceSettings.store.change { $0.mode = isDark ? .light : .dark }
         })
         add(RoundTile(.screenshot, .camera, leaving { WindowServer.current?.showCapturePanel() }))
-        add(RoundTile(.missionControl, .windows, leaving { WindowServer.current?.showOverview(.windows) }))
+        add(RoundTile(.overview, .windows, leaving { WindowServer.current?.showOverview(.windows) }))
         add(RoundTile(.desktop, .desktop, leaving { WindowServer.current?.showOverview(.desktop) }))
         add(RoundTile(.lock, .lock, exists: { WindowServer.current?.canLock == true }, leaving { WindowServer.current?.lock() }))
-        add(LevelTile(.display, "Brightness", .sun, .sun, light.level, exists: { [unowned self] in light.exists }) { [unowned self] in light.set($0) })
-        let outputs = GlassButton(.headphones, "Sound Details")
+        add(LevelTile(.display, tr("Brightness"), .sun, .sun, light.level, exists: { [unowned self] in light.exists }) { [unowned self] in light.set($0) })
+        let outputs = GlassButton(.headphones, tr("Sound Details"))
         outputs.action = go(.sound)
-        add(LevelTile(.sound, "Volume", .speakerEmpty, .speaker, audio.output?.loudness ?? 0, end: outputs) { [unowned self] in if let output = audio.output { audio.setVolume($0, of: output) } })
+        add(LevelTile(.sound, tr("Volume"), .speakerEmpty, .speaker, audio.output?.loudness ?? 0, end: outputs) { [unowned self] in if let output = audio.output { audio.setVolume($0, of: output) } })
         add(PlayerTile())
-        edit = GlassWord("Edit Controls") { [unowned self] in arrange(!isArranging) }
+        edit = GlassWord(tr("Edit Controls")) { [unowned self] in arrange(!isArranging) }
         for view in [edit!, moreGlass] as [View] { addSubview(view) }
         moreGlass.addSubview(more)
         more.isHeading = true
@@ -492,7 +493,7 @@ final class ControlOverview: ControlPage {
             (tile.button.isOn, tile.status) = (isOn, status)
         }
         toggle(.wiFi, network.isWiFiOn, StatusText.wiFi(network))
-        toggle(.wired, network.wiredState == .connected, network.wiredState == .connected ? "Connected" : network.wiredState == .connecting ? "Connecting…" : "Not connected")
+        toggle(.wired, network.wiredState == .connected, network.wiredState == .connected ? tr("Connected") : network.wiredState == .connecting ? tr("Connecting…") : tr("Not connected"))
         toggle(.bluetooth, bluetooth.isOn, StatusText.bluetooth(bluetooth))
         toggle(.focus, notices.isFocused, notices.isFocused ? notices.focusSummary : "")
         toggle(.battery, battery.isPluggedIn, battery.exists ? "\(battery.percent), \(battery.summary)" : "")
@@ -519,7 +520,7 @@ final class ControlOverview: ControlPage {
 
     private func arrange(_ on: Bool) {
         isArranging = on
-        edit.title = on ? "Done" : "Edit Controls"
+        edit.title = on ? tr("Done") : tr("Edit Controls")
         updateCovers()
         setNeedsLayout()
         setNeedsDisplay()

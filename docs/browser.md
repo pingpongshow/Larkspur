@@ -1,6 +1,6 @@
 # The browser
 
-Our own, on LarkspurKit. Only the engine that reads and draws pages is ready-made: WebKit, the one of Safari, in its variant without any toolkit (WPE).
+Our own, on LarkspurKit. Only the engine that reads and draws pages is ready-made: WebKit, in its variant without any toolkit (WPE).
 
 | Folder | What is in it |
 |---|---|
@@ -53,14 +53,14 @@ Tried on 2026-12-14 without any account, on the mini PC and in the VMs. "Plays" 
 | Service | Result |
 | --- | --- |
 | YouTube, Twitch, Kick, TED, Internet Archive, Dailymotion | Plays |
-| Tubi, Plex and Pluto TV (live TV), CBS News, Al Jazeera, DW | Plays. Pluto needed an entry in the engine's list of sites (`image/webkit/patches/2-pluto.patch`), as it sends Safari a stream only Safari can play |
-| Bandcamp; Apple Music and Deezer (samples) | Plays |
+| Tubi, Plex and Pluto TV (live TV), CBS News, Al Jazeera, DW | Plays. Pluto needed an entry in the engine's list of sites (`image/webkit/patches/2-pluto.patch`), as it sends one browser a stream only that browser can play |
+| Bandcamp; Deezer (samples) | Plays |
 | Netflix, Prime Video | The site and its trailers play. Films are protected |
-| Spotify, Disney+, Hulu, HBO Max, Apple TV, Peacock, Paramount+, Crunchyroll, ESPN | The site opens. More can't be seen without an account. Films and songs are protected, so they won't play |
+| Spotify, Disney+, Hulu, HBO Max, Peacock, Paramount+, Crunchyroll, ESPN | The site opens. More can't be seen without an account. Films and songs are protected, so they won't play |
 | ABC News live | Doesn't play, with any name the browser gives itself. Probably protected, which is not proven |
 | Vimeo, SoundCloud, BBC Sounds, Roku, France 24, NASA+, PBS | Not tried to the end: they wanted a proof of being human, an account, consent to their terms or to cookies, or showed no film |
 
-The engine has no copy protection at all. Widevine (Google), PlayReady (Microsoft) and FairPlay (Apple) are only given to makers who sign a contract. `Protection.swift` answers pages with a proper "not supported", so players that can do without it go on.
+The engine has no copy protection at all. Widevine (Google), PlayReady (Microsoft) and others are only given to makers who sign a contract. `Protection.swift` answers pages with a proper "not supported", so players that can do without it go on.
 
 ### Ways to protected films
 

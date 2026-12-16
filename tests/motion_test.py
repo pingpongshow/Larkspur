@@ -33,7 +33,7 @@ click(second[0] + 150, second[1] + 170); away(); settle(); time.sleep(0.7); shot
 
 # --- Into the Dock and back
 with slowly(0.1):
-    click(*button(second, 1)); film("01-genie", [0.4, 1.2, 2, 2.8, 3.6, 4.4])
+    click(*button(second, 1)); film("01-lamp", [0.4, 1.2, 2, 2.8, 3.6, 4.4])
 settle(8); away(); still(); shot("02-docked")
 check("it is in the Dock", len(docked()) == 1, windows())
 name = next(n for n in names() if "minimized" in note(n))
@@ -68,12 +68,12 @@ for edge, i in (("left", 0), ("right", 1)):
     n = next(n for n in names() if "minimized" in note(n)); go(n); click(*middle(n)); settle(); away()
 s = settings(); s["edge"] = "bottom"; open(SETTINGS + ".new", "w").write(json.dumps(s)); os.rename(SETTINGS + ".new", SETTINGS); wait(lambda: int(dock()["rooms"].split(",")[2]) >= 65); time.sleep(0.6)
 
-# --- Scale instead of genie
+# --- Scale instead of lamp
 def effect(name): s = settings(); s["minimizeEffect"] = name; open(SETTINGS + ".new", "w").write(json.dumps(s)); os.rename(SETTINGS + ".new", SETTINGS); time.sleep(0.5)
 effect("scale"); home = own(DOC)
 with slowly(0.1): key(CMD, e.KEY_M); film("09-scale", [1, 2.5])
 settle(8); check("shrinks into the Dock", len(docked()) == 1, windows()); still(); n = next(n for n in names() if "minimized" in note(n)); go(n); click(*middle(n)); settle(); away()
-check("and comes back from there", at(DOC, home), (home, windows())); effect("genie")
+check("and comes back from there", at(DOC, home), (home, windows())); effect("lamp")
 
 # --- A sheet goes away, and comes
 with slowly(0.1):

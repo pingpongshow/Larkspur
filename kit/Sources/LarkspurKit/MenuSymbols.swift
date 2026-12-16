@@ -6,7 +6,8 @@ import Foundation
 enum MenuSymbols {
     static func find(_ title: String) -> Symbol? {
         if let found = cache[title] { return found }
-        var plain = title.trimmingCharacters(in: .whitespaces)
+        // By the English of a translated title.
+        var plain = Language.english(of: title).trimmingCharacters(in: .whitespaces)
         while let last = plain.last, last == "…" || last == "." { plain.removeLast() }
         let words = plain.lowercased()
         let found = exact[words] ?? starts.first { words.hasPrefix($0.0) }?.1
@@ -39,7 +40,7 @@ enum MenuSymbols {
         add(.userCircle, "log out")
         // App and window.
         add(.eyeClosed, "hide", "hide others")
-        add(.eye, "show all", "quick look", "show hidden files", "show hidden", "preview", "print preview")
+        add(.eye, "show all", "quick preview", "show hidden files", "show hidden", "preview", "print preview")
         add(.minimizeWindow, "minimize")
         add(.zoomWindow, "zoom")
         add(.fullScreen, "enter full screen", "exit full screen", "full screen", "fullscreen", "presentation")
@@ -181,7 +182,7 @@ extension Symbol {
     public static let server = Symbol(path: "M4.5 3.5 H15.5 V11.5 H4.5 Z M10 11.5 V15 M4.5 15.6 H8.6 M11.4 15.6 H15.5 M11.4 15.6 A1.4 1.4 0 1 1 8.6 15.6 A1.4 1.4 0 1 1 11.4 15.6")
     public static let bookmark = Symbol(path: "M6 3.5 H14 V16.5 L10 13.2 L6 16.5 Z")
     public static let cloud = Symbol(path: "M6 15 A3.2 3.2 0 0 1 5.6 8.7 A4.6 4.6 0 0 1 14.4 8 A3.6 3.6 0 0 1 14 15 Z")
-    /// Windows side by side: Mission Control.
+    /// Windows side by side: Overview.
     public static let windows = Symbol(path: "M3 4.5 H10.5 V9.5 H3 Z M12.5 4.5 H17 V11.5 H12.5 Z M3 11.5 H7.5 V15.5 H3 Z M12.5 13.5 H17 V15.5 H12.5 Z")
     public static let note = Symbol(path: "M7.5 14.5 A2 2 0 1 1 3.5 14.5 A2 2 0 1 1 7.5 14.5 M16 13 A2 2 0 1 1 12 13 A2 2 0 1 1 16 13 M7.5 14.5 V5.2 L16 3.5 V13 M7.5 8.2 L16 6.5")
     public static let camera = Symbol(path: "M3 7.5 A1.5 1.5 0 0 1 4.5 6 H6.6 L7.8 4.4 H12.2 L13.4 6 H15.5 A1.5 1.5 0 0 1 17 7.5 V14 A1.5 1.5 0 0 1 15.5 15.5 H4.5 A1.5 1.5 0 0 1 3 14 Z M12.8 10.6 A2.8 2.8 0 1 1 7.2 10.6 A2.8 2.8 0 1 1 12.8 10.6")

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs next to another system in the emulated PC, then again in place of the first
-# Larkspur. Only that may go. Run on the Mac, after build.sh. It wipes the virtual drives of pc.sh.
+# Larkspur. Only that may go. Run on the build host, after build.sh. It wipes the virtual drives of pc.sh.
 #   test-replace.sh [arm64|x86-64]
 set -uo pipefail
 export ARCH=${1:-arm64} SIZE=80G; here="$(cd "$(dirname "$0")" && pwd)"; vm="$here/../dev-vm"; pc="$here/pc.sh"; failed=0

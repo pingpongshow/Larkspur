@@ -23,28 +23,28 @@ final class ServerWindow {
 
     private let window: Window, connected: (String) -> Void
     private let field: TextField, list: TableView, spinner = Spinner()
-    private let connect = Button("Connect", style: .prominent) {}, browse = Button("Browse") {}
+    private let connect = Button(tr("Connect"), style: .prominent) {}, browse = Button(tr("Browse")) {}
     private var stop: (() -> Void)?, add: ButtonGroup.Item!, remove: ButtonGroup.Item!
     private var servers: FilesServers { FilesServers.store.settings }
 
     private init(_ connected: @escaping (String) -> Void) {
         self.connected = connected
         let now = FilesServers.store.settings
-        field = TextField(now.recent.first ?? "smb://", placeholder: "smb://server/folder")
+        field = TextField(now.recent.first ?? "smb://", placeholder: tr("smb://server/folder"))
         list = TableView(list: now.favorites.count, style: .plain) { row in let all = FilesServers.store.settings.favorites; return all.indices.contains(row) ? all[row] : "" }
         let size = Size(490, 206)
-        window = Window(title: "Connect to Server", size: size, minimumSize: size)
-        field.accessibilityLabel = "Server Address"
-        list.accessibilityLabel = "Favorite Servers"
+        window = Window(title: tr("Connect to Server"), size: size, minimumSize: size)
+        field.accessibilityLabel = tr("Server Address")
+        list.accessibilityLabel = tr("Favorite Servers")
         spinner.isHidden = true
-        add = .init(.plus, "Add to Favorites") { [unowned self] in addFavorite() }
-        remove = .init(.minus, "Remove from Favorites") { [unowned self] in removeFavorite() }
-        let more = ButtonGroup.Item(.moreCircle, "More") { [unowned self] in moreMenu() }
-        field.accessory = FieldMenuButton("Recent Servers") { [unowned self] in recentMenu() }
+        add = .init(.plus, tr("Add to Favorites")) { [unowned self] in addFavorite() }
+        remove = .init(.minus, tr("Remove from Favorites")) { [unowned self] in removeFavorite() }
+        let more = ButtonGroup.Item(.moreCircle, tr("More")) { [unowned self] in moreMenu() }
+        field.accessory = FieldMenuButton(tr("Recent Servers")) { [unowned self] in recentMenu() }
         let buttons = Stack(.horizontal, spacing: 12, [ButtonGroup([add, remove, more]), HelpButton { [unowned self] in help() }, spinner, Spacer(), browse, connect])
         let box = Boxed(list, height: 72)
         let stack = Stack(.vertical, spacing: 8, insets: Insets(top: 18, left: 20, bottom: 16, right: 20), alignment: .fill,
-                          [field, Label("Favorite Servers:", font: Font(size: 12)), box, buttons]).stretching(box)
+                          [field, Label(tr("Favorite Servers:"), font: Font(size: 12)), box, buttons]).stretching(box)
         window.content.addSubview(Filling(stack))
 
         field.onChange = { [unowned self] _ in update() }
@@ -122,32 +122,32 @@ final class ServerWindow {
     private func moreMenu() -> Menu {
         let row = list.selectedRows.first, all = servers.favorites
         return Menu([
-            MenuItem("Connect", isEnabled: row != nil && stop == nil) { [unowned self] in field.text = all[row!]; go() },
-            MenuItem("Copy Address", isEnabled: row != nil) { Clipboard.shared.copy(all[row!]) },
+            MenuItem(tr("Connect"), isEnabled: row != nil && stop == nil) { [unowned self] in field.text = all[row!]; go() },
+            MenuItem(tr("Copy Address"), isEnabled: row != nil) { Clipboard.shared.copy(all[row!]) },
             .separator,
-            MenuItem("Move Up", isEnabled: (row ?? 0) > 0) { [unowned self] in move(by: -1) },
-            MenuItem("Move Down", isEnabled: row.map { $0 < all.count - 1 } ?? false) { [unowned self] in move(by: 1) },
-            MenuItem("Remove from Favorites", isEnabled: row != nil) { [unowned self] in removeFavorite() },
+            MenuItem(tr("Move Up"), isEnabled: (row ?? 0) > 0) { [unowned self] in move(by: -1) },
+            MenuItem(tr("Move Down"), isEnabled: row.map { $0 < all.count - 1 } ?? false) { [unowned self] in move(by: 1) },
+            MenuItem(tr("Remove from Favorites"), isEnabled: row != nil) { [unowned self] in removeFavorite() },
         ])
     }
     private func recentMenu() -> Menu {
         let recent = servers.recent
-        guard !recent.isEmpty else { return Menu([MenuItem("No Recent Servers", isEnabled: false) {}]) }
+        guard !recent.isEmpty else { return Menu([MenuItem(tr("No Recent Servers"), isEnabled: false) {}]) }
         return Menu(recent.map { address in
             MenuItem(address) { [unowned self] in field.text = address; window.focus(field); field.selectAll(); update() }
-        } + [.separator, MenuItem("Clear Recent Servers") { FilesServers.store.change { $0.recent = [] } }])
+        } + [.separator, MenuItem(tr("Clear Recent Servers")) { FilesServers.store.change { $0.recent = [] } }])
     }
     private func help() {
-        Alert("Connecting to a server", message: """
+        Alert(tr("Connecting to a server"), message: tr("""
             Type the address of another computer and press Connect. If you leave out the folder, you can choose one of those it shares.
 
-            smb://server/folder: Windows, Mac and most network drives
+            smb://server/folder: Windows and most network drives
             sftp://server/folder: computers with remote login (SSH)
             davs://server/folder: folders on the web (WebDAV)
             nfs://server/folder: UNIX servers
 
             Browse shows the servers found in your network. With + you keep an address in the list.
-            """).show(on: window)
+            """)).show(on: window)
     }
 }
 
@@ -164,7 +164,7 @@ final class Boxed: View {
 final class NetworkBrowser {
     struct Server: Equatable {
         var name: String, address: String
-        var kind: String { address.hasPrefix("smb:") ? "File Sharing" : address.hasPrefix("sftp:") ? "Remote Login" : address.hasPrefix("dav") ? "Web Folder" : address.hasPrefix("nfs:") ? "NFS" : address.hasPrefix("afp:") ? "Apple File Sharing" : "" }
+        var kind: String { address.hasPrefix("smb:") ? tr("File Sharing") : address.hasPrefix("sftp:") ? tr("Remote Login") : address.hasPrefix("dav") ? tr("Web Folder") : address.hasPrefix("nfs:") ? "NFS" : address.hasPrefix("afp:") ? "AFP" : "" }
     }
     /// Those that can be connected to, each once.
     static func servers(_ found: [[String: String]]) -> [Server] {
@@ -176,13 +176,13 @@ final class NetworkBrowser {
     }
 
     static func show(on parent: Window, _ choose: @escaping (String) -> Void) {
-        let size = Size(400, 280), window = Window(title: "Servers in the Network", size: size, minimumSize: size, kind: .sheet(on: parent))
+        let size = Size(400, 280), window = Window(title: tr("Servers in the Network"), size: size, minimumSize: size, kind: .sheet(on: parent))
         var servers: [Server] = [], timer: EventLoop.Timer?, isLooking = false, looks = 0
-        let list = TableView([TableColumn("Name", isFlexible: true, symbol: { _ in .server }) { servers.indices.contains($0) ? servers[$0].name : "" },
-                              TableColumn("Kind", width: 130) { servers.indices.contains($0) ? servers[$0].kind : "" }])
-        list.accessibilityLabel = "Servers"
-        list.emptyMessage = "Looking for servers…"
-        let cancel = Button("Cancel") { [unowned window] in window.close() }, connect = Button("Connect", style: .prominent) {}
+        let list = TableView([TableColumn(tr("Name"), isFlexible: true, symbol: { _ in .server }) { servers.indices.contains($0) ? servers[$0].name : "" },
+                              TableColumn(tr("Kind"), width: 130) { servers.indices.contains($0) ? servers[$0].kind : "" }])
+        list.accessibilityLabel = tr("Servers")
+        list.emptyMessage = tr("Looking for servers…")
+        let cancel = Button(tr("Cancel")) { [unowned window] in window.close() }, connect = Button(tr("Connect"), style: .prominent) {}
         (cancel.isCancel, connect.isDefault, connect.isEnabled) = (true, true, false)
         func take(_ row: Int) {
             guard servers.indices.contains(row) else { return }
@@ -195,7 +195,7 @@ final class NetworkBrowser {
         list.onSelect = { connect.isEnabled = !$0.isEmpty }
         let box = Boxed(list, height: 180)
         let stack = Stack(.vertical, spacing: 10, insets: Insets(18), alignment: .fill,
-                          [Label("Servers in the Network", font: Font(size: 13, weight: 600)), box, Stack(.horizontal, spacing: 8, [Spacer(), cancel, connect])]).stretching(box)
+                          [Label(tr("Servers in the Network"), font: Font(size: 13, weight: 600)), box, Stack(.horizontal, spacing: 8, [Spacer(), cancel, connect])]).stretching(box)
         window.content.addSubview(Filling(stack))
         // They answer one after another, and come and go.
         func look() {
@@ -206,7 +206,7 @@ final class NetworkBrowser {
                 guard let list else { return }
                 looks += 1
                 let chosen = list.selectedRows.first.map { servers[$0] }, new = Self.servers(found ?? [])
-                if looks > 2 { list.emptyMessage = "No servers found. You can still type an address." }
+                if looks > 2 { list.emptyMessage = tr("No servers found. You can still type an address.") }
                 guard new != servers else { return }
                 servers = new
                 list.refresh(count: new.count, selected: IndexSet(new.indices.filter { new[$0] == chosen }))

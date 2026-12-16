@@ -101,7 +101,7 @@ enum Value: Equatable, Codable {
 
 /// How a value is written.
 enum Writing {
-    static var locale = Locale.current
+    static var locale = Language.locale
     /// Whether people want to see thousands apart.
     static var groups = true
     static var point: String { locale.decimalSeparator ?? "." }

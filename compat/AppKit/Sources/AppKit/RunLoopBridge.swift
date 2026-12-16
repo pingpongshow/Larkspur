@@ -3,7 +3,7 @@ import CBridge
 @_spi(Shell) @_spi(Compat) import LarkspurKit
 
 /// Runs the main dispatch queue and Foundation's timers (`Timer.scheduledTimer`,
-/// `perform(_:with:afterDelay:)`) inside LarkspurKit's event loop, as AppKit does on a Mac.
+/// `perform(_:with:afterDelay:)`) inside LarkspurKit's event loop, as AppKit does.
 enum RunLoopBridge {
     nonisolated(unsafe) private static var joined = false
     static func join() {

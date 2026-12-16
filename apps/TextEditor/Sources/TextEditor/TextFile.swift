@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 import LarkspurSystem
 
 /// How letters are kept as bytes.
@@ -10,15 +11,15 @@ struct TextEncoding: Codable, Equatable, Hashable {
     static let utf8 = TextEncoding(name: "UTF-8")
 
     static let all: [(title: String, encoding: TextEncoding)] = [
-        ("Unicode (UTF-8)", utf8), ("Unicode (UTF-8 with Mark)", .init(name: "UTF-8", hasMark: true)),
-        ("Unicode (UTF-16)", .init(name: "UTF-16LE", hasMark: true)), ("Unicode (UTF-16, Big-Endian)", .init(name: "UTF-16BE", hasMark: true)),
-        ("Western (Windows)", .init(name: "CP1252")), ("Western (ISO Latin 1)", .init(name: "ISO-8859-1")), ("Western (ISO Latin 9)", .init(name: "ISO-8859-15")), ("Western (Mac Roman)", .init(name: "MACINTOSH")),
-        ("Central European (Windows)", .init(name: "CP1250")), ("Central European (ISO Latin 2)", .init(name: "ISO-8859-2")),
-        ("Cyrillic (Windows)", .init(name: "CP1251")), ("Cyrillic (KOI8-R)", .init(name: "KOI8-R")), ("Greek (Windows)", .init(name: "CP1253")), ("Turkish (Windows)", .init(name: "CP1254")),
-        ("Hebrew (Windows)", .init(name: "CP1255")), ("Arabic (Windows)", .init(name: "CP1256")), ("Thai", .init(name: "CP874")), ("Vietnamese (Windows)", .init(name: "CP1258")),
-        ("Japanese (Shift JIS)", .init(name: "CP932")), ("Japanese (EUC)", .init(name: "EUC-JP")), ("Chinese (GB 18030)", .init(name: "GB18030")), ("Chinese (Big 5)", .init(name: "BIG5-HKSCS")), ("Korean (EUC)", .init(name: "CP949")),
+        (tr("Unicode (UTF-8)"), utf8), (tr("Unicode (UTF-8 with Mark)"), .init(name: "UTF-8", hasMark: true)),
+        (tr("Unicode (UTF-16)"), .init(name: "UTF-16LE", hasMark: true)), (tr("Unicode (UTF-16, Big-Endian)"), .init(name: "UTF-16BE", hasMark: true)),
+        (tr("Western (Windows)"), .init(name: "CP1252")), (tr("Western (ISO Latin 1)"), .init(name: "ISO-8859-1")), (tr("Western (ISO Latin 9)"), .init(name: "ISO-8859-15")), (tr("Western (Roman, 8-bit)"), .init(name: "MACINTOSH")),
+        (tr("Central European (Windows)"), .init(name: "CP1250")), (tr("Central European (ISO Latin 2)"), .init(name: "ISO-8859-2")),
+        (tr("Cyrillic (Windows)"), .init(name: "CP1251")), (tr("Cyrillic (KOI8-R)"), .init(name: "KOI8-R")), (tr("Greek (Windows)"), .init(name: "CP1253")), (tr("Turkish (Windows)"), .init(name: "CP1254")),
+        (tr("Hebrew (Windows)"), .init(name: "CP1255")), (tr("Arabic (Windows)"), .init(name: "CP1256")), (tr("Thai"), .init(name: "CP874")), (tr("Vietnamese (Windows)"), .init(name: "CP1258")),
+        (tr("Japanese (Shift JIS)"), .init(name: "CP932")), (tr("Japanese (EUC)"), .init(name: "EUC-JP")), (tr("Chinese (GB 18030)"), .init(name: "GB18030")), (tr("Chinese (Big 5)"), .init(name: "BIG5-HKSCS")), (tr("Korean (EUC)"), .init(name: "CP949")),
     ]
-    var title: String { Self.all.first { $0.encoding == self }?.title ?? (hasMark ? name + " with Mark" : name) }
+    var title: String { Self.all.first { $0.encoding == self }?.title ?? (hasMark ? tr("\(name) with Mark") : name) }
     private var mark: [UInt8] {
         guard hasMark else { return [] }
         return switch name { case "UTF-8": [0xEF, 0xBB, 0xBF]; case "UTF-16LE": [0xFF, 0xFE]; case "UTF-16BE": [0xFE, 0xFF]; default: [] }
@@ -117,8 +118,8 @@ struct TextEncoding: Codable, Equatable, Hashable {
 }
 
 enum LineEnding: String, Codable, CaseIterable {
-    case unix = "\n", windows = "\r\n", oldMac = "\r"
-    var title: String { switch self { case .unix: "Unix (LF)"; case .windows: "Windows (CR LF)"; case .oldMac: "Classic Mac OS (CR)" } }
+    case unix = "\n", windows = "\r\n", oldStyle = "\r"
+    var title: String { switch self { case .unix: "Unix (LF)"; case .windows: "Windows (CR LF)"; case .oldStyle: tr("Old style (CR)") } }
 
     /// What most lines end with.
     static func guess(_ text: String) -> LineEnding {
@@ -128,7 +129,7 @@ enum LineEnding: String, Codable, CaseIterable {
             afterCR = byte == 13
         }
         if afterCR { cr += 1 }
-        return crlf > lf && crlf >= cr ? .windows : cr > lf ? .oldMac : .unix
+        return crlf > lf && crlf >= cr ? .windows : cr > lf ? .oldStyle : .unix
     }
 }
 

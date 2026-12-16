@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <protocol name="larkspur_window_v1">
-  <description summary="Mac-like window behaviour on top of xdg-shell">
+  <description summary="Larkspur window behaviour on top of xdg-shell">
     Adds what xdg_toplevel lacks: levels, sheets, panels, title bar regions, and
     what the window buttons and the document are.
 

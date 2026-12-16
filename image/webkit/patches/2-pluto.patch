@@ -4,7 +4,7 @@
          return true;
  #endif
  
-+    // Larkspur: gives Safari a stream that only Safari can play. Others get one that works here.
++    // Larkspur: gives one browser a stream that only it can play. Others get one that works here.
 +    if (baseDomain == "pluto.tv"_s)
 +        return true;
 +

@@ -1,14 +1,15 @@
 import Foundation
+import LarkspurKit
 
 /// An app that is one folder, `Name.app`, which can be put anywhere and thrown
-/// away again. It is laid out like those of a Mac; `docs/app-bundles.md` tells
+/// away again. It is laid out as app bundles are elsewhere; `docs/app-bundles.md` tells
 /// what is in it.
 public struct AppBundle: Equatable, Sendable {
     /// Documents that it opens.
     public struct Documents: Equatable, Sendable {
         public var name = "", endings: [String] = [], kinds: [String] = []
     }
-    public enum Problem: Error, Equatable, Sendable { case forMac, otherProcessor, noProgram }
+    public enum Problem: Error, Equatable, Sendable { case forDarwin, otherProcessor, noProgram }
 
     public private(set) var path: String
     public private(set) var id = "", name = "", version = "", copyright = "", category = ""
@@ -16,10 +17,10 @@ public struct AppBundle: Equatable, Sendable {
     public private(set) var executable = ""
     /// The program for this computer, or why there is none.
     public private(set) var program: Result<String, Problem> = .failure(.noProgram)
-    /// An app for Intel Macs, which Darling runs: `program` starts it, and this is the Mac's program in it.
-    public private(set) var macProgram: String?
-    /// What opens Mac apps, where Darling is installed: only on PCs, as Darling runs Intel programs.
-    public static var macOpener: String? {
+    /// An app for Darwin on x86-64, which Darling runs: `program` starts it, and this is the Darwin program in it.
+    public private(set) var darwinProgram: String?
+    /// What opens Darwin apps, where Darling is installed: only on PCs, as Darling runs x86-64 programs.
+    public static var darwinOpener: String? {
         guard processor == "x86_64", access("/usr/bin/darling", X_OK) == 0 else { return nil }
         let opener = "/usr/lib/larkspur/bin/darling-open"
         return access(opener, X_OK) == 0 ? opener : nil
@@ -73,11 +74,11 @@ public struct AppBundle: Equatable, Sendable {
             let places = ["Linux-" + Self.processor, "Linux"].map { "\(path)/Contents/\($0)/\(executable)" }
             if let found = places.first(where: { access($0, X_OK) == 0 }) { program = .success(found) } else {
                 let inside = (try? FileManager.default.contentsOfDirectory(atPath: path + "/Contents")) ?? []
-                let mac = "\(path)/Contents/MacOS/\(executable)"
-                if !inside.contains(where: { $0.hasPrefix("Linux-") }), access(mac, X_OK) == 0, let opener = Self.macOpener {
-                    (program, macProgram) = (.success(opener), mac)
+                let darwin = "\(path)/Contents/MacOS/\(executable)"
+                if !inside.contains(where: { $0.hasPrefix("Linux-") }), access(darwin, X_OK) == 0, let opener = Self.darwinOpener {
+                    (program, darwinProgram) = (.success(opener), darwin)
                 } else {
-                    program = .failure(inside.contains { $0.hasPrefix("Linux-") } ? .otherProcessor : inside.contains("MacOS") ? .forMac : .noProgram)
+                    program = .failure(inside.contains { $0.hasPrefix("Linux-") } ? .otherProcessor : inside.contains("MacOS") ? .forDarwin : .noProgram)
                 }
             }
         }
@@ -126,9 +127,9 @@ public struct AppBundle: Equatable, Sendable {
         let program = (try? program.get()) ?? "", opens = kinds(known)
         // First the quotes of a command, then those of a line in such a file.
         let quoted = program.reduce(into: "") { if "\"`$\\".contains($1) { $0.append("\\") }; $0.append($1 == "%" ? "%%" : String($1)) }
-        // A Mac app is opened by what runs it, with the app.
+        // A Darwin app is opened by what runs it, with the app.
         func argument(_ text: String) -> String { " \"" + escaped(text.reduce(into: "") { if "\"`$\\".contains($1) { $0.append("\\") }; $0.append($1 == "%" ? "%%" : String($1)) }) + "\"" }
-        let bundle = macProgram == nil ? "" : " --executable" + argument(executable) + argument(path)
+        let bundle = darwinProgram == nil ? "" : " --executable" + argument(executable) + argument(path)
         var lines = ["[Desktop Entry]", "Type=Application", "Name=" + escaped(name), "Exec=\"\(escaped(quoted))\"" + bundle + (opens.isEmpty ? "" : schemes.isEmpty ? " %F" : " %U"),
                      "StartupWMClass=" + escaped(executable), "X-Larkspur-Bundle=" + escaped(path)]
         if !icon.isEmpty { lines.append("Icon=" + escaped(icon)) }
@@ -153,19 +154,19 @@ public struct AppBundle: Equatable, Sendable {
     public var trouble: String? {
         guard case .failure(let problem) = program else { return nil }
         return switch problem {
-        case .forMac: Self.processor == "x86_64"
-            ? "It was made for the Mac. Apps for Intel Macs open with Darling, which is not installed. Some work with it; most don’t yet."
-            : "It was made for the Mac. Darling, which opens some of those, runs only on PCs with Intel or AMD processors."
-        case .otherProcessor: "It was made for another kind of processor."
-        case .noProgram: "It is damaged or incomplete."
+        case .forDarwin: Self.processor == "x86_64"
+            ? tr("It was made for another system. Apps of this kind open with Darling, which is not installed. Some work with it; most don’t yet.")
+            : tr("It was made for another system. Darling, which opens some of those, runs only on PCs with Intel or AMD processors.")
+        case .otherProcessor: tr("It was made for another kind of processor.")
+        case .noProgram: tr("It is damaged or incomplete.")
         }
     }
     /// Changes when the program does, but not when the app is moved. Nobody who
     /// makes an app can choose it, as with a date that comes with a download.
     var fingerprint: String? {
         var info = stat()
-        // Of a Mac app, its own program: what opens it is the same for all.
-        guard case .success(let opener) = program, stat(macProgram ?? opener, &info) == 0 else { return nil }
+        // Of a Darwin app, its own program: what opens it is the same for all.
+        guard case .success(let opener) = program, stat(darwinProgram ?? opener, &info) == 0 else { return nil }
         return "\(id) \(info.st_ino) \(info.st_size) \(info.st_ctim.tv_sec).\(info.st_ctim.tv_nsec)"
     }
 }

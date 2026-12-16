@@ -3,7 +3,7 @@ import Foundation
 @testable import AppKit
 
 /// What the first ported apps needed: storyboard controllers that hear viewDidLoad and
-/// windowDidLoad, Xcode's automatic column identifiers, outlets to cells, a plain NSText,
+/// windowDidLoad, Interface Builder's automatic column identifiers, outlets to cells, a plain NSText,
 /// and window tabs. None needs a display.
 @Suite(.serialized) struct PortTests {
     init() { Startup.once() }
@@ -92,7 +92,7 @@ import Foundation
         // The outlet is the field's cell; what code puts in it, the field shows.
         let field = try #require(vc.view.subviews.first { $0 is NSTextField } as? NSTextField)
         #expect(vc.cell === field.cell && field.stringValue == "from code")
-        // A column without an identifier has Xcode's, and its prototype cell answers to it.
+        // A column without an identifier has Interface Builder's, and its prototype cell answers to it.
         let table = try #require(vc.table)
         #expect(table.tableColumns.first?.identifier.rawValue == "AutomaticTableColumnIdentifier.0")
         #expect(table.makeView(withIdentifier: table.tableColumns[0].identifier, owner: vc) is NSTableCellView)
@@ -152,7 +152,7 @@ import Foundation
     }
 
     @Test func menusDecodeWithoutFailing() {
-        // As on the Mac, subclasses may chain to init(coder:) without a "?".
+        // As in AppKit, subclasses may chain to init(coder:) without a "?".
         final class ClosureItem: NSMenuItem { required init(coder: NSCoder) { super.init(coder: coder) } }
         let item = ClosureItem(coder: NSCoder())
         #expect(item.title == "")

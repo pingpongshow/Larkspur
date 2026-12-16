@@ -27,7 +27,7 @@ struct LibraryTests {
         #expect(Library.names(Library.rule(names)) == names && Library.names("") == [])
     }
     @Test func names() {
-        // Two entries: one of Windows in English, one of an old Mac.
+        // Two entries: one of Windows in English, one of the oldest platform (1).
         func number(_ n: Int) -> [UInt8] { [UInt8(n >> 8), UInt8(n & 255)] }
         let wide = Array("Ann".utf16).flatMap { number(Int($0)) }, old = Array("Bob".utf8)
         let table = number(0) + number(2) + number(30) + [1, 0, 0, 9, old.count, wide.count].flatMap(number) + [3, 1, 0x409, 9, wide.count, 0].flatMap(number) + wide + old

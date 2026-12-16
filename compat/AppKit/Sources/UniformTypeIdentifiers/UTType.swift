@@ -1,6 +1,6 @@
 @_exported import Foundation
 
-/// A kind of file, as Mac apps name it, with its endings and MIME type.
+/// A kind of file, as AppKit apps name it, with its endings and MIME type.
 public struct UTType: Hashable, Sendable, CustomStringConvertible {
     public let identifier: String
     public let preferredFilenameExtension: String?

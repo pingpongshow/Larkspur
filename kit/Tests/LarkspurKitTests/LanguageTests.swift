@@ -156,6 +156,17 @@ import Testing
         #expect(Language.fromEnvironment([:]) == "en")
     }
 
+    /// Foundation on Linux doesn't read the environment for its locale; ours does.
+    @Test func localeForFormats() {
+        #expect(Language.locale(language: "de", ["LANG": "de_DE.UTF-8"]).identifier == "de_DE")
+        #expect(Language.locale(language: "de", ["LANG": "de_AT.UTF-8@euro"]).identifier == "de_AT")
+        #expect(Language.locale(language: "en", ["LANG": "en_GB.UTF-8", "LC_TIME": "en_IE.UTF-8"]).identifier == "en_IE")
+        #expect(Language.locale(language: "fr", ["LANG": "C.UTF-8"]).identifier == "fr")
+        #expect(Language.locale(language: "en", ["LANG": "C.UTF-8"]) == Locale.current)
+        let day = DateFormatter(); day.locale = Language.locale(language: "de", ["LANG": "de_DE.UTF-8"]); day.dateFormat = "EEEE"
+        day.timeZone = TimeZone(identifier: "UTC"); #expect(day.string(from: Date(timeIntervalSince1970: 0)) == "Donnerstag")
+    }
+
     @Test func format() {
         #expect(Language.format("{1}, {0}", ["a", "b"]) == "b, a")
         #expect(Language.format("{0} {5}", ["a"]) == "a ")

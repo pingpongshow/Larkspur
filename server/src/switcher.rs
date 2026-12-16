@@ -296,7 +296,7 @@ impl Larkspur {
         self.switcher.open = None;
     }
 
-    /// Goes to the chosen app. As on the Mac, windows in the Dock stay there
+    /// Goes to the chosen app. Windows in the Dock stay there
     /// unless Option is held.
     pub fn finish_switching(&mut self, with_minimized: bool) {
         let chosen = self.switcher.shown().map(|(_, key)| key.clone());

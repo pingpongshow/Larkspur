@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes Sources/AppKit/Actions.swift: AppKit's own action methods (those that take
 one `sender`), registered with the ObjCRuntime so that menus, buttons and the
-responder chain can send them by selector, as on a Mac. Run after adding actions."""
+responder chain can send them by selector, as AppKit does. Run after adding actions."""
 import os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -9,7 +9,7 @@ src = os.path.join(here, "..", "Sources", "AppKit")
 decl = re.compile(r"^(?:open |public |final |@\w+ )*(?:class|extension) (NS\w+)\b")
 action = re.compile(r"^    (?:@discardableResult )?(?:open |public )(?:override )?func (\w+)\(_ \w+: Any\?\)( -> \w+)?\s*\{")
 skip = {"Responder.swift"}  # its text commands are registered by hand
-# Methods AppKit declares for apps to implement, that answer nothing until one does: the Mac
+# Methods AppKit declares for apps to implement, that answer nothing until one does: AppKit
 # offers newWindowForTab: (and with it the tab bar's "+") only where an app overrides it.
 not_actions = {"isEqual", "newWindowForTab"}
 found = {}

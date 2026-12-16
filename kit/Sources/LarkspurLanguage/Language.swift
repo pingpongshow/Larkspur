@@ -68,6 +68,18 @@ public enum Language {
         return supported.contains(plain) ? plain : nil
     }
 
+    /// The locale for dates, times and numbers: the language in use, with the region of the
+    /// environment (LC_ALL, LC_TIME or LANG, as "de_AT.UTF-8" gives AT). Foundation on Linux reads
+    /// neither, so `Locale.current` is always "en_001"; that stays only for English without a region.
+    public static var locale: Locale { locale(language: code) }
+    static func locale(language: String, _ environment: [String: String] = ProcessInfo.processInfo.environment) -> Locale {
+        let raw = ["LC_ALL", "LC_TIME", "LANG"].lazy.compactMap { environment[$0] }.first { !$0.isEmpty } ?? ""
+        let name = raw.prefix { $0 != "." && $0 != "@" }
+        let region = name.split(separator: "_").dropFirst().first.map(String.init).flatMap { $0.count == 2 || $0.count == 3 ? $0 : nil }
+        if region == nil && language == "en" { return .current }
+        return Locale(identifier: language + (region.map { "_" + $0.uppercased() } ?? ""))
+    }
+
     /// From the environment, as gettext does: LANGUAGE first, unless the locale is C, then
     /// LC_ALL, LC_MESSAGES and LANG.
     static func fromEnvironment(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> String {

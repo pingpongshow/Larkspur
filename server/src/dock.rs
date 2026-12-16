@@ -65,7 +65,7 @@ pub struct DockState {
     push: Option<(usize, Instant)>,
     /// The screen it is to move to. The time is when it was asked to.
     to: Option<(String, Option<Instant>)>,
-    /// Windows shrink into it, instead of going like a genie.
+    /// Windows shrink into it, instead of curving into it like smoke into a magic lamp.
     pub scales: bool,
 }
 

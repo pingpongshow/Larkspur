@@ -7,15 +7,15 @@ final class MousePage: Page {
     private lazy var speed = Slider(store.settings.mouse.speed, in: -1...1) { [unowned self] v in store.change { $0.mouse.speed = abs(v) < 0.04 ? 0 : v } }
     private lazy var accelerates = Switch { [unowned self] on in store.change { $0.mouse.accelerates = on } }
     private lazy var natural = Switch { [unowned self] on in store.change { $0.mouse.naturalScrolling = on } }
-    private lazy var side = SegmentedControl(["Left", "Right"], selected: store.settings.mouse.leftHanded ? 1 : 0) { [unowned self] i in store.change { $0.mouse.leftHanded = i == 1 } }
-    private let none = Note("No mouse is connected now. These choices are for any that you use later.")
+    private lazy var side = SegmentedControl([tr("Left"), tr("Right")], selected: store.settings.mouse.leftHanded ? 1 : 0) { [unowned self] i in store.change { $0.mouse.leftHanded = i == 1 } }
+    private let none = Note(tr("No mouse is connected now. These choices are for any that you use later."))
     override func build() {
         add(none)
         add(nil, [
-            Row("Tracking speed", share: 0.6, ends(speed, "Slow", "Fast")),
-            Row("Pointer acceleration", note: "The pointer goes further when the mouse moves fast.", accelerates),
-            Row("Natural scrolling", note: "What is on the screen follows the finger on the wheel.", natural),
-            Row("Primary button", side),
+            Row(tr("Tracking speed"), share: 0.6, ends(speed, tr("Slow"), tr("Fast"))),
+            Row(tr("Pointer acceleration"), note: tr("The pointer goes further when the mouse moves fast."), accelerates),
+            Row(tr("Natural scrolling"), note: tr("What is on the screen follows the finger on the wheel."), natural),
+            Row(tr("Primary button"), side),
         ])
     }
     override func refresh() {
@@ -35,22 +35,22 @@ final class TrackpadPage: Page {
     private lazy var natural = Switch { [unowned self] on in store.change { $0.trackpad.naturalScrolling = on } }
     private lazy var typing = Switch { [unowned self] on in store.change { $0.trackpad.ignoredWhileTyping = on } }
     private lazy var mouse = Switch { [unowned self] on in store.change { $0.trackpad.ignoredWithMouse = on } }
-    private lazy var second = PopUpButton(["Click with Two Fingers", "Click in the Bottom Right Corner"]) { [unowned self] i in store.change { $0.trackpad.secondaryClick = i == 1 ? .corner : .fingers } }
-    private let none = Note("No trackpad is connected now. These choices are for any that you use later.")
+    private lazy var second = PopUpButton([tr("Click with Two Fingers"), tr("Click in the Bottom Right Corner")]) { [unowned self] i in store.change { $0.trackpad.secondaryClick = i == 1 ? .corner : .fingers } }
+    private let none = Note(tr("No trackpad is connected now. These choices are for any that you use later."))
     override func build() {
         add(none)
-        add("Point and Click", [
-            Row("Tracking speed", share: 0.6, ends(speed, "Slow", "Fast")),
-            Row("Tap to click", note: "Tapping with one finger clicks, with two it opens a menu.", taps),
-            Row("Tap and drag", note: "Tap twice and keep the finger down to drag.", drags),
-            Row("Secondary click", second),
+        add(tr("Point and Click"), [
+            Row(tr("Tracking speed"), share: 0.6, ends(speed, tr("Slow"), tr("Fast"))),
+            Row(tr("Tap to click"), note: tr("Tapping with one finger clicks, with two it opens a menu."), taps),
+            Row(tr("Tap and drag"), note: tr("Tap twice and keep the finger down to drag."), drags),
+            Row(tr("Secondary click"), second),
         ])
-        add("Scroll", [Row("Natural scrolling", note: "What is on the screen follows the fingers.", natural)])
-        add("Ignore the Trackpad", [Row("While typing", typing), Row("While a mouse is connected", mouse)])
-        add("Gestures", [
-            Row("Mission Control", Label("Swipe up with three or four fingers", font: Font(size: 13), isSecondary: true)),
-            Row("Windows of an app", Label("Swipe down with three or four fingers", font: Font(size: 13), isSecondary: true)),
-            Row("Switch between desktops", Label("Swipe left or right with three or four fingers", font: Font(size: 13), isSecondary: true)),
+        add(tr("Scroll"), [Row(tr("Natural scrolling"), note: tr("What is on the screen follows the fingers."), natural)])
+        add(tr("Ignore the Trackpad"), [Row(tr("While typing"), typing), Row(tr("While a mouse is connected"), mouse)])
+        add(tr("Gestures"), [
+            Row(tr("Overview"), Label(tr("Swipe up with three or four fingers"), font: Font(size: 13), isSecondary: true)),
+            Row(tr("Windows of an app"), Label(tr("Swipe down with three or four fingers"), font: Font(size: 13), isSecondary: true)),
+            Row(tr("Switch between desktops"), Label(tr("Swipe left or right with three or four fingers"), font: Font(size: 13), isSecondary: true)),
         ])
     }
     override func refresh() {

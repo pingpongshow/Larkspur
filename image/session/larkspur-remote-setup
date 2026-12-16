@@ -3,7 +3,7 @@
 #   larkspur-remote-setup DIRECTORY
 # It listens on this computer only. Viewers come in through an SSH connection,
 # which encrypts everything and lets in nobody without the right key. The
-# password is there because Apple's Screen Sharing insists on one.
+# password is there because some VNC viewers insist on one.
 set -euo pipefail
 umask 077
 mkdir -p "$1"; cd "$1"

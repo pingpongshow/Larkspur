@@ -52,7 +52,7 @@ final class Browser: View {
     let panel = MaterialView(.menu)
     let name = TextField(placeholder: "Type here")
     let rows = [Row("Recents"), Row("Documents", selected: true), Row("Downloads"), Row("Pictures"), Row("Music")]
-    let panelRows = [Row("New Folder"), Row("Get Info"), Row("Quick Look", selected: true)]
+    let panelRows = [Row("New Folder"), Row("Get Info"), Row("Quick Preview", selected: true)]
     let button: Button
 
     init(pattern: Pattern) {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the end-to-end tests on a PC that runs the test system. Run on the Mac.
+# Run the end-to-end tests on a PC that runs the test system. Run on the build host.
 #   test.sh [TEST]...   files in tests/, by default session_test
 # HOST as for connect.sh; HOST=emulated uses the PC of boot-test.sh.
 # SHELL_BAR=1 shows the menu bar, which the other tests do not expect.

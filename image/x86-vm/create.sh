@@ -1,5 +1,5 @@
 #!/bin/bash
-# Creates the x86-64 Debian 13 VM on a Linux server, in one folder, and starts it.
+# Creates the x86-64 Debian 13 VM on a Linux server with QEMU and KVM (VM_HOST), in one folder, and starts it.
 # Installs nothing on the server and changes none of its settings. See remove.sh.
 set -euo pipefail
 cd "$(dirname "$0")"; export VM_DIR=$PWD; . ../dev-vm/vm.sh

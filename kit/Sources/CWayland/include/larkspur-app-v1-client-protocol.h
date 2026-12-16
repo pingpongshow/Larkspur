@@ -23,7 +23,7 @@ extern "C" {
  *
  * An app that uses it is called native below. It understands the Command key
  * and receives the keyboard unchanged. For every other app the window server
- * translates Mac-style shortcuts into the ones that app expects.
+ * translates Command-key shortcuts into the ones that app expects.
  *
  * This is a draft. Until it is declared stable, any version may break clients.
  *

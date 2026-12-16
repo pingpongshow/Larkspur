@@ -49,7 +49,7 @@ key(CMD, e.KEY_Z); check("undo", wait(lambda: on_disk(DESK + "/Shopping list.txt
 
 # --- Working with files
 click(*at("Plan.txt")); key(e.KEY_ENTER); settle(); shot("06-rename"); type_text("Idea"); old = at("Plan.txt"); key(e.KEY_ENTER); check("a new name", wait(lambda: on_disk(DESK + "/Idea.txt") and "Idea.txt" in there()), there()); check("in the same place", wait(lambda: near(at("Idea.txt"), old)), (at("Idea.txt"), old))
-click(*at("Photo 1.png")); key(e.KEY_SPACE); check("Quick Look", wait(lambda: "Photo 1.png" in titles()), titles()); time.sleep(0.5); shot("07-quick-look"); key(e.KEY_SPACE); check("closes", wait(lambda: "Photo 1.png" not in titles()), titles())
+click(*at("Photo 1.png")); key(e.KEY_SPACE); check("Quick Preview", wait(lambda: "Photo 1.png" in titles()), titles()); time.sleep(0.5); shot("07-quick-preview"); key(e.KEY_SPACE); check("closes", wait(lambda: "Photo 1.png" not in titles()), titles())
 check("and the desktop has the keyboard again", wait(is_front), front()); click(*at("Photo 1.png")); key(CMD, e.KEY_BACKSPACE); check("to the trash", wait(lambda: "Photo 1.png" not in there()), there()); key(CMD, e.KEY_Z); check("and back", wait(lambda: "Photo 1.png" in there()), there()); check("where it was", near(at("Photo 1.png"), goal, 70), at("Photo 1.png"))
 click(*at("Projects"), 2); check("a folder opens in a window", wait(lambda: "Projects" in titles()), titles()); settle(); shot("08-window"); key(CMD, e.KEY_W); check("which closes", wait(lambda: "Projects" not in titles()), titles())
 

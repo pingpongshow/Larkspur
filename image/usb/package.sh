@@ -58,6 +58,8 @@ ln $lib/bin/larkspur-update $lib/bin/larkspur-update-change
 install -Dm644 $src/image/session/larkspur-session.target $pkg/usr/lib/systemd/user/larkspur-session.target
 install -Dm644 $src/image/session/document-portal.conf $pkg/usr/lib/systemd/user/xdg-document-portal.service.d/larkspur.conf
 install -Dm644 $src/apps/Software/flathub.flatpakrepo $pkg/usr/share/larkspur/flathub.flatpakrepo
+# The translations of all programs, the server's too, see docs/languages.md.
+for catalog in $src/languages/*/*.json; do install -Dm644 $catalog $pkg/usr/share/larkspur/languages/${catalog#$src/languages/}; done
 for f in service timer; do install -Dm644 $src/image/session/larkspur-apps.$f $pkg/usr/lib/systemd/user/larkspur-apps.$f; done
 install -Dm644 $src/image/session/larkspur-portals.conf $pkg/usr/share/xdg-desktop-portal/larkspur-portals.conf
 install -Dm644 $src/image/session/90_larkspur.gschema.override $pkg/usr/share/glib-2.0/schemas/90_larkspur.gschema.override
@@ -114,7 +116,7 @@ install -Dm644 $src/image/wake/larkspur-wake.service $pkg/usr/lib/systemd/system
 install -Dm644 $src/image/wake/org.larkspur.Wake1.service $pkg/usr/share/dbus-1/system-services/org.larkspur.Wake1.service
 install -Dm644 $src/image/wake/org.larkspur.Wake1.conf $pkg/usr/share/dbus-1/system.d/org.larkspur.Wake1.conf
 install -Dm644 $src/image/wake/larkspur-wake.sysusers $pkg/usr/lib/sysusers.d/larkspur-wake.conf
-# Opens apps for Intel Macs where Darling is installed, see compat/darling and docs/phase5.md.
+# Opens Darwin apps (x86-64) where Darling is installed, see compat/darling and docs/phase5.md.
 install -Dm755 $src/compat/darling/darling-open $lib/bin/darling-open
 # The firewall, see services/firewall. It is there from the start of the computer.
 install -Dm644 $src/image/firewall/larkspur-firewall.service $pkg/usr/lib/systemd/system/larkspur-firewall.service

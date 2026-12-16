@@ -103,7 +103,7 @@ pub enum System {
     Picture(Wanted, bool),
     StopRecording,
     /// All windows side by side, those of one app, or none of them.
-    MissionControl,
+    Overview,
     AppWindows,
     ShowDesktop,
     PreviousSpace,
@@ -132,12 +132,12 @@ const SYSTEM: &[(System, &str, &str)] = &[
     (System::Picture(Wanted::Area, true), "areaPictureToClipboard", "ctrl+cmd+shift+4"),
     (System::Picture(Wanted::Panel, false), "capturePanel", "cmd+shift+5"),
     (System::StopRecording, "stopRecording", "ctrl+cmd+escape"),
-    (System::MissionControl, "missionControl", "ctrl+up"),
+    (System::Overview, "overview", "ctrl+up"),
     (System::AppWindows, "appWindows", "ctrl+down"),
     (System::ShowDesktop, "showDesktop", "f11"),
     (System::PreviousSpace, "previousSpace", "ctrl+left"),
     (System::NextSpace, "nextSpace", "ctrl+right"),
-    // As on the Mac, these only exist once the user wants them.
+    // These only exist once the user wants them.
     (System::Desktop(0), "desktop1", ""),
     (System::Desktop(1), "desktop2", ""),
     (System::Desktop(2), "desktop3", ""),
@@ -159,8 +159,8 @@ const RAW: &[&str] = &[
 /// Editors that give Control a meaning of their own on every system.
 const OWN_CONTROL: &[&str] = &["emacs", "gvim", "neovide", "goneovim"];
 
-/// Where an app differs from what `keys::translate` does for all. First on a
-/// Mac, then in the same app on Linux.
+/// Where an app differs from what `keys::translate` does for all: first the
+/// shortcut in Larkspur, then in the same app on Linux.
 const APPS: &[(&[&str], &[(&str, &str)])] = &[
     (&["firefox", "firefox-esr", "librewolf", "waterfox", "zen"], &[
         ("cmd+1", "option+1"), ("cmd+2", "option+2"), ("cmd+3", "option+3"), ("cmd+4", "option+4"), ("cmd+5", "option+5"),
@@ -195,7 +195,7 @@ const APPS: &[(&[&str], &[(&str, &str)])] = &[
     (&["texteditor", "gedit", "xed", "pluma", "mousepad", "kate", "kwrite"], &[("cmd+option+f", "ctrl+h")]),
 ];
 
-/// Editing with Control, as in every text field of a Mac.
+/// Editing with Control (Emacs style), in every text field.
 const CONTROL: &[(&str, &str)] = &[
     ("ctrl+a", "home"), ("ctrl+e", "end"), ("ctrl+f", "right"), ("ctrl+b", "left"), ("ctrl+n", "down"), ("ctrl+p", "up"),
     ("ctrl+shift+a", "shift+home"), ("ctrl+shift+e", "shift+end"), ("ctrl+shift+f", "shift+right"),
@@ -221,7 +221,7 @@ struct File {
 struct FileApp {
     /// A desktop entry, or `*` for all Linux apps.
     id: String,
-    /// `raw` leaves its keys as they are, `mac` never does.
+    /// `raw` leaves its keys as they are, `translated` never does.
     style: String,
     keys: HashMap<String, String>,
 }
@@ -406,7 +406,7 @@ impl Shortcuts {
         let style = own.map_or("", |app| app.style.as_str());
         let built_in = APPS.iter().filter(|(ids, _)| is_one_of(&name, ids)).flat_map(|(_, pairs)| pairs.iter().copied());
         let made = Rc::new(AppRules {
-            is_raw: style == "raw" || style != "mac" && is_one_of(&name, RAW),
+            is_raw: style == "raw" || style != "translated" && is_one_of(&name, RAW),
             own: user(own),
             general: user(general),
             built_in: rules(built_in),
@@ -471,7 +471,7 @@ mod tests {
         let s = with(
             r#"{"controlEdits": false, "system": {"dock": "", "switchApps": "option+tab"}, "new": 1, "apps": [
                 {"id": "firefox-esr.desktop", "keys": {"cmd+3": "f5", "cmd+e": "nonsense", "cmd+u": ""}},
-                {"id": "*", "keys": {"cmd+3": "f6", "cmd+i": "f7"}}, {"id": "remmina", "style": "mac"}, {"id": "foot", "style": "raw"}]}"#,
+                {"id": "*", "keys": {"cmd+3": "f6", "cmd+i": "f7"}}, {"id": "remmina", "style": "translated"}, {"id": "foot", "style": "raw"}]}"#,
         );
         let app = s.app("firefox-esr");
         assert_eq!(app.chosen(&press("cmd+3")), Some(&[press("f5")][..]));

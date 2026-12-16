@@ -230,7 +230,7 @@ impl Larkspur {
                         System::Notifications => Shortcut::Status(StatusPart::Notifications),
                         System::ControlCenter => Shortcut::Status(StatusPart::ControlCenter),
                         System::Focus => Shortcut::Status(StatusPart::Focus),
-                        System::MissionControl => Shortcut::Overview(Kind::Windows),
+                        System::Overview => Shortcut::Overview(Kind::Windows),
                         System::ShowDesktop => Shortcut::Overview(Kind::Desktop),
                         System::AppWindows => Shortcut::AppOverview,
                         System::PreviousSpace => Shortcut::StepDesk(-1),
@@ -247,7 +247,7 @@ impl Larkspur {
                 if key.modified_sym().raw() == keysyms::KEY_XF86LaunchA {
                     return FilterResult::Intercept(if mods.ctrl { Shortcut::AppOverview } else { Shortcut::Overview(Kind::Windows) });
                 }
-                // As on the Mac, for an app that does not react.
+                // For an app that does not react.
                 if mods.logo && mods.alt && !mods.ctrl && key.raw_syms().iter().any(|s| s.raw() == keysyms::KEY_Escape) {
                     let now = mods.shift;
                     return FilterResult::Intercept(if now { Shortcut::ForceQuit } else { Shortcut::ShowForceQuit });
@@ -416,7 +416,7 @@ impl Larkspur {
         self.needs_redraw |= self.overview.dragged().is_some();
     }
 
-    /// Control-click in an app that does not know what that means on a Mac.
+    /// Control-click in an app that does not know that it opens a menu.
     fn counts_as_right_click(&mut self, button: u32, button_state: ButtonState, location: Point<f64, Logical>) -> bool {
         if button != BTN_LEFT {
             return false;

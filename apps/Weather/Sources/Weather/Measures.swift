@@ -5,7 +5,7 @@ import LarkspurSystem
 /// Numbers in the units of the region, with words for what they mean.
 struct Measures {
     enum System { case metric, uk, us }
-    var system = System.metric, locale = Locale.current
+    var system = System.metric, locale = Language.locale
     static var now: Measures {
         let locale = RegionSettings.store.settings.locale
         return Measures(system: locale.measurementSystem == .us ? .us : locale.measurementSystem == .uk ? .uk : .metric, locale: locale)

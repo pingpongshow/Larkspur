@@ -199,7 +199,7 @@ final class NibLoader {
         connect()
         for o in made { (o as? NSResponder)?.awakeFromNib(); if !(o is NSResponder) { _ = ObjCRuntime.perform(o, Selector("awakeFromNib")) } }
         // A controller whose view came with it from the file has it loaded now, outlets and all:
-        // as on the Mac, it hears viewDidLoad once, after awakeFromNib and before its window shows.
+        // as in AppKit, it hears viewDidLoad once, after awakeFromNib and before its window shows.
         for vc in controllers where vc.isViewLoaded { vc.viewDidLoad() }
         // So with a window controller and the window that came with it: windowDidLoad.
         for wc in windowControllers where wc.isWindowLoaded { wc.windowDidLoad() }
@@ -367,7 +367,7 @@ final class NibLoader {
             if let s = size(keyed(e, "minSize")) { item.minSize = s }
             o = item
         case "tableColumn":
-            // A column given no identifier in Interface Builder has the one Xcode gives it.
+            // A column given no identifier in Interface Builder has the one Interface Builder gives it.
             let index = (parent as? NSTableView)?.tableColumns.count ?? 0
             let c = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(attr(e, "identifier") ?? "AutomaticTableColumnIdentifier.\(index)"))
             setUpColumn(c, e, parent as? NSTableView)

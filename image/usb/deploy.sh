@@ -1,6 +1,6 @@
 #!/bin/bash
 # Puts the current source on a PC that runs the test system, over the network.
-# Run on the Mac. HOST as for connect.sh. The PC forgets it when it restarts;
+# Run on the build host. HOST as for connect.sh. The PC forgets it when it restarts;
 # for that, write a new stick.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; vm="$here/../dev-vm"

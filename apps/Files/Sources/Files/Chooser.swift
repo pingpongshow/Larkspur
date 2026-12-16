@@ -83,16 +83,16 @@ final class Chooser {
         self.browser = browser
         accepting.isDefault = true
         accepting.action = { [unowned self] in accept() }
-        let cancel = Button("Cancel") { [unowned browser] in browser.window.close() }
+        let cancel = Button(tr("Cancel")) { [unowned browser] in browser.window.close() }
         cancel.isCancel = true
-        let first: [View] = request.purpose == .open ? [] : [Button("New Folder") { [unowned browser] in browser.newFolder() }]
+        let first: [View] = request.purpose == .open ? [] : [Button(tr("New Folder")) { [unowned browser] in browser.newFolder() }]
         var row: [View] = []
         if request.filters.count > 1 {
             let kinds = PopUpButton(request.filters.map(\.name), selected: request.filter ?? 0) { [unowned self] i in
                 request.filter = i
                 self.browser?.choiceChanged()
             }
-            kinds.accessibilityLabel = "Kinds of files"
+            kinds.accessibilityLabel = tr("Kinds of files")
             row.append(kinds)
         }
         for (i, choice) in request.choices.enumerated() {
@@ -111,9 +111,9 @@ final class Chooser {
         }
         guard case .save(let start) = request.purpose else { return }
         name.text = request.file.map { ($0 as NSString).lastPathComponent } ?? start
-        name.accessibilityLabel = "Name"
+        name.accessibilityLabel = tr("Name")
         name.onChange = { [unowned self] _ in update() }
-        top = Bar(Stack(.horizontal, spacing: 10, insets: Insets(top: 10, left: 14, bottom: 10, right: 14), [Label("Save As:"), name]).stretching(name), lineOnTop: false)
+        top = Bar(Stack(.horizontal, spacing: 10, insets: Insets(top: 10, left: 14, bottom: 10, right: 14), [Label(tr("Save As:")), name]).stretching(name), lineOnTop: false)
     }
     /// The name comes first when saving, without its ending.
     func takesFocus() -> Bool {
@@ -166,11 +166,11 @@ final class Chooser {
             let path = Self.path(typed, in: target), last = (path as NSString).lastPathComponent
             if FileEntry(path)?.isFolder == true { name.text = ""; return browser.go(to: .folder(path)) }
             guard FileEntry((path as NSString).deletingLastPathComponent)?.isFolder == true else {
-                Alert("The folder for “\(last)” can’t be found.", style: .warning).show(on: browser.window)
+                Alert(tr("The folder for “\(last)” can’t be found."), style: .warning).show(on: browser.window)
                 return
             }
             guard last.utf8.count <= 255 else {
-                Alert("The name is too long.", message: "Choose a shorter one.", style: .warning).show(on: browser.window)
+                Alert(tr("The name is too long."), message: tr("Choose a shorter one."), style: .warning).show(on: browser.window)
                 return
             }
             confirm([path]) { [weak self] in self?.finish([path]) }
@@ -187,10 +187,10 @@ final class Chooser {
     private func confirm(_ paths: [String], _ then: @escaping () -> Void) {
         let there = paths.filter { FileEntry($0) != nil }
         guard let first = there.first else { return then() }
-        let title = there.count == 1 ? "“\((first as NSString).lastPathComponent)” already exists. Do you want to replace it?" : "\(there.count) of these files already exist. Do you want to replace them?"
+        let title = there.count == 1 ? tr("“\((first as NSString).lastPathComponent)” already exists. Do you want to replace it?") : tr("\(there.count) of these files already exist. Do you want to replace them?")
         let place = Place.folder((first as NSString).deletingLastPathComponent).title
-        Alert(title, message: "A file with the same name is in “\(place)”. Replacing it overwrites what it contains now.", style: .warning)
-            .button("Cancel", role: .cancel).button("Replace", role: .destructive, action: then).show(on: browser?.window)
+        Alert(title, message: tr("A file with the same name is in “\(place)”. Replacing it overwrites what it contains now."), style: .warning)
+            .button(tr("Cancel"), role: .cancel).button(tr("Replace"), role: .destructive, action: then).show(on: browser?.window)
     }
 
     private func finish(_ files: [String]) {
@@ -282,9 +282,9 @@ extension Chooser.Request {
         case "SaveFiles": (purpose, isSeveral) = (.saveInto(options["files"]?.items.compactMap { path($0) }.map { ($0 as NSString).lastPathComponent } ?? []), false)
         default: return nil
         }
-        // A key to press is marked with a line there, which no Mac has.
+        // A key to press is marked with a line there, which Larkspur doesn’t do.
         accept = (options["accept_label"]?.string ?? "").replacingOccurrences(of: "__", with: "\u{1}").replacingOccurrences(of: "_", with: "").replacingOccurrences(of: "\u{1}", with: "_")
-        if accept.isEmpty { accept = switch purpose { case .open: "Open"; case .folder: "Choose"; case .save, .saveInto: "Save" } }
+        if accept.isEmpty { accept = switch purpose { case .open: tr("Open"); case .folder: tr("Choose"); case .save, .saveInto: tr("Save") } }
         if title.isEmpty { title = accept }
         (folder, file) = (path(options["current_folder"]), path(options["current_file"]))
         func filter(_ value: BusValue) -> Filter? {

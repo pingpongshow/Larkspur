@@ -13,7 +13,7 @@ extern "C" {
 
 /**
  * @page page_larkspur_window_v1 The larkspur_window_v1 protocol
- * Mac-like window behaviour on top of xdg-shell
+ * Larkspur window behaviour on top of xdg-shell
  *
  * @section page_desc_larkspur_window_v1 Description
  *

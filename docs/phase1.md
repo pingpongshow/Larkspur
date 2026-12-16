@@ -13,7 +13,6 @@
 | 7. Robustness | **Done**, see below |
 | 8. Bootable images | **Done** for x86-64 and arm64. The arm64 one has only started in an emulated PC |
 
-![On the mini PC, after a real graphics reset](phase1-real-pc.png)
 
 ## What must not take the desktop down
 
@@ -47,7 +46,7 @@ server inside Smithay, so we now keep a corrected copy in `server/vendor`.
   apps are lost, and its windows behave like any other.
 - **In virtual machines X11 draws without the graphics card,** which garbled its text there. Real
   graphics are used on a PC.
-- **No middle-click paste** (the "primary selection"), as macOS has none.
+- **No middle-click paste** (the "primary selection"): Larkspur has none.
 
 ## Known gaps
 
@@ -57,4 +56,4 @@ server inside Smithay, so we now keep a corrected copy in `server/vendor`.
 - Screens of a second graphics card are not used. Screens cannot be arranged or mirrored yet.
 - Adaptive refresh is untested: no such screen was at hand.
 - Games cannot lock the mouse yet.
-- Apple's Screen Sharing is untried.
+- VNC viewers that need security type 30 are untried.

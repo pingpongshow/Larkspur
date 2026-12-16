@@ -14,32 +14,32 @@ public enum SettingsApp {
 
         public var title: String {
             switch self {
-            case .wifi: "Wi-Fi"
-            case .bluetooth: "Bluetooth"
+            case .wifi: tr("Wi-Fi")
+            case .bluetooth: tr("Bluetooth")
             case .network: "Network"
-            case .appearance: "Appearance"
-            case .wallpaper: "Wallpaper"
-            case .dock: "Desktop & Dock"
-            case .displays: "Displays"
-            case .menuBar: "Menu Bar"
-            case .accessibility: "Accessibility"
-            case .notifications: "Notifications"
-            case .sound: "Sound"
-            case .keyboard: "Keyboard"
-            case .mouse: "Mouse"
-            case .trackpad: "Trackpad"
-            case .lock: "Lock Screen"
-            case .privacy: "Privacy & Security"
-            case .users: "Users"
-            case .accounts: "Internet Accounts"
-            case .printers: "Printers"
-            case .login: "Login Items"
-            case .dateTime: "Date & Time"
-            case .language: "Language & Region"
-            case .search: "Search"
-            case .battery: "Battery"
-            case .update: "Software Update"
-            case .about: "About"
+            case .appearance: tr("Appearance")
+            case .wallpaper: tr("Wallpaper")
+            case .dock: tr("Desktop & Dock")
+            case .displays: tr("Displays")
+            case .menuBar: tr("Menu Bar")
+            case .accessibility: tr("Accessibility")
+            case .notifications: tr("Notifications")
+            case .sound: tr("Sound")
+            case .keyboard: tr("Keyboard")
+            case .mouse: tr("Mouse")
+            case .trackpad: tr("Trackpad")
+            case .lock: tr("Lock Screen")
+            case .privacy: tr("Privacy & Security")
+            case .users: tr("Users")
+            case .accounts: tr("Internet Accounts")
+            case .printers: tr("Printers")
+            case .login: tr("Login Items")
+            case .dateTime: tr("Date & Time")
+            case .language: tr("Language & Region")
+            case .search: tr("Search")
+            case .battery: tr("Battery")
+            case .update: tr("Software Update")
+            case .about: tr("About")
             }
         }
         public var symbol: Symbol {
@@ -75,32 +75,32 @@ public enum SettingsApp {
         /// What people may look for instead, here and in the search.
         public var keywords: [String] {
             switch self {
-            case .wifi: ["Wireless", "Internet", "WLAN", "Password", "Hotspot"]
-            case .bluetooth: ["Headphones", "Pair", "Wireless Mouse"]
-            case .network: ["Ethernet", "Internet", "VPN", "IP Address", "DNS", "Router", "Firewall", "802.1X", "Subnet Mask"]
-            case .appearance: ["Dark Mode", "Light Mode", "Accent Color", "Theme"]
-            case .wallpaper: ["Background", "Desktop Picture"]
-            case .dock: ["Magnification", "Minimize", "Icon Size", "Hide the Dock"]
-            case .displays: ["Resolution", "Monitor", "Screen", "Refresh Rate", "Brightness", "Scale", "Larger Text"]
-            case .menuBar: ["Control Center", "Status", "Battery Percentage"]
-            case .accessibility: ["Reduce Motion", "Screen Reader", "Orca", "Blind", "Animation", "Larger Text", "Zoom"]
-            case .notifications: ["Banners", "Alerts", "Do Not Disturb", "Focus"]
-            case .sound: ["Alert Sound", "Volume", "Audio", "Output", "Input", "Microphone", "Speaker"]
-            case .keyboard: ["Shortcuts", "Modifier Keys", "Layout", "Language", "Key Repeat", "Caps Lock"]
-            case .mouse: ["Pointer", "Scroll Direction", "Tracking Speed", "Left-Handed"]
-            case .trackpad: ["Tap to Click", "Scroll Direction", "Gestures", "Tracking Speed"]
-            case .lock: ["Password", "Turn Displays Off", "Screen Saver", "Require Password", "Sleep", "Security"]
-            case .privacy: ["Camera", "Microphone", "Permissions", "Encryption", "Encrypt Disk", "Recovery Key", "Recovery Drive", "FileVault", "BitLocker", "Password"]
-            case .users: ["Accounts", "Password", "Administrator", "People", "Family"]
-            case .accounts: ["Calendar", "Contacts", "Reminders", "CalDAV", "CardDAV", "Nextcloud", "iCloud", "Fastmail", "Sync"]
-            case .printers: ["Print", "Printing", "Scanner", "Paper"]
-            case .login: ["Open at Login", "Startup", "Autostart", "Start Automatically"]
-            case .dateTime: ["Clock", "Time Zone", "24-Hour Time", "Seconds"]
-            case .language: ["Formats", "Country", "Locale", "First Day of the Week"]
-            case .search: ["Privacy", "Index", "Excluded Folders"]
-            case .battery: ["Energy", "Sleep", "Low Power", "Charging"]
-            case .update: ["Upgrade", "New Version", "Update Larkspur", "Go Back", "Version Before"]
-            case .about: ["System Information", "Version", "Memory", "Processor", "Computer Name", "Rename"]
+            case .wifi: ["Wireless", "Internet", "WLAN", "Password", tr("Hotspot")]
+            case .bluetooth: ["Headphones", "Pair", tr("Wireless Mouse")]
+            case .network: ["Ethernet", "Internet", "VPN", "IP Address", "DNS", "Router", "Firewall", "802.1X", tr("Subnet Mask")]
+            case .appearance: ["Dark Mode", "Light Mode", "Accent Color", tr("Theme")]
+            case .wallpaper: ["Background", tr("Desktop Picture")]
+            case .dock: ["Magnification", "Minimize", "Icon Size", tr("Hide the Dock")]
+            case .displays: ["Resolution", "Monitor", "Screen", "Refresh Rate", "Brightness", "Scale", tr("Larger Text")]
+            case .menuBar: ["Control Center", "Status", tr("Battery Percentage")]
+            case .accessibility: ["Reduce Motion", "Screen Reader", "Orca", "Blind", "Animation", "Larger Text", tr("Zoom")]
+            case .notifications: ["Banners", "Alerts", "Do Not Disturb", tr("Focus")]
+            case .sound: ["Alert Sound", "Volume", "Audio", "Output", "Input", "Microphone", tr("Speaker")]
+            case .keyboard: ["Shortcuts", "Modifier Keys", "Layout", "Language", "Key Repeat", tr("Caps Lock")]
+            case .mouse: ["Pointer", "Scroll Direction", "Tracking Speed", tr("Left-Handed")]
+            case .trackpad: ["Tap to Click", "Scroll Direction", "Gestures", tr("Tracking Speed")]
+            case .lock: ["Password", "Turn Displays Off", "Screen Saver", "Require Password", "Sleep", tr("Security")]
+            case .privacy: ["Camera", "Microphone", "Permissions", "Encryption", "Encrypt Disk", "Recovery Key", "Recovery Drive", "FileVault", "BitLocker", tr("Password")]
+            case .users: ["Accounts", "Password", "Administrator", "People", tr("Family")]
+            case .accounts: ["Calendar", "Contacts", "Reminders", "CalDAV", "CardDAV", "Nextcloud", "Fastmail", tr("Sync")]
+            case .printers: ["Print", "Printing", "Scanner", tr("Paper")]
+            case .login: ["Open at Login", "Startup", "Autostart", tr("Start Automatically")]
+            case .dateTime: ["Clock", "Time Zone", "24-Hour Time", tr("Seconds")]
+            case .language: ["Formats", "Country", "Locale", tr("First Day of the Week")]
+            case .search: ["Privacy", "Index", tr("Excluded Folders")]
+            case .battery: ["Energy", "Sleep", "Low Power", tr("Charging")]
+            case .update: ["Upgrade", "New Version", "Update Larkspur", "Go Back", tr("Version Before")]
+            case .about: ["System Information", "Version", "Memory", "Processor", "Computer Name", tr("Rename")]
             }
         }
     }
@@ -110,7 +110,7 @@ public enum SettingsApp {
             let (member, arguments): (String, [BusValue]) = page.map { ("ActivateAction", [.string($0.rawValue), .array("v", []), platform]) } ?? ("Activate", [platform])
             Bus.session.call(id, path, FilesApp.standard, member, arguments, timeout: 15) { result in
                 guard case .failure(let error) = result else { return }
-                Alert("Settings can’t be opened.", message: error.message, style: .warning).show()
+                Alert(tr("Settings can’t be opened."), message: error.message, style: .warning).show()
             }
         }
     }

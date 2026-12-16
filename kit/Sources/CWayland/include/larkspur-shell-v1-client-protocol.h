@@ -137,7 +137,7 @@ enum larkspur_shell_v1_edge {
 enum larkspur_shell_v1_overview {
 	LARKSPUR_SHELL_V1_OVERVIEW_NONE = 0,
 	/**
-	 * all windows side by side: Mission Control
+	 * all windows side by side: Overview
 	 */
 	LARKSPUR_SHELL_V1_OVERVIEW_WINDOWS = 1,
 	/**
@@ -794,7 +794,7 @@ enum larkspur_shell_app_v1_kind {
 	 */
 	LARKSPUR_SHELL_APP_V1_KIND_SHELL = 4,
 	/**
-	 * gets the keyboard as it is, so it knows no Mac shortcuts
+	 * gets the keyboard as it is, so it knows no Command-key shortcuts
 	 */
 	LARKSPUR_SHELL_APP_V1_KIND_RAW = 5,
 };

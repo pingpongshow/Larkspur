@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Writes the Info.plist of a ported app: the app's own, if it has one, with Xcode's
-$(VARIABLES) filled in; otherwise the INFOPLIST_KEY_ settings of its Xcode project.
+"""Writes the Info.plist of a ported app: the app's own, if it has one, with its build
+$(VARIABLES) filled in; otherwise the INFOPLIST_KEY_ settings of its project.
    info-plist.py OUT NAME IDENTIFIER VERSION [--plist FILE] [--project project.pbxproj]"""
 import plistlib, re, sys
 

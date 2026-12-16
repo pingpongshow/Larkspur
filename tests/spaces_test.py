@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mission Control and Spaces. Needs SHELL_BAR=1; the app is the Gallery's page "menus"."""
+"""Overview and Spaces. Needs SHELL_BAR=1; the app is the Gallery's page "menus"."""
 import os, subprocess
 from dock_rig import *
 from trackpad import Trackpad
@@ -23,9 +23,9 @@ def front(): return dict(l.split("=", 1) for l in mdbg.send("shell").splitlines(
 def focus(): return dict(l.split("=", 1) for l in mdbg.send("focus").splitlines() if "=" in l).get("key", "")
 def visible(): return [w[5] for w in windows() if w[4] != "hidden"]
 def parts():
-    """What assistive software sees in Mission Control."""
+    """What assistive software sees in Overview."""
     for n in everything(shell()):
-        if n.get_name() == "Mission Control" and n.get_role_name() not in ("frame", "window"):
+        if n.get_name() == "Overview" and n.get_role_name() not in ("frame", "window"):
             return {c.get_name(): c for c in everything(n) if c.get_name() and c is not n}
     return {}
 def box(name): r = parts()[name].get_extents(Atspi.CoordType.WINDOW); return r.x, r.y, r.width, r.height
@@ -50,7 +50,7 @@ before = {w[:4] for w in windows()}
 
 # --- All windows side by side
 key(CTRL, e.KEY_UP); time.sleep(0.12); shot("01-opening"); calm(); shot("02-open")
-kind, _, seen = overview(); check("Control-Up shows Mission Control", kind == "windows" and len(seen) == 3, overview())
+kind, _, seen = overview(); check("Control-Up shows Overview", kind == "windows" and len(seen) == 3, overview())
 boxes = [v[:4] for v in seen.values()]
 apart = all(a[0] + a[2] <= b[0] or b[0] + b[2] <= a[0] or a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1] for i, a in enumerate(boxes) for b in boxes[i + 1:])
 check("no window covers another", apart, boxes); check("all are in the screen", all(x >= 0 and y >= 34 and x + w <= WIDTH and y + h <= HEIGHT for x, y, w, h in boxes), boxes)
@@ -79,7 +79,7 @@ click(*center("Add Desktop")); calm(); check("the button adds a desktop", row()[
 drag(at("Two"), center("Desktop 2"), release=False); time.sleep(0.3); shot("05-drag")
 check("a dragged window is small and at the mouse", 90 < overview()[2]["Two"][2] < 100, overview()[2]["Two"])
 press(False); calm(); time.sleep(0.2); shot("06-dropped"); check("dropped there it changes desktops", row() == (0, [{MENUS, "One"}, {"Two"}]), row())
-check("Mission Control stays open", overview()[0] == "windows" and "Two" not in parts(), list(parts()))
+check("Overview stays open", overview()[0] == "windows" and "Two" not in parts(), list(parts()))
 drag(at("One"), center("Add Desktop")); calm(); check("dropped on the plus it gets one of its own", row() == (0, [{MENUS}, {"Two"}, {"One"}]), row())
 drag(at(MENUS), (WIDTH - 30, HEIGHT / 2)); calm(); check("dropped elsewhere it returns", row()[1][0] == {MENUS} and MENUS in parts(), row())
 drag(at(MENUS), (WIDTH / 2, HEIGHT / 2), release=False); key(e.KEY_ESC); calm(); ok = overview()[0] == "windows" and overview()[2][MENUS][2] > 230; press(False); calm()
@@ -141,7 +141,7 @@ pad.swipe(-40, 0, 0.3, fingers=3); calm(); check("nothing comes after the last",
 pad.swipe(6, 0, 0.5, rest=0.4, lift=False, fingers=3); ok = CALM or 0.5 < place() < 1; shot("17-held"); pad.touch([]); calm(); check("it follows the fingers and goes back", ok and place() == 1 and row()[0] == 1, place())
 pad.swipe(25, 0, 0.25, fingers=4); calm(); check("four fingers do the same", row()[0] == 0, row())
 pad.swipe(0, -10, 0.4, rest=0.3, lift=False, fingers=3); ok = 0.05 < overview()[1] < 1; pad.touch([]); calm(); pad.swipe(0, -30, 0.25, fingers=3); calm()
-check("up: Mission Control, with the fingers", ok and overview()[0] == "windows", (ok, overview()[0]))
+check("up: Overview, with the fingers", ok and overview()[0] == "windows", (ok, overview()[0]))
 pad.swipe(0, 30, 0.25, fingers=3); calm(); check("down closes it", overview()[0] == "none", overview()[0])
 pad.swipe(0, 30, 0.25, fingers=3); calm(); check("down: the app's windows", overview()[0] == "app", overview()[0]); pad.swipe(0, -30, 0.25, fingers=3); calm(); check("up closes them", overview()[0] == "none", overview()[0])
 pad.spread(8, 26, 0.35); calm(); check("spreading four fingers clears the screen", overview()[0] == "desktop", overview()); pad.spread(26, 8, 0.35); calm(); check("and back", overview()[0] == "none", overview()[0])

@@ -1,8 +1,8 @@
 // swift-tools-version:6.0
 import PackageDescription
 
-// Mac source code on Larkspur: the parts of AppKit, Core Graphics, Quartz Core and
-// Uniform Type Identifiers that Mac apps use most, drawn and run by LarkspurKit.
+// AppKit source code on Larkspur: the parts of AppKit, Core Graphics, Quartz Core and
+// Uniform Type Identifiers that AppKit apps use most, drawn and run by LarkspurKit.
 // See docs/phase5.md. Apps first go through `portkit`, which turns what needs the
 // Objective-C runtime (selectors, outlets, `@objc`) into plain Swift.
 let package = Package(

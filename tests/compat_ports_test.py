@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 5, level 1: Mac apps built from their own source with compat/AppKit.
+"""Phase 5, level 1: AppKit apps built from their own source with compat/AppKit.
 
 Runs in the dev VM (or the x86 VM) after compat/ports/build.sh has made the apps in
 ~/compat/apps. It starts a Wayland session of its own (sway with no screen), so it never

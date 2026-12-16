@@ -36,7 +36,7 @@ typedef struct { float r, g, b, a; } mg_color;
  * usable GPU; draw with mg_canvas_create_raster instead. */
 MG_API mg_context *mg_context_create(void *wl_display);
 MG_API void mg_context_destroy(mg_context *);
-/* For logs, e.g. "Apple M2 (G14G)". Owned by the context. */
+/* For logs, e.g. "AMD Radeon Vega 8". Owned by the context. */
 MG_API const char *mg_context_renderer(const mg_context *);
 
 /* GPU buffers for one wl_surface. Destroy before the wl_surface. */

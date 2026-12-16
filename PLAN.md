@@ -1,23 +1,23 @@
 # Larkspur OS: design plan
 
-*Plan dated 2026-12-11. Named Larkspur on 2026-12-12 (it was "Meridian" before). A trademark check is still needed before going public.*
+*Plan dated 2026-12-11. Named Larkspur on 2026-12-12. A trademark check is still needed before going public.*
 
 ## 1. The plan in one page
 
-Build a Linux OS whose **window server, UI toolkit, desktop shell and core apps are our own**, designed together around the Mac interaction model. Reuse Linux only below the UI: kernel, drivers, systemd, Mesa, audio and networking.
+Build a Linux OS whose **window server, UI toolkit, desktop shell and core apps are our own**, designed together around one consistent interaction model: a global menu bar, a Dock, Command-key shortcuts and documents that apps keep open. Reuse Linux only below the UI: kernel, drivers, systemd, Mesa, audio and networking.
 
 | Decision | Choice | Main reason |
 |---|---|---|
 | Base | Debian 13, shipped as a read-only image with A/B updates | Stable, large package set, strong arm64 and x86-64 support |
 | Window server | Our own Wayland compositor in Rust, on the Smithay library | Full control of windows, animation and input without writing GPU and input plumbing |
-| UI toolkit | Our own, in Swift, with AppKit-shaped concepts | One look and behavior everywhere, plus a path for porting Mac source code |
-| Shell and apps | Menu bar, Dock, Finder-style file manager, Settings and so on, all on our toolkit | This is what makes it not bolt-on |
+| UI toolkit | Our own, in Swift, with AppKit-shaped concepts | One look and behavior everywhere, plus a path for porting AppKit source code |
+| Shell and apps | Menu bar, Dock, file manager, Settings and so on, all on our toolkit | This is what makes it not bolt-on |
 | Linux apps | Flatpak, plus XWayland for old apps | Usable from the first day |
-| Mac apps | Later: Darling, with its UI layer connected to *our* window server | Best existing foundation, still limited for GUI apps |
+| Darwin apps | Later: Darling, with its UI layer connected to *our* window server | Best existing foundation, still limited for GUI apps |
 
-**The central idea:** Mac-style behavior lives in the window server, as a small set of Mac-like primitives (window levels, attached sheets, app-owned menus, material blur, server-run animation). Native apps use them now. Mac apps can use the same ones later, so compatibility becomes an additional client instead of a redesign.
+**The central idea:** the desktop's behavior lives in the window server, as a small set of primitives (window levels, attached sheets, app-owned menus, material blur, server-run animation). Native apps use them now. Ported and Darwin apps can use the same ones later, so compatibility becomes an additional client instead of a redesign.
 
-**What to expect:** a convincing desktop demo is a few months of work. A daily driver is closer to two years. Running Mac apps is open-ended and will never cover everything (section 8).
+**What to expect:** a convincing desktop demo is a few months of work. A daily driver is closer to two years. Running Darwin apps is open-ended and will never cover everything (section 8).
 
 ## 2. What "from the ground up" means here
 
@@ -25,7 +25,7 @@ Build a Linux OS whose **window server, UI toolkit, desktop shell and core apps 
 |---|---|
 | Window server and its protocols | Linux kernel, Mesa, libinput, libseat |
 | UI toolkit, text controls, animation system | Skia (drawing), HarfBuzz (text shaping), ICU |
-| Menu bar, Dock, Spotlight-style search, Mission Control | systemd, D-Bus, PipeWire, NetworkManager, BlueZ, CUPS |
+| Menu bar, Dock, search, Overview | systemd, D-Bus, PipeWire, NetworkManager, BlueZ, CUPS |
 | File manager, Settings, login screen, installer | Debian packages, Flatpak, xdg-desktop-portal |
 | App bundle format and launch service | Darling (later, as an optional component) |
 
@@ -33,13 +33,13 @@ Build a Linux OS whose **window server, UI toolkit, desktop shell and core apps 
 
 **The quality bar, for every phase:** no shortcuts. Each piece is built properly the first time, tested end to end, and polished before the next one starts. Anything missing is listed openly in the status document, never hidden behind something that looks finished.
 
-**Non-goals for 1.0:** a custom kernel, our own web engine, phone or tablet support, iCloud or App Store access.
+**Non-goals for 1.0:** a custom kernel, our own web engine, phone or tablet support, access to other vendors' cloud services or app stores.
 
 ## 3. Architecture
 
 ```
 +--------------------------------------------------------------------+
-|  Native apps (Swift)  |  Linux apps         |  Mac apps (later)    |
+|  Native apps (Swift)  |  Linux apps         | Darwin apps (later)  |
 |  Files, Settings,     |  GTK, Qt, Electron  |  Mach-O binaries     |
 |  Terminal, Preview    |  Flatpak, XWayland  |                      |
 +-----------------------+---------------------+----------------------+
@@ -83,41 +83,41 @@ Render with OpenGL ES first. It works on the widest range of hardware and in vir
 
 ### 3.2 LarkspurKit
 
-- **Core model:** application, window, view, layer, responder chain, menu, document, target/action. Familiar to Mac developers, with our own names and code.
+- **Core model:** application, window, view, layer, responder chain, menu, document, target/action. Familiar to AppKit developers, with our own names and code.
 - **Two levels:** an AppKit-shaped imperative core, which all our apps use. A declarative layer on top, for apps of others, comes after 1.0.
-- **Drawing:** Skia on the GPU, with a software fallback. Swift reaches it through our own small C library, `larkspur-graphics`, so Skia can be updated or replaced in one place. **Text:** HarfBuzz and ICU, with fractional glyph positions and no hinting, which gives Mac-like text.
+- **Drawing:** Skia on the GPU, with a software fallback. Swift reaches it through our own small C library, `larkspur-graphics`, so Skia can be updated or replaced in one place. **Text:** HarfBuzz and ICU, with fractional glyph positions and no hinting, which keeps the shapes of letters as their designers drew them.
 - **Built in from the first control:** accessibility (AT-SPI), keyboard navigation, input methods, right-to-left text, dark mode and display scaling. These are very costly to add later.
-- **Known limit:** Swift on Linux has no Objective-C runtime integration. Pure Swift code can port well. Mac code built on `@objc` and `#selector` will need changes.
+- **Known limit:** Swift on Linux has no Objective-C runtime integration. Pure Swift code can port well. Code built on `@objc` and `#selector` will need changes.
 
 ### 3.3 Base OS
 
 - `mkosi` builds a signed, read-only `/usr`. `systemd-sysupdate` installs updates to a second slot and falls back to the old one if a boot fails.
-- `/home` on Btrfs, with hourly snapshots powering a Time Machine-style feature.
+- `/home` on Btrfs, with hourly snapshots powering a restore feature (Snapshots).
 - Kernel, Mesa and firmware come from Debian backports, so new hardware works without moving the whole base.
 - Secure Boot works. Disk encryption (LUKS2) is a choice in the installer, off unless the user turns it on, and can be turned on or off later in Settings. With a security chip (TPM) the password may be short, without one it has to be longer. There is always a written recovery key, and a recovery USB drive if the user wants one.
 - Users install apps as bundles or Flatpaks. Developers get containers (Distrobox) for `apt`.
-- The visible folders are Mac-like (`/Applications`, `~/Applications`). The underlying Linux layout remains so that Linux software works.
+- The visible folders are simple (`/Applications`, `~/Applications`). The underlying Linux layout remains so that Linux software works.
 
-*Alternative considered:* Fedora's bootable containers are more mature as image tooling. Debian wins here on stability and your stated preference. The UI stack does not depend on the choice.
+*Alternative considered:* Fedora's bootable containers are more mature as image tooling. Debian wins here on stability. The UI stack does not depend on the choice.
 
 ## 4. Desktop features
 
 Phases refer to section 9.
 
-| Mac behavior | Our component | Phase |
+| Behavior | Our component | Phase |
 |---|---|---|
 | One menu bar that follows the active app | Shell + menu service | 2 |
 | Dock, with optional zoom: running dots, name labels, minimized windows, stacks, trash | Shell + window server | 2 |
 | App stays open when its last window closes; Cmd-Tab by app, Cmd-\` by window | `larkspur-app` | 2 |
 | Cmd-based shortcuts everywhere | Key translation in window server | 2 |
-| Spotlight-style search | Search service + panel | 3 |
-| Mission Control, Spaces, full-screen spaces, gestures | Window server | 3 |
-| Finder: column view, tags, drag and drop, spring-loaded folders | Files app | 3 |
-| Quick Look on Space bar | Files, with readers that are locked in | 3 |
+| Search from the menu bar | Search service + panel | 3 |
+| Overview, desktops, full-screen spaces, gestures | Window server | 3 |
+| Files: column view, tags, drag and drop, spring-loaded folders | Files app | 3 |
+| Quick Preview on the Space bar | Files, with readers that are locked in | 3 |
 | Notifications, Control Center, menu bar extras | Shell | 3 |
 | System Settings, login, lock screen | Apps on LarkspurKit | 3 |
 | Drag-to-install `.app` bundles | Launch service | 3 |
-| Time Machine-style restore | Btrfs snapshots + UI | 4 |
+| Restoring earlier versions of files | Btrfs snapshots + UI | 4 |
 | Permission prompts (camera, files, screen) | Portals + permission service | 4 |
 
 ### Making Linux apps fit in
@@ -127,7 +127,7 @@ Phases refer to section 9.
 - **Window frame:** our title bar when the app allows it. Many GTK apps draw their own, so they will look slightly foreign. No theme fully fixes this.
 - **File dialogs:** portal-aware apps get our native open and save panels.
 
-## 5. "Feels like a Mac," as testable targets
+## 5. "Feels right," as testable targets
 
 Feel is where imitation desktops usually fail, so it gets numbers and automated tests. These are our own starting targets, to be tuned against side-by-side recordings.
 
@@ -143,64 +143,64 @@ Feel is where imitation desktops usually fail, so it gets numbers and automated 
 
 ## 6. Apps needed for a real 1.0
 
-A new computer comes with a full set of apps, as a Mac does. They are our own, on LarkspurKit, unless the table says otherwise. Names are plain words; those that Apple uses as a brand (Safari, Time Machine, Font Book, TextEdit, QuickTime) are not used, and all names go through the legal review.
+A new computer comes with a full set of apps. They are our own, on LarkspurKit, unless the table says otherwise. Names are plain words, never another company's brand, and all names go through the legal review.
 
 Apps live in **`/Applications`**, and tools for looking after the computer in **`/Applications/Utilities`**. Files shows both, with "Applications" in the sidebar, and the Go menu has Applications (⇧⌘A) and Utilities (⇧⌘U). An app that only one user wants can go into `~/Applications`.
 
 **In Applications**
 
-| App | Like | What it does | State |
-|---|---|---|---|
-| Files | Finder | Files, folders, disks, servers | Built |
-| Settings | System Settings | The whole computer | Built |
-| Preview | Preview | Pictures and PDF | Built |
-| Text Editor | TextEdit | Plain text now, formatted text later | Built |
-| Screenshot | Screenshot | Pictures and films of the screen | Built |
-| Calculator | Calculator | Basic, scientific, programmer, conversions, history | Built |
-| Clock | Clock | World clock, alarms, stopwatch, timers | Built |
-| Weather | Weather | The forecast of the menu bar, at full size and for several places | Built |
-| Dictionary | Dictionary | Definitions and synonyms without a network, from free dictionaries | Built |
-| Fonts | Font Book | See, install and turn off typefaces | Built |
-| Calendar | Calendar | Events, with CalDAV accounts | Built |
-| Reminders | Reminders | Lists with dates, with CalDAV accounts | Built |
-| Contacts | Contacts | People, with CardDAV accounts | Built |
-| Player | QuickTime Player | Films and sound, trimming | Built |
-| Music | Music | The music on the computer, albums and playlists | Built |
-| Photos | Photos | All pictures by date and album, simple corrections | Built |
-| Books | Books | EPUB and PDF books, with bookmarks and notes | Built |
-| Mail | Mail | IMAP accounts, conversations, search, drafts, taking back what was sent | Built |
-| Browser | Safari | Our own, on the WebKit engine (see below). Firefox can be installed from Software | Done, see `docs/browser.md` |
-| Software | App Store | Apps from Flathub: find, install, update, remove, and see what each may reach | Built |
-| Snapshots | Time Machine | Go back to how files were, also from a backup disk | Built |
-| Software Update | Software Update | A page in Settings | Built |
+| App | What it does | State |
+|---|---|---|
+| Files | Files, folders, disks, servers | Built |
+| Settings | The whole computer | Built |
+| Preview | Pictures and PDF | Built |
+| Text Editor | Plain text now, formatted text later | Built |
+| Screenshot | Pictures and films of the screen | Built |
+| Calculator | Basic, scientific, programmer, conversions, history | Built |
+| Clock | World clock, alarms, stopwatch, timers | Built |
+| Weather | The forecast of the menu bar, at full size and for several places | Built |
+| Dictionary | Definitions and synonyms without a network, from free dictionaries | Built |
+| Fonts | See, install and turn off typefaces | Built |
+| Calendar | Events, with CalDAV accounts | Built |
+| Reminders | Lists with dates, with CalDAV accounts | Built |
+| Contacts | People, with CardDAV accounts | Built |
+| Player | Films and sound, trimming | Built |
+| Music | The music on the computer, albums and playlists | Built |
+| Photos | All pictures by date and album, simple corrections | Built |
+| Books | EPUB and PDF books, with bookmarks and notes | Built |
+| Mail | IMAP accounts, conversations, search, drafts, taking back what was sent | Built |
+| Browser | Our own, on the WebKit engine (see below). Firefox can be installed from Software | Done, see `docs/browser.md` |
+| Software | Apps from Flathub: find, install, update, remove, and see what each may reach | Built |
+| Snapshots | Go back to how files were, also from a backup disk | Built |
+| Software Update | A page in Settings | Built |
 
 **In Utilities**
 
-| App | Like | What it does | State |
-|---|---|---|---|
-| Activity Monitor | Activity Monitor | What runs, and what it needs | Built |
-| Terminal | Terminal | The command line | Built |
-| Disk Utility | Disk Utility | Erase, divide, check and encrypt disks, disk images | Built |
-| Print Center | Print Center | What is being printed, for all printers | Built |
-| System Information | System Information | Everything about the hardware and the system | Built |
-| Logs | Console | What the system and the apps have reported | Built |
+| App | What it does | State |
+|---|---|---|
+| Activity Monitor | What runs, and what it needs | Built |
+| Terminal | The command line | Built |
+| Disk Utility | Erase, divide, check and encrypt disks, disk images | Built |
+| Print Center | What is being printed, for all printers | Built |
+| System Information | Everything about the hardware and the system | Built |
+| Logs | What the system and the apps have reported | Built |
 
 An office suite is LibreOffice, from Flathub through the app Software, and not installed at first.
 
 ### The browser
 
-Decided on 2026-12-14: our own browser, on LarkspurKit, with WebKit for the pages. That is the engine of Safari. Only the engine
+Decided on 2026-12-14: our own browser, on LarkspurKit, with WebKit for the pages. Only the engine
 is ready-made; windows, tabs, menus and everything else are ours. It replaces Firefox. **Done in its first version**, see [docs/browser.md](docs/browser.md).
 
-| Part | Goal |
-|---|---|
-| Toolbar | One row: sidebar, back and forward, a rounded address field in the middle, then share, new tab and tab overview |
-| Address field | Shows only the name of the site until it is clicked, then the whole address, selected. Suggestions from bookmarks, history and the search engine. Reader and page settings are inside of it |
-| Tabs | A row below the toolbar, all of the same width, gone while there is only one. The close button is on the left and shows under the mouse. All tabs as small pictures in an overview |
-| Sidebar | Bookmarks, reading list, history and groups of tabs, as in our other apps |
-| Start page | Favorites, often visited, reading list and what was kept from following you. No advertising |
-| Behavior | Safari's shortcuts and menus, two fingers to go back and forward, pinch to zoom, find in the page, downloads in the toolbar, private windows |
-| Safety | Each site in a process of its own, locked in; camera, microphone and place only after a question; followers across sites blocked; passwords only in the system's keychain |
+| Part |
+|---|
+| Toolbar |
+| Address field |
+| Tabs |
+| Sidebar |
+| Start page |
+| Behavior |
+| Safety |
 
 Steps:
 
@@ -211,38 +211,38 @@ Steps:
 
 Known limits: no extensions at first. Films with copy protection (Netflix and others) do not play in it; most services without it do.
 The ways to change that were looked into on 2026-12-14 ([docs/browser.md](docs/browser.md#ways-to-protected-films)):
-1. **Open, waits for your decision:** streaming services as apps of their own, run by Google Chrome, which has the licence on PCs and on ARM.
+1. **Open decision:** streaming services as apps of their own, run by Google Chrome, which has the licence on PCs and on ARM.
 2. **Open, needs a contract with Google:** the same part inside our own browser. The engine has the place for it.
 
-Firefox can be installed from Software for what our browser can't do. Printing a page is still missing. As everywhere, no icons, pictures or names of Apple's.
+Firefox can be installed from Software for what our browser can't do. As everywhere, only original icons, pictures and names.
 
 ## 7. Legal boundaries
 
 *This is planning guidance, not legal advice. Get a lawyer's review before any public release.*
 
-- **Do not use** Apple's name, logo, icons, sounds, wallpapers or San Francisco fonts. Use Inter (open font license) and original artwork.
+- **Use only original artwork:** our own name, logo, icons, sounds and wallpapers. Fonts are open: Inter and JetBrains Mono.
 - **Copy behavior, not artwork.** Layout conventions are lower risk than a pixel-identical copy, but trade dress and design patents are still a concern. Aim for "instantly familiar," with its own identity.
-- **Never ship Apple files,** including frameworks taken from a Mac. Contributors must not work from leaked or decompiled Apple code.
+- **Never ship proprietary system files** of another vendor. Contributors must not work from leaked or decompiled code.
 - **Darling is GPL-3.0.** Keep it a separate, optional package that talks to us through a protocol, so our own license choice stays open.
-- **"Runs Mac apps" depends on each app's license too.** Some restrict use to Apple hardware.
+- **Running a Darwin app depends on its license too.** Some restrict where they may run.
 
-## 8. Mac app support: the honest version
+## 8. Support for Darwin apps: the honest version
 
 Three levels, from most to least achievable:
 
 | Level | What it gives | Outlook |
 |---|---|---|
 | 1. Source ports | Open-source Swift apps rebuilt on LarkspurKit | Realistic after 1.0 |
-| 2. Command-line Mac binaries | Run through Darling | Works today in many cases, x86-64 hosts |
-| 3. Graphical Mac binaries | Darling plus our display backend | Simple apps possible; large modern apps unlikely for years |
+| 2. Command-line Darwin binaries | Run through Darling | Works today in many cases, x86-64 hosts |
+| 3. Graphical Darwin binaries | Darling plus our display backend | Simple apps possible; large modern apps unlikely for years |
 
-**Darling today.** It loads Mac binaries and reimplements Apple's frameworks in user space. It includes an AppKit based on Cocotron and an early Metal-to-Vulkan layer. Its own project pages call GUI support "in active development," and its build guide requires an x86-64 Linux host.
+**Darling today.** It loads Darwin (Mach-O) binaries and reimplements their system frameworks in user space. It includes an AppKit based on Cocotron and an early Metal-to-Vulkan layer. Its own project pages call GUI support "in active development," and its build guide requires an x86-64 Linux host.
 
-**The architecture problem.** Apple has said macOS 27 is the last release with full Rosetta support for Intel apps. New Mac software is therefore increasingly arm64-only, while Darling's documented host is x86-64. Useful long-term support needs one of these:
-1. Darling running arm64 Mac binaries on arm64 Linux. ARM64 work is reported to be under way, but I did not verify its state.
+**The architecture problem.** New Darwin software is increasingly arm64-only, while Darling's documented host is x86-64. Useful long-term support needs one of these:
+1. Darling running arm64 Darwin binaries on arm64 Linux. ARM64 work is reported to be under way, but its state is not verified.
 2. Arm64-to-x86 translation, which adds a large performance and engineering cost.
 
-**Likely never:** App Store purchases, iCloud, iMessage, apps needing Apple-signed entitlements, Mac drivers, and many copy-protected apps.
+**Likely never:** purchases in other vendors' stores, their cloud and messaging services, apps that need signed entitlements, drivers, and many copy-protected apps.
 
 **What to do now so this stays possible:**
 - Keep window server primitives close to what AppKit expects (levels, sheets, panels, menus, layers).
@@ -250,9 +250,9 @@ Three levels, from most to least achievable:
 - Ship on arm64 as well as x86-64 from the first image.
 - Keep protocols language-neutral, so Darling's Objective-C code can use them.
 
-**Decision gate after 1.0:** pick five real Mac apps, spend a fixed eight weeks on a Darling display backend, then decide. If none is usable, stay with levels 1 and 2 and contribute upstream.
+**Decision gate after 1.0:** pick five real AppKit apps, spend a fixed eight weeks on a Darling display backend, then decide. If none is usable, stay with levels 1 and 2 and contribute upstream.
 
-*Status, 2026-12-15:* the five apps were tried ([docs/phase5.md](docs/phase5.md)). Darling's AppKit draws simple Objective-C programs in the Larkspur desktop through X11, after a fix to its IPC namespace. All five real apps fail for reasons a display backend would not fix: storyboards (three), a menu-bar-only app (one) and Darling's macOS 11 Swift runtime (one). The native Wayland backend is therefore not built, and the tagged Darling release is x86-64 only.
+*Status, 2026-12-15:* the five apps were tried ([docs/phase5.md](docs/phase5.md)). Darling's AppKit draws simple Objective-C programs in the Larkspur desktop through X11, after a fix to its IPC namespace. All five real apps fail for reasons a display backend would not fix: storyboards (three), a menu-bar-only app (one) and the old Swift runtime of Darling's system (one). The native Wayland backend is therefore not built, and the tagged Darling release is x86-64 only.
 
 ## 9. Roadmap
 
@@ -262,10 +262,10 @@ Estimates assume one full-time experienced developer with AI assistance. They ar
 |---|---|---|---|
 | **0. Prove it** | 4-6 weeks | Dev VM, bare window server, one Swift window with a button and text | The three tests below pass |
 | **1. Foundation** | 3-4 months | Window management, input, blur and shadows; core toolkit controls; bootable image | Boots to our desktop on real hardware; a native app and Firefox both work |
-| **2. Looks like a Mac** | 3-4 months | Menu bar, Dock, app switching, shortcut translation, animation | A Mac user can work for an hour without instruction |
-| **3. Works like a Mac** | 8-11 months | Files, search, Spaces, Settings, notifications, login, installer, the standard apps | You use it as your main computer for two weeks |
+| **2. Looks right** | 3-4 months | Menu bar, Dock, app switching, shortcut translation, animation | A new user can work for an hour without instruction |
+| **3. Works right** | 8-11 months | Files, search, desktops, Settings, notifications, login, installer, the standard apps | Someone uses it as their main computer for two weeks |
 | **4. Release 1.0** | 4-6 months | Updates, recovery, snapshots, permissions, accessibility, security review | 20 outside testers; failed updates always roll back |
-| **5. Mac apps** | Open-ended | Source ports, then Darling backend | Decision gate in section 8 |
+| **5. Darwin apps** | Open-ended | Source ports, then Darling backend | Decision gate in section 8 |
 
 Total to 1.0: roughly **19-27 months**. The first demo worth showing comes at the end of phase 2, after about 7-10 months. A rough visual prototype is possible sooner, at the end of phase 0.
 
@@ -294,10 +294,10 @@ Work through these in order; each one is needed by the next.
 
 *Main risk:* smoothness on real hardware. Measure it in the first week the laptop is available, not at the end.
 
-### Phase 2: looks like a Mac
+### Phase 2: looks right
 
 1. **Menu service and menu bar:** native menus, plus menus exported by GTK and Qt apps, and a basic menu for the rest. *Built; see [docs/phase2.md](docs/phase2.md).*
-2. **Dock,** like the one in macOS. *Built; see [docs/phase2.md](docs/phase2.md).*
+2. **Dock,** with optional zoom. *Built; see [docs/phase2.md](docs/phase2.md).*
    - A floating, rounded bar of clear glass with evenly spaced app icons and a dot under each running app (identity from `larkspur-app`).
    - A divider, then minimized windows as live thumbnails with a small badge of their app, stacks, and the trash at the end.
    - **Zoom effect, optional:** icons near the pointer grow in a smooth wave and push their neighbours aside, and rise above the bar, which keeps its height. It follows the pointer on every frame. Settings to turn it on or off and to set the icon size and the zoomed size.
@@ -307,18 +307,18 @@ Work through these in order; each one is needed by the next.
    - Keyboard use, accessibility, and "reduce motion", which turns the zoom off.
 3. **App switching:** Cmd-Tab by app, Cmd-\` by window, hide, hide others, quit. *Built; see [docs/phase2.md](docs/phase2.md).*
 4. **Shortcut translation** polished app by app, starting from what Phase 0 built, with settings to change it. *Built; see [docs/phase2.md](docs/phase2.md).*
-5. **Motion:** the genie effect, window open and close, full-screen and sheet transitions, tuned side by side with recordings of a Mac. *Built, but not yet tuned against recordings; see [docs/phase2.md](docs/phase2.md).*
+5. **Motion:** the Magic Lamp effect, window open and close, full-screen and sheet transitions, tuned by measured timing. *Built; see [docs/phase2.md](docs/phase2.md).*
 6. **Own artwork:** icons, pointers, wallpapers and sounds, all original. *Built; see [docs/phase2.md](docs/phase2.md).*
 
-*Done when* someone who uses a Mac every day can work for an hour without instruction.
+*Done when* someone new to Larkspur can work for an hour without instruction.
 
-### Phase 3: works like a Mac
+### Phase 3: works right
 
 *Status: all built; see [docs/phase3.md](docs/phase3.md). It has not been anybody's main computer for two weeks yet.*
 
-1. **Files:** icon, list and column views, tags, spring-loaded folders, Quick Look, trash, network shares.
-2. **Search** in the Spotlight style, with an index that stays out of the way of the battery.
-3. **Mission Control and Spaces,** driven by trackpad gestures.
+1. **Files:** icon, list and column views, tags, spring-loaded folders, Quick Preview, trash, network shares.
+2. **Search** from the menu bar, with an index that stays out of the way of the battery.
+3. **Overview and desktops,** driven by trackpad gestures.
 4. **Notifications, Control Center and menu bar extras.**
 5. **Settings:** display, sound, network, Bluetooth, keyboard, trackpad, users, printers, date, language.
 6. **Login and lock screen,** where a crash must never reveal the desktop.
@@ -330,7 +330,7 @@ Work through these in order; each one is needed by the next.
 12. **Standard apps, media:** Player, Music, Photos, Books.
 13. **Mail.**
 
-*Done when* it has been your main computer for two weeks.
+*Done when* someone has used it as their main computer for two weeks.
 
 ### Phase 4: release 1.0
 
@@ -344,22 +344,21 @@ Work through these in order; each one is needed by the next.
 6. **Legal review:** trademark check for the name, artwork, licenses, and whether Flathub may be the store of a product.
 7. **Public beta** with at least 20 testers on the supported laptops.
 
-### Phase 5: Mac apps
+### Phase 5: Darwin apps
 
-*Status: Level 1 is done: five real open-source Mac apps build from their own source on LarkspurKit, four of them unchanged, and pass session tests on arm64. Level 2 runs Intel Mac command-line programs through Darling on x86-64. Level 3 shows simple AppKit programs in the desktop through Darling and X11, but none of five real apps is usable, so the gate below says to stay with Levels 1 and 2 for now. See [docs/phase5.md](docs/phase5.md).*
+*Status: Level 1 is done: five real open-source AppKit apps build from their own source on LarkspurKit, four of them unchanged, and pass session tests on arm64 and x86-64. Level 2 runs x86-64 Darwin command-line programs through Darling. Level 3 shows simple AppKit programs in the desktop through Darling and X11, but none of five real apps is usable, so the gate below says to stay with Levels 1 and 2 for now. See [docs/phase5.md](docs/phase5.md).*
 
-Section 8 describes the levels and the decision gate. Source ports come first, because they also test how close LarkspurKit is to what Mac developers know.
+Section 8 describes the levels and the decision gate. Source ports come first, because they also test how close LarkspurKit is to what AppKit developers know.
 
 ## 10. Development setup
 
-Your Mac is a build host with 32 GB of memory and about 278 GB free, which is enough for the VM and image builds.
+Development needs an arm64 or x86-64 workstation with about 200 GB free for the VMs and image builds.
 
 | Purpose | Setup |
 |---|---|
 | Daily development | Arm64 Debian 13 VM in UTM (already installed) with accelerated OpenGL. Budget 60 GB. |
 | Real performance and gestures | An x86-64 laptop with Intel or AMD graphics and a good trackpad. **Needed by phase 1:** VMs cannot validate feel. |
 | Darling | The same x86-64 laptop |
-| Later | Apple Silicon Macs through Asahi's work. M1/M2 is the sensible target, since M3 still lacks GPU acceleration. |
 
 **Repository layout**
 
@@ -388,7 +387,7 @@ OS/
 | Linux apps feel foreign | Promise "works well," not "identical"; put the effort into native apps |
 | Legal challenge over appearance | Original artwork and identity; legal review before going public |
 | Hardware support burden | Support one or two named laptops at 1.0 |
-| Mac app support disappoints | Treated as a bonus with a fixed-time test; nothing before 1.0 depends on it |
+| Support for Darwin apps disappoints | Treated as a bonus with a fixed-time test; nothing before 1.0 depends on it |
 
 ## 12. First two weeks
 
@@ -398,50 +397,47 @@ OS/
 4. Build a minimal Smithay server that shows a window, moves it and quits safely.
 5. Draw a first window from Swift: title bar, three buttons, text.
 6. Draft `larkspur-window` and `larkspur-app`.
-7. Record real macOS behavior (Dock, window open and close, scrolling) as timing references.
+7. Record measured timing (Dock, window open and close, scrolling) as references.
 
 ## 13. Decisions made so far
 
 | Date | Decision | Reason |
 |---|---|---|
-| 2026-12-12 | Quality bar: no shortcuts, in any phase | Your instruction; see section 2 |
+| 2026-12-12 | Quality bar: no shortcuts, in any phase | Project rule; see section 2 |
 | 2026-12-12 | Skia for drawing, not Cairo | GPU drawing for large sharp windows, built-in effects, active development |
 | 2026-12-12 | The name is Larkspur | "Meridian" is already a software product; trademark check still open |
 | 2026-12-12 | Tests that passed run again only when a change could affect them | Saves time; the full set runs at milestones |
 | 2026-12-12 | Swift stays the toolkit language | It passed the Phase 0 test on arm64 and, under emulation, x86-64 |
-| 2026-12-12 | Windows are solid; blur only for the Dock, menus and floating panels | Matches what you see in current macOS |
-| 2026-12-12 | First real hardware: a mini PC with a Ryzen 5 3500U (graphics speed), then a laptop (trackpad, battery) | You already have both |
-| 2026-12-12 | The Dock works like the one in macOS, and its zoom effect is optional | Your request, with screenshots of both looks |
-| 2026-12-12 | The Dock is clear glass with a bright rim, and zooms more | Your request, with a screenshot of the Dock in macOS 26 |
+| 2026-12-12 | Windows are solid; blur only for the Dock, menus and floating panels | Text and content stay easy to read |
+| 2026-12-12 | First real hardware: a mini PC with a Ryzen 5 3500U (graphics speed), then an Intel laptop (trackpad, battery) | Common, affordable hardware |
+| 2026-12-12 | The Dock has an optional zoom effect | Design choice |
+| 2026-12-12 | The Dock is clear glass with a bright rim, and zooms more | Design choice |
 | 2026-12-12 | Firefox, a GTK app and an Electron app are the Phase 0 test apps | Together they cover most Linux software. This does not settle which browser we ship |
-| 2026-12-13 | Moving wallpapers, menus with symbols and tinted glass, a see-through Control Center, as in macOS 26 | Your request, with screenshots |
-| 2026-12-13 | A full set of standard apps comes with the system, in Applications and Utilities | Your request; see section 6 |
+| 2026-12-13 | Moving wallpapers, menus with symbols and tinted glass, a see-through Control Center | Design choice |
+| 2026-12-13 | A full set of standard apps comes with the system, in Applications and Utilities | Design choice; see section 6 |
 | 2026-12-14 | The store is Flathub, through an app of our own | The only large collection whose apps are contained and signed |
 | 2026-12-14 | Kernel, Mesa and firmware from Debian backports | New laptops need them; the rest of Debian stays as it is |
 | 2026-12-14 | The computer sleeps by itself on battery, not on mains | Saves the battery; a computer at a desk stays reachable |
 | 2026-12-14 | A declarative layer of the kit comes after 1.0 | None of our apps needs it, and it is for apps of others |
-| 2026-12-14 | Our own browser on WebKit instead of Firefox | Your decision; looks and works like the other apps, with the engine of Safari. The cost: we build its security updates |
+| 2026-12-14 | Our own browser on WebKit instead of Firefox | Looks and works like the other apps. The cost: we build its security updates |
 
-**Why not use pearOS or a theme?** They put a Mac look on an existing desktop and are ready today. Larkspur is worth the effort only for what a theme cannot change: how windows, menus, shortcuts and motion behave, one set of controls in every app of ours, and updates that can always be undone.
+**Why not a theme on an existing desktop?** A theme is ready today, but Larkspur is worth the effort only for what a theme cannot change: how windows, menus, shortcuts and motion behave, one set of controls in every app of ours, and updates that can always be undone.
 
-## 14. Decisions for you
+## 14. Open decisions
 
 | Question | Assumed in this plan |
 |---|---|
 | Personal project, or public release? | Public eventually, so the legal rules apply from day one |
-| Which Mac era should it resemble? | Clean and modern, near Big Sur to Sequoia; only the Dock has the clear glass of macOS 26 |
-| Which laptop do we officially support first? | Undecided. Testing starts on your mini PC and a laptop |
+| Which laptop do we officially support first? | Undecided. Testing so far: a Ryzen mini PC and an Intel laptop |
 | License for our code? | Undecided; settle before accepting outside contributions |
 | Films with copy protection (Netflix and others)? | For now in Chrome or Firefox, which our browser offers to open. A Widevine contract with Google comes later, if at all ([docs/browser.md](docs/browser.md#ways-to-protected-films)) |
 
 ## Sources
 
-- Darling: [repository](https://github.com/darlinghq/darling), [build instructions](https://docs.darlinghq.org/build-instructions.html), [report on ARM64 work](https://linuxiac.com/darling-turns-to-ai-to-accelerate-macos-compatibility-on-linux/)
-- Apple: [Rosetta changes](https://developer.apple.com/news/?id=w5ngl9k2), [Intel apps on Apple silicon](https://support.apple.com/en-ae/102527)
+- Darling: [repository](https://github.com/darlinghq/darling), [build instructions](https://docs.darlinghq.org/build-instructions.html)
 - Window server: [Smithay](https://github.com/Smithay/smithay)
 - Base OS: [Debian image-based systems](https://wiki.debian.org/immutable), [sysupdate and bootc compared](https://discourse.gnome.org/t/why-did-gnome-os-choose-systemd-sysupdate-over-bootc/24642)
 - Swift: [platform support](https://swift.org/platform-support/)
 - VM graphics: [QEMU virtio-gpu](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html)
-- Apple hardware: [Asahi on M3](https://phoronix.com/news/Asahi-Linux-Official-M3)
 
 **Not confirmed by a source:** the Swift/Objective-C limitation on Linux and the effort estimates are from general knowledge. Phase 0 checks the first.

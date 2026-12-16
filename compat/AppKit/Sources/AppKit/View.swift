@@ -705,7 +705,7 @@ open class NSView: NSResponder, NSUserInterfaceItemIdentification, NSAppearanceC
         if prepareForDragOperation(info), performDragOperation(info) { concludeDragOperation(info) }
         draggingEnded(info)
     }
-    // A view takes drags by overriding these, as on the Mac.
+    // A view takes drags by overriding these, as in AppKit.
     open func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { [] }
     open func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { NSView.dragTarget.map { $0.view === self ? $0.op : [] } ?? [] }
     open func draggingExited(_ sender: NSDraggingInfo?) {}

@@ -160,7 +160,7 @@ pub struct Look {
     pub feather: f64,
 }
 
-/// Windows are solid, as on a Mac. Only what floats above them is translucent.
+/// Windows are solid. Only what floats above them is translucent.
 pub fn look(purpose: Purpose, appearance: Appearance) -> Look {
     let dark = match appearance {
         Appearance::Light => false,

@@ -1,7 +1,7 @@
 // swift-tools-version:6.0
 import PackageDescription
 
-// portkit: turns the Swift source of a Mac app into Swift that builds against
+// portkit: turns the Swift source of an AppKit app into Swift that builds against
 // compat/AppKit on Linux, where there is no Objective-C runtime. See docs/phase5.md.
 let package = Package(
     name: "portkit",

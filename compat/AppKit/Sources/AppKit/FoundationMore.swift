@@ -1,6 +1,6 @@
 import Foundation
 
-// Foundation on Linux leaves out a few classes that Mac apps lean on; these are they.
+// Foundation on Linux leaves out a few classes that AppKit apps lean on; these are they.
 
 /// Undo and redo, in groups: by default one group for each pass of the event loop.
 open class UndoManager: NSObject, @unchecked Sendable {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mac shortcuts in a terminal: Cmd copies and pastes, Control belongs to the program.
+"""Command-key shortcuts in a terminal: Cmd copies and pastes, Control belongs to the program.
 
 Run with APP="exec foot bash /home/dev/larkspur/tests/apps/terminal.sh".
 """

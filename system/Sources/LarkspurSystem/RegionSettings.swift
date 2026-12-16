@@ -25,7 +25,7 @@ public struct RegionSettings: Codable, Equatable {
     }
 
     /// The language of the system with the habits of the region.
-    public var locale: Locale { Self.locale(region: region, uses24Hours: uses24Hours, over: .current) }
+    public var locale: Locale { Self.locale(region: region, uses24Hours: uses24Hours, over: Language.locale) }
     static func locale(region: String?, uses24Hours: Bool?, over system: Locale) -> Locale {
         guard region != nil || uses24Hours != nil else { return system }
         let language = system.identifier.split(whereSeparator: { "_@-".contains($0) }).first.map(String.init) ?? "en"
@@ -40,7 +40,7 @@ public struct RegionSettings: Codable, Equatable {
     }
     /// Whether the region writes 13:00, without a choice of the user.
     public var regionUses24Hours: Bool {
-        let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: Self.locale(region: region, uses24Hours: nil, over: .current)) ?? ""
+        let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: Self.locale(region: region, uses24Hours: nil, over: Language.locale)) ?? ""
         return format.contains("H") || format.contains("k")
     }
     /// A date as the user wants it, with what `template` names ("EEEdMMM").

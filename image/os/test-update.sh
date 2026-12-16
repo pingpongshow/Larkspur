@@ -1,5 +1,5 @@
 #!/bin/bash
-# Updates, the way back, recovery and snapshots, in the emulated PC. Run on the Mac, after build.sh; it wipes the virtual
+# Updates, the way back, recovery and snapshots, in the emulated PC. Run on the build host, after build.sh; it wipes the virtual
 # drives of pc.sh and takes an hour or more.    test-update.sh [arm64|x86-64] PICTURES
 # The update is the image itself with a higher number: what counts here is how it gets there and starts.
 set -uo pipefail

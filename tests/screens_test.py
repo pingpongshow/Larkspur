@@ -12,7 +12,7 @@ time.sleep(0.6)
 def screens():
     out = {}
     for line in mdbg.send("screens").splitlines():
-        name, x, y, w, h, scale, hz, kind = line.split()
+        name, x, y, w, h, scale, hz, kind = line.split()[:8]
         out[name] = (int(x), int(y), int(w), int(h), float(scale), int(hz), kind)
     return out
 def pointer(): return tuple(map(float, mdbg.send("pointer").split()[:2]))

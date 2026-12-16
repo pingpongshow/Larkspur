@@ -111,7 +111,7 @@ final class LanguagePage: Page {
     override func refresh() {
         let settings = store.settings, locale = settings.locale
         languageRow.value = SystemLanguage.title(language.current)
-        let code = settings.region ?? Locale.current.region?.identifier
+        let code = settings.region ?? Language.locale.region?.identifier
         regionRow.value = code.flatMap { $0 == "001" ? nil : Self.region($0) } ?? tr("International")
         let names = DateFormatter()
         names.locale = locale
@@ -136,7 +136,7 @@ final class LanguagePage: Page {
         }.show(on: owner.window)
     }
     private func askForRegion() {
-        let code = store.settings.region ?? Locale.current.region?.identifier
+        let code = store.settings.region ?? Language.locale.region?.identifier
         Chooser(tr("Region"), list: tr("Regions"), choices: Self.regions.map { ($0.title, $0.code) }, chosen: Self.regions.firstIndex { $0.code == code }, confirm: tr("Choose")) { [weak self] i in
             self?.store.change { $0.region = Self.regions[i].code }
         }.show(on: owner.window)

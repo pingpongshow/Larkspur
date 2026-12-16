@@ -58,9 +58,9 @@ final class Desktop: FilesPane {
             if let old = floors.first(where: { $0.screen === screen }) { return old }
             let icons = DesktopIcons()
             (icons.owner, icons.folder) = (self, path)
-            icons.accessibilityLabel = "Desktop"
+            icons.accessibilityLabel = tr("Desktop")
             icons.onResize = { [weak self] in self?.update() }
-            guard let floor = ScreenFloor("Desktop", on: screen, content: icons) else { return nil }
+            guard let floor = ScreenFloor(tr("Desktop"), on: screen, content: icons) else { return nil }
             floor.focus(icons)
             return Floor(screen: screen, floor: floor, icons: icons)
         }
@@ -140,7 +140,7 @@ final class Desktop: FilesPane {
             if !new.isEmpty { let names = Set(all.map(Self.key)); store.change { $0.keep(new, among: names) } }
         }
         selectWanted()
-        QuickLook.update(self)
+        QuickPreview.update(self)
     }
 
     /// The icons were dropped somewhere else on the desktop.
@@ -243,7 +243,7 @@ final class Desktop: FilesPane {
             current = view as? DesktopIcons
             for floor in floors where floor.icons !== view { floor.icons.select([], notify: false) }
         }
-        QuickLook.update(self)
+        QuickPreview.update(self)
     }
     func open(_ files: [FileEntry], with app: DesktopEntry?) {
         for folder in files where folder.isFolder && app == nil { Service.show(.folder(folder.path)) }
@@ -280,8 +280,8 @@ final class Desktop: FilesPane {
 
     func sortItems() -> [MenuItem] {
         let now = settings.sorting, snaps = settings.snaps
-        return [MenuItem("None", state: now == nil && !snaps ? .on : .off) { [self] in sort(by: nil); store.change { $0.snaps = false } },
-                MenuItem("Snap to Grid", state: now == nil && snaps ? .on : .off) { [self] in sort(by: nil); cleanUp(); store.change { $0.snaps = true } }, .separator]
+        return [MenuItem(tr("None"), state: now == nil && !snaps ? .on : .off) { [self] in sort(by: nil); store.change { $0.snaps = false } },
+                MenuItem(tr("Snap to Grid"), state: now == nil && snaps ? .on : .off) { [self] in sort(by: nil); cleanUp(); store.change { $0.snaps = true } }, .separator]
             + Self.orders.map { key in MenuItem(Self.title(key), state: now == key ? .on : .off) { [self] in sort(by: key) } }
     }
     func cleanUpItems() -> [MenuItem] { Self.orders.map { key in MenuItem(Self.title(key)) { [self] in cleanUp(by: key) } } }
@@ -290,17 +290,17 @@ final class Desktop: FilesPane {
     func menu(for files: [FileEntry], in view: ItemsView) -> Menu {
         if !files.isEmpty { return MainMenu.context(files, in: self) }
         return Menu([
-            MenuItem("New Folder", isEnabled: canChangeFolder) { [self] in newFolder() },
-            .separator, MenuItem("Get Info") { [path] in InfoWindow.show([path]) },
-            MenuItem("Paste", isEnabled: Clipboard.shared.hasFiles && canChangeFolder) { [path] in Operations.shared.paste(into: path, on: nil) },
-            MenuItem("Change Wallpaper…", symbol: .picture) { SettingsApp.open(.wallpaper) },
-            .separator, MenuItem("Use Stacks", state: settings.usesStacks ? .on : .off) { [self] in useStacks(!settings.usesStacks) },
-            MenuItem("Group Stacks By", submenu: Menu(stackItems())),
-            MenuItem("Sort By", submenu: Menu(sortItems())),
-            MenuItem("Clean Up", isEnabled: canCleanUp) { [self] in cleanUp() },
-            MenuItem("Clean Up By", submenu: Menu(cleanUpItems())),
-            MenuItem("Show View Options") { DesktopOptions.show() },
-        ] + (TerminalApp.program == nil ? [] : [.separator, MenuItem("New Terminal at Folder") { [path] in TerminalApp.open(in: path) }]))
+            MenuItem(tr("New Folder"), isEnabled: canChangeFolder) { [self] in newFolder() },
+            .separator, MenuItem(tr("Get Info")) { [path] in InfoWindow.show([path]) },
+            MenuItem(tr("Paste"), isEnabled: Clipboard.shared.hasFiles && canChangeFolder) { [path] in Operations.shared.paste(into: path, on: nil) },
+            MenuItem(tr("Change Wallpaper…"), symbol: .picture) { SettingsApp.open(.wallpaper) },
+            .separator, MenuItem(tr("Use Stacks"), state: settings.usesStacks ? .on : .off) { [self] in useStacks(!settings.usesStacks) },
+            MenuItem(tr("Group Stacks By"), submenu: Menu(stackItems())),
+            MenuItem(tr("Sort By"), submenu: Menu(sortItems())),
+            MenuItem(tr("Clean Up"), isEnabled: canCleanUp) { [self] in cleanUp() },
+            MenuItem(tr("Clean Up By"), submenu: Menu(cleanUpItems())),
+            MenuItem(tr("Show View Options")) { DesktopOptions.show() },
+        ] + (TerminalApp.program == nil ? [] : [.separator, MenuItem(tr("New Terminal at Folder")) { [path] in TerminalApp.open(in: path) }]))
     }
 }
 
@@ -502,12 +502,12 @@ enum DesktopOptions {
     static func show() {
         if let window { return window.activate() }
         let store = DesktopSettings.store, now = store.settings
-        let new = Window(title: "Desktop", size: Size(300, 190), minimumSize: Size(300, 190), kind: .panel)
+        let new = Window(title: tr("Desktop"), size: Size(300, 190), minimumSize: Size(300, 190), kind: .panel)
         window = new
         let size = Slider(now.iconSize, in: DesktopSettings.sizes, step: 4) { value in store.change { $0.iconSize = value } }
-        size.accessibilityLabel = "Icon Size"
-        let files = Checkbox("Show files on the desktop", state: now.showsFiles ? .on : .off) { isOn in store.change { $0.showsFiles = isOn } }
-        let disks = Checkbox("Show disks and servers", state: now.showsDisks ? .on : .off) { isOn in store.change { $0.showsDisks = isOn } }
-        new.content.addSubview(Filling(Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [Label("Icon Size", font: Font(size: 13, weight: 600)), size, files, disks])))
+        size.accessibilityLabel = tr("Icon Size")
+        let files = Checkbox(tr("Show files on the desktop"), state: now.showsFiles ? .on : .off) { isOn in store.change { $0.showsFiles = isOn } }
+        let disks = Checkbox(tr("Show disks and servers"), state: now.showsDisks ? .on : .off) { isOn in store.change { $0.showsDisks = isOn } }
+        new.content.addSubview(Filling(Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [Label(tr("Icon Size"), font: Font(size: 13, weight: 600)), size, files, disks])))
     }
 }

@@ -21,7 +21,7 @@ enum Keys {
     private static func usual(_ event: KeyEvent, _ modes: Int) -> String? {
         let m = event.modifiers, escape = m.contains(.option) ? "\u{1b}" : ""
         switch (event.key, m) {
-        // As on a Mac: by words with Option, to the ends of the line with Command.
+        // By words with Option, to the ends of the line with Command.
         case (.left, .option): return "\u{1b}b"
         case (.right, .option): return "\u{1b}f"
         case (.left, .command): return "\u{1}"

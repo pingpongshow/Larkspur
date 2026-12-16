@@ -2,7 +2,7 @@ import Foundation
 @_spi(Shell) @_spi(Compat) import LarkspurKit
 
 /// A color. The named colors of the system follow Larkspur's theme, light or dark,
-/// at the moment they are used, as dynamic colors do on a Mac.
+/// at the moment they are used, as dynamic colors do in AppKit.
 open class NSColor: NSObject, NSCopying, @unchecked Sendable {
     private enum Kind { case fixed(CGFloat, CGFloat, CGFloat, CGFloat), dynamic(String, (Bool) -> Color), provider((NSAppearance) -> NSColor), pattern(NSImage) }
     private let kind: Kind

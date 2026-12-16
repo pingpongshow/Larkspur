@@ -33,7 +33,7 @@ use crate::{
     protocols::window::larkspur_window_v1::{Buttons, LarkspurWindowV1},
     keys::KeyFocus,
     rules::{app, is_panel, is_sheet, rules, standing, AppKey},
-    motion::{Dissolve, Genie},
+    motion::{Dissolve, Lamp},
     settings::calm,
     spring::{Frame, Spring, SpringRect},
     state::Larkspur,
@@ -81,7 +81,7 @@ pub struct WindowState {
     /// Roughly how long `visual` takes.
     pub pace: f64,
     /// On its way into the Dock or out of it.
-    pub genie: Option<Genie>,
+    pub lamp: Option<Lamp>,
     /// What it showed before it went full screen, or left that.
     pub dissolve: Option<Dissolve>,
     /// 1 while it fills the screen, and has no shadow.
@@ -154,7 +154,7 @@ pub fn state(window: &Window) -> RefMut<'_, WindowState> {
             docked: false,
             visual: None,
             pace: MOTION,
-            genie: None,
+            lamp: None,
             dissolve: None,
             cover: Spring::at(0.0),
             goal: None,
@@ -266,8 +266,8 @@ impl Larkspur {
     /// Where the window is drawn right now.
     pub fn drawn_frame(&self, window: &Window) -> Option<Frame> {
         let st = state(window);
-        if let Some(genie) = &st.genie {
-            return Some(genie.frame());
+        if let Some(lamp) = &st.lamp {
+            return Some(lamp.frame());
         }
         match (st.shown, st.visual) {
             (Some(at), _) => Some(Rectangle::new(at, window.geometry().size.to_f64())),
@@ -454,15 +454,15 @@ impl Larkspur {
             let _ = PopupManager::dismiss_popup(&surface, &popup);
         }
         let from = self.drawn_frame(window);
-        let has_genie = self.has_genie();
-        let still = if has_genie && state(window).genie.is_none() { self.picture(window, true) } else { None };
+        let has_lamp = self.has_lamp();
+        let still = if has_lamp && state(window).lamp.is_none() { self.picture(window, true) } else { None };
         {
             let mut st = state(window);
             st.dissolve = None;
             st.pace = MOTION;
             st.home = Some(location);
             st.anchor = None;
-            if st.genie.is_none() {
+            if st.lamp.is_none() {
                 st.slot = None;
             }
             st.docked = false;
@@ -474,8 +474,8 @@ impl Larkspur {
         }
         self.space.unmap_elem(window);
         self.shelf.push(window.clone());
-        if let Some(from) = from.filter(|_| has_genie) {
-            self.send_genie(window, still, from, true);
+        if let Some(from) = from.filter(|_| has_lamp) {
+            self.send_lamp(window, still, from, true);
         }
         window.set_activated(false);
         window.surface().send_pending_configure();
@@ -505,10 +505,10 @@ impl Larkspur {
         self.put_on_desk(window, desk);
         self.refit_zoomed();
         self.focus_window(Some(window.clone()));
-        if self.has_genie() {
-            let still = if state(window).genie.is_none() { self.picture(window, true) } else { None };
+        if self.has_lamp() {
+            let still = if state(window).lamp.is_none() { self.picture(window, true) } else { None };
             if let Some(home) = self.space.element_geometry(window) {
-                self.send_genie(window, still, home.to_f64(), false);
+                self.send_lamp(window, still, home.to_f64(), false);
             }
         }
         state(window).pace = MOTION;
@@ -679,8 +679,8 @@ impl Larkspur {
                 active = true;
             }
 
-            if st.genie.is_some() {
-                if st.advance_genie(dt, slot) {
+            if st.lamp.is_some() {
+                if st.advance_lamp(dt, slot) {
                     active = true;
                     continue;
                 }

@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 
 /// A card of somebody. It writes vCard 3, which all servers and programs read,
 /// and keeps what it does not know.
@@ -63,7 +64,7 @@ public struct Person: Equatable, Sendable {
     public var name: String {
         if isCompany, !company.isEmpty { return company }
         for text in [full, card.text("FN"), nickname, company, emails.first?.value ?? "", phones.first?.value ?? ""] where !text.trimmingCharacters(in: .whitespaces).isEmpty { return text }
-        return "No Name"
+        return tr("No Name")
     }
     /// What they are sorted by.
     public func key(familyFirst: Bool = true) -> String {
@@ -86,7 +87,7 @@ public struct Person: Equatable, Sendable {
         public init(_ label: String, _ value: String) { (self.label, self.value) = (label, value) }
         public static func == (a: Way, b: Way) -> Bool { a.label == b.label && a.value == b.value }
     }
-    /// Apple writes labels of one's own into a line beside it: "item1.X-ABLabel:_$!<Anniversary>!$_".
+    /// Some address books write labels of one's own into a line beside it: "item1.X-ABLabel:_$!<Anniversary>!$_".
     private func label(_ p: Property) -> String {
         if !p.group.isEmpty, let own = card.properties.first(where: { $0.group == p.group && $0.name == "X-ABLABEL" })?.text {
             return own.hasPrefix("_$!<") ? own.dropFirst(4).replacingOccurrences(of: ">!$_", with: "").lowercased() : own
@@ -177,7 +178,7 @@ public struct Person: Equatable, Sendable {
             let text = p.value.prefix { $0 != "T" }, digits = text.filter(\.isNumber)
             if text.hasPrefix("--"), digits.count == 4, let n = Int(digits) { self.init(month: n / 100, day: n % 100) }
             else if digits.count == 8, let n = Int(digits) {
-                // Apple writes a year that stands for none.
+                // Some address books write a year that stands for none.
                 let year = n / 10000
                 self.init(year: p.parameter("X-APPLE-OMIT-YEAR") == String(year) ? nil : year, month: n / 100 % 100, day: n % 100)
             } else { return nil }

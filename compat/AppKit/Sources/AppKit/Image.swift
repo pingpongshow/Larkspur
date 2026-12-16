@@ -2,7 +2,7 @@ import Foundation
 @_spi(Shell) @_spi(Compat) import LarkspurKit
 
 /// A picture: from a file, from data, drawn by code, or one of the system's symbols.
-/// The Mac's own artwork is not used; named system images become Larkspur's symbols.
+/// The original platform's artwork is not used; named system images become Larkspur's symbols.
 open class NSImage: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
     public static var supportsSecureCoding: Bool { true }
     public typealias Name = String
@@ -79,7 +79,7 @@ open class NSImage: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
         self.init(data: data)
         self.name = name
     }
-    /// Apple's symbols are not on Larkspur. Those that Larkspur draws in its own way stand in for them.
+    /// The original platform's symbols are not on Larkspur. Those that Larkspur draws in its own way stand in for them.
     public convenience init?(systemSymbolName name: String, accessibilityDescription: String?) {
         guard let symbol = NSImage.symbols[name] ?? NSImage.symbols[name.replacingOccurrences(of: ".fill", with: "")] else { return nil }
         self.init(.symbol(symbol), size: NSSize(width: 16, height: 16))

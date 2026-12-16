@@ -1,4 +1,4 @@
-"""A small remote desktop (VNC) viewer that signs in as Apple's Screen Sharing does."""
+"""A small remote desktop (VNC) viewer that signs in with security type 30 (Diffie-Hellman), as some viewers do."""
 import hashlib, os, socket, struct, subprocess, time
 
 class Viewer:
@@ -7,7 +7,7 @@ class Viewer:
         assert self.read(12) == b"RFB 003.008\n"
         self.s.sendall(b"RFB 003.008\n")
         self.offered = list(self.read(self.read(1)[0]))
-        assert 30 in self.offered, f"no Apple sign-in, only {self.offered}"
+        assert 30 in self.offered, f"no type 30 sign-in, only {self.offered}"
         self.s.sendall(bytes([30]))
         self.sign_in(user, password)
         result, = struct.unpack(">I", self.read(4))

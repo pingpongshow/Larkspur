@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME=larkspur-dev
-UTMCTL=/Applications/UTM.app/Contents/MacOS/utmctl
+UTMCTL=${UTMCTL:-utmctl}   # UTM's command-line tool, on the PATH
 BASE=https://cloud.debian.org/images/cloud/trixie/latest
 IMG=debian-13-generic-arm64.qcow2
 mkdir -p .local/seed

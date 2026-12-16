@@ -1,18 +1,19 @@
 #!/bin/bash
-# Runs ON A MAC with Xcode: builds the Intel Mac programs Darling is tried with, and the five
-# ported apps from their own sources, unchanged, into OUT (by default ./mac-samples).
+# Runs on a Darwin host with its vendor's command-line build tools (clang, swiftc, xcodebuild):
+# builds the x86-64 Darwin programs Darling is tried with, and the five ported apps from their
+# own sources, unchanged, into OUT (by default ./darwin-samples).
 #   compat/darling/build-samples.sh [OUT]
-# Copy OUT to ~/mac in the x86-64 VM, then run try-app.sh or session_test.py there.
+# Copy OUT to ~/darwin in the x86-64 VM, then run try-app.sh or session_test.py there.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; out=$(mkdir -p "${1:-mac-samples}" && cd "${1:-mac-samples}" && pwd)
+here="$(cd "$(dirname "$0")" && pwd)"; out=$(mkdir -p "${1:-darwin-samples}" && cd "${1:-darwin-samples}" && pwd)
 src=$out/src; mkdir -p "$src" "$out/apps"
-# Darling's system is macOS 11; Xcode builds for 12 at the least.
+# Darling's system is version 11; the build tools build for 12 at the least.
 target=12.0
 clang -arch x86_64 -mmacosx-version-min=$target -framework CoreFoundation "$here/samples/hello.c" -o "$out/hello-c"
 swiftc -target x86_64-apple-macos$target -O "$here/samples/count.swift" -o "$out/count-swift"
 clang -arch x86_64 -mmacosx-version-min=$target -fobjc-arc -framework Cocoa "$here/samples/steps.m" -o "$out/steps-objc"
 
-# The ported apps, at the commits of compat/ports, built as Xcode builds them.
+# The ported apps, at the commits of compat/ports, built as their projects say.
 opts=(-configuration Release ARCHS="x86_64 arm64" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= SWIFT_VERSION=5 ENABLE_DEBUG_DYLIB=NO)
 fetch() { # PORT-FOLDER-OR-REPO COMMIT
   local d="$src/$(basename "$1" .git)"

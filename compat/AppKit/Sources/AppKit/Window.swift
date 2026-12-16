@@ -687,7 +687,7 @@ open class NSWindow: NSResponder, NSAppearanceCustomization, NSUserInterfaceItem
 
     // MARK: Tabs
 
-    /// Windows shown as tabs of one another, as on the Mac: one Larkspur window shows the tab
+    /// Windows shown as tabs of one another, as in AppKit: one Larkspur window shows the tab
     /// in front, with a tab bar under its title bar while there is more than one; the others
     /// are hidden (not visible) until chosen.
     var tabGroupWindows: [NSWindow] { tabGroup?.windows ?? [self] }
@@ -1078,7 +1078,7 @@ open class NSWindowTabGroup: NSObject, @unchecked Sendable {
             guard from < windows.count, to < windows.count else { return }
             windows.insert(windows.remove(at: from), at: to)
         }
-        // The "+": the Mac sends newWindowForTab: up from the window in front.
+        // The "+": AppKit sends newWindowForTab: up from the window in front.
         b.onNew = { [unowned self] in
             guard let front = selectedWindow else { return }
             _ = NSApp.sendAction(Selector("newWindowForTab:"), to: nil, from: front)

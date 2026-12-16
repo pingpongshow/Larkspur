@@ -48,7 +48,7 @@
     <enum name="overview">
       <description summary="what can be seen in place of the desktop as it is"/>
       <entry name="none" value="0"/>
-      <entry name="windows" value="1" summary="all windows side by side: Mission Control"/>
+      <entry name="windows" value="1" summary="all windows side by side: Overview"/>
       <entry name="app" value="2" summary="those of the app in use"/>
       <entry name="desktop" value="3" summary="nothing but the desktop"/>
     </enum>
@@ -273,7 +273,7 @@
       <entry name="browser" value="2"/>
       <entry name="terminal" value="3"/>
       <entry name="shell" value="4" summary="the shell itself, which is also a native app"/>
-      <entry name="raw" value="5" summary="gets the keyboard as it is, so it knows no Mac shortcuts"/>
+      <entry name="raw" value="5" summary="gets the keyboard as it is, so it knows no Command-key shortcuts"/>
     </enum>
     <enum name="command">
       <entry name="activate" value="0" summary="bring its windows to the front, or ask for a new one"/>

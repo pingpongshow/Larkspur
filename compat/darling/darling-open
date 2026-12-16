@@ -10,9 +10,9 @@ exe=
 if [ "${1:-}" = --executable ]; then exe=${2:?}; shift 2; fi
 app=$(realpath "${1:?usage: darling-open [--executable NAME] APP.app [ARGUMENT...]}"); shift
 command -v darling >/dev/null || { echo "Darling is not installed" >&2; exit 2; }
-[ "$(uname -m)" = x86_64 ] || { echo "Darling runs Intel Mac programs on x86-64 only" >&2; exit 2; }
+[ "$(uname -m)" = x86_64 ] || { echo "Darling runs x86-64 Darwin programs only" >&2; exit 2; }
 [ -n "$exe" ] || exe=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleExecutable"])' "$app/Contents/Info.plist")
-case $exe in */*|.|..|"") echo "No Mac program in $app" >&2; exit 2;; esac
-[ -x "$app/Contents/MacOS/$exe" ] || { echo "No Mac program in $app" >&2; exit 2; }
+case $exe in */*|.|..|"") echo "No Darwin program in $app" >&2; exit 2;; esac
+[ -x "$app/Contents/MacOS/$exe" ] || { echo "No Darwin program in $app" >&2; exit 2; }
 cd "$(dirname "$app")"
 exec darling shell "./$(basename "$app")/Contents/MacOS/$exe" "$@"

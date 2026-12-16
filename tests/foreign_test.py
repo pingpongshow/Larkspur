@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mac shortcuts, menus and the clipboard in Linux apps. APP_KIND is firefox,
+"""Command-key shortcuts, menus and the clipboard in Linux apps. APP_KIND is firefox,
 chromium, electron or gtk."""
 import json, os, subprocess, tempfile, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -82,7 +82,7 @@ x, y, w, h, mode, app_id = windows()[-1]
 print("     ", windows()[-1]); shot("01-open")
 if KIND == "gtk": click(x + w / 2, y + h / 2)
 
-# --- Typing and Mac shortcuts
+# --- Typing and Command-key shortcuts
 type_text("one two three"); shows("typing", "one two three")
 key(CMD, e.KEY_LEFT); type_text("a"); shows("Cmd-Left goes to the start of the line", "aone two three")
 key(CMD, e.KEY_RIGHT); type_text("z"); shows("Cmd-Right goes to the end", "aone two threez")
@@ -100,7 +100,7 @@ type_text("c"); shows("typing is normal again", "c")
 p = subprocess.Popen(["wl-copy", "-f"], env=ENV, stdin=subprocess.PIPE); p.stdin.write("naïve 日本".encode()); p.stdin.close()
 time.sleep(0.5); key(CMD, e.KEY_A); key(CMD, e.KEY_V); shows("pastes another app's text", "naïve 日本"); p.terminate()
 
-# --- Control, as in every text field of a Mac
+# --- Control, Emacs style, in every text field
 key(CMD, e.KEY_A); type_text("one two"); key(CTRL, e.KEY_A); type_text("a"); shows("Control-A goes to the start", "aone two")
 key(CTRL, e.KEY_E); type_text("z"); shows("Control-E to the end", "aone twoz")
 key(CTRL, e.KEY_B); key(CTRL, e.KEY_B); key(CTRL, e.KEY_F); type_text("x"); shows("Control-B and F go along", "aone twoxz")

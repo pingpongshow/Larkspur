@@ -5,14 +5,14 @@ import Foundation
 public struct KeyboardSettings: Codable, Equatable {
     /// What the system does itself, with the usual shortcuts.
     public enum Action: String, CaseIterable {
-        case search, missionControl, appWindows, showDesktop, previousSpace, nextSpace
+        case search, overview, appWindows, showDesktop, previousSpace, nextSpace
         case desktop1, desktop2, desktop3, desktop4, desktop5, desktop6, desktop7, desktop8, desktop9
         case screenPicture, screenPictureToClipboard, areaPicture, areaPictureToClipboard, capturePanel, stopRecording
         case switchApps, switchWindows, layout, menuBar, statusMenus, notifications, controlCenter, focus, dock, dockHiding, lock, logOut
         public static let desktops: [Action] = [.desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9]
         public var isForDesktops: Bool {
             switch self {
-            case .missionControl, .appWindows, .showDesktop, .previousSpace, .nextSpace: true
+            case .overview, .appWindows, .showDesktop, .previousSpace, .nextSpace: true
             default: Self.desktops.contains(self)
             }
         }
@@ -24,39 +24,39 @@ public struct KeyboardSettings: Codable, Equatable {
         }
         public var title: String {
             switch self {
-            case .search: "Search"
-            case .missionControl: "Mission Control"
-            case .appWindows: "Show the windows of an app"
-            case .showDesktop: "Show the desktop"
-            case .previousSpace: "Go one desktop to the left"
-            case .nextSpace: "Go one desktop to the right"
+            case .search: tr("Search")
+            case .overview: tr("Overview")
+            case .appWindows: tr("Show the windows of an app")
+            case .showDesktop: tr("Show the desktop")
+            case .previousSpace: tr("Go one desktop to the left")
+            case .nextSpace: tr("Go one desktop to the right")
             case .desktop1, .desktop2, .desktop3, .desktop4, .desktop5, .desktop6, .desktop7, .desktop8, .desktop9:
-                "Go to Desktop \(Self.desktops.firstIndex(of: self)! + 1)"
-            case .screenPicture: "Save a picture of the screen"
-            case .screenPictureToClipboard: "Copy a picture of the screen"
-            case .areaPicture: "Save a picture of a selected area"
-            case .areaPictureToClipboard: "Copy a picture of a selected area"
-            case .capturePanel: "Screenshot and recording options"
-            case .stopRecording: "Stop recording the screen"
-            case .switchApps: "Switch between apps"
-            case .switchWindows: "Switch between windows of an app"
-            case .layout: "Change to the next keyboard layout"
-            case .menuBar: "Use the menu bar with the keyboard"
-            case .statusMenus: "Use the status menus with the keyboard"
-            case .notifications: "Show or hide notifications"
-            case .controlCenter: "Show or hide Control Center"
-            case .focus: "Turn Do Not Disturb on or off"
-            case .dock: "Use the Dock with the keyboard"
-            case .dockHiding: "Turn Dock hiding on or off"
-            case .lock: "Lock the screen"
-            case .logOut: "Log out"
+                tr("Go to Desktop \(Self.desktops.firstIndex(of: self)! + 1)")
+            case .screenPicture: tr("Save a picture of the screen")
+            case .screenPictureToClipboard: tr("Copy a picture of the screen")
+            case .areaPicture: tr("Save a picture of a selected area")
+            case .areaPictureToClipboard: tr("Copy a picture of a selected area")
+            case .capturePanel: tr("Screenshot and recording options")
+            case .stopRecording: tr("Stop recording the screen")
+            case .switchApps: tr("Switch between apps")
+            case .switchWindows: tr("Switch between windows of an app")
+            case .layout: tr("Change to the next keyboard layout")
+            case .menuBar: tr("Use the menu bar with the keyboard")
+            case .statusMenus: tr("Use the status menus with the keyboard")
+            case .notifications: tr("Show or hide notifications")
+            case .controlCenter: tr("Show or hide Control Center")
+            case .focus: tr("Turn Do Not Disturb on or off")
+            case .dock: tr("Use the Dock with the keyboard")
+            case .dockHiding: tr("Turn Dock hiding on or off")
+            case .lock: tr("Lock the screen")
+            case .logOut: tr("Log out")
             }
         }
         /// Some only exist once the user wants them.
         public var usual: Shortcut? {
             switch self {
             case .search: Shortcut(.space)
-            case .missionControl: Shortcut(.up, .control)
+            case .overview: Shortcut(.up, .control)
             case .appWindows: Shortcut(.down, .control)
             case .showDesktop: Shortcut(.function(11), [])
             case .previousSpace: Shortcut(.left, .control)
@@ -87,19 +87,19 @@ public struct KeyboardSettings: Codable, Equatable {
         public static let keys: [Role] = [.capsLock, .control, .option, .command]
         public var title: String {
             switch self {
-            case .control: "⌃ Control"
-            case .option: "⌥ Option"
-            case .command: "⌘ Command"
-            case .capsLock: "⇪ Caps Lock"
-            case .escape: "⎋ Escape"
-            case .none: "No Action"
+            case .control: tr("⌃ Control")
+            case .option: tr("⌥ Option")
+            case .command: tr("⌘ Command")
+            case .capsLock: tr("⇪ Caps Lock")
+            case .escape: tr("⎋ Escape")
+            case .none: tr("No Action")
             }
         }
     }
     public struct App: Codable, Equatable {
         public static let all = "*"
         public var id: String
-        /// Empty, or `raw` to leave its keys as they are, or `mac` never to.
+        /// Empty, or `raw` to leave its keys as they are, or `translated` never to.
         public var style = ""
         /// What is pressed, and what the app gets.
         public var keys: [String: String] = [:]
@@ -190,6 +190,6 @@ extension Shortcut {
     /// Several, one after the other.
     public static func describe(_ text: String) -> String {
         let all = text.split(separator: " ").map { Shortcut(text: String($0))?.description ?? "?" }
-        return all.isEmpty ? "Nothing" : all.joined(separator: "  ")
+        return all.isEmpty ? tr("Nothing") : all.joined(separator: "  ")
     }
 }

@@ -13,7 +13,7 @@ echo "Erasing $disk ($(get MediaName), $((bytes / 1000000000)) GB) and writing L
 diskutil unmountDisk force "$disk"
 dd if="$image" of="/dev/r$disk" bs=4m status=progress; sync
 echo; echo "Checking..."
-# macOS may mount the new start partition; that would change it.
+# The host may mount the new start partition; that would change it.
 diskutil unmountDisk force "$disk" >/dev/null 2>&1 || true
 [ "$(dd if="/dev/r$disk" bs=4m count=$(((size + 4194303) / 4194304)) 2>/dev/null | head -c "$size" | shasum -a 256 | cut -c1-64)" = "$sum" ] ||
   { echo "What is on the stick differs from the image. Please try again or use another stick."; exit 1; }

@@ -53,12 +53,12 @@ import Testing
     }
     @Test func whyItCannotRun() throws {
         // Where Darling opens it, it opens; elsewhere it is said why not.
-        let mac = try #require(AppBundle(try make("Mac", ["CFBundleExecutable": "run"], program: "MacOS/run")))
-        if let opener = AppBundle.macOpener {
-            #expect(mac.program == .success(opener) && mac.trouble == nil)
-            #expect(mac.entry?.arguments() == [opener, "--executable", "run", folder + "/Mac.app"])
+        let darwin = try #require(AppBundle(try make("Darwin", ["CFBundleExecutable": "run"], program: "MacOS/run")))
+        if let opener = AppBundle.darwinOpener {
+            #expect(darwin.program == .success(opener) && darwin.trouble == nil)
+            #expect(darwin.entry?.arguments() == [opener, "--executable", "run", folder + "/Darwin.app"])
         } else {
-            #expect(mac.trouble?.contains("Mac") == true && mac.macProgram == nil)
+            #expect(darwin.trouble?.contains("another system") == true && darwin.darwinProgram == nil)
         }
         #expect(AppBundle(try make("Other", ["CFBundleExecutable": "run"], program: "Linux-m68k/run"))?.trouble?.contains("processor") == true)
         #expect(AppBundle(try make("None", [:], program: nil))?.trouble?.contains("damaged") == true)

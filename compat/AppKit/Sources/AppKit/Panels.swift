@@ -82,7 +82,7 @@ open class NSAlert: NSObject, @unchecked Sendable {
             alert.button(b.title, role: role) { [weak self] in
                 guard let self else { return }
                 let response = NSApplication.ModalResponse(rawValue: NSApplication.ModalResponse.alertFirstButtonReturn.rawValue + i)
-                // A button the app gave an action runs it, as on the Mac.
+                // A button the app gave an action runs it, as in AppKit.
                 if let action = b.action { b.sendAction(action, to: b.target) }
                 shown = nil
                 answer(response)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Finds and opens a PC that runs the Larkspur test system. Run on the Mac.
+# Finds and opens a PC that runs the Larkspur test system. Run on the build host.
 #   connect.sh                   show whether it is there, and what it runs on
 #   connect.sh ssh [COMMAND]     log in, or run one command
 #   connect.sh screen            see and use its screen (Screen Sharing)

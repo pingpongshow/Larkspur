@@ -60,7 +60,7 @@ click(*place("Documents")); wait(lambda: "Alpha.txt" in shown()); click(*spot(fi
 
 # --- Other places
 key(CMD, e.KEY_1); click(*place("Pictures")); wait(lambda: window().get_name() == "Pictures"); time.sleep(1.5); shot("13-pictures")
-click(*icon("Colour 1.png")); key(e.KEY_SPACE); check("Quick Look", wait(lambda: len(titles()) == 2), titles()); time.sleep(0.8); shot("14-quicklook"); key(e.KEY_RIGHT); check("follows the selection", wait(lambda: "Colour 2.png" in titles()), titles()); key(e.KEY_SPACE); check("and closes", wait(lambda: len(titles()) == 1), titles())
+click(*icon("Colour 1.png")); key(e.KEY_SPACE); check("Quick Preview", wait(lambda: len(titles()) == 2), titles()); time.sleep(0.8); shot("14-quickpreview"); key(e.KEY_RIGHT); check("follows the selection", wait(lambda: "Colour 2.png" in titles()), titles()); key(e.KEY_SPACE); check("and closes", wait(lambda: len(titles()) == 1), titles())
 click(*place("Trash")); wait(lambda: window().get_name() == "Trash"); click(*place("Documents")); wait(lambda: "Alpha.txt" in shown())
 right_click(icon("Alpha.txt")); shot("15-menu"); pick("Tags", "Green"); check("a tag", wait(lambda: os.getxattr(DOCS + "/Alpha.txt", "user.xdg.tags") == b"Green")); time.sleep(0.4); shot("16-tag")
 click(*place("Green")); check("all files with it", wait(lambda: shown() == ["Alpha.txt"], 8), shown())

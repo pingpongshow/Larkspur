@@ -1,6 +1,6 @@
-//! Gives Linux apps Mac shortcuts.
+//! Gives Linux apps Larkspur's Command-key shortcuts.
 //!
-//! Linux apps expect Control where a Mac uses Command, and have other keys for
+//! Linux apps expect Control where Larkspur uses Command, and have other keys for
 //! moving through text. The Command key of such an app arrives as Control, and
 //! combinations that differ in more than that are sent as what the app expects.
 //! Native apps get the keyboard unchanged.

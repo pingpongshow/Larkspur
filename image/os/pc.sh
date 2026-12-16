@@ -1,6 +1,6 @@
 #!/bin/bash
 # An emulated PC in the dev VM, with the stick and an empty drive. Both are files
-# there. Run on the Mac. Emulation is slow: allow a few minutes.
+# there. Run on the build host. Emulation is slow: allow a few minutes.
 #   pc.sh start [stick|drive]   with the stick in it, or from its own drive
 #   pc.sh run COMMAND | shot FILE.png | type TEXT | key NAME | log | stop | wipe
 # ARCH=x86-64 for the other kind of PC. DEBUG=1 writes its whole log to serial.log. DRIVES=2 gives it a second drive,

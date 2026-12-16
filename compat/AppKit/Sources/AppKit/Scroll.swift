@@ -97,7 +97,7 @@ extension NSView {
     func scrolled() { (self as? NSTableView)?.visibleChanged() }
 }
 
-/// Scroll bars that show over the content while it scrolls, as on the Mac and Larkspur.
+/// Scroll bars that show over the content while it scrolls, as in AppKit and Larkspur.
 open class NSScroller: NSControl, @unchecked Sendable {
     public enum Style: Int, Sendable { case legacy, overlay }
     public enum Part: UInt, Sendable { case noPart, decrementPage, knob, incrementPage, decrementLine, incrementLine, knobSlot }

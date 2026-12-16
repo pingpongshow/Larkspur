@@ -456,7 +456,7 @@ open class NSSound: NSObject, @unchecked Sendable {
         guard (try? data.write(to: u)) != nil else { return nil }
         url = u; name = nil; super.init()
     }
-    /// Through PipeWire's player; the Mac's own system sounds play Larkspur's alert.
+    /// Through PipeWire's player; the original platform's system sounds play Larkspur's alert.
     @discardableResult open func play() -> Bool {
         guard let url else { LarkspurKit.Sound.alert(); return true }
         let p = Process()

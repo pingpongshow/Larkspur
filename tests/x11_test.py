@@ -39,7 +39,7 @@ menu = [w for w in windows()]; press(False); keyboard.write(e.EV_KEY, CTRL, 0); 
 check("its menu is not a window of its own", len(menu) == 1, menu)
 xterm.terminate(); wait(lambda: not windows())
 
-# --- A toolkit app: the clipboard both ways, and Mac shortcuts.
+# --- A toolkit app: the clipboard both ways, and Command-key shortcuts.
 text = "/tmp/x11-note.txt"; open(text, "w").write("from x11")
 editor = start("gnome-text-editor", "--standalone", text, GDK_BACKEND="x11")
 check("a GTK app opens", wait(lambda: len(windows()) == 1, 25), windows()); settle(); time.sleep(2); shot("7-gtk")

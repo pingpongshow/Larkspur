@@ -10,10 +10,12 @@ if [ -z "$SKIP_BUILD" ]; then
   log=$("$here/build.sh") || { echo "$log" | tail -40; echo "BUILD FAILED, nothing was tested"; exit 1; }
 fi
 # SHELL_BAR=1 shows the menu bar and the Dock, with settings and a trash of their own.
+# DOC_DOCK=1 fills that Dock with our own apps, for pictures in the documentation; DOC_SHOTS=1 keeps
+# where the windows were beside each picture (image/dev-vm/doc-shots.sh).
 if [ -n "$SHELL_BAR" ]; then
   export LARKSPUR_CONFIG=/tmp/shell/config/larkspur LARKSPUR_POWER=/tmp/shell/power
   export LARKSPUR_SHELL='env XDG_CONFIG_HOME=/tmp/shell/config XDG_DATA_HOME=/tmp/shell/data $HOME/larkspur/shell/.build/release/larkspur-shell'
-  "$here/ssh.sh" 'rm -rf /tmp/shell; mkdir -p /tmp/shell/config/larkspur /tmp/shell/data; python3 larkspur/tests/apps/shell_setup.py'
+  "$here/ssh.sh" 'rm -rf /tmp/shell; mkdir -p /tmp/shell/config/larkspur /tmp/shell/data; '"${DOC_DOCK:+DOC_DOCK=1}"' python3 larkspur/tests/apps/shell_setup.py'
   # SHELL_ENV adds variables for the shell, such as WAYLAND_DEBUG=1.
   LARKSPUR_SHELL="env $SHELL_ENV ${LARKSPUR_SHELL#env }"
   # STATUS=1 gives the shell a pretended computer with Wi-Fi, Bluetooth, a battery and so on.
@@ -55,7 +57,7 @@ if [ -n "$CAPTURE" ]; then
   "$here/ssh.sh" 'rm -f /tmp/Screenshot.log; mkdir -p /tmp/preview-home/Desktop'
 fi
 "$here/run-server.sh" "( ${APP:-LARKSPUR_KIT_STATS=1 exec \$HOME/larkspur/apps/Hello/.build/release/Hello} ) >/tmp/hello.log 2>&1" >/dev/null
-"$here/ssh.sh" "mkdir -p /tmp/shots && rm -f /tmp/shots/*.png; ${LARKSPUR_SOFTWARE:+EXPECT=software} ${LAYOUT:+LAYOUT=$LAYOUT} ${APP_KIND:+APP_KIND=$APP_KIND} ${COST:+COST=$COST} ${LARKSPUR_APPEARANCE:+LARKSPUR_APPEARANCE=$LARKSPUR_APPEARANCE} ${LOAD:+bash larkspur/tests/under_load.sh} python3 larkspur/tests/$test.py /tmp/shots"; status=$?
+"$here/ssh.sh" "mkdir -p /tmp/shots && rm -f /tmp/shots/*.png /tmp/shots/*.json; ${DOC_SHOTS:+DOC_SHOTS=1} ${LARKSPUR_SOFTWARE:+EXPECT=software} ${LAYOUT:+LAYOUT=$LAYOUT} ${APP_KIND:+APP_KIND=$APP_KIND} ${COST:+COST=$COST} ${LARKSPUR_APPEARANCE:+LARKSPUR_APPEARANCE=$LARKSPUR_APPEARANCE} ${LOAD:+bash larkspur/tests/under_load.sh} python3 larkspur/tests/$test.py /tmp/shots"; status=$?
 "$here/ssh.sh" 'tail -3 /tmp/hello.log | grep "app draw"; journalctl --user -u larkspur --no-pager -o cat --since -120s | grep -E "ERROR|panic" | grep -v "restore previous state" | tail -5; systemctl --user show larkspur -p Result'
 rsync -a --delete -e "$VM_SSH" dev@127.0.0.1:/tmp/shots/ "$out/"
 exit $status

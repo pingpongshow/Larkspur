@@ -1,5 +1,5 @@
-# What Linux apps should know about this desktop: window buttons on the left in
-# Mac order, our font, icons and pointers, and no paste on middle click.
+# What Linux apps should know about this desktop: window buttons on the left,
+# close first, our font, icons and pointers, and no paste on middle click.
 [org.gnome.desktop.wm.preferences]
 button-layout='close,minimize,maximize:'
 

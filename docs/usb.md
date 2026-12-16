@@ -3,7 +3,7 @@
 A complete Larkspur system that a PC starts from a USB stick. It does not use
 or change the PC's own drives. It is for testing, not for daily use.
 
-| Step | Command, on the Mac |
+| Step | Command, on the build host |
 |---|---|
 | Build | `image/usb/build.sh`, or `image/usb/build.sh arm64` for ARM PCs |
 | Try it in an emulated PC (slow) | `image/usb/boot-test.sh start`, then `shot`, `ssh`, `stop` (`ARCH=arm64` in front for ARM) |
@@ -44,5 +44,5 @@ Both open points of that day are settled (2026-12-14): the long frames were thos
 took a picture of the screen. Without that, the longest takes 5.5 ms. More in [audit.md](audit.md).
 
 Open:
-- Starting without a monitor and Apple's Screen Sharing are untried. For Wi-Fi, sound and sleep see
+- Starting without a monitor is untried. For Wi-Fi, sound and sleep see
   [phase1.md](phase1.md).
