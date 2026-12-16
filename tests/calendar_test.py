@@ -63,7 +63,7 @@ key(CMD, e.KEY_4); check("the year", wait(lambda: app.has("January") or app.has(
 
 # --- One that repeats
 key(CMD, e.KEY_1); key(CMD, e.KEY_T); settle(); work = next(D(n) for n in range(7, 14) if D(n).weekday() == 2)
-key(CMD, SHIFT, e.KEY_T); check("go to a date", wait(lambda: app.has("Go to Date")), app.said()); type_text(f"{work:%d%m%Y}"); settle(); pump(0.3); shot("9-go-to"); key(e.KEY_ENTER); check("it goes there", wait(lambda: named(work)), app.said()); there("with its event", "Standup")
+key(CMD, SHIFT, e.KEY_T); check("go to a date", wait(lambda: app.has("Go to Date")), app.said()); type_text(f"{work:%m%d%Y}"); settle(); pump(0.3); shot("9-go-to"); key(e.KEY_ENTER); check("it goes there", wait(lambda: named(work)), app.said()); there("with its event", "Standup")
 press_chip("Standup"); type_over("Longer Standup"); key(e.KEY_ENTER); check("it asks which", wait(lambda: app.nodes("Only This Event", BUTTON)), app.said()); settle(); pump(0.3); shot("10-which"); app.press("Only This Event"); check("only that one", wait(lambda: "RECURRENCE-ID" in read("work", "standup.ics") and "SUMMARY:Standup\n" in read("work", "standup.ics")), read("work", "standup.ics")); there("shown so", "Longer Standup")
 key(CMD, e.KEY_RIGHT); pump(0.5); settle(); there("the next day is as before", "Standup"); press_chip("Standup"); app.press("Delete"); app.press("Delete All Future Events"); check("it ends before", wait(lambda: "UNTIL=" in read("work", "standup.ics")), read("work", "standup.ics")); gone("and is gone from here", "Standup"); key(CMD, e.KEY_LEFT); settle(); there("but not before", "Longer Standup")
 
