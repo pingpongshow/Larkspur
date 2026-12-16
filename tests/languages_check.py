@@ -101,8 +101,9 @@ def classify(src, lit):
     line_start = src.rfind("\n", 0, start) + 1
     before = src[line_start:start]
     after = src[lit.end:src.find("\n", lit.end) if src.find("\n", lit.end) >= 0 else len(src)]
-    # A line that says so in its comment, such as one with the names of methods of a service.
-    if re.search(r"//.*\bnever shown\b", after): return "skip"
+    # A line that says so in its comment, such as one with the names of methods of a service,
+    # or one with names that are the same in every language, such as those of makers.
+    if re.search(r"//.*\b(never shown|the same in every language)\b", after): return "skip"
     if re.search(r"(==|!=|~=)\s*$", before) or re.match(r"\s*(==|!=)", after): return "skip"
     if re.match(r"^\s*case\b[^:]*$", before) or re.match(r"^\s*(case|,)\b", before) and re.match(r"\s*[:,]", after) and "?" not in before: return "skip"
     if re.match(r"\s*:(?!:)", after) and re.search(r"(^|[\[,(])\s*$", before): return "skip"  # a key of a dictionary

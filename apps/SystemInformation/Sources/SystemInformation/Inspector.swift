@@ -66,7 +66,7 @@ struct Inspector: Sendable {
         read("/sys/class/dmi/id/" + name).flatMap { text in ["to be filled", "default string", "system product name", "system manufacturer", "not specified", "none", "o.e.m", "oem"].contains { text.lowercased().hasPrefix($0) } ? nil : text }
     }
     private var cpuinfo: [[String: String]] { (read("/proc/cpuinfo") ?? "").components(separatedBy: "\n\n").map { Self.pairs($0, ":") }.filter { $0["processor"] != nil } }
-    private static let arm: [String: String] = ["0x41": "ARM", "0x42": "Broadcom", "0x48": "HiSilicon", "0x4e": "NVIDIA", "0x51": "Qualcomm", "0x53": "Samsung", "0x61": "Apple", "0xc0": "Ampere"]
+    private static let arm: [String: String] = ["0x41": "ARM", "0x42": "Broadcom", "0x48": "HiSilicon", "0x4e": "NVIDIA", "0x51": "Qualcomm", "0x53": "Samsung", "0x61": "Apple", "0xc0": "Ampere"]  // Names of makers, the same in every language.
     var processorName: String {
         let first = cpuinfo.first ?? [:]
         return first["model name"]?.replacingOccurrences(of: "(R)", with: "").replacingOccurrences(of: "(TM)", with: "").split(separator: " ").joined(separator: " ")
