@@ -908,6 +908,10 @@
 "{0}"
 "{0} pt"
 
+[Weather]
+""
+"{0}."
+
 [larkspur_books]
 "Larkspur Books"
 

@@ -25,7 +25,7 @@ final class HoursCard: Card {
     private let scroller: ScrollView
     init(_ forecast: Forecast, at now: Date) {
         scroller = ScrollView(HoursStrip(forecast, at: now))
-        super.init("The Next Hours", .history)
+        super.init(tr("The Next Hours"), .history)
         scroller.fitsWidth = false
         scroller.isDark = true
         addSubview(scroller)
@@ -44,7 +44,7 @@ final class HoursStrip: View {
     }
     static func items(_ f: Forecast, at now: Date) -> [Item] {
         let hour = Ink.format("j", f.zone), minute = Ink.format("jmm", f.zone), end = now.addingTimeInterval(25 * 3600)
-        var out = [Item(time: now, title: "Now", kind: .sky(f.sky, isDay: f.isDay, degrees: f.degrees, chance: 0))]
+        var out = [Item(time: now, title: tr("Now"), kind: .sky(f.sky, isDay: f.isDay, degrees: f.degrees, chance: 0))]
         out += f.hours.filter { $0.time > now && $0.time < end }.map { Item(time: $0.time, title: hour.string(from: $0.time), kind: .sky($0.sky, isDay: $0.isDay, degrees: $0.degrees, chance: $0.chance)) }
         for day in f.days.prefix(3) {
             for (time, rises) in [(day.sunrise, true), (day.sunset, false)] { if let time, time > now, time < end { out.append(Item(time: time, title: minute.string(from: time), kind: .sun(rises: rises))) } }
@@ -60,19 +60,21 @@ final class HoursStrip: View {
             case .sky(let sky, let isDay, let degrees, let chance):
                 let isWet = chance >= 20
                 drawSky(sky, isDay: isDay, in: Rect(r.x, isWet ? 20 : 25, r.width, 30), size: 27, on: canvas)
-                if isWet { texts[i].2.draw("\(chance)%", in: Rect(r.x, 50, r.width, 14), font: Font(size: 11, weight: 600), color: Ink.blue, alignment: .center, on: canvas) }
+                if isWet { texts[i].2.draw(tr("\(chance)%"), in: Rect(r.x, 50, r.width, 14), font: Font(size: 11, weight: 600), color: Ink.blue, alignment: .center, on: canvas) }
                 texts[i].1.draw(Weather.shared.text(degrees), in: Rect(r.x, 68, r.width, 20), font: Font(size: 16, weight: 500), color: Ink.text, alignment: .center, on: canvas)
             case .sun(let rises):
                 SunGlyph.draw(rises: rises, in: Rect(r.x, 25, r.width, 30), on: canvas)
-                texts[i].1.draw(rises ? "Sunrise" : "Sunset", in: Rect(r.x, 68, r.width, 20), font: Font(size: 12, weight: 500), color: Ink.text, alignment: .center, on: canvas)
+                texts[i].1.draw(rises ? tr("Sunrise") : tr("Sunset"), in: Rect(r.x, 68, r.width, 20), font: Font(size: 12, weight: 500), color: Ink.text, alignment: .center, on: canvas)
             }
         }
     }
     override var accessibility: Accessibility? {
-        Accessibility(.label, value: items.map { item in
+        Accessibility(.label, value: items.map { item -> String in
             switch item.kind {
-            case .sky(let sky, let isDay, let degrees, let chance): "\(item.title): \(sky.title(isDay: isDay)), \(Weather.shared.text(degrees))" + (chance >= 20 ? ", \(chance)% rain" : "")
-            case .sun(let rises): "\(item.title): \(rises ? "Sunrise" : "Sunset")"
+            case .sky(let sky, let isDay, let degrees, let chance):
+                let base = "\(item.title): \(sky.title(isDay: isDay)), \(Weather.shared.text(degrees))"
+                return chance >= 20 ? tr("\(base), \(chance)% rain") : base
+            case .sun(let rises): return "\(item.title): " + (rises ? tr("Sunrise") : tr("Sunset"))
             }
         }.joined(separator: "; "))
     }
@@ -93,9 +95,9 @@ final class DaysCard: Card {
     init(_ forecast: Forecast, at now: Date) {
         (self.forecast, self.now, days) = (forecast, now, Array(forecast.days.prefix(10)))
         texts = days.map { _ in Array(repeating: CachedText(), count: 4) }
-        super.init("The Next \(days.count) Days", .calendar)
+        super.init(tr("The Next \(days.count) Days", one: "The Next \(days.count) Days", count: days.count), .calendar)
     }
-    private func name(_ i: Int) -> String { i == 0 ? "Today" : Ink.format("EEE", forecast.zone).string(from: days[i].time) }
+    private func name(_ i: Int) -> String { i == 0 ? tr("Today") : Ink.format("EEE", forecast.zone).string(from: days[i].time) }
     override func draw(_ canvas: Canvas) {
         super.draw(canvas)
         let low = days.map(\.low).min() ?? 0, span = max(1, (days.map(\.high).max() ?? 1) - low), rtl = Theme.isRightToLeft, w = bounds.width
@@ -106,7 +108,7 @@ final class DaysCard: Card {
             texts[i][0].draw(name(i), in: place(14, 54), font: Font(size: 14, weight: 600), color: Ink.text, on: canvas)
             let isWet = day.chance >= 20
             drawSky(day.sky, isDay: true, in: place(70, 34, isWet ? -5 : 0), size: 24, on: canvas)
-            if isWet { texts[i][3].draw("\(day.chance)%", in: place(68, 38, 22, 13), font: Font(size: 10, weight: 600), color: Ink.blue, alignment: .center, on: canvas) }
+            if isWet { texts[i][3].draw(tr("\(day.chance)%"), in: place(68, 38, 22, 13), font: Font(size: 10, weight: 600), color: Ink.blue, alignment: .center, on: canvas) }
             texts[i][1].draw(Weather.shared.text(day.low), in: place(108, 38), font: Font(size: 14, weight: 500), color: Ink.second, alignment: .trailing, on: canvas)
             texts[i][2].draw(Weather.shared.text(day.high), in: place(w - 52, 38), font: Font(size: 14, weight: 500), color: Ink.text, alignment: .trailing, on: canvas)
             let track = place(158, w - 158 - 58), middle = y + Self.row / 2
@@ -125,7 +127,10 @@ final class DaysCard: Card {
         }
     }
     override var accessibility: Accessibility? {
-        Accessibility(.label, value: days.indices.map { "\(name($0)): \(days[$0].sky.title(isDay: true)), \(Weather.shared.text(days[$0].low)) to \(Weather.shared.text(days[$0].high))" + (days[$0].chance >= 20 ? ", \(days[$0].chance)% rain" : "") }.joined(separator: "; "))
+        Accessibility(.label, value: days.indices.map { i -> String in
+            let low = Weather.shared.text(days[i].low), high = Weather.shared.text(days[i].high), base = tr("\(name(i)): \(days[i].sky.title(isDay: true)), \(low) to \(high)")
+            return days[i].chance >= 20 ? tr("\(base), \(days[i].chance)% rain") : base
+        }.joined(separator: "; "))
     }
 }
 
@@ -171,7 +176,7 @@ final class FactCard: Card {
             let c = Point(r.x + r.width / 2, r.y + r.height / 2), radius = r.width / 2
             func at(_ d: Double, _ length: Double) -> Point { Point(c.x + sin(d * .pi / 180) * length, c.y - cos(d * .pi / 180) * length) }
             for i in 0..<36 { canvas.line(from: at(Double(i) * 10, radius - 5), to: at(Double(i) * 10, radius), width: 1, Ink.text.opacity(i % 9 == 0 ? 0.9 : 0.35)) }
-            for (i, letter) in ["N", "E", "S", "W"].enumerated() { let p = at(Double(i) * 90, radius - 13); letters[i].draw(letter, in: Rect(p.x - 8, p.y - 7, 16, 14), font: Font(size: 10, weight: 700), color: Ink.second, alignment: .center, on: canvas) }
+            for (i, letter) in [tr("N", context: "wind"), tr("E", context: "wind"), tr("S", context: "wind"), tr("W", context: "wind")].enumerated() { let p = at(Double(i) * 90, radius - 13); letters[i].draw(letter, in: Rect(p.x - 8, p.y - 7, 16, 14), font: Font(size: 10, weight: 700), color: Ink.second, alignment: .center, on: canvas) }
             let to = degrees + 180, tip = at(to, 20), tail = at(degrees, 20)
             canvas.line(from: tail, to: tip, width: 2.4, Ink.text)
             for turn in [150.0, -150] { let a = (to + turn) * .pi / 180; canvas.line(from: tip, to: Point(tip.x + sin(a) * 8, tip.y - cos(a) * 8), width: 2.4, Ink.text) }

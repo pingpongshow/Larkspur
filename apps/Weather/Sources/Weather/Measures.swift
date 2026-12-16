@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 import LarkspurSystem
 
 /// Numbers in the units of the region, with words for what they mean.
@@ -23,31 +24,48 @@ struct Measures {
     func pressure(_ hPa: Double) -> String { system == .us ? number(hPa / 33.8639, 2) + " inHg" : number(hPa) + " hPa" }
     func rain(_ mm: Double) -> String { system == .us ? number(mm / 25.4, mm < 2.54 && mm > 0 ? 2 : 1) + " in" : number(mm, mm < 10 && mm > 0 ? 1 : 0) + " mm" }
 
-    static let winds = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], directions = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"]
+    /// Where the wind comes from, short.
+    static var winds: [String] {
+        [tr("N", context: "wind"), tr("NE", context: "wind"), tr("E", context: "wind"), tr("SE", context: "wind"),
+         tr("S", context: "wind"), tr("SW", context: "wind"), tr("W", context: "wind"), tr("NW", context: "wind")]
+    }
+    /// How fast the wind is and where it comes from, said whole.
+    static func wind(_ speed: String, from direction: Int) -> String {
+        switch direction {
+        case 0: tr("\(speed), from the north")
+        case 1: tr("\(speed), from the northeast")
+        case 2: tr("\(speed), from the east")
+        case 3: tr("\(speed), from the southeast")
+        case 4: tr("\(speed), from the south")
+        case 5: tr("\(speed), from the southwest")
+        case 6: tr("\(speed), from the west")
+        default: tr("\(speed), from the northwest")
+        }
+    }
     static func direction(_ degrees: Double) -> Int { Int((degrees / 45).rounded()) % 8 }
 
     static func uv(_ index: Double) -> String {
-        switch index.rounded() { case ..<3: "Low"; case ..<6: "Moderate"; case ..<8: "High"; case ..<11: "Very High"; default: "Extreme" }
+        switch index.rounded() { case ..<3: tr("Low", context: "uv"); case ..<6: tr("Moderate", context: "uv"); case ..<8: tr("High", context: "uv"); case ..<11: tr("Very High", context: "uv"); default: tr("Extreme", context: "uv") }
     }
     /// The index of the region, what it means, and how bad that is from 0 to 1.
     func air(_ air: Forecast.Air) -> (index: Int, scale: String, word: String, share: Double)? {
         if system != .us, let index = air.european {
-            let word = switch index { case ..<20: "Good"; case ..<40: "Fair"; case ..<60: "Moderate"; case ..<80: "Poor"; case ..<100: "Very Poor"; default: "Extremely Poor" }
-            return (Int(index.rounded()), "European index", word, min(1, index / 120))
+            let word = switch index { case ..<20: tr("Good", context: "air"); case ..<40: tr("Fair", context: "air"); case ..<60: tr("Moderate", context: "air"); case ..<80: tr("Poor", context: "air"); case ..<100: tr("Very Poor", context: "air"); default: tr("Extremely Poor", context: "air") }
+            return (Int(index.rounded()), tr("European index"), word, min(1, index / 120))
         }
         guard let index = air.american else { return nil }
-        let word = switch index { case ..<51: "Good"; case ..<101: "Moderate"; case ..<151: "Unhealthy for Some"; case ..<201: "Unhealthy"; case ..<301: "Very Unhealthy"; default: "Hazardous" }
-        return (Int(index.rounded()), "US index", word, min(1, index / 300))
+        let word = switch index { case ..<51: tr("Good", context: "air"); case ..<101: tr("Moderate", context: "air"); case ..<151: tr("Unhealthy for Some", context: "air"); case ..<201: tr("Unhealthy", context: "air"); case ..<301: tr("Very Unhealthy", context: "air"); default: tr("Hazardous", context: "air") }
+        return (Int(index.rounded()), tr("US index"), word, min(1, index / 300))
     }
     /// Why it feels as it does.
     static func feeling(_ feels: Double, _ now: Forecast) -> String {
         let difference = feels - now.degrees
-        if abs(difference) < 1.5 { return "About what it is." }
-        if difference > 0 { return (now.details.humidity ?? 0) >= 60 ? "Warmer, as the air is damp." : "Warmer, as the sun shines." }
-        return (now.details.wind ?? 0) >= 12 ? "Colder because of the wind." : "Colder than it is."
+        if abs(difference) < 1.5 { return tr("About what it is.") }
+        if difference > 0 { return (now.details.humidity ?? 0) >= 60 ? tr("Warmer, as the air is damp.") : tr("Warmer, as the sun shines.") }
+        return (now.details.wind ?? 0) >= 12 ? tr("Colder because of the wind.") : tr("Colder than it is.")
     }
     static func visibility(_ metres: Double) -> String {
-        switch metres { case ..<1000: "Fog."; case ..<4000: "Poor."; case ..<10000: "Hazy."; case ..<20000: "Good."; default: "Perfectly clear." }
+        switch metres { case ..<1000: tr("Fog."); case ..<4000: tr("Poor."); case ..<10000: tr("Hazy."); case ..<20000: tr("Good."); default: tr("Perfectly clear.") }
     }
     /// Over the last three hours: rising, falling or steady.
     static func trend(_ forecast: Forecast, at now: Date) -> Double? {

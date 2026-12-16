@@ -207,7 +207,7 @@ private final class HoursView: View {
             texts[i].0.draw(title, in: Rect(r.x, 2, step, 15), font: Font(size: 11, weight: 600), color: theme.secondaryText, alignment: .center, on: canvas)
             let isWet = chance >= 30
             SkyGlyph.draw(sky, isDay: isDay, in: Rect(r.x, isWet ? 16 : 20, step, 26), size: 22, on: canvas)
-            if isWet { texts[i].2.draw("\(chance)%", in: Rect(r.x, 39, step, 12), font: Font(size: 9.5, weight: 600), color: Color(hex: 0x4FB4F7), alignment: .center, on: canvas) }
+            if isWet { texts[i].2.draw(tr("\(chance)%"), in: Rect(r.x, 39, step, 12), font: Font(size: 9.5, weight: 600), color: Color(hex: 0x4FB4F7), alignment: .center, on: canvas) }
             texts[i].1.draw(weather.text(degrees), in: Rect(r.x, 52, step, 17), font: Font(size: 13, weight: 500), color: theme.text, alignment: .center, on: canvas)
         }
         column(0, tr("Now"), forecast.sky, forecast.isDay, forecast.degrees, 0)

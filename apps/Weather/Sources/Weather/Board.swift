@@ -13,7 +13,7 @@ final class Board: View {
         days = forecast.days.isEmpty ? nil : DaysCard(forecast, at: now)
         facts = Self.facts(forecast, at: now)
         warnings = forecast.warnings.map(WarningCard.init)
-        credit = LinkButton("Weather data by \(Weather.source)") { Launcher.run(["xdg-open", Weather.address]) }
+        credit = LinkButton(tr("Weather data by \(Weather.source)")) { Launcher.run(["xdg-open", Weather.address]) }
         super.init()
         ([head] + warnings + [hours, days].compactMap { $0 } + facts + [credit]).forEach(addSubview)
     }
@@ -21,28 +21,28 @@ final class Board: View {
         let d = f.details, m = Measures.now, time = Ink.format("jmm", f.zone), today = f.days.first
         func degrees(_ c: Double) -> String { Weather.shared.text(c) }
         var out: [FactCard] = []
-        if let feels = d.feelsLike { out.append(FactCard("Feels Like", .thermometer, degrees(feels), note: Measures.feeling(feels, f))) }
+        if let feels = d.feelsLike { out.append(FactCard(tr("Feels Like"), .thermometer, degrees(feels), note: Measures.feeling(feels, f))) }
         if let uv = d.uv {
             let most = today?.uv.map { max($0, uv) } ?? uv
-            out.append(FactCard("UV Index", .sun, "\(Int(uv.rounded()))", Measures.uv(uv), note: "Up to \(Int(most.rounded())) today.", FactCard.scale(uv / 11, [0x5AC85A, 0xF5D13D, 0xF58A2E, 0xE8453C, 0xA05AD6])))
+            out.append(FactCard(tr("UV Index"), .sun, "\(Int(uv.rounded()))", Measures.uv(uv), note: tr("Up to \(Int(most.rounded())) today."), FactCard.scale(uv / 11, [0x5AC85A, 0xF5D13D, 0xF58A2E, 0xE8453C, 0xA05AD6])))
         }
         if let wind = d.wind {
             let from = d.windFrom.map(Measures.direction)
-            out.append(FactCard("Wind", .wind, m.speedNumber(wind), [m.speedUnit, from.map { Measures.winds[$0] } ?? ""].joined(separator: " ").trimmingCharacters(in: .whitespaces), note: d.gusts.map { "Gusts up to \(m.speed($0))." } ?? "", atSide: from != nil, said: "\(m.speed(wind))" + (from.map { ", from the \(Measures.directions[$0])" } ?? ""), d.windFrom.map(FactCard.compass)))
+            out.append(FactCard(tr("Wind"), .wind, m.speedNumber(wind), [m.speedUnit, from.map { Measures.winds[$0] } ?? ""].joined(separator: " ").trimmingCharacters(in: .whitespaces), note: d.gusts.map { tr("Gusts up to \(m.speed($0)).") } ?? "", atSide: from != nil, said: from.map { Measures.wind(m.speed(wind), from: $0) } ?? m.speed(wind), d.windFrom.map(FactCard.compass)))
         }
         if let rise = today?.sunrise, let set = today?.sunset, set > rise {
             let isBefore = now < rise, isAfter = now > set, next = isAfter ? f.days.dropFirst().first?.sunrise : nil
-            out.append(FactCard(isBefore || isAfter ? "Sunrise" : "Sunset", .sun, time.string(from: isBefore ? rise : isAfter ? next ?? rise : set),
-                                note: isBefore || isAfter ? "Sunset: \(time.string(from: set))" : "Sunrise: \(time.string(from: rise))", FactCard.sun(rise, set, now)))
+            out.append(FactCard(isBefore || isAfter ? tr("Sunrise") : tr("Sunset"), .sun, time.string(from: isBefore ? rise : isAfter ? next ?? rise : set),
+                                note: isBefore || isAfter ? tr("Sunset: \(time.string(from: set))") : tr("Sunrise: \(time.string(from: rise))"), FactCard.sun(rise, set, now)))
         }
-        if let rain = today?.rain { out.append(FactCard("Rain and Snow", .rain, m.rain(rain), "today", note: f.days.dropFirst().first?.rain.map { $0 < 0.05 ? "None expected tomorrow." : "\(m.rain($0)) expected tomorrow." } ?? "")) }
-        if let humidity = d.humidity { out.append(FactCard("Humidity", .drop, "\(Int(humidity.rounded()))%", note: d.dewPoint.map { "The dew point is \(degrees($0)) now." } ?? "")) }
-        if let far = d.visibility { out.append(FactCard("Visibility", .eye, m.distance(far), note: Measures.visibility(far))) }
+        if let rain = today?.rain { out.append(FactCard(tr("Rain and Snow"), .rain, m.rain(rain), tr("today"), note: f.days.dropFirst().first?.rain.map { $0 < 0.05 ? tr("None expected tomorrow.") : "\(m.rain($0)) expected tomorrow." } ?? "")) }
+        if let humidity = d.humidity { out.append(FactCard(tr("Humidity"), .drop, tr("\(Int(humidity.rounded()))%"), note: d.dewPoint.map { tr("The dew point is \(degrees($0)) now.") } ?? "")) }
+        if let far = d.visibility { out.append(FactCard(tr("Visibility"), .eye, m.distance(far), note: Measures.visibility(far))) }
         if let pressure = d.pressure {
             let trend = Measures.trend(f, at: now)
-            out.append(FactCard("Pressure", .gauge, m.pressure(pressure), note: trend.map { $0 > 0.8 ? "Rising." : $0 < -0.8 ? "Falling." : "Steady." } ?? ""))
+            out.append(FactCard(tr("Pressure"), .gauge, m.pressure(pressure), note: trend.map { $0 > 0.8 ? tr("Rising.") : $0 < -0.8 ? tr("Falling.") : tr("Steady.") } ?? ""))
         }
-        if let air = f.air.flatMap(m.air) { out.append(FactCard("Air Quality", .air, "\(air.index)", air.word, note: "\(air.scale).", FactCard.scale(air.share, [0x5AC85A, 0xF5D13D, 0xF58A2E, 0xE8453C, 0x9B3A8C]))) }
+        if let air = f.air.flatMap(m.air) { out.append(FactCard(tr("Air Quality"), .air, "\(air.index)", air.word, note: "\(air.scale).", FactCard.scale(air.share, [0x5AC85A, 0xF5D13D, 0xF58A2E, 0xE8453C, 0x9B3A8C]))) }
         return out
     }
 
@@ -87,7 +87,7 @@ final class HeadView: View {
     private let place: WeatherSettings.Place, forecast: Forecast
     private var texts = Array(repeating: CachedText(), count: 4)
     init(_ place: WeatherSettings.Place, _ forecast: Forecast) { (self.place, self.forecast) = (place, forecast); super.init() }
-    private var range: String { forecast.days.first.map { "High \(Weather.shared.text($0.high)) · Low \(Weather.shared.text($0.low))" } ?? "" }
+    private var range: String { forecast.days.first.map { tr("High \(Weather.shared.text($0.high)) · Low \(Weather.shared.text($0.low))") } ?? "" }
     override func draw(_ canvas: Canvas) {
         let w = bounds.width
         func line(_ i: Int, _ text: String, _ y: Double, _ height: Double, _ font: Font, _ color: Color = Ink.text) { texts[i].draw(text, in: Rect(0, y, w, height), font: font, color: color, alignment: .center, on: canvas) }

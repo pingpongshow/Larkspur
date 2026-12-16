@@ -13,7 +13,8 @@ struct MeasuresTests {
         #expect(metric.rain(0) == "0 mm" && metric.rain(2.34) == "2.3 mm" && us.rain(1) == "0.04 in" && us.rain(0) == "0.0 in")
     }
     @Test func directions() {
-        #expect(Measures.directions[Measures.direction(3)] == "north" && Measures.directions[Measures.direction(350)] == "north" && Measures.directions[Measures.direction(226)] == "southwest")
+        #expect(Measures.winds[Measures.direction(3)] == "N" && Measures.winds[Measures.direction(350)] == "N" && Measures.winds[Measures.direction(226)] == "SW")
+        #expect(Measures.wind("12 km/h", from: Measures.direction(226)) == "12 km/h, from the southwest")
     }
     @Test func words() {
         #expect(Measures.uv(2.4) == "Low" && Measures.uv(2.5) == "Moderate" && Measures.uv(11) == "Extreme")
