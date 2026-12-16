@@ -36,7 +36,7 @@ final class PhotoTile: GridTile {
     init(_ photo: Photo, _ find: @escaping (Int) -> Photo?) { (self.photo, self.find) = (photo, find); super.init() }
     override func refresh() { if let new = find(index) { photo = new }; setNeedsDisplay() }
     override var label: String { photo.name }
-    override var note: String { (photo.isFilm ? "Video, " : "") + photo.day + (Library.shared.isLoved(photo.path) ? ", favorite" : "") }
+    override var note: String { [photo.isFilm ? tr("Video") : nil, photo.day, Library.shared.isLoved(photo.path) ? tr("favorite") : nil].compactMap { $0 }.joined(separator: ", ") }
     override func draw(_ canvas: Canvas) {
         let area = bounds, white = Color(1, 1, 1), radius = 4.0
         // As high as the shorter side needs it.
@@ -100,22 +100,22 @@ final class InfoView: View {
         Application.shared.loop.inBackground({ () -> [(String, String)] in
             if p.isFilm {
                 guard let f = try? MediaFile(p.path) else { return [] }
-                return [("Size", "\(f.width) × \(f.height)"), ("Length", clockTime(f.duration)), ("Format", [f.pictureCodec, f.soundCodec].filter { !$0.isEmpty }.joined(separator: ", "))]
+                return [(tr("Size"), "\(f.width) × \(f.height)"), (tr("Length"), clockTime(f.duration)), (tr("Format"), [f.pictureCodec, f.soundCodec].filter { !$0.isEmpty }.joined(separator: ", "))]
             }
             let notes = (try? Data(contentsOf: URL(fileURLWithPath: p.path), options: .mappedIfSafe)).map(PictureNotes.facts(of:)) ?? []
             // A small one is enough to know how large it is.
-            let size = (try? PictureFile.read(p.path, fitting: 64, 64).get()).map { [("Size", "\($0.width) × \($0.height), \((Double($0.width * $0.height) / 1e6).formatted(.number.precision(.fractionLength(0...1)))) MP")] } ?? []
+            let size = (try? PictureFile.read(p.path, fitting: 64, 64).get()).map { [(tr("Size"), tr("\($0.width) × \($0.height), \((Double($0.width * $0.height) / 1e6).formatted(.number.precision(.fractionLength(0...1)))) MP"))] } ?? []
             return size + notes.filter { $0.name != "Taken" }.map { ($0.name, $0.value) }
         }) { [weak self] more in self?.show(p, more); onChange() }
     }
     private func show(_ p: Photo, _ more: [(String, String)]) {
         stack.subviews.forEach { $0.removeFromSuperview() }
         let name = Label(p.name, font: Font(size: 14, weight: 700), maxLines: 2), albums = Library.shared.mine.albums.filter { $0.photos.contains(p.path) }.map(\.name)
-        var facts = [(p.isSure ? "Taken" : "Date", p.day + ", " + p.time)] + more
-        facts.append(("File", ByteCountFormatter.string(fromByteCount: Int64(p.size), countStyle: .file)))
-        facts.append(("Folder", ((p.path as NSString).deletingLastPathComponent as NSString).lastPathComponent))
-        if !albums.isEmpty { facts.append((albums.count == 1 ? "Album" : "Albums", albums.joined(separator: ", "))) }
-        if Library.shared.mine.edits[p.path] != nil { facts.append(("Changed", "The original is kept")) }
+        var facts = [(p.isSure ? tr("Taken") : tr("Date"), p.day + ", " + p.time)] + more
+        facts.append((tr("File"), ByteCountFormatter.string(fromByteCount: Int64(p.size), countStyle: .file)))
+        facts.append((tr("Folder"), ((p.path as NSString).deletingLastPathComponent as NSString).lastPathComponent))
+        if !albums.isEmpty { facts.append((albums.count == 1 ? tr("Album") : tr("Albums"), albums.joined(separator: ", "))) }
+        if Library.shared.mine.edits[p.path] != nil { facts.append((tr("Changed"), tr("The original is kept"))) }
         stack.addSubview(name)
         for (n, v) in facts { stack.addSubview(Fact(n, v, column: 72)) }
         setNeedsLayout()

@@ -26,7 +26,7 @@ final class Editor: View {
             guard let found, let r = found.frames.first, found.frames.count == 1 else {
                 let name = photo.name, window = owner.window
                 owner.endEditing()
-                Alert(found == nil ? "“\(name)” can’t be read." : "“\(name)” moves.", message: found == nil ? "Its original may be gone." : "Only pictures that stand still can be changed.", style: .warning).show(on: window)
+                Alert(found == nil ? tr("“\(name)” can’t be read.") : tr("“\(name)” moves."), message: found == nil ? tr("Its original may be gone.") : tr("Only pictures that stand still can be changed."), style: .warning).show(on: window)
                 return
             }
             source = r
@@ -215,15 +215,15 @@ private final class Stage: View {
         return true
     }
     override var accessibility: Accessibility? {
-        guard isCropping else { return Accessibility(.image, label: "Photo") }
-        var a = Accessibility(.image, label: "Frame")
-        a.description = "The arrow keys move it, and with Shift they change its size."
+        guard isCropping else { return Accessibility(.image, label: tr("Photo")) }
+        var a = Accessibility(.image, label: tr("Frame"))
+        a.description = tr("The arrow keys move it, and with Shift they change its size.")
         return a
     }
 }
 
 extension Editor {
-    static let shapes: [(String, Double?)] = [("Free", nil), ("Original", 0), ("Square", 1), ("3 : 2", 1.5), ("4 : 3", 4 / 3.0), ("16 : 9", 16 / 9.0), ("2 : 3", 2 / 3.0), ("3 : 4", 0.75), ("9 : 16", 9 / 16.0)]
+    static let shapes: [(String, Double?)] = [(tr("Free"), nil), (tr("Original"), 0), (tr("Square"), 1), ("3 : 2", 1.5), ("4 : 3", 4 / 3.0), ("16 : 9", 16 / 9.0), ("2 : 3", 2 / 3.0), ("3 : 4", 0.75), ("9 : 16", 9 / 16.0)]
     /// Of the frame, in parts of the photo; nil if it is free.
     var ratio: Double? {
         guard let r = Self.shapes[panel.shapeIndex].1 else { return nil }
@@ -234,23 +234,23 @@ extension Editor {
 /// The controls at the side.
 private final class Panel: View {
     weak var editor: Editor!
-    private let tabs: SegmentedControl, done = Button("Done", style: .prominent) {}, cancel = Button("Cancel") {}, spinner = Spinner()
+    private let tabs: SegmentedControl, done = Button(tr("Done"), style: .prominent) {}, cancel = Button(tr("Cancel")) {}, spinner = Spinner()
     private let pages = View(), light: ScrollView, filters: ScrollView, frame_: ScrollView
     private let lightStack = Stack(.vertical, spacing: 12, insets: Insets(16), alignment: .fill), filterGrid = FilterGrid(), frameStack = Stack(.vertical, spacing: 12, insets: Insets(16), alignment: .fill)
     private var sliders: [(WritableKeyPath<Tone, Double>, ToneRow)] = []
-    private let turn = Slider(0, in: -45...45), angle = Label("0°", isSecondary: true), size = Label("", isSecondary: true), reset = Button("Back to the Original") {}
+    private let turn = Slider(0, in: -45...45), angle = Label("0°", isSecondary: true), size = Label("", isSecondary: true), reset = Button(tr("Back to the Original")) {}
     private(set) var page = 0, shapeIndex = 0
     var isBusy = false { didSet { done.isEnabled = !isBusy; cancel.isEnabled = !isBusy; spinner.isHidden = !isBusy } }
     init() {
         var chosen: (Int) -> Void = { _ in }
-        tabs = SegmentedControl(["Light", "Filters", "Frame"]) { chosen($0) }
+        tabs = SegmentedControl([tr("Light"), tr("Filters"), tr("Frame")]) { chosen($0) }
         (light, filters, frame_) = (ScrollView(lightStack), ScrollView(filterGrid), ScrollView(frameStack))
         super.init()
         chosen = { [unowned self] in show($0) }
     }
     func build() {
         unowned let editor = editor!
-        let better = Button("Improve by Itself", symbol: .wand) { editor.improve() }
+        let better = Button(tr("Improve by Itself"), symbol: .wand) { editor.improve() }
         lightStack.addSubview(better)
         for (name, symbol, key) in Tone.keys {
             let row = ToneRow(name, Symbol.of(symbol)) { v in editor.change(name) { $0.tone[keyPath: key] = v } }
@@ -258,16 +258,16 @@ private final class Panel: View {
             lightStack.addSubview(row)
         }
         filterGrid.onPick = { f in editor.change("") { $0.filter = f } }
-        let left = ButtonGroup.Item(.rotateLeft, "Rotate Left") { editor.change("") { $0.turn(.left) } }
-        let right = ButtonGroup.Item(.rotateRight, "Rotate Right") { editor.change("") { $0.turn(.right) } }
-        let flip = ButtonGroup.Item(.flip, "Flip") { editor.change("") { $0.turn(.mirrored) } }
+        let left = ButtonGroup.Item(.rotateLeft, tr("Rotate Left")) { editor.change("") { $0.turn(.left) } }
+        let right = ButtonGroup.Item(.rotateRight, tr("Rotate Right")) { editor.change("") { $0.turn(.right) } }
+        let flip = ButtonGroup.Item(.flip, tr("Flip")) { editor.change("") { $0.turn(.mirrored) } }
         let shape = PopUpButton(Editor.shapes.map(\.0)) { [unowned self] i in shapeIndex = i; editor.setShape(Editor.shapes[i].1.map { $0 == 0 ? editor.shape : $0 }) }
-        shape.accessibilityLabel = "Shape"
+        shape.accessibilityLabel = tr("Shape")
         turn.onChange = { v in editor.change("angle") { $0.angle = abs(v) < 0.4 ? 0 : (v * 10).rounded() / 10 } }
-        turn.accessibilityLabel = "Straighten"
+        turn.accessibilityLabel = tr("Straighten")
         turn.origin = 0
-        for v in [Stack(.horizontal, alignment: .center, [Label("Turn"), Spacer(), ButtonGroup([left, right, flip])]), Stack(.horizontal, alignment: .center, [Label("Shape"), Spacer(), shape]),
-                  Stack(.vertical, spacing: 4, alignment: .fill, [Stack(.horizontal, [Label("Straighten"), Spacer(), angle]), turn]), size] as [View] { frameStack.addSubview(v) }
+        for v in [Stack(.horizontal, alignment: .center, [Label(tr("Turn")), Spacer(), ButtonGroup([left, right, flip])]), Stack(.horizontal, alignment: .center, [Label(tr("Shape")), Spacer(), shape]),
+                  Stack(.vertical, spacing: 4, alignment: .fill, [Stack(.horizontal, [Label(tr("Straighten")), Spacer(), angle]), turn]), size] as [View] { frameStack.addSubview(v) }
         for s in [light, filters, frame_] { pages.addSubview(s) }
         done.action = { editor.done() }
         cancel.action = { editor.cancel() }
@@ -289,7 +289,7 @@ private final class Panel: View {
         if turn.value != look.angle { turn.set(look.angle) }
         angle.text = look.angle.formatted(.number.precision(.fractionLength(0...1))) + "°"
         let (w, h) = editor.size
-        size.text = w > 0 ? "\(w) × \(h) pixels" : ""
+        size.text = w > 0 ? tr("\(w) × \(h) pixels") : ""
         reset.isEnabled = !look.isNothing
     }
     override func layout() {

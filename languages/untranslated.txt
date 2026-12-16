@@ -755,6 +755,12 @@
 "The quick brown fox jumps over the lazy dog. 0123456789"
 "Type here"
 
+[Photos]
+""
+"0"
+"0°"
+"{0}"
+
 [Preview]
 ""
 "/proc/{0}/fd/{1}"

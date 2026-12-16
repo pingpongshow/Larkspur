@@ -7,7 +7,7 @@ final class Slideshow: View {
     private static var current: (window: Window, view: Slideshow)?
     static func show(_ photos: [Photo], at i: Int) {
         guard current == nil else { return }
-        let view = Slideshow(photos, i), window = Window(title: "Slideshow", size: Size(960, 600), isFullHeight: true)
+        let view = Slideshow(photos, i), window = Window(title: tr("Slideshow"), size: Size(960, 600), isFullHeight: true)
         (window.hasClearTitleBar, window.titleBarOpacity, window.keepsScreenOn) = (true, 0, true)
         window.content.addSubview(Filling(view))
         window.onClose = { view.next?.cancel(); current = nil }
@@ -63,7 +63,7 @@ final class Slideshow: View {
         }
         return true
     }
-    override var accessibility: Accessibility? { var a = Accessibility(.image, label: photos[index].name); a.description = "Slideshow, \(index + 1) of \(photos.count)"; a.isAnnounced = true; return a }
+    override var accessibility: Accessibility? { var a = Accessibility(.image, label: photos[index].name); a.description = tr("Slideshow, \(index + 1) of \(photos.count)"); a.isAnnounced = true; return a }
     override func animate(by dt: Double) -> Bool {
         guard now != nil else { return false }
         if !fade.isSettled { fade.advance(by: dt) } else if before != nil { before = nil }

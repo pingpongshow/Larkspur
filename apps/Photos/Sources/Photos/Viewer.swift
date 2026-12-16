@@ -271,8 +271,8 @@ final class Viewer: View {
         return true
     }
     override var accessibility: Accessibility? {
-        var a = Accessibility(.image, label: photo?.name ?? "Photo")
-        a.description = photo.map { "\($0.day), \(index + 1) of \(photos.count)" } ?? ""
+        var a = Accessibility(.image, label: photo?.name ?? tr("Photo"))
+        a.description = photo.map { tr("\($0.day), \(index + 1) of \(photos.count)") } ?? ""
         return a
     }
 
@@ -310,7 +310,7 @@ final class Viewer: View {
         draw(index, at: shift.value)
         if shift.value != 0 { draw(index - 1, at: shift.value - page * direction); draw(index + 1, at: shift.value + page * direction) }
         if let p = photo, case .some(.none) = Pictures.shared.loaded(p, most) {
-            canvas.draw(TextLayout("This file can’t be shown.", font: Font(size: 15), color: theme.secondaryText, alignment: .center, maxWidth: bounds.width), at: Point(0, bounds.height / 2 - 10))
+            canvas.draw(TextLayout(tr("This file can’t be shown."), font: Font(size: 15), color: theme.secondaryText, alignment: .center, maxWidth: bounds.width), at: Point(0, bounds.height / 2 - 10))
         }
     }
 }
@@ -330,17 +330,17 @@ private final class Arrow: PressControl {
         canvas.draw(isNext != Theme.isRightToLeft ? .chevronRight : .chevronLeft, in: bounds, size: 21, weight: 1.9, Color(1, 1, 1))
         drawFocusRing(canvas)
     }
-    override var accessibility: Accessibility? { var a = Accessibility(.button, label: isNext ? "Next Photo" : "Previous Photo"); (a.isEnabled, a.actions) = (isEnabled, [.press]); return a }
+    override var accessibility: Accessibility? { var a = Accessibility(.button, label: isNext ? tr("Next Photo") : tr("Previous Photo")); (a.isEnabled, a.actions) = (isEnabled, [.press]); return a }
 }
 
 /// A film among the photos, with its controls on glass.
 final class FilmPane: View {
-    private let player = MediaPlayer("Photos"), film: FilmView, glass = FilmGlass(), play: GlyphButton, line = TimeLine(isOnFilm: true), volume: VolumeLine
+    private let player = MediaPlayer(tr("Photos")), film: FilmView, glass = FilmGlass(), play: GlyphButton, line = TimeLine(isOnFilm: true), volume: VolumeLine
     private static var loudness = 1.0
     init(_ photo: Photo) {
         film = FilmView(player)
         film.background = nil
-        play = GlyphButton(.play, "Play", size: 24, isOnFilm: true)
+        play = GlyphButton(.play, tr("Play"), size: 24, isOnFilm: true)
         let player = player
         volume = VolumeLine(Self.loudness, isOnFilm: true) { Self.loudness = $0; player.volume = $0 }
         super.init()
@@ -353,7 +353,7 @@ final class FilmPane: View {
         line.onSeek = { [unowned self] time, _ in player.seek(to: time) }
         player.onChange = { [unowned self] in
             let isPlaying = player.isPlaying
-            (play.glyph, play.label) = (isPlaying ? .pause : .play, isPlaying ? "Pause" : "Play")
+            (play.glyph, play.label) = (isPlaying ? .pause : .play, isPlaying ? tr("Pause") : tr("Play"))
             window?.keepsScreenOn = isPlaying
             setNeedsDisplay(Rect(0, 0, 1, 1))
         }

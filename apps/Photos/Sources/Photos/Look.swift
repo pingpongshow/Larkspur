@@ -8,13 +8,13 @@ struct Tone: Codable, Equatable {
     /// Black becomes grey, from 0 to 1.
     var fade = 0.0
     static let keys: [(name: String, symbol: String, key: WritableKeyPath<Tone, Double>)] = [
-        ("Light", "light", \.light), ("Contrast", "contrast", \.contrast), ("Highlights", "highlights", \.highlights), ("Shadows", "shadows", \.shadows),
-        ("Color", "colour", \.colour), ("Warmth", "warmth", \.warmth), ("Tint", "tint", \.tint)]
+        (tr("Light"), "light", \.light), (tr("Contrast"), "contrast", \.contrast), (tr("Highlights"), "highlights", \.highlights), (tr("Shadows"), "shadows", \.shadows),
+        (tr("Color"), "colour", \.colour), (tr("Warmth"), "warmth", \.warmth), (tr("Tint"), "tint", \.tint)]
 }
 
 enum Filter: String, Codable, CaseIterable {
     case none, vivid, warm, cool, soft, faded, mono, silver, noir
-    var title: String { switch self { case .none: "Original"; default: rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
+    var title: String { switch self { case .none: tr("Original"); default: rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
     var tone: Tone {
         switch self {
         case .none: Tone()

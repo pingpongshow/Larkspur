@@ -167,7 +167,7 @@ final class Library {
                     if fm.contentsEqual(atPath: path, andPath: to) { added.append(to); return }
                     to = home + "/\(bare) \(n).\(ending)"; n += 1
                 }
-                do { try fm.copyItem(atPath: path, toPath: to); added.append(to) } catch { try? fm.removeItem(atPath: to); problem = "“\(name)” could not be copied. Is there enough space?" }
+                do { try fm.copyItem(atPath: path, toPath: to); added.append(to) } catch { try? fm.removeItem(atPath: to); problem = tr("“\(name)” could not be copied. Is there enough space?") }
             }
             for path in paths {
                 var isFolder: ObjCBool = false
@@ -207,10 +207,10 @@ final class Library {
             let fm = FileManager.default, original = originals + "/" + kept
             func fail(_ why: String) -> Result<(String, Photo), SafeFile.Problem> {
                 if old == nil { try? fm.removeItem(atPath: original) }
-                return .failure(SafeFile.Problem(title: "“\(photo.name)” can’t be changed.", message: why))
+                return .failure(SafeFile.Problem(title: tr("“\(photo.name)” can’t be changed."), message: why))
             }
-            if old == nil { do { try fm.copyItem(atPath: path, toPath: original) } catch { return fail("There is not enough room to keep its original.") } }
-            guard let before = fm.contents(atPath: original) else { return fail("Its original can’t be read.") }
+            if old == nil { do { try fm.copyItem(atPath: path, toPath: original) } catch { return fail(tr("There is not enough room to keep its original.")) } }
+            guard let before = fm.contents(atPath: original) else { return fail(tr("Its original can’t be read.")) }
             // Those that can't be written as what they are become JPEG.
             let name = old?.name ?? photo.name, folder = (path as NSString).deletingLastPathComponent
             let format = Self.format(name), bare = folder + "/" + (name as NSString).deletingPathExtension
@@ -219,18 +219,18 @@ final class Library {
             var data: Data?
             if format == .jpeg, look.isOnlyTurned { data = PictureNotes.turning(before, to: PictureNotes.orientation(of: before).then(look.orientation)) }
             if data == nil {
-                guard case .success(let found) = PictureFile.read(original), let first = found.frames.first else { return fail("Its picture can’t be read.") }
-                guard found.frames.count == 1 else { return fail("It moves, and only pictures that stand still can be changed.") }
+                guard case .success(let found) = PictureFile.read(original), let first = found.frames.first else { return fail(tr("Its picture can’t be read.")) }
+                guard found.frames.count == 1 else { return fail(tr("It moves, and only pictures that stand still can be changed.")) }
                 let temporary = originals + "/.\(UUID().uuidString)"
                 defer { unlink(temporary) }
                 let out = Render.make(first, look), kind = format ?? .jpeg
-                guard out.write(to: temporary, as: kind, quality: 94), let new = fm.contents(atPath: temporary) else { return fail("There is not enough room for it.") }
+                guard out.write(to: temporary, as: kind, quality: 94), let new = fm.contents(atPath: temporary) else { return fail(tr("There is not enough room for it.")) }
                 data = kind == .jpeg ? PictureNotes.copying(from: before, into: new) : kind == .png ? PictureNotes.copying(fromPNG: before, into: new) : new
             }
             do { try SafeFile.write(data!, to: to) } catch let p as SafeFile.Problem { _ = fail(""); return .failure(p) } catch { return fail("\(error.localizedDescription)") }
             if to != path { unlink(path) }
             var s = stat()
-            guard stat(to, &s) == 0 else { return fail("It is gone.") }
+            guard stat(to, &s) == 0 else { return fail(tr("It is gone.")) }
             var new = photo
             (new.path, new.modified, new.size) = (to, Photo.modified(s), Int(s.st_size))
             return .success((path, new))
@@ -251,14 +251,14 @@ final class Library {
         let path = photo.path, original = originals + "/" + edit.original
         loop.inBackground({ () -> Result<Photo, SafeFile.Problem> in
             let fm = FileManager.default, folder = (path as NSString).deletingLastPathComponent
-            guard let data = fm.contents(atPath: original) else { return .failure(SafeFile.Problem(title: "“\(photo.name)” can’t be put back.", message: "Its original is gone.")) }
+            guard let data = fm.contents(atPath: original) else { return .failure(SafeFile.Problem(title: tr("“\(photo.name)” can’t be put back."), message: tr("Its original is gone."))) }
             var to = path
             if Photo.ending(edit.name) != Photo.ending(path) {
                 let bare = (edit.name as NSString).deletingPathExtension, ending = (edit.name as NSString).pathExtension
                 to = folder + "/" + edit.name
                 var n = 2; while fm.fileExists(atPath: to) { to = "\(folder)/\(bare) \(n).\(ending)"; n += 1 }
             }
-            do { try SafeFile.write(data, to: to) } catch let p as SafeFile.Problem { return .failure(p) } catch { return .failure(SafeFile.Problem(title: "“\(photo.name)” can’t be put back.", message: error.localizedDescription)) }
+            do { try SafeFile.write(data, to: to) } catch let p as SafeFile.Problem { return .failure(p) } catch { return .failure(SafeFile.Problem(title: tr("“\(photo.name)” can’t be put back."), message: error.localizedDescription)) }
             if to != path { unlink(path) }
             unlink(original)
             var s = stat()

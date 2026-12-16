@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 import LarkspurMedia
 import LarkspurSystem
 
@@ -83,7 +84,7 @@ struct Photo: Codable, Equatable {
     /// What it can be found by.
     func text(albums: [String]) -> String {
         let folder = ((path as NSString).deletingLastPathComponent as NSString).lastPathComponent
-        return Self.plain(([name, folder, camera, Self.format("EEEEdMMMMyyyy", taken), isFilm ? "video film" : "photo"] + albums).joined(separator: " "))
+        return Self.plain(([name, folder, camera, Self.format("EEEEdMMMMyyyy", taken), isFilm ? tr("video film") : "photo"] + albums).joined(separator: " "))
     }
     static func isBefore(_ a: Photo, _ b: Photo) -> Bool { a.taken != b.taken ? a.taken < b.taken : a.name.localizedStandardCompare(b.name) == .orderedAscending }
 }
@@ -108,10 +109,10 @@ enum Grouping: String, Codable, CaseIterable {
     }
 }
 
-func count(_ n: Int, _ one: String) -> String { n == 1 ? "1 \(one)" : "\(n.formatted()) \(one)s" }
 /// “12 photos, 2 videos”
 func count(_ photos: [Photo]) -> String {
     let films = photos.lazy.filter(\.isFilm).count, rest = photos.count - films
-    return films == 0 ? count(rest, "photo") : rest == 0 ? count(films, "video") : count(rest, "photo") + ", " + count(films, "video")
+    let some = tr("\(rest.formatted()) photos", one: "\(rest.formatted()) photo", count: rest), moving = tr("\(films.formatted()) videos", one: "\(films.formatted()) video", count: films)
+    return films == 0 ? some : rest == 0 ? moving : some + ", " + moving
 }
 func clockTime(_ seconds: Double) -> String { let s = Int(seconds.rounded()); return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60) }
