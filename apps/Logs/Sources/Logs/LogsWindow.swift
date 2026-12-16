@@ -10,7 +10,7 @@ final class LogsWindow {
     }
     typealias Source = Question.Source
     let window: Window
-    private let live = ToolbarButton(.pause, "Pause") {}, clear = ToolbarButton(.trash, "Clear") {}, save = ToolbarButton(.export, "Save Messages") {}, search = SearchField("Search Messages")
+    private let live = ToolbarButton(.pause, tr("Pause")) {}, clear = ToolbarButton(.trash, tr("Clear")) {}, save = ToolbarButton(.export, tr("Save Messages")) {}, search = SearchField(tr("Search Messages"))
     private let side = SourceList<Source>(), table: TableView, foot: ReportView, strip = FilterStrip(), holder: LogsHolder, journal = Journal()
     private(set) var question = Question()
     private(set) var isLive = true
@@ -21,18 +21,18 @@ final class LogsWindow {
 
     private init() {
         var row: (Int) -> Report? = { _ in nil }
-        let kind = TableColumn("Type", width: 94, text: { row($0).flatMap { $0.kind == .note ? nil : $0.kind.title } ?? "" })
+        let kind = TableColumn(tr("Type"), width: 94, text: { row($0).flatMap { $0.kind == .note ? nil : $0.kind.title } ?? "" })
         kind.mark = { row($0)?.kind.color($1) }
-        table = TableView([kind, TableColumn("Time", width: 128, text: { row($0).map { Report.stamp($0.time) } ?? "" }), TableColumn("From", width: 150, text: { row($0)?.name ?? "" }),
-                           TableColumn("Message", width: 400, isFlexible: true, text: { row($0).map { $0.message.split(separator: "\n").first.map(String.init) ?? "" } ?? "" })], rowHeight: 22)
-        table.accessibilityLabel = "Messages"
+        table = TableView([kind, TableColumn(tr("Time"), width: 128, text: { row($0).map { Report.stamp($0.time) } ?? "" }), TableColumn(tr("From", context: "source"), width: 150, text: { row($0)?.name ?? "" }),
+                           TableColumn(tr("Message", context: "log"), width: 400, isFlexible: true, text: { row($0).map { $0.message.split(separator: "\n").first.map(String.init) ?? "" } ?? "" })], rowHeight: 22)
+        table.accessibilityLabel = tr("Messages", context: "log")
         table.allowsMultipleSelection = true
         foot = ReportView()
         holder = LogsHolder(strip, SplitView(side: foot, main: table, edge: .bottom, length: 170, limits: 90...500))
-        window = Window(title: "Logs", size: Size(1000, 640), minimumSize: Size(640, 400), toolbar: Toolbar(trailing: [live, clear, save], search: search), isFullHeight: true)
+        window = Window(title: tr("Logs"), size: Size(1000, 640), minimumSize: Size(640, 400), toolbar: Toolbar(trailing: [live, clear, save], search: search), isFullHeight: true)
         window.content.addSubview(Filling(SplitView(side: SidebarBackground(side), main: BelowToolbar(holder), length: 190, limits: 150...300)))
         row = { [unowned self] in reports.indices.contains($0) ? reports[$0] : nil }
-        side.accessibilityLabel = "Sources"
+        side.accessibilityLabel = tr("Sources")
         side.selected = .all
         side.onSelect = { [unowned self] source in question.source = source; ask() }
         table.onSelect = { [unowned self] rows in
@@ -44,8 +44,8 @@ final class LogsWindow {
         table.rowMenu = { [unowned self] rows in
             guard let first = rows.first, reports.indices.contains(first) else { return nil }
             let name = reports[first].name, program = reports[first].facts["COREDUMP_EXE"] ?? reports[first].facts["_EXE"]
-            return Menu([MenuItem("Copy") { [unowned self] in table.onCopy?(rows) }, .separator, MenuItem("Show Only “\(name)”") { [unowned self] in only(name) },
-                         MenuItem("Show Program in Files", isEnabled: program != nil) { FilesApp.show([program!]) }])
+            return Menu([MenuItem(tr("Copy")) { [unowned self] in table.onCopy?(rows) }, .separator, MenuItem(tr("Show Only “\(name)”")) { [unowned self] in only(name) },
+                         MenuItem(tr("Show Program in Files"), isEnabled: program != nil) { FilesApp.show([program!]) }])
         }
         search.onChange = { [unowned self] text in
             typing?.cancel()
@@ -64,9 +64,9 @@ final class LogsWindow {
         table.focus()
     }
     private func build() {
-        side.groups = [("Messages", [.init(.all, "All Messages", .list), .init(.errors, "Warnings and Errors", .warning), .init(.crashes, "Crashes", .bolt)]),
-                       ("Sources", [.init(.apps, "Apps", .grid), .init(.system, "System", .computer), .init(.kernel, "Kernel", .chip)]),
-                       ("Since the Computer Started", starts.prefix(12).enumerated().map { i, start in .init(.start(start.id), i == 0 ? "This Time" : start.from.formatted(.dateTime.month(.abbreviated).day().hour().minute()), .power) })]
+        side.groups = [(tr("Messages", context: "log"), [.init(.all, tr("All Messages", context: "log"), .list), .init(.errors, tr("Warnings and Errors"), .warning), .init(.crashes, tr("Crashes"), .bolt)]),
+                       (tr("Sources"), [.init(.apps, tr("Apps"), .grid), .init(.system, tr("System"), .computer), .init(.kernel, tr("Kernel"), .chip)]),
+                       (tr("Since the Computer Started"), starts.prefix(12).enumerated().map { i, start in .init(.start(start.id), i == 0 ? tr("This Time") : start.from.formatted(.dateTime.month(.abbreviated).day().hour().minute()), .power) })]
     }
 
     // MARK: Reading
@@ -75,7 +75,7 @@ final class LogsWindow {
     private func ask() {
         journal.stop()
         (reports, hasEarlier, isWhole, isReading) = ([], true, false, true)
-        table.emptyMessage = question.words.isEmpty ? "" : "Searching…"
+        table.emptyMessage = question.words.isEmpty ? "" : tr("Searching…")
         table.refresh(count: 0, selected: [])
         tell()
         journal.read(question) { [unowned self] all in
@@ -83,7 +83,7 @@ final class LogsWindow {
             // What was selected stays so if it is still there.
             chosen.formIntersection(all.map(\.cursor))
             if chosen.isEmpty { foot.show(nil) }
-            table.emptyMessage = question.words.isEmpty ? question.source == .crashes ? "No program has crashed." : "No Messages" : "No message has “\(question.words)” in it."
+            table.emptyMessage = question.words.isEmpty ? question.source == .crashes ? tr("No program has crashed.") : tr("No Messages", context: "log") : tr("No message has “\(question.words)” in it.")
             refresh(above: 0)
             table.scrollToEnd()
             if isLive { follow() }
@@ -120,7 +120,7 @@ final class LogsWindow {
         holder.setNeedsLayout()
         (clear.isEnabled, save.isEnabled) = (!reports.isEmpty, !reports.isEmpty)
         (live.symbol, live.isOn) = (isLive ? .pause : .play, false)
-        live.accessibilityLabel = isLive ? "Pause" : "Go On"
+        live.accessibilityLabel = isLive ? tr("Pause") : tr("Go On")
     }
 
     // MARK: What can be done
@@ -135,7 +135,7 @@ final class LogsWindow {
         guard isWhole else { return }
         let last = reports.last?.cursor
         (reports, chosen, hasEarlier) = ([], [], false)
-        table.emptyMessage = "New messages are shown here."
+        table.emptyMessage = tr("New messages are shown here.")
         refresh(above: 0)
         foot.show(nil)
         if isLive, let last { journal.follow(question, after: last) { [unowned self] new in reports += new; refresh(above: 0); table.scrollToEnd() } }
@@ -146,17 +146,17 @@ final class LogsWindow {
     /// The chosen messages, or all that are shown, on paper.
     var printPages: PrintPages {
         let rows = chosen.count > 1 ? reports.filter { chosen.contains($0.cursor) } : reports
-        let pages = PrintPages(title: "Messages")
+        let pages = PrintPages(title: tr("Messages", context: "log"))
         pages.text(rows.suffix(20_000).map(\.line).joined(separator: "\n"), font: Font(size: 8, family: "JetBrains Mono"))
         return pages
     }
     func keep() {
         let rows = chosen.count > 1 ? reports.filter { chosen.contains($0.cursor) } : reports
-        FileDialog.save("Save Messages", name: "Messages.txt", on: window) { [weak self] answer in
+        FileDialog.save(tr("Save Messages"), name: tr("Messages", context: "log") + ".txt", on: window) { [weak self] answer in
             guard let path = answer?.files.first else { return }
             Application.shared.loop.inBackground({ () -> String? in
                 do { try (rows.map(\.line).joined(separator: "\n") + "\n").write(toFile: path, atomically: true, encoding: .utf8); return nil } catch { return error.localizedDescription }
-            }) { problem in if let problem { Alert("The messages can’t be saved.", message: problem, style: .warning).show(on: self?.window) } }
+            }) { problem in if let problem { Alert(tr("The messages can’t be saved."), message: problem, style: .warning).show(on: self?.window) } }
         }
     }
 }
@@ -171,11 +171,11 @@ extension Report.Kind {
 private final class FilterStrip: View {
     var onClear: () -> Void = {}
     private let label = Label("", font: Font(size: 12), isSecondary: true, maxLines: 2)
-    private lazy var button = Button("Show All") { [unowned self] in onClear() }
+    private lazy var button = Button(tr("Show All")) { [unowned self] in onClear() }
     private(set) var height = 0.0
     init() { super.init(); addSubview(label); addSubview(button) }
     func show(only name: String?, isPartial: Bool) {
-        label.text = name.map { "Only what “\($0)” reported" } ?? (isPartial ? "You see your own messages. Administrators see those of the system too." : "")
+        label.text = name.map { tr("Only what “\($0)” reported") } ?? (isPartial ? tr("You see your own messages. Administrators see those of the system too.") : "")
         button.isHidden = name == nil
         height = name == nil && !isPartial ? 0 : 38
         isHidden = height == 0
@@ -200,13 +200,13 @@ private final class LogsHolder: View {
 /// All of one message, which can be selected, and where it came from.
 private final class ReportView: View {
     private let title = Label("", font: Font(size: 13, weight: 600)), time = Label("", font: Font(size: 12), isSecondary: true, alignment: .trailing), facts = Label("", font: Font(size: 11.5), isSecondary: true)
-    private let text: TextView, scroller: ScrollView, nothing = Label("Select a message to read all of it.", font: Font(size: 13), isSecondary: true, alignment: .center)
+    private let text: TextView, scroller: ScrollView, nothing = Label(tr("Select a message to read all of it."), font: Font(size: 13), isSecondary: true, alignment: .center)
     init() {
         (scroller, text) = TextView.scrolling()
         text.allowsEditing = false
         text.font = Font(size: 12, family: "JetBrains Mono")
         text.textInset = Size(14, 8)
-        text.accessibilityLabel = "Message"
+        text.accessibilityLabel = tr("Message", context: "log")
         super.init()
         for view in [title, time, facts, scroller, nothing] as [View] { addSubview(view) }
         show(nil)
@@ -220,7 +220,7 @@ private final class ReportView: View {
             func fact(_ name: String, _ key: String) -> String? { report.facts[key].map { "\(name) \($0)" } }
             facts.text = [report.kind.title, fact("process", "_PID"), report.facts["COREDUMP_EXE"] ?? report.facts["_EXE"], report.facts["_SYSTEMD_USER_UNIT"] ?? report.facts["_SYSTEMD_UNIT"],
                           report.facts["CODE_FILE"].map { $0 + (report.facts["CODE_LINE"].map { ":\($0)" } ?? "") }].compactMap { $0 }.joined(separator: " · ")
-            text.text = report.message.isEmpty ? "(No text)" : report.message
+            text.text = report.message.isEmpty ? tr("(No text)") : report.message
             scroller.scroll(to: Point(0, 0), animated: false)
         }
         setNeedsLayout()

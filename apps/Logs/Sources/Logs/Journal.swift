@@ -4,7 +4,7 @@ import LarkspurSystem
 
 /// Something that a program or the system reported.
 struct Report: Equatable, Sendable {
-    enum Kind: Int, Sendable { case note, warning, error; var title: String { switch self { case .note: "Message"; case .warning: "Warning"; case .error: "Error" } } }
+    enum Kind: Int, Sendable { case note, warning, error; var title: String { switch self { case .note: tr("Message", context: "log"); case .warning: tr("Warning"); case .error: tr("Error") } } }
     var cursor: String, time: Date, priority: Int, name: String, message: String, facts: [String: String]
     var kind: Kind { priority <= 3 ? .error : priority == 4 ? .warning : .note }
     var isCrash: Bool { facts["MESSAGE_ID"] == Journal.crash }
@@ -21,7 +21,7 @@ struct Report: Equatable, Sendable {
         facts = all.compactMapValues(text)
         guard let cursor = facts["__CURSOR"], let at = facts["__REALTIME_TIMESTAMP"].flatMap(Double.init) else { return nil }
         (self.cursor, time, priority) = (cursor, Date(timeIntervalSince1970: at / 1e6), facts["PRIORITY"].flatMap(Int.init) ?? 6)
-        name = facts["SYSLOG_IDENTIFIER"] ?? facts["_COMM"] ?? (facts["_TRANSPORT"] == "kernel" ? "kernel" : "Unknown")
+        name = facts["SYSLOG_IDENTIFIER"] ?? facts["_COMM"] ?? (facts["_TRANSPORT"] == "kernel" ? "kernel" : tr("Unknown"))
         message = Self.plain(facts["MESSAGE"] ?? "")
     }
     /// Without the colours that some programs add for a terminal.

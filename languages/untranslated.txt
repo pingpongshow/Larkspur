@@ -775,6 +775,9 @@
 "Reboot"
 "Suspend"
 
+[Logs]
+""
+
 [Mail]
 ""
 "Inter"
