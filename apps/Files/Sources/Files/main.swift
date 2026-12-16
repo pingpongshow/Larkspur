@@ -13,9 +13,15 @@ app.staysWithoutWindows = true
 app.mainMenu = MainMenu.make()
 app.onReopen = { if Browser.all.isEmpty { Browser.open(.folder(Place.home)) } }
 app.shouldQuit = {
-    guard Operations.shared.isWorking else { return true }
+    guard Operations.shared.isWorking else { return quitOrStay() }
     Alert(tr("Files are still being copied or moved."), message: tr("If you quit now, what is not finished yet stays where it was."), style: .warning)
-        .button(tr("Continue"), role: .cancel).button(tr("Quit"), role: .destructive) { app.quit() }.show()
+        .button(tr("Continue"), role: .cancel).button(tr("Quit"), role: .destructive) { if quitOrStay() { app.quit() } }.show()
+    return false
+}
+/// With the desktop, quitting closes the windows, and the files on the desktop stay.
+func quitOrStay() -> Bool {
+    guard showsDesktop else { return true }
+    for browser in Browser.all { browser.window.requestClose() }
     return false
 }
 FilesSettings.store.onChange = Browser.settingsChanged

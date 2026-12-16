@@ -26,6 +26,11 @@ use crate::{
     state::{ClientState, Larkspur, Role},
 };
 
+/// A helper ends with this when it is done with its connection and wants the
+/// program after it to have a new one at once, as the welcome on the stick does
+/// before the shell.
+const HANDS_OVER: i32 = 75;
+
 impl Larkspur {
     pub fn start_helper(&mut self, role: Role, command: String) {
         self.keep_running(role, command, Duration::from_secs(1));
@@ -37,6 +42,9 @@ impl Larkspur {
         let started = Instant::now();
         let again = command.clone();
         let ended = move |state: &mut Larkspur, status: String| {
+            if status == format!("exit status: {HANDS_OVER}") {
+                return state.keep_running(role, again, pause);
+            }
             let lasted = started.elapsed() > Duration::from_secs(5);
             let pause = if lasted { Duration::from_secs(1) } else { pause };
             tracing::warn!("the {role} stopped ({status}); starting it again in {pause:?}");

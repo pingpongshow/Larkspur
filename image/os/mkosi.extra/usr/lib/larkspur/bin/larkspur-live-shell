@@ -3,8 +3,11 @@
 # install it. The menu bar and the Dock come when somebody wants to try it, and
 # also if the welcome screen should fail.
 bin=/usr/lib/larkspur/bin; chosen=${XDG_RUNTIME_DIR:-/tmp}/larkspur-welcomed
+# The welcome uses the connection that the window server gave the shell. The shell
+# needs one of its own, so this ends with 75, and the server starts it at once.
 if [ ! -e "$chosen" ]; then
   "${LARKSPUR_WELCOME:-$bin/Installer}" --welcome
   : >"$chosen"
+  exit 75
 fi
 exec "${LARKSPUR_REAL_SHELL:-$bin/larkspur-shell}"

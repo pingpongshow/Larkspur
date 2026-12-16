@@ -5,7 +5,7 @@
 ## Adding a printer
 
 Printers on your network are usually found by themselves and need no driver. To add one, open
-**Settings › Printers**:
+**Settings › Printers**, or click **+** in **Print Center**:
 
 - printers on the network appear under **In This Network**; click **Add** beside one
 - **Add by address…** takes an IP address or a name such as `printer.local`
@@ -36,5 +36,9 @@ A PDF keeps the paper size and orientation you chose.
 
 **Print Center** (in Utilities) shows what is waiting on all printers or one, and what was
 printed before. Documents can be held, moved to the front or cancelled; printers can be paused.
+
+Printers are managed here too: **+** in the toolbar adds one found in the network or one by its
+address, and right-clicking a printer in the sidebar (or the **Printer** menu) renames it,
+makes it the default, prints a test page or removes it.
 
 ![Print Center](../images/print-center.png)

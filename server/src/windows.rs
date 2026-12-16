@@ -536,10 +536,13 @@ impl Larkspur {
             self.shelf.remove(index);
             self.refit_zoomed();
         }
+        let is_last = had_focus && next.is_none() && stays.is_none();
         // Even without the keyboard it may have blocked another window.
         self.focus_window(next);
         if let Some(key) = stays {
             self.stay_with(key);
+        } else if is_last {
+            self.desktop_takes_over();
         }
         self.pointer_stale = true;
         self.needs_redraw = true;
@@ -557,7 +560,11 @@ impl Larkspur {
         self.hidden_apps.retain(|hidden| hidden != key);
         if self.front_app.as_ref() == Some(key) && self.active_window().is_none() {
             let next = self.space.elements().rev().find(|w| app(w).as_ref() != Some(key) && !is_panel(w)).cloned();
+            let is_last = next.is_none();
             self.focus_window(next);
+            if is_last {
+                self.desktop_takes_over();
+            }
         }
     }
 

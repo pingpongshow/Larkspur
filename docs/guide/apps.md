@@ -284,7 +284,8 @@ users need an administrator. **Info** (⌘I) shows a process' details and open f
 ## Print Center
 
 Everything waiting to be printed, on all printers or one, and what was printed before. Hold,
-move ahead or cancel documents; pause printers. See [Printing and PDF](printing.md).
+move ahead or cancel documents; add, rename, pause and remove printers. See
+[Printing and PDF](printing.md).
 
 ## System Information
 

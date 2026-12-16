@@ -23,7 +23,7 @@ export PATH=$PATH:/usr/sbin:/sbin
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends mkosi qemu-system-x86 ovmf qemu-system-arm qemu-efi-aarch64 systemd-repart systemd-boot cryptsetup-bin btrfs-progs \
   erofs-utils dosfstools mtools uidmap bubblewrap patchelf zstd reprepro binutils-x86-64-linux-gnu dpkg-dev >/dev/null
 work=~/$ARCH/os; mkdir -p $work/packages $work/out $work/cache
-bash ~/larkspur/image/usb/package.sh $work/packages $ARCH
+NO_DEMOS=1 bash ~/larkspur/image/usb/package.sh $work/packages $ARCH
 # The engine of the browser, see image/webkit.
 case $ARCH in x86-64) debian=amd64 ;; *) debian=arm64 ;; esac
 rm -f $work/packages/larkspur-webkit_*; cp $(ls -t ~/webkit/larkspur-webkit_*_$debian.deb | head -1) $work/packages/

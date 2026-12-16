@@ -13,7 +13,9 @@ final class PrintWindow {
     enum Place: Hashable { case all, past, printer(String) }
     let window: Window
     private let side = SourceList<Place>(selected: .all), table: TableView, strip = PrinterStrip(), holder: PrintHolder, printers = Printers.shared
-    private let hold = ToolbarButton(.pause, tr("Wait")) {}, cancel = ToolbarButton(.cross, tr("Cancel")) {}
+    private let add = ToolbarButton(.plus, tr("Add Printer")) {}, hold = ToolbarButton(.pause, tr("Wait")) {}, cancel = ToolbarButton(.cross, tr("Cancel")) {}
+    /// Printers being added, by address, and the one to show once it is there.
+    private var adding: Set<String> = [], added: String?
     private var observation: Observation?, timer: EventLoop.Timer?, jobs: [Job] = [], chosen: Set<Int> = [], place = Place.all
 
     private init() {
@@ -24,7 +26,7 @@ final class PrintWindow {
         table.accessibilityLabel = tr("Documents")
         table.allowsMultipleSelection = true
         holder = PrintHolder(strip, table)
-        window = Window(title: tr("Print Center"), size: Size(860, 480), minimumSize: Size(560, 320), toolbar: Toolbar(trailing: [hold, cancel]), isFullHeight: true)
+        window = Window(title: tr("Print Center"), size: Size(860, 480), minimumSize: Size(560, 320), toolbar: Toolbar(leading: [add], trailing: [hold, cancel]), isFullHeight: true)
         window.content.addSubview(Filling(SplitView(side: SidebarBackground(side), main: BelowToolbar(holder), length: 200, limits: 160...320)))
         job = { [unowned self] in jobs.indices.contains($0) ? jobs[$0] : nil }
         printer = { [unowned self] id in printers.all.first { $0.id == id }?.title ?? id.replacingOccurrences(of: "_", with: " ") }
@@ -33,6 +35,7 @@ final class PrintWindow {
         side.menuOf = { [unowned self] place in if case .printer(let id) = place, let one = printers.all.first(where: { $0.id == id }) { return Menu(items(of: one)) }; return nil }
         table.onSelect = { [unowned self] rows in chosen = Set(rows.compactMap { jobs.indices.contains($0) ? jobs[$0].id : nil }); tell() }
         table.rowMenu = { [unowned self] _ in Menu(jobItems()) }
+        add.menuOnPress = { [unowned self] in Menu(addItems()) }
         hold.action = { [unowned self] in holdOrGo() }
         cancel.action = { [unowned self] in end() }
         strip.onPress = { [unowned self] printer in printer.isStopped ? resume(printer) : pause(printer) }
@@ -51,15 +54,16 @@ final class PrintWindow {
     private var printer: Printer? { if case .printer(let id) = place { printers.all.first { $0.id == id } } else { nil } }
 
     private func refresh() {
-        // Those that are only somewhere in the network are no concern here, until something is printed on them.
+        // Added printers show, to be managed. Those that are only somewhere in the network are no concern here, until something is printed on them.
         let mine = printers.all.filter { one in one.isAdded || one.isPrinting || printers.jobs.contains { $0.printer == one.id } }
         let count = printers.jobs.count
         side.groups = [("", [.init(.all, tr("Waiting"), .list, note: count == 0 ? "" : "\(count)"), .init(.past, tr("Printed"), .check)]),
                        (tr("Printers"), mine.map { one in let n = printers.jobs.filter { $0.printer == one.id }.count; return .init(.printer(one.id), one.title, one.isStopped || one.problem != nil ? .warning : .printer, note: n == 0 ? "" : "\(n)") })]
         if case .printer(let id) = place, !mine.contains(where: { $0.id == id }) { (place, side.selected) = (.all, .all) }
+        if let uri = added, let new = mine.first(where: { $0.uri == uri }) { (added, place, chosen) = (nil, .printer(new.id), []); side.selected = place }
         jobs = switch place { case .all: printers.jobs; case .past: printers.past; case .printer(let id): printers.jobs.filter { $0.printer == id } }
         chosen.formIntersection(jobs.map(\.id))
-        table.emptyMessage = !printers.hasLooked ? "" : !printers.exists ? tr("The service for printing does not run.") : place == .past ? tr("Nothing was printed yet.") : tr("Nothing is waiting to be printed.")
+        table.emptyMessage = !printers.hasLooked ? "" : !printers.exists ? tr("The service for printing does not run.") : place == .past ? tr("Nothing was printed yet.") : !printers.all.contains(where: \.isAdded) ? tr("No printer has been added. Add one with the + button.") : tr("Nothing is waiting to be printed.")
         table.refresh(count: jobs.count, selected: IndexSet(jobs.indices.filter { chosen.contains(jobs[$0].id) }))
         strip.show(printer)
         holder.setNeedsLayout()
@@ -82,10 +86,72 @@ final class PrintWindow {
         return [MenuItem(isHeld ? tr("Go On") : tr("Hold"), isEnabled: !waiting.isEmpty) { [weak self] in self?.holdOrGo() }, MenuItem(tr("Print Next"), isEnabled: waiting.count == 1 && !waiting[0].isPrinting && !isHeld) { [weak self] in self?.change { $0.hurry($1, $2) } },
                 .separator, MenuItem(tr("Cancel Printing"), shortcut: Shortcut(.deleteBackward), isEnabled: !waiting.isEmpty) { [weak self] in self?.end() }]
     }
-    func printerItems() -> [MenuItem] { printer.map(items) ?? [MenuItem(tr("No Printer Is Selected"), isEnabled: false) {}] }
+    func printerItems() -> [MenuItem] {
+        let chosen = printer.map(items) ?? [MenuItem(tr("No Printer Is Selected"), isEnabled: false) {}]
+        return [MenuItem(tr("Add Printer"), submenu: Menu(addItems())), .separator] + chosen
+    }
     private func items(of printer: Printer) -> [MenuItem] {
-        [MenuItem(printer.isStopped ? tr("Go On Printing") : tr("Pause Printer"), isEnabled: printer.isAdded) { [weak self] in printer.isStopped ? self?.resume(printer) : self?.pause(printer) },
-         MenuItem(tr("Print Test Page")) { [weak self] in self?.printers.printTestPage(printer) { self?.done(tr("The page can’t be printed."), $0) } }, .separator, MenuItem(tr("Printer Settings…")) { SettingsApp.open(.printers) }]
+        var items = [MenuItem(printer.isStopped ? tr("Go On Printing") : tr("Pause Printer"), isEnabled: printer.isAdded) { [weak self] in printer.isStopped ? self?.resume(printer) : self?.pause(printer) },
+                     MenuItem(tr("Print Test Page")) { [weak self] in self?.printers.printTestPage(printer) { self?.done(tr("The page can’t be printed."), $0) } },
+                     MenuItem(tr("Use as Default"), isEnabled: !printer.isUsual) { [weak self] in self?.printers.makeUsual(printer) { self?.done(tr("The default printer can’t be changed."), $0) } }]
+        if printer.isAdded {
+            items += [.separator, MenuItem(tr("Rename…")) { [weak self] in self?.askForName(printer) }, MenuItem(tr("Remove Printer…")) { [weak self] in self?.askToRemove(printer) }]
+        }
+        return items + [.separator, MenuItem(tr("Printer Settings…")) { SettingsApp.open(.printers) }]
+    }
+
+    // MARK: Adding and removing printers
+
+    /// The printers in the network that are not added yet, and a way to add one by its address.
+    func addItems() -> [MenuItem] {
+        let found = printers.all.filter { !$0.isAdded && !$0.uri.isEmpty }
+        var items = found.map { one in
+            MenuItem(adding.contains(one.uri) ? tr("Adding “\(one.title)”…") : one.title, isEnabled: !adding.contains(one.uri)) { [weak self] in self?.add(one.uri, one.title) }
+        }
+        if items.isEmpty { items = [MenuItem(printers.hasLooked ? tr("No Printer Found in This Network") : tr("Looking for Printers…"), isEnabled: false) {}] }
+        return items + [.separator, MenuItem(tr("Add by Address…")) { [weak self] in self?.askForAddress() }]
+    }
+    private func add(_ uri: String, _ title: String) {
+        adding.insert(uri)
+        MainMenu.refresh()
+        printers.add(uri: uri, title: title) { [weak self] problem in
+            guard let self else { return }
+            adding.remove(uri)
+            // The new printer is chosen when the list has it, so what it does can be seen at once.
+            if problem == nil { added = uri }
+            done(tr("“\(title)” can’t be added."), problem)
+        }
+    }
+    private func askForAddress(_ text: String = "", _ name: String = "", _ problem: String = tr("Most modern printers can be added with their address. It is usually shown in the printer’s own settings.")) {
+        let address = TextField(text, placeholder: tr("192.168.1.20 or printer.local")), title = TextField(name, placeholder: tr("Name"))
+        (address.accessibilityLabel, title.accessibilityLabel) = (tr("Address"), tr("Name"))
+        let alert = Alert(tr("Add a printer."), message: problem)
+        alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [address, title])
+        alert.button(tr("Add")) { [unowned self] in
+            guard let uri = Printers.uri(for: address.text) else { return askForAddress(address.text, title.text, tr("This is not the address of a printer.")) }
+            let name = title.text.trimmingCharacters(in: .whitespaces)
+            add(uri, name.isEmpty ? URL(string: uri)?.host ?? tr("Printer") : name)
+        }
+        alert.button(tr("Cancel"), role: .cancel)
+        alert.show(on: window).focus(address)
+    }
+    private func askForName(_ printer: Printer) {
+        let field = TextField(printer.title, placeholder: tr("Name"))
+        field.accessibilityLabel = tr("Name")
+        let alert = Alert(tr("What should the printer be called?"))
+        alert.extra = field
+        alert.button(tr("Rename")) { [unowned self] in
+            let name = field.text.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty, name != printer.title else { return }
+            printers.rename(printer, name) { [weak self] in self?.done(tr("The name can’t be changed."), $0) }
+        }
+        alert.button(tr("Cancel"), role: .cancel)
+        alert.show(on: window).focus(field)
+    }
+    private func askToRemove(_ printer: Printer) {
+        Alert(tr("Remove “\(printer.title)”?"), message: tr("What still waits to be printed there is canceled."))
+            .button(tr("Remove")) { [unowned self] in printers.remove(printer) { [weak self] in self?.done(tr("The printer can’t be removed."), $0) } }
+            .button(tr("Cancel"), role: .cancel).show(on: window)
     }
     private func done(_ title: String, _ problem: String?) {
         printers.read()

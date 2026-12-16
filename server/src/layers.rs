@@ -179,15 +179,21 @@ impl Larkspur {
         // First the place, so that the first answer has the right size.
         map.arrange();
         let top = map.non_exclusive_zone().loc.y;
+        let mut is_first = false;
         if let Some(layer) = map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL) {
             let configured = with_states(surface, |states| {
                 states.data_map.get::<LayerSurfaceData>().is_some_and(|data| data.lock().unwrap().initial_configure_sent)
             });
             if !configured {
                 layer.layer_surface().send_configure();
+                is_first = true;
             }
         }
         drop(map);
+        // The desktop came after everything else had closed, as after the welcome.
+        if is_first && surface.client().is_some_and(|client| is_desktop_app(&client)) && self.nothing_in_use() {
+            self.desktop_takes_over();
+        }
         if is_lock_surface(surface) {
             return self.lock_committed();
         }

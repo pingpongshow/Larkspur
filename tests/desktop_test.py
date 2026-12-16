@@ -54,7 +54,9 @@ check("and the desktop has the keyboard again", wait(is_front), front()); click(
 click(*at("Projects"), 2); check("a folder opens in a window", wait(lambda: "Projects" in titles()), titles()); settle(); shot("08-window"); key(CMD, e.KEY_W); check("which closes", wait(lambda: "Projects" not in titles()), titles())
 
 # --- The menu of the desktop
-spot_ = (WIDTH * 0.2, HEIGHT * 0.5); right_click(spot_); settle(); shot("09-menu"); pick("New Folder"); check("a new folder", wait(lambda: on_disk(DESK + "/untitled folder")), names_in(DESK)); time.sleep(0.5)
+def is_free(p): return not any(float(x) <= p[0] <= float(x) + float(w) and float(y) <= p[1] <= float(y) + float(h) for x, y, w, h, *_ in windows())
+# Somewhere with no window and no file, wherever the app's window is.
+spot_ = next(p for p in [(WIDTH * 0.2, HEIGHT * 0.5), (WIDTH * 0.45, HEIGHT * 0.6), (WIDTH * 0.2, HEIGHT * 0.75)] if is_free(p)); right_click(spot_); settle(); shot("09-menu"); pick("New Folder"); check("a new folder", wait(lambda: on_disk(DESK + "/untitled folder")), names_in(DESK)); time.sleep(0.5)
 check("where the menu was", near(at("untitled folder"), spot_, 80), at("untitled folder")); type_text("New"); key(e.KEY_ENTER); check("named at once", wait(lambda: "New" in there()), there())
 right_click(spot_ if not near(at("New"), spot_, 60) else (WIDTH * 0.45, HEIGHT * 0.8)); pick("Sort By", "Name"); check("sorted", wait(lambda: at(FIRST[0])[0] > WIDTH - 90), at(FIRST[0])); time.sleep(0.6); shot("10-sorted")
 column = [at(n)[1] for n in there() if at(n)[0] > WIDTH - 90]; check("in order", column == sorted(column) and len(column) >= 4, column)

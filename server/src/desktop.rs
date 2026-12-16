@@ -85,6 +85,23 @@ impl Larkspur {
         order.filter_map(|i| self.desktop_on(i)).map(|(layer, _)| layer.wl_surface().clone()).find(theirs)
     }
 
+    /// With no window left to use, the app with the desktop is in use, as after
+    /// a press on it: its menus show, and keys go to the files there.
+    pub fn desktop_takes_over(&mut self) {
+        if self.lock.is_locked() {
+            return;
+        }
+        if let Some((layer, _)) = self.desktop_on(self.screen_at(self.seat.get_pointer().unwrap().current_location())) {
+            self.turn_to_desktop(layer.wl_surface().clone());
+        }
+    }
+
+    /// No window has the keyboard, and no app but the shell is in use.
+    pub fn nothing_in_use(&self) -> bool {
+        let is_shell = |key: &AppKey| self.app_object(key).is_some_and(|app| app.object.client().is_some_and(|c| crate::layers::is_shell(&c)));
+        self.active_window().is_none() && self.front_app.as_ref().is_none_or(is_shell)
+    }
+
     fn turn_to_desktop(&mut self, surface: WlSurface) {
         let Some(client) = surface.client() else { return };
         let key = (client.id(), None);

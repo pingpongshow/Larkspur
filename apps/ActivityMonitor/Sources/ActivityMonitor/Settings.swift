@@ -31,7 +31,7 @@ struct MonitorSettings: Codable, Equatable {
     var tab = Tab.cpu, filter = Filter.all
     var sorting: [String: Sorting] = [:]
     /// Seconds from one look to the next.
-    var interval = 5.0
+    var interval = 2.0
 
     static let store = SettingsStore("activity-monitor", initial: MonitorSettings())
     static var now: MonitorSettings { store.settings }
@@ -42,6 +42,6 @@ struct MonitorSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         get(.tab, &tab); get(.filter, &filter); get(.sorting, &sorting); get(.interval, &interval)
-        if !Self.intervals.contains(where: { $0.seconds == interval }) { interval = 5 }
+        if !Self.intervals.contains(where: { $0.seconds == interval }) { interval = 2 }
     }
 }
