@@ -10,9 +10,9 @@ final class StopwatchPage: View, ClockPage {
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         scroller = ScrollView(rows)
         super.init(frame: frame)
-        start = RoundButton("Start", color: Colors.go) { Self.toggle() }
-        lap = RoundButton("Lap") { Self.lapOrReset() }
-        rows.accessibilityLabel = "Laps"
+        start = RoundButton(tr("Start"), color: Colors.go) { Self.toggle() }
+        lap = RoundButton(tr("Lap")) { Self.lapOrReset() }
+        rows.accessibilityLabel = tr("Laps")
         [dial, lap, start, scroller].forEach(addSubview)
     }
     static func toggle() {
@@ -29,8 +29,8 @@ final class StopwatchPage: View, ClockPage {
     func focusStart() { window?.focus(start) }
     func refresh() {
         let watch = ClockSettings.now.stopwatch, runs = watch.started != nil, isNew = watch == Stopwatch()
-        (start.title, start.color) = (runs ? "Stop" : "Start", runs ? Colors.stop : Colors.go)
-        lap.title = runs || isNew ? "Lap" : "Reset"
+        (start.title, start.color) = (runs ? tr("Stop") : tr("Start"), runs ? Colors.stop : Colors.go)
+        lap.title = runs || isNew ? tr("Lap") : tr("Reset")
         lap.isEnabled = !isNew
         dial.watch = watch
         // The one going on is at the top, and those before do not change.
@@ -72,7 +72,7 @@ final class StopwatchDial: View {
     override func draw(_ canvas: Canvas) {
         figures.draw(Span.exact(watch.time(Date())), in: bounds, font: Font(size: 80, weight: 200), color: theme.text, on: canvas)
     }
-    override var accessibility: Accessibility? { var out = Accessibility(.label, value: watch.started == nil ? Span.exact(watch.time(Date())) : "Running"); out.description = "Stopwatch"; return out }
+    override var accessibility: Accessibility? { var out = Accessibility(.label, value: watch.started == nil ? Span.exact(watch.time(Date())) : tr("Running")); out.description = tr("Stopwatch"); return out }
 }
 
 final class LapRow: View {
@@ -91,7 +91,7 @@ final class LapRow: View {
         return true
     }
     private var text: String { Span.exact(length ?? watch.lengths(Date()).last!) }
-    private var name: String { "Lap \(number)" + (mark == .fastest ? " — fastest" : mark == .slowest ? " — slowest" : "") }
+    private var name: String { mark == .fastest ? tr("Lap \(number) — fastest") : mark == .slowest ? tr("Lap \(number) — slowest") : tr("Lap \(number)") }
     override func draw(_ canvas: Canvas) {
         let dark = Theme.appearance == .dark
         let color = switch mark { case .fastest: Colors.go.mixed(with: dark ? Color(1, 1, 1) : Color(0, 0, 0), 0.2); case .slowest: Colors.stop.mixed(with: dark ? Color(1, 1, 1) : Color(0, 0, 0), 0.15); case nil: theme.text }
@@ -100,5 +100,5 @@ final class LapRow: View {
         figures.draw(text, in: Rect(rtl ? 0 : bounds.width - room + 8, 0, room - 8, bounds.height), font: Font(size: 14), color: color, on: canvas)
         canvas.fill(Rect(0, bounds.height - 1, bounds.width, 1), theme.separator)
     }
-    override var accessibility: Accessibility? { Accessibility(.listItem, label: "\(name), \(length == nil && watch.started != nil ? "running" : text)") }
+    override var accessibility: Accessibility? { Accessibility(.listItem, label: length == nil && watch.started != nil ? tr("\(name), running") : "\(name), \(text)") }
 }

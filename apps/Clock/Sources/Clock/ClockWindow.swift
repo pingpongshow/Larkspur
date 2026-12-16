@@ -11,7 +11,7 @@ final class ClockWindow {
     }
 
     let window: Window
-    private let tabs: SegmentedControl, plus = ToolbarButton(.plus, "Add") {}
+    private let tabs: SegmentedControl, plus = ToolbarButton(.plus, tr("Add")) {}
     private let toolbar: Toolbar
     private let holder = Holder(), ticking: EventLoop.Timer?
     private let pages: [Tab: any ClockPage] = [.world: WorldPage(), .alarms: AlarmPage(), .stopwatch: StopwatchPage(), .timers: TimerPage()]
@@ -20,9 +20,9 @@ final class ClockWindow {
 
     private init() {
         tabs = SegmentedControl(Tab.allCases.map(\.title), selected: 0) { i in ClockSettings.store.change { $0.tab = Tab.allCases[i] } }
-        tabs.accessibilityLabel = "Pages"
+        tabs.accessibilityLabel = tr("Pages")
         toolbar = Toolbar(trailing: [plus], center: tabs)
-        window = Window(title: "Clock", size: Size(740, 480), minimumSize: Size(600, 420), toolbar: toolbar)
+        window = Window(title: tr("Clock"), size: Size(740, 480), minimumSize: Size(600, 420), toolbar: toolbar)
         ticking = Application.shared.loop.schedule(after: 1 - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1), every: 1) { Self.current?.page.tick() }
         window.content.addSubview(Filling(holder))
         plus.action = { [unowned self] in page.add() }

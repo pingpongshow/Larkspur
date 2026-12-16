@@ -4,8 +4,8 @@ import LarkspurSystem
 
 final class TimerPage: View, ClockPage {
     private static let usual = [60.0, 180, 300, 600, 900, 1800, 3600]
-    private let length = NumberFields([.init("Hours", 0...23, digits: 1, after: "hr "), .init("Minutes", 0...59, digits: 1, after: "min "), .init("Seconds", 0...59, digits: 1, after: "sec")], values: [0, 5, 0], font: Font(size: 26))
-    private let label = TextField("", placeholder: "Label"), quick = Stack(.horizontal, spacing: 8)
+    private let length = NumberFields([.init(tr("Hours"), 0...23, digits: 1, after: "hr "), .init(tr("Minutes"), 0...59, digits: 1, after: "min "), .init(tr("Seconds"), 0...59, digits: 1, after: "sec")], values: [0, 5, 0], font: Font(size: 26))
+    private let label = TextField("", placeholder: tr("Label")), quick = Stack(.horizontal, spacing: 8)
     private var start: RoundButton!, sound: SoundChoice!
     private let grid = TileGrid(least: 190, height: 228), scroller: ScrollView
     private var tiles: [TimerTile] = [], shownQuick: [Double] = []
@@ -13,19 +13,19 @@ final class TimerPage: View, ClockPage {
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         scroller = ScrollView(grid)
         super.init(frame: frame)
-        grid.accessibilityLabel = "Timers"
-        label.accessibilityLabel = "Label"
-        quick.accessibilityLabel = "Lengths"
+        grid.accessibilityLabel = tr("Timers")
+        label.accessibilityLabel = tr("Label")
+        quick.accessibilityLabel = tr("Lengths")
         sound = SoundChoice(ClockSettings.now.timerSound) { new in ClockSettings.store.change { $0.timerSound = new } }
-        sound.popUp.accessibilityLabel = "Sound When It Ends"
-        start = RoundButton("Start", color: Colors.go) { [unowned self] in startTyped() }
+        sound.popUp.accessibilityLabel = tr("Sound When It Ends")
+        start = RoundButton(tr("Start"), color: Colors.go) { [unowned self] in startTyped() }
         length.onChange = { [unowned self] _ in start.isEnabled = seconds > 0 }
         length.onEnter = { [unowned self] in startTyped() }
         label.onSubmit = { [unowned self] _ in startTyped(); return true }
         [length, label, sound.popUp, start, quick, scroller].forEach(addSubview)
     }
     private var seconds: Double { Double(length.values[0] * 3600 + length.values[1] * 60 + length.values[2]) }
-    var addTitle: String? { "Start Timer" }
+    var addTitle: String? { tr("Start Timer") }
     func add() { startTyped() }
     func edit() { length.edit() }
     private func startTyped() {
@@ -47,7 +47,7 @@ final class TimerPage: View, ClockPage {
             quick.subviews.forEach { $0.removeFromSuperview() }
             for one in lengths {
                 let button = Button(Span.words(one)) { [unowned self] in Self.start(one, label.text); label.text = "" }
-                button.accessibilityLabel = "Start " + Span.words(one)
+                button.accessibilityLabel = tr("Start \(Span.words(one))")
                 quick.addSubview(button)
             }
             setNeedsLayout()
@@ -87,8 +87,8 @@ final class TimerTile: Tile {
         super.init()
         let id = timer.id
         let drop = { ClockSettings.store.change { $0.timers.removeAll { $0.id == id } } }
-        cancel = RoundButton("Cancel", size: 56, drop)
-        pause = RoundButton("Pause", size: 56, color: Colors.hand) {
+        cancel = RoundButton(tr("Cancel"), size: 56, drop)
+        pause = RoundButton(tr("Pause"), size: 56, color: Colors.hand) {
             ClockSettings.store.change { s in
                 guard let i = s.timers.firstIndex(where: { $0.id == id }) else { return }
                 let now = Date(), rest = s.timers[i].rest(now)
@@ -96,14 +96,14 @@ final class TimerTile: Tile {
             }
         }
         onRemove = drop
-        removeLabel = "Cancel \(title)"
+        removeLabel = tr("Cancel \(title)")
         addSubview(cancel)
         addSubview(pause)
     }
     private var title: String { timer.label.isEmpty ? Span.words(timer.seconds) : timer.label }
     func show(_ new: Countdown) {
         timer = new
-        (pause.title, pause.color) = (new.isRunning ? "Pause" : "Resume", new.isRunning ? Colors.hand : Colors.go)
+        (pause.title, pause.color) = (new.isRunning ? tr("Pause") : tr("Resume"), new.isRunning ? Colors.hand : Colors.go)
         setNeedsDisplay()
         accessibilityChanged()
     }
@@ -131,5 +131,5 @@ final class TimerTile: Tile {
             ends.draw(RegionSettings.format("jmm").string(from: end), in: Rect(74, bounds.height - 50, bounds.width - 148, 20), font: Font(size: 11.5), color: theme.secondaryText, alignment: .center, on: canvas)
         }
     }
-    override var accessibility: Accessibility? { Accessibility(.listItem, label: "\(title), \(timer.isRunning ? "ends at " + RegionSettings.format("jmm").string(from: timer.ends!) : "paused, " + Span.text(timer.left) + " left")") }
+    override var accessibility: Accessibility? { Accessibility(.listItem, label: timer.isRunning ? tr("\(title), ends at \(RegionSettings.format("jmm").string(from: timer.ends!))") : tr("\(title), paused, \(Span.text(timer.left)) left")) }
 }

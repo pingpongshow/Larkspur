@@ -38,7 +38,7 @@ class Tile: PressControl {
     var onPress: (() -> Void)?
     var onRemove: () -> Void = {} { didSet { remove.action = { [unowned self] in onRemove() } } }
     var contextMenu: () -> Menu? = { nil }
-    var removeLabel = "Remove" { didSet { remove.accessibilityLabel = removeLabel } }
+    var removeLabel = tr("Remove") { didSet { remove.accessibilityLabel = removeLabel } }
 
     override init(frame: Rect = Rect(0, 0, 0, 0)) { super.init(frame: frame); addSubview(remove) }
     override var ringRadius: Double { 12 }

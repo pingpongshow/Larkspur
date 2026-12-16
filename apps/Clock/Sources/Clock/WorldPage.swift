@@ -36,8 +36,8 @@ class TilePage: View {
 
 final class WorldPage: TilePage, ClockPage {
     private var tiles: [WorldTile] = [], timer: EventLoop.Timer?
-    init() { super.init("World clocks", least: 168, height: 208, none: "No World Clocks") }
-    var addTitle: String? { "Add City…" }
+    init() { super.init(tr("World clocks"), least: 168, height: 208, none: tr("No World Clocks")) }
+    var addTitle: String? { tr("Add City…") }
 
     func refresh() {
         let cities = ClockSettings.now.cities
@@ -46,13 +46,13 @@ final class WorldPage: TilePage, ClockPage {
         tiles = cities.map { city in
             if let i = old.firstIndex(where: { $0.city == city }) { return old.remove(at: i) }
             let tile = WorldTile(city)
-            tile.removeLabel = "Remove \(city.name)"
+            tile.removeLabel = tr("Remove \(city.name)")
             tile.onRemove = { ClockSettings.store.change { $0.cities.removeAll { $0 == city } } }
             tile.contextMenu = {
                 let all = ClockSettings.now.cities, i = all.firstIndex(of: city) ?? 0
                 func move(_ to: Int) { ClockSettings.store.change { $0.cities.remove(at: i); $0.cities.insert(city, at: to) } }
-                return Menu([MenuItem("Move to the Start", isEnabled: i > 0) { move(0) }, MenuItem("Move Back", isEnabled: i > 0) { move(i - 1) },
-                             MenuItem("Move On", isEnabled: i < all.count - 1) { move(i + 1) }, .separator, MenuItem("Remove") { ClockSettings.store.change { $0.cities.removeAll { $0 == city } } }])
+                return Menu([MenuItem(tr("Move to the Start"), isEnabled: i > 0) { move(0) }, MenuItem(tr("Move Back"), isEnabled: i > 0) { move(i - 1) },
+                             MenuItem(tr("Move On"), isEnabled: i < all.count - 1) { move(i + 1) }, .separator, MenuItem(tr("Remove")) { ClockSettings.store.change { $0.cities.removeAll { $0 == city } } }])
             }
             return tile
         }
@@ -62,10 +62,10 @@ final class WorldPage: TilePage, ClockPage {
     func add() {
         guard let window else { return }
         let all = Cities.all, now = Date()
-        Chooser("Add City", list: "Cities", choices: all.map { one in
+        Chooser(tr("Add City"), list: tr("Cities"), choices: all.map { one in
             let offset = SystemClock.title(one.city.zone, at: now).components(separatedBy: ", ").last ?? ""
             return ("\(one.city.name), \(one.country) — \(offset)", SystemClock.city(one.city.zone))
-        }, confirm: "Add") { i in
+        }, confirm: tr("Add")) { i in
             ClockSettings.store.change { if !$0.cities.contains(all[i].city) { $0.cities.append(all[i].city) } }
         }.show(on: window)
     }
@@ -96,7 +96,7 @@ final class WorldTile: Tile {
         here.timeZone = .current
         func day(_ c: Calendar) -> Int { let d = c.dateComponents([.year, .month, .day], from: now); return d.year! * 10000 + d.month! * 100 + d.day! }
         let there = day(calendar), home = day(here)
-        return (there == home ? "Today" : there > home ? "Tomorrow" : "Yesterday", Span.ahead(zone.secondsFromGMT(for: now) - TimeZone.current.secondsFromGMT(for: now)))
+        return (there == home ? tr("Today") : there > home ? tr("Tomorrow") : tr("Yesterday"), Span.ahead(zone.secondsFromGMT(for: now) - TimeZone.current.secondsFromGMT(for: now)))
     }
     private func words(_ now: Date) -> String { let d = difference(now); return "\(format.string(from: now)), \(d.day), \(d.ahead)" }
 

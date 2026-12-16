@@ -52,11 +52,11 @@ final class Ringer {
             }
             let format = RegionSettings.format("jmm")
             for (alarm, due) in alarms {
-                let name = alarm.label.isEmpty ? "Alarm" : alarm.label
+                let name = alarm.label.isEmpty ? tr("Alarm") : alarm.label
                 ring(name, format.string(from: due), isLate: now.timeIntervalSince(due) > Self.late, alarm: alarm, sound: alarm.sound)
             }
             for timer in timers {
-                ring(timer.label.isEmpty ? "Timer" : timer.label, "Time is up: " + Span.words(timer.seconds), isLate: now.timeIntervalSince(timer.ends!) > Self.late, alarm: nil, sound: settings.timerSound)
+                ring(timer.label.isEmpty ? tr("Timer") : timer.label, tr("Time is up: \(Span.words(timer.seconds))"), isLate: now.timeIntervalSince(timer.ends!) > Self.late, alarm: nil, sound: settings.timerSound)
             }
         }
         let later = ClockSettings.now, coming = later.alarms.compactMap { $0.next(after: now, calendar) } + later.timers.compactMap(\.ends)
@@ -81,7 +81,7 @@ final class Ringer {
         guard isOn, awake == nil else { return }
         awake = -1
         Bus.system.call("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "Inhibit",
-                        [.string("sleep:idle"), .string("Clock"), .string("An alarm is ringing"), .string("block")]) { [weak self] result in
+                        [.string("sleep:idle"), .string(tr("Clock")), .string(tr("An alarm is ringing")), .string("block")]) { [weak self] result in
             guard case .success(let values) = result, case .handle(let fd) = values.first else { if self?.awake == -1 { self?.awake = nil }; return }
             if let self, awake == -1 { awake = fd } else { close(fd) }
         }
@@ -89,11 +89,11 @@ final class Ringer {
 
     private func ring(_ title: String, _ text: String, isLate: Bool, alarm: Alarm?, sound: String) {
         let style = NotificationSettings.store.settings.style(of: Self.id)
-        var actions = ["stop", "Stop"]
-        if alarm?.canSnooze == true { actions = ["snooze", "Snooze"] + actions }
+        var actions = ["stop", tr("Stop")]
+        if alarm?.canSnooze == true { actions = ["snooze", tr("Snooze")] + actions }
         let hints: [BusValue] = [.entry(.string("desktop-entry"), .variant(.string(Self.id))), .entry(.string("urgency"), .variant(.byte(isLate ? 1 : 2))),
                                  .entry(.string("suppress-sound"), .variant(.bool(true)))]
-        let body = isLate ? text + ", while the computer was off or asleep" : text
+        let body = isLate ? tr("\(text), while the computer was off or asleep") : text
         // Without a banner there would be nothing to stop it with.
         let rings = !isLate && style == .banner
         var new = Ringing(notice: nil, alarm: alarm?.id, sound: sound)
@@ -101,7 +101,7 @@ final class Ringer {
         let key = new.began
         if rings { ringing.append(new); playSound() }
         Bus.session.call(Self.notices.0, Self.notices.1, Self.notices.0, "Notify",
-                         [.string("Clock"), .uint32(0), .string(Self.id), .string(title), .string(body), .array("s", rings ? actions.map(BusValue.string) : []), .array("{sv}", hints), .int32(rings ? 0 : -1)]) { [self] result in
+                         [.string(tr("Clock")), .uint32(0), .string(Self.id), .string(title), .string(body), .array("s", rings ? actions.map(BusValue.string) : []), .array("{sv}", hints), .int32(rings ? 0 : -1)]) { [self] result in
             guard let i = ringing.firstIndex(where: { $0.began == key && $0.notice == nil }) else { return }
             if case .success(let values) = result, let id = values.first?.int { ringing[i].notice = id }
         }
