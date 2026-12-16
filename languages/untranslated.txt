@@ -764,6 +764,11 @@
 "The quick brown fox jumps over the lazy dog. 0123456789"
 "Type here"
 
+[Music]
+""
+"#EXTINF:{0},{1}\n"
+"album artist"
+
 [Photos]
 ""
 "0"

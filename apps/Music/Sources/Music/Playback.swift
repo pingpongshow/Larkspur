@@ -7,12 +7,12 @@ import LarkspurSystem
 final class Playback {
     static let shared = Playback()
     private(set) var queue = Queue()
-    let player = MediaPlayer("Music")
+    let player = MediaPlayer(tr("Music"))
     /// The song or whether it plays has changed, or what comes next.
     let onChange = Observers()
     /// The song that is being opened, so that a slow disk can't bring back an old one.
     private var opening = 0, failures = 0, prepared: (item: Int, index: Int)?, isLoaded = false
-    private let playing = NowPlaying(app: "Music", id: "LarkspurMusic", desktopFile: "org.larkspur.Music")
+    private let playing = NowPlaying(app: tr("Music"), id: "LarkspurMusic", desktopFile: "org.larkspur.Music")
 
     var song: Song? { queue.current }
     var isPlaying: Bool { player.isPlaying }
@@ -124,7 +124,7 @@ final class Playback {
         if failures < 4, let n = queue.next(byItself: true), n != queue.position { queue.go(to: n); return open() }
         failures = 0
         changed()
-        Alert("“\(song.title)” can’t be played.", message: access(song.path, F_OK) == 0 ? "The file is damaged, or of a kind that isn’t known." : "Its file is gone. It may be on a disk that is not connected.", style: .warning).show(on: MusicWindow.current?.window)
+        Alert(tr("“\(song.title)” can’t be played."), message: access(song.path, F_OK) == 0 ? tr("The file is damaged, or of a kind that isn’t known.") : tr("Its file is gone. It may be on a disk that is not connected."), style: .warning).show(on: MusicWindow.current?.window)
     }
     /// Opens what comes next early, so that nothing is heard between them.
     private func prepare() {

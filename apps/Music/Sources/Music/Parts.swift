@@ -62,31 +62,31 @@ final class SongList: View {
         func isNow(_ row: Int) -> Bool { Playback.shared.song.map { $0.path == one(row)?.path } ?? false }
         var number: (Song) -> String = { $0.track > 0 ? "\($0.track)" : "" }
         let playing: (Int) -> Symbol? = { isNow($0) ? (Playback.shared.isPlaying ? .speaker : .speakerEmpty) : nil }
-        let title = TableColumn("Title", width: 240, minimumWidth: 120, isFlexible: true, canSort: true, symbol: kind == .album ? nil : playing) { one($0)?.title ?? "" }
-        let time = TableColumn("Time", width: 64, minimumWidth: 50, alignment: .trailing, canSort: true) { one($0).map { clockTime($0.duration) } ?? "" }
+        let title = TableColumn(tr("Title"), width: 240, minimumWidth: 120, isFlexible: true, canSort: true, symbol: kind == .album ? nil : playing) { one($0)?.title ?? "" }
+        let time = TableColumn(tr("Time"), width: 64, minimumWidth: 50, alignment: .trailing, canSort: true) { one($0).map { clockTime($0.duration) } ?? "" }
         let heart = TableColumn("", width: 30, minimumWidth: 30, symbol: { one($0).map { Library.shared.note($0.path).isLoved } ?? false ? .heart : nil }) { _ in "" }
-        let artist = TableColumn("Artist", width: 170, minimumWidth: 70, canSort: true) { one($0)?.artistName ?? "" }
+        let artist = TableColumn(tr("Artist"), width: 170, minimumWidth: 70, canSort: true) { one($0)?.artistName ?? "" }
         switch kind {
         case .album:
             let n = TableColumn("", width: 66, minimumWidth: 60, alignment: .trailing, symbol: playing) { row in isNow(row) ? "" : one(row).map { number($0) } ?? "" }
             title.isMain = true
             // Only who isn't on the cover is worth a word.
-            let other = TableColumn("Artist", width: 170, minimumWidth: 70) { one($0).map { $0.artistName == $0.owner ? "" : $0.artistName } ?? "" }
+            let other = TableColumn(tr("Artist"), width: 170, minimumWidth: 70) { one($0).map { $0.artistName == $0.owner ? "" : $0.artistName } ?? "" }
             table = TableView([n, title, other, heart, time], style: .inset, rowHeight: 32, showsHeader: false)
         case .songs:
-            table = TableView([title, time, artist, TableColumn("Album", width: 180, minimumWidth: 70, canSort: true) { one($0)?.album ?? "" },
-                               TableColumn("Genre", width: 100, minimumWidth: 60, canSort: true) { one($0)?.genre ?? "" }, heart,
-                               TableColumn("Plays", width: 60, minimumWidth: 46, alignment: .trailing, canSort: true) { one($0).map { Library.shared.note($0.path).plays }.map { $0 > 0 ? "\($0)" : "" } ?? "" }], rowHeight: 28)
+            table = TableView([title, time, artist, TableColumn(tr("Album"), width: 180, minimumWidth: 70, canSort: true) { one($0)?.album ?? "" },
+                               TableColumn(tr("Genre"), width: 100, minimumWidth: 60, canSort: true) { one($0)?.genre ?? "" }, heart,
+                               TableColumn(tr("Plays"), width: 60, minimumWidth: 46, alignment: .trailing, canSort: true) { one($0).map { Library.shared.note($0.path).plays }.map { $0 > 0 ? "\($0)" : "" } ?? "" }], rowHeight: 28)
         case .list:
             title.picture = { row, pixels in one(row).flatMap { Covers.shared.image($0.cover, pixels) } }
             title.pictureSize = 32
-            table = TableView([title, artist, TableColumn("Album", width: 180, minimumWidth: 70) { one($0)?.album ?? "" }, heart, time], style: .inset, rowHeight: 44, showsHeader: false)
+            table = TableView([title, artist, TableColumn(tr("Album"), width: 180, minimumWidth: 70) { one($0)?.album ?? "" }, heart, time], style: .inset, rowHeight: 44, showsHeader: false)
         }
         super.init()
         one = { [unowned self] in songs.indices.contains($0) ? songs[$0] : nil }
         number = { [unowned self] s in s.track == 0 ? "" : marksDiscs ? "\(max(1, s.disc))-\(s.track)" : "\(s.track)" }
         table.allowsMultipleSelection = true
-        table.accessibilityLabel = "Songs"
+        table.accessibilityLabel = tr("Songs")
         table.onOpen = { [unowned self] row in Playback.shared.play(songs, at: row) }
         table.onSelect = { _ in MainMenu.refresh() }
         table.files = { [unowned self] in some($0).map(\.path) }
@@ -124,9 +124,9 @@ final class Headed: View {
     init(_ kind: SongList.Kind, _ owner: MusicWindow) {
         list = SongList(kind, owner)
         let list = list
-        play = Button("Play", symbol: .play, style: .prominent) { Playback.shared.play(list.songs, at: 0, shuffled: false) }
-        shuffle = Button("Shuffle", symbol: .shuffle) { Playback.shared.play(list.songs, shuffled: true) }
-        more = GlyphButton(.symbol(.more), "More", size: 18)
+        play = Button(tr("Play"), symbol: .play, style: .prominent) { Playback.shared.play(list.songs, at: 0, shuffled: false) }
+        shuffle = Button(tr("Shuffle"), symbol: .shuffle) { Playback.shared.play(list.songs, shuffled: true) }
+        more = GlyphButton(.symbol(.more), tr("More"), size: 18)
         artist = LinkText()
         super.init()
         more.menu = { [unowned owner] in owner.headMenu(list) }
@@ -188,13 +188,13 @@ final class PlayingBar: View {
     init(_ owner: MusicWindow) {
         self.owner = owner
         let p = Playback.shared
-        shuffle = GlyphButton(.symbol(.shuffle), "Shuffle", size: 18) { p.setShuffle(!MusicSettings.now.shuffles) }
-        back = GlyphButton(.previous, "Previous", size: 22) { p.back() }
-        play = GlyphButton(.play, "Play", size: 28) { p.toggle() }
-        next = GlyphButton(.next, "Next", size: 22) { p.next() }
-        again = GlyphButton(.symbol(.repeatAll), "Repeat", size: 18) { p.setRepeat([.off: .all, .all: .one, .one: .off][p.queue.repeats]!) }
-        love = GlyphButton(.symbol(.heart), "Favorite", size: 17) { if let s = p.song { Library.shared.love([s.path], !Library.shared.note(s.path).isLoved) } }
-        queue = GlyphButton(.symbol(.queue), "Playing Next", size: 18)
+        shuffle = GlyphButton(.symbol(.shuffle), tr("Shuffle"), size: 18) { p.setShuffle(!MusicSettings.now.shuffles) }
+        back = GlyphButton(.previous, tr("Previous"), size: 22) { p.back() }
+        play = GlyphButton(.play, tr("Play"), size: 28) { p.toggle() }
+        next = GlyphButton(.next, tr("Next"), size: 22) { p.next() }
+        again = GlyphButton(.symbol(.repeatAll), tr("Repeat"), size: 18) { p.setRepeat([.off: .all, .all: .one, .one: .off][p.queue.repeats]!) }
+        love = GlyphButton(.symbol(.heart), tr("Favorite"), size: 17) { if let s = p.song { Library.shared.love([s.path], !Library.shared.note(s.path).isLoved) } }
+        queue = GlyphButton(.symbol(.queue), tr("Playing Next"), size: 18)
         volume = VolumeLine(MusicSettings.now.volume) { MusicWindow.setVolume($0) }
         super.init()
         queue.action = { [unowned self] in showQueue() }
@@ -209,10 +209,10 @@ final class PlayingBar: View {
         (names.cover, names.name) = (s?.cover ?? "", s?.albumName ?? "")
         names.isHidden = s == nil
         (title.text, artist.text) = (s?.title ?? "", s.map { $0.artistName + ($0.album.isEmpty ? "" : " — " + $0.album) } ?? "")
-        (play.glyph, play.label) = p.isPlaying ? (.pause, "Pause") : (.play, "Play")
+        (play.glyph, play.label) = p.isPlaying ? (.pause, tr("Pause")) : (.play, tr("Play"))
         (shuffle.isOn, again.isOn) = (MusicSettings.now.shuffles, p.queue.repeats != .off)
         again.glyph = .symbol(p.queue.repeats == .one ? .repeatOne : .repeatAll)
-        again.label = ["off": "Repeat", "all": "Repeat All", "one": "Repeat One"][p.queue.repeats.rawValue]!
+        again.label = ["off": tr("Repeat"), "all": tr("Repeat All"), "one": tr("Repeat One")][p.queue.repeats.rawValue]!
         (line.duration, line.isEnabled) = (s?.duration ?? 0, s != nil)
         line.isHidden = s == nil
         (love.isHidden, love.isOn) = (s == nil || Library.shared[s!.path] == nil, s.map { Library.shared.note($0.path).isLoved } ?? false)
@@ -258,7 +258,7 @@ final class PlayingBar: View {
         canvas.stroke(c.insetBy(0.5), radius: c.height / 2 - 0.5, width: 1, theme.separator)
         if Playback.shared.song == nil { canvas.draw(.note, in: Rect(Theme.isRightToLeft ? c.x + 60 : c.x + c.width / 2 - 14, c.y, 28, c.height), size: 24, theme.disabledText) }
     }
-    override var accessibility: Accessibility? { Accessibility(.group, label: "Playing Now") }
+    override var accessibility: Accessibility? { Accessibility(.group, label: tr("Playing Now")) }
 }
 
 final class CoverButton: PressControl {
@@ -267,31 +267,31 @@ final class CoverButton: PressControl {
     var action: () -> Void = {}
     override func press() { action() }
     override var ringRadius: Double { 7 }
-    override var accessibility: Accessibility? { var e = Accessibility(.button, label: "Show the Album"); e.actions = [.press]; return e }
+    override var accessibility: Accessibility? { var e = Accessibility(.button, label: tr("Show the Album")); e.actions = [.press]; return e }
     override func draw(_ canvas: Canvas) { canvas.cover(cover, name: name, in: bounds, radius: 6, scale: pixelScale); drawFocusRing(canvas) }
 }
 
 /// What comes next. Dragging changes the order.
 final class QueueList: View {
     private var items: [Queue.Item] = [], observations: [Observation] = []
-    private let heading = Label("Playing Next", font: Font(size: 14, weight: 700)), clear: PlainButton, table: TableView
+    private let heading = Label(tr("Playing Next"), font: Font(size: 14, weight: 700)), clear: PlainButton, table: TableView
     init() {
         var one: (Int) -> Song? = { _ in nil }
         let column = TableColumn("", isFlexible: true) { one($0).map { $0.title + " — " + $0.artistName } ?? "" }
         column.picture = { row, pixels in one(row).flatMap { Covers.shared.image($0.cover, pixels) } }
         column.pictureSize = 28
         table = TableView([column], style: .inset, rowHeight: 38, showsHeader: false)
-        clear = PlainButton("Clear")
+        clear = PlainButton(tr("Clear"))
         super.init()
         one = { [unowned self] in items.indices.contains($0) ? items[$0].song : nil }
         table.allowsMultipleSelection = true
-        table.accessibilityLabel = "Playing Next"
-        table.emptyMessage = "Nothing Comes Next"
+        table.accessibilityLabel = tr("Playing Next")
+        table.emptyMessage = tr("Nothing Comes Next")
         table.onOpen = { [unowned self] in if items.indices.contains($0) { Playback.shared.jump(to: items[$0].id) } }
         table.onMove = { Playback.shared.move($0.map { $0 }, before: $1) }
         table.rowMenu = { [unowned self] rows in
             let ids = Set(rows.filter(items.indices.contains).map { items[$0].id })
-            return ids.isEmpty ? nil : Menu([MenuItem("Remove from Playing Next") { Playback.shared.remove(ids) }])
+            return ids.isEmpty ? nil : Menu([MenuItem(tr("Remove from Playing Next")) { Playback.shared.remove(ids) }])
         }
         clear.action = { Playback.shared.clearComing() }
         for v in [heading, clear, table] as [View] { addSubview(v) }

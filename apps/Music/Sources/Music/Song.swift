@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 import LarkspurMedia
 
 /// One piece of music, as its file describes it.
@@ -19,7 +20,7 @@ struct Song: Codable, Equatable, Hashable {
     var owner: String { !albumArtist.isEmpty ? albumArtist : isCompilation ? Song.various : artist.isEmpty ? Song.unknownArtist : artist }
     var artistName: String { artist.isEmpty ? albumArtist.isEmpty ? Song.unknownArtist : albumArtist : artist }
     var albumName: String { album.isEmpty ? Song.unknownAlbum : album }
-    static let various = "Various Artists", unknownArtist = "Unknown Artist", unknownAlbum = "Unknown Album"
+    static let various = tr("Various Artists"), unknownArtist = tr("Unknown Artist"), unknownAlbum = tr("Unknown Album")
     var albumKey: String { Song.key(owner) + "\u{1}" + Song.key(album) }
     /// Names that only differ in case or spaces are one.
     static func key(_ name: String) -> String { name.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ") }
@@ -92,7 +93,10 @@ struct Album: Equatable {
 /// The length of many songs together: "1 hour, 12 minutes".
 func lengthInWords(_ seconds: Double) -> String {
     let minutes = Int((seconds / 60).rounded()), h = minutes / 60, m = minutes % 60
-    func n(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
-    return h >= 48 ? n(h / 24, "day") + (h % 24 > 0 ? ", " + n(h % 24, "hour") : "") : h > 0 ? n(h, "hour") + (m > 0 ? ", " + n(m, "minute") : "") : n(max(m, seconds > 0 ? 1 : 0), "minute")
+    func inDays(_ n: Int) -> String { tr("\(n) days", one: "\(n) day", count: n) }
+    func inHours(_ n: Int) -> String { tr("\(n) hours", one: "\(n) hour", count: n) }
+    func inMinutes(_ n: Int) -> String { tr("\(n) minutes", one: "\(n) minute", count: n) }
+    return h >= 48 ? inDays(h / 24) + (h % 24 > 0 ? ", " + inHours(h % 24) : "") : h > 0 ? inHours(h) + (m > 0 ? ", " + inMinutes(m) : "") : inMinutes(max(m, seconds > 0 ? 1 : 0))
 }
-func count(_ n: Int, _ word: String) -> String { "\(n.formatted()) \(word)\(n == 1 ? "" : "s")" }
+/// “12 songs”
+func songCount(_ n: Int) -> String { tr("\(n.formatted()) songs", one: "\(n.formatted()) song", count: n) }

@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 import LarkspurMedia
 import LarkspurSystem
 
@@ -33,9 +34,9 @@ enum Tags {
 
     /// Waits until it is done; nil if it went well. `changes` with an empty value take a name away.
     static func write(_ path: String, _ changes: [String: String], picture: Data? = nil) -> String? {
-        guard let program = Launcher.find("ffmpeg") else { return "The program “ffmpeg” is missing, which writes names into music." }
-        guard access(path, W_OK) == 0, access((path as NSString).deletingLastPathComponent, W_OK) == 0 else { return "You are not allowed to change it." }
-        guard let old = try? MediaFile(path) else { return "It can’t be read." }
+        guard let program = Launcher.find("ffmpeg") else { return tr("The program “ffmpeg” is missing, which writes names into music.") }
+        guard access(path, W_OK) == 0, access((path as NSString).deletingLastPathComponent, W_OK) == 0 else { return tr("You are not allowed to change it.") }
+        guard let old = try? MediaFile(path) else { return tr("It can’t be read.") }
         let ending = (path as NSString).pathExtension.lowercased()
         var tags = old.tags
         // The same thing may have two names.
@@ -44,22 +45,22 @@ enum Tags {
         for name in ["encoder", "major_brand", "minor_version", "compatible_brands", "creation_time", "handler_name", "vendor_id", "metadata_block_picture"] { tags[name] = nil }
         if ["ogg", "oga", "opus"].contains(ending), let cover = picture ?? old.cover { tags["metadata_block_picture"] = block(cover) }
         let work = NSTemporaryDirectory() + "/larkspur-music-" + UUID().uuidString
-        guard (try? FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])) != nil else { return "There is no room for temporary files." }
+        guard (try? FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])) != nil else { return tr("There is no room for temporary files.") }
         defer { try? FileManager.default.removeItem(atPath: work) }
         let image = picture.map { _ in work + "/cover" }
-        guard FileManager.default.createFile(atPath: work + "/tags", contents: Data(list(tags).utf8)), image.map({ FileManager.default.createFile(atPath: $0, contents: picture) }) ?? true else { return "There is no room for temporary files." }
+        guard FileManager.default.createFile(atPath: work + "/tags", contents: Data(list(tags).utf8)), image.map({ FileManager.default.createFile(atPath: $0, contents: picture) }) ?? true else { return tr("There is no room for temporary files.") }
         let partial = (path as NSString).deletingLastPathComponent + "/.\(UUID().uuidString).\(ending)"
         defer { unlink(partial) }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = arguments(path, tags: work + "/tags", picture: image, into: partial)
         (process.standardInput, process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, FileHandle.nullDevice)
-        guard (try? process.run()) != nil else { return "The program “ffmpeg” can’t be started." }
+        guard (try? process.run()) != nil else { return tr("The program “ffmpeg” can’t be started.") }
         process.waitUntilExit()
         // Only a whole file takes the place of the old one.
         guard process.terminationStatus == 0, let new = try? MediaFile(partial), new.hasSound, abs(new.duration - old.duration) < max(0.5, old.duration * 0.01),
-              changes.allSatisfy({ $1.isEmpty || new.tags[$0] != nil || $0 == "compilation" }) else { return "Names can’t be written into a file of this kind." }
+              changes.allSatisfy({ $1.isEmpty || new.tags[$0] != nil || $0 == "compilation" }) else { return tr("Names can’t be written into a file of this kind.") }
         if let s = try? FileManager.default.attributesOfItem(atPath: path), let mode = s[.posixPermissions] { try? FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: partial) }
-        return rename(partial, path) == 0 ? nil : "It could not be replaced."
+        return rename(partial, path) == 0 ? nil : tr("It could not be replaced.")
     }
 }

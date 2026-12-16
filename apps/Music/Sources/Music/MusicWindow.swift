@@ -10,7 +10,7 @@ enum Place: Hashable {
         switch word { case "artists": self = .artists; case "albums": self = .albums; case "songs": self = .songs; case "loved": self = .loved
         default: self = word.hasPrefix("list ") ? .list(String(word.dropFirst(5))) : .recent }
     }
-    var title: String { switch self { case .recent: "Recently Added"; case .artists: "Artists"; case .albums: "Albums"; case .songs: "Songs"; case .loved: "Favorites"; case .list(let id): Library.shared.playlist(id)?.name ?? "Playlist" } }
+    var title: String { switch self { case .recent: tr("Recently Added"); case .artists: tr("Artists"); case .albums: tr("Albums"); case .songs: tr("Songs"); case .loved: tr("Favorites"); case .list(let id): Library.shared.playlist(id)?.name ?? tr("Playlist") } }
 }
 
 final class MusicWindow {
@@ -23,7 +23,7 @@ final class MusicWindow {
 
     let window: Window
     private(set) var place: Place, album: String?
-    private let side = SourceList<Place>(), split: SplitView, search = SearchField("Search Music"), backButton: ToolbarButton, pages = Pages()
+    private let side = SourceList<Place>(), split: SplitView, search = SearchField(tr("Search Music")), backButton: ToolbarButton, pages = Pages()
     private var bar: PlayingBar!, grid: GridView!, songTable: SongList!, albumPage: Headed!, listPage: Headed!, artistPage: ArtistPage!
     private var shownAlbums: [Album] = [], observations: [Observation] = [], typing: EventLoop.Timer?
     private var library: Library { .shared }
@@ -32,17 +32,17 @@ final class MusicWindow {
         place = Place(MusicSettings.now.place)
         split = SplitView(side: SidebarBackground(side), main: BelowToolbar(pages), length: 200, limits: 160...300)
         split.minimumMain = 480
-        side.accessibilityLabel = "Library"
-        let toggle = ToolbarButton(.sidebar, "Sidebar") {}
-        backButton = ToolbarButton(.back, "Back") {}
-        window = Window(title: "Music", size: Size(1040, 680), minimumSize: Size(680, 420), toolbar: Toolbar(leading: [toggle, backButton], search: search), isFullHeight: true)
+        side.accessibilityLabel = tr("Library")
+        let toggle = ToolbarButton(.sidebar, tr("Sidebar")) {}
+        backButton = ToolbarButton(.back, tr("Back")) {}
+        window = Window(title: tr("Music"), size: Size(1040, 680), minimumSize: Size(680, 420), toolbar: Toolbar(leading: [toggle, backButton], search: search), isFullHeight: true)
         let commands = Commands(split, self)
         window.content.addSubview(Filling(commands))
         split.setCollapsed(!MusicSettings.now.showsSidebar, animated: false)
         bar = PlayingBar(self)
         pages.bar = bar
         grid = GridView(tileWidth: MusicSettings.now.tile)
-        grid.accessibilityLabel = "Albums"
+        grid.accessibilityLabel = tr("Albums")
         grid.tileHeight = AlbumTile.height
         (grid.gap, grid.margin, grid.opensAtOnce) = (22, 24, true)
         grid.makeTile = { [unowned self] i in AlbumTile(shownAlbums[i]) { [unowned self] in shownAlbums.indices.contains($0) ? shownAlbums[$0] : nil } }
@@ -93,20 +93,20 @@ final class MusicWindow {
     private func filtered(_ songs: [Song]) -> [Song] { let w = words; return w.isEmpty ? songs : songs.filter { $0.matches(w) } }
     private func filtered(_ albums: [Album]) -> [Album] { let w = words; return w.isEmpty ? albums : albums.filter { a in a.songs.contains { $0.matches(w) } } }
     private var emptyWords: String {
-        !library.hasLoaded ? "" : !words.isEmpty ? "Nothing Found for “\(search.text)”" : library.isScanning && library.songs.isEmpty ? "Looking for Music…" : library.songs.isEmpty ? "Drop music here, or put it into the folder Music." : "Nothing Here Yet"
+        !library.hasLoaded ? "" : !words.isEmpty ? tr("Nothing Found for “\(search.text)”") : library.isScanning && library.songs.isEmpty ? tr("Looking for Music…") : library.songs.isEmpty ? tr("Drop music here, or put it into the folder Music.") : tr("Nothing Here Yet")
     }
 
     func refresh() {
         if case .list(let id) = place, library.hasLoaded, library.playlist(id) == nil { (place, album) = (.recent, nil) }
         if let key = album, library.hasLoaded, !library.albums.contains(where: { $0.key == key }) { album = nil }
-        side.groups = [("Library", [.init(.recent, "Recently Added", .clock), .init(.artists, "Artists", .singer), .init(.albums, "Albums", .record), .init(.songs, "Songs", .note)]),
-                       ("Playlists", [.init(.loved, "Favorites", .heart)] + library.mine.playlists.map { .init(.list($0.id), $0.name, .list) })]
+        side.groups = [(tr("Library"), [.init(.recent, tr("Recently Added"), .clock), .init(.artists, tr("Artists"), .singer), .init(.albums, tr("Albums"), .record), .init(.songs, tr("Songs"), .note)]),
+                       (tr("Playlists"), [.init(.loved, tr("Favorites"), .heart)] + library.mine.playlists.map { .init(.list($0.id), $0.name, .list) })]
         side.selected = place
         backButton.isEnabled = album != nil
         var title = place.title
         if let key = album, let a = library.albums.first(where: { $0.key == key }) {
             title = a.title
-            let about = [a.genre, a.year > 0 ? "\(a.year)" : "", count(a.songs.count, "song"), lengthInWords(a.duration)].filter { !$0.isEmpty }.joined(separator: " · ")
+            let about = [a.genre, a.year > 0 ? "\(a.year)" : "", songCount(a.songs.count), lengthInWords(a.duration)].filter { !$0.isEmpty }.joined(separator: " · ")
             albumPage.show(a.title, artist: a.artist, note: about, cover: a.cover, songs: a.songs, empty: "") { [unowned self] in show(artist: a.artist) }
             pages.show(albumPage)
         } else {
@@ -124,12 +124,12 @@ final class MusicWindow {
             case .loved:
                 let some = filtered(library.loved)
                 listPage.list.playlist = nil
-                listPage.show("Favorites", note: about(some), symbol: .heart, songs: some, empty: words.isEmpty ? "Press the heart of a song that you like." : emptyWords)
+                listPage.show(tr("Favorites"), note: about(some), symbol: .heart, songs: some, empty: words.isEmpty ? tr("Press the heart of a song that you like.") : emptyWords)
                 pages.show(listPage)
             case .list(let id):
                 let some = filtered(library.find(library.playlist(id)?.songs ?? []))
                 listPage.list.playlist = id
-                listPage.show(title, note: about(some), cover: some.first { !$0.cover.isEmpty }?.cover ?? "", symbol: .note, songs: some, empty: words.isEmpty ? "Drag songs here." : emptyWords)
+                listPage.show(title, note: about(some), cover: some.first { !$0.cover.isEmpty }?.cover ?? "", symbol: .note, songs: some, empty: words.isEmpty ? tr("Drag songs here.") : emptyWords)
                 pages.show(listPage)
             }
         }
@@ -137,7 +137,7 @@ final class MusicWindow {
         bar.update()
         MainMenu.refresh()
     }
-    private func about(_ songs: [Song]) -> String { songs.isEmpty ? "No songs" : count(songs.count, "song") + " · " + lengthInWords(songs.reduce(0) { $0 + $1.duration }) }
+    private func about(_ songs: [Song]) -> String { songs.isEmpty ? tr("No songs") : songCount(songs.count) + " · " + lengthInWords(songs.reduce(0) { $0 + $1.duration }) }
     private func sorted(_ songs: [Song]) -> [Song] {
         let up = MusicSettings.now.songAscending
         func text(_ a: String, _ b: String) -> Int { let (x, y) = (Song.sortName(a), Song.sortName(b)); return x.isEmpty != y.isEmpty ? (x.isEmpty ? (up ? 1 : -1) : (up ? -1 : 1)) : x.localizedStandardCompare(y).rawValue }
@@ -169,7 +169,7 @@ final class MusicWindow {
         let title = window.title.isEmpty ? place.title : window.title, pages = PrintPages(title: title)
         pages.heading(title)
         let songs = songsHere
-        if songs.isEmpty { pages.text("No songs", color: Color(hex: 0x555A62)) }
+        if songs.isEmpty { pages.text(tr("No songs"), color: Color(hex: 0x555A62)) }
         for (i, song) in songs.enumerated() {
             let length = Int(song.duration.rounded()), time = song.duration > 0 ? "\(length / 60):" + String(format: "%02d", length % 60) : ""
             let who = [song.artist, song.album].filter { !$0.isEmpty }.joined(separator: " — ")
@@ -209,63 +209,63 @@ final class MusicWindow {
 
     func menu(_ songs: [Song], in list: SongList) -> Menu {
         let p = Playback.shared, known = songs.filter { library[$0.path] != nil }, loved = !known.isEmpty && known.allSatisfy { library.note($0.path).isLoved }, one = songs.count == 1 ? songs.first : nil
-        var items = [MenuItem("Play", symbol: .play) { p.play(songs, at: 0) }, MenuItem("Play Next") { p.playNext(songs) }, MenuItem("Play Later") { p.playLater(songs) }, .separator,
-                     MenuItem(loved ? "Remove from Favorites" : "Add to Favorites", symbol: .heart, isEnabled: !known.isEmpty) { [unowned self] in library.love(known.map(\.path), !loved) },
-                     MenuItem("Add to Playlist", submenu: addMenu(known))]
+        var items = [MenuItem(tr("Play"), symbol: .play) { p.play(songs, at: 0) }, MenuItem(tr("Play Next")) { p.playNext(songs) }, MenuItem(tr("Play Later")) { p.playLater(songs) }, .separator,
+                     MenuItem(loved ? tr("Remove from Favorites") : tr("Add to Favorites"), symbol: .heart, isEnabled: !known.isEmpty) { [unowned self] in library.love(known.map(\.path), !loved) },
+                     MenuItem(tr("Add to Playlist"), submenu: addMenu(known))]
         if let id = list.playlist {
-            items.append(MenuItem("Remove from Playlist") { [unowned self] in removeSelected(from: id) })
+            items.append(MenuItem(tr("Remove from Playlist")) { [unowned self] in removeSelected(from: id) })
         }
         items.append(.separator)
-        if let one, pages.page !== albumPage { items.append(MenuItem("Go to Album") { [unowned self] in reveal(one) }) }
-        if let one { items.append(MenuItem("Go to Artist") { [unowned self] in show(artist: one.owner) }) }
-        return Menu(items + [MenuItem("Edit Names…", isEnabled: !known.isEmpty) { [unowned self] in EditSheet.show(known, self) }, MenuItem("Show in Files") { FilesApp.show(songs.map(\.path)) }, .separator,
-                             MenuItem("Move to Trash", isEnabled: !known.isEmpty) { [unowned self] in trash(known) }])
+        if let one, pages.page !== albumPage { items.append(MenuItem(tr("Go to Album")) { [unowned self] in reveal(one) }) }
+        if let one { items.append(MenuItem(tr("Go to Artist")) { [unowned self] in show(artist: one.owner) }) }
+        return Menu(items + [MenuItem(tr("Edit Names…"), isEnabled: !known.isEmpty) { [unowned self] in EditSheet.show(known, self) }, MenuItem(tr("Show in Files")) { FilesApp.show(songs.map(\.path)) }, .separator,
+                             MenuItem(tr("Move to Trash"), isEnabled: !known.isEmpty) { [unowned self] in trash(known) }])
     }
     private func addMenu(_ songs: [Song]) -> Menu {
         let paths = songs.map(\.path)
-        return Menu([MenuItem("New Playlist…") { [unowned self] in newPlaylist(paths) }] + (library.mine.playlists.isEmpty ? [] : [.separator])
+        return Menu([MenuItem(tr("New Playlist…")) { [unowned self] in newPlaylist(paths) }] + (library.mine.playlists.isEmpty ? [] : [.separator])
             + library.mine.playlists.map { list in MenuItem(list.name) { [unowned self] in library.edit(list.id) { $0.songs += paths } } })
     }
     func menu(ofAlbums albums: [Album]) -> Menu? {
         guard !albums.isEmpty else { return nil }
         let songs = albums.flatMap(\.songs), p = Playback.shared
-        return Menu([MenuItem("Play", symbol: .play) { p.play(songs, at: 0, shuffled: false) }, MenuItem("Shuffle", symbol: .shuffle) { p.play(songs, shuffled: true) },
-                     MenuItem("Play Next") { p.playNext(songs) }, MenuItem("Play Later") { p.playLater(songs) }, .separator,
-                     MenuItem("Add to Playlist", submenu: addMenu(songs)), MenuItem("Edit Names…") { [unowned self] in EditSheet.show(songs, self) },
-                     MenuItem("Show in Files") { FilesApp.show(songs.map(\.path)) }, .separator, MenuItem("Move to Trash") { [unowned self] in trash(songs) }])
+        return Menu([MenuItem(tr("Play"), symbol: .play) { p.play(songs, at: 0, shuffled: false) }, MenuItem(tr("Shuffle"), symbol: .shuffle) { p.play(songs, shuffled: true) },
+                     MenuItem(tr("Play Next")) { p.playNext(songs) }, MenuItem(tr("Play Later")) { p.playLater(songs) }, .separator,
+                     MenuItem(tr("Add to Playlist"), submenu: addMenu(songs)), MenuItem(tr("Edit Names…")) { [unowned self] in EditSheet.show(songs, self) },
+                     MenuItem(tr("Show in Files")) { FilesApp.show(songs.map(\.path)) }, .separator, MenuItem(tr("Move to Trash")) { [unowned self] in trash(songs) }])
     }
     func headMenu(_ list: SongList) -> Menu {
         if let id = list.playlist { return menu(of: .list(id)) ?? Menu([]) }
         if list === albumPage.list, let key = album, let a = library.albums.first(where: { $0.key == key }) { return menu(ofAlbums: [a])! }
         let songs = list.songs
-        return Menu([MenuItem("Play Next", isEnabled: !songs.isEmpty) { Playback.shared.playNext(songs) }, MenuItem("Play Later", isEnabled: !songs.isEmpty) { Playback.shared.playLater(songs) }])
+        return Menu([MenuItem(tr("Play Next"), isEnabled: !songs.isEmpty) { Playback.shared.playNext(songs) }, MenuItem(tr("Play Later"), isEnabled: !songs.isEmpty) { Playback.shared.playLater(songs) }])
     }
     private func menu(of place: Place) -> Menu? {
-        guard case .list(let id) = place, let list = library.playlist(id) else { return Menu([MenuItem("New Playlist…") { [unowned self] in newPlaylist([]) }]) }
+        guard case .list(let id) = place, let list = library.playlist(id) else { return Menu([MenuItem(tr("New Playlist…")) { [unowned self] in newPlaylist([]) }]) }
         let songs = library.find(list.songs), p = Playback.shared
-        return Menu([MenuItem("Play", isEnabled: !songs.isEmpty) { p.play(songs, at: 0, shuffled: false) }, MenuItem("Shuffle", isEnabled: !songs.isEmpty) { p.play(songs, shuffled: true) },
-                     MenuItem("Play Next", isEnabled: !songs.isEmpty) { p.playNext(songs) }, .separator,
-                     MenuItem("Rename…") { [unowned self] in ask("Rename “\(list.name)”", list.name, "Rename") { [unowned self] name in library.edit(id) { $0.name = name } } },
-                     MenuItem("Duplicate") { [unowned self] in show(.list(library.makePlaylist(list.name + " Copy", list.songs))) },
-                     MenuItem("Export…", isEnabled: !songs.isEmpty) { [unowned self] in exportPlaylist(id) }, .separator,
-                     MenuItem("Delete Playlist…") { [unowned self] in delete(id) }])
+        return Menu([MenuItem(tr("Play"), isEnabled: !songs.isEmpty) { p.play(songs, at: 0, shuffled: false) }, MenuItem(tr("Shuffle"), isEnabled: !songs.isEmpty) { p.play(songs, shuffled: true) },
+                     MenuItem(tr("Play Next"), isEnabled: !songs.isEmpty) { p.playNext(songs) }, .separator,
+                     MenuItem(tr("Rename…")) { [unowned self] in ask(tr("Rename “\(list.name)”"), list.name, tr("Rename")) { [unowned self] name in library.edit(id) { $0.name = name } } },
+                     MenuItem(tr("Duplicate")) { [unowned self] in show(.list(library.makePlaylist(tr("\(list.name) copy"), list.songs))) },
+                     MenuItem(tr("Export…"), isEnabled: !songs.isEmpty) { [unowned self] in exportPlaylist(id) }, .separator,
+                     MenuItem(tr("Delete Playlist…")) { [unowned self] in delete(id) }])
     }
 
     // MARK: Changing
 
     private func ask(_ title: String, _ text: String, _ button: String, _ done: @escaping (String) -> Void) {
-        let field = TextField(text, placeholder: "Name"), alert = Alert(title)
-        field.accessibilityLabel = "Name"
+        let field = TextField(text, placeholder: tr("Name")), alert = Alert(title)
+        field.accessibilityLabel = tr("Name")
         alert.extra = field
-        alert.button(button) { let name = field.text.trimmingCharacters(in: .whitespaces); if !name.isEmpty { done(String(name.prefix(200))) } }.button("Cancel", role: .cancel)
+        alert.button(button) { let name = field.text.trimmingCharacters(in: .whitespaces); if !name.isEmpty { done(String(name.prefix(200))) } }.button(tr("Cancel"), role: .cancel)
         field.onChange = { [weak alert] in alert?.setReady(!$0.allSatisfy(\.isWhitespace)) }
         alert.show(on: window)
         alert.setReady(!text.isEmpty)
     }
-    func newPlaylist(_ songs: [String]) { ask("New Playlist", "", "Create") { [unowned self] name in show(.list(library.makePlaylist(name, songs))) } }
+    func newPlaylist(_ songs: [String]) { ask(tr("New Playlist"), "", tr("Create")) { [unowned self] name in show(.list(library.makePlaylist(name, songs))) } }
     func delete(_ id: String) {
         guard let list = library.playlist(id) else { return }
-        Alert("Delete “\(list.name)”?", message: "The songs in it stay in the library.", style: .warning).button("Delete", role: .destructive) { [unowned self] in library.removePlaylist(id) }.button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("Delete “\(list.name)”?"), message: tr("The songs in it stay in the library."), style: .warning).button(tr("Delete"), role: .destructive) { [unowned self] in library.removePlaylist(id) }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     private func removeSelected(from id: String) {
         // Those that are selected, by place, as a song can be in it twice.
@@ -280,18 +280,18 @@ final class MusicWindow {
         if !known.isEmpty { put(known) }
         if !new.isEmpty { library.add(new) { [weak self] added, problem in put(added.filter { MediaFile.sounds.contains(($0 as NSString).pathExtension.lowercased()) }); self?.tell(problem) } }
     }
-    private func tell(_ problem: String?) { if let problem { Alert("Not everything was added.", message: problem, style: .warning).show(on: window) } }
+    private func tell(_ problem: String?) { if let problem { Alert(tr("Not everything was added."), message: problem, style: .warning).show(on: window) } }
     func add(_ files: [String]) { library.add(files) { [weak self] _, problem in self?.tell(problem) } }
-    func askToAdd() { FileDialog.open("Add to Library", kinds: "Music", endings: MediaFile.sounds.sorted(), on: window) { [weak self] in self?.add($0) } }
+    func askToAdd() { FileDialog.open(tr("Add to Library"), kinds: tr("Music"), endings: MediaFile.sounds.sorted(), on: window) { [weak self] in self?.add($0) } }
     func trash(_ songs: [Song]) {
-        Alert(songs.count == 1 ? "Move “\(songs[0].title)” to the Trash?" : "Move \(songs.count) songs to the Trash?", message: "The files leave the library. They can be put back from the Trash.", style: .warning)
-            .button("Move to Trash", role: .destructive) { [unowned self] in
+        Alert(songs.count == 1 ? tr("Move “\(songs[0].title)” to the Trash?") : tr("Move \(songs.count) songs to the Trash?", one: "Move \(songs.count) song to the Trash?", count: songs.count), message: tr("The files leave the library. They can be put back from the Trash."), style: .warning)
+            .button(tr("Move to Trash"), role: .destructive) { [unowned self] in
                 let paths = songs.map(\.path), window = window
                 Application.shared.loop.inBackground({ paths.filter { Trash.move($0) == nil } }) { left in
                     Library.shared.look()
-                    if let first = left.first { Alert(left.count == 1 ? "“\((first as NSString).lastPathComponent)” could not be moved to the Trash." : "\(left.count) songs could not be moved to the Trash.", message: "You may not be allowed to change the folder they are in.", style: .warning).show(on: window) }
+                    if let first = left.first { Alert(left.count == 1 ? tr("“\((first as NSString).lastPathComponent)” could not be moved to the Trash.") : tr("\(left.count) songs could not be moved to the Trash.", one: "\(left.count) song could not be moved to the Trash.", count: left.count), message: tr("You may not be allowed to change the folder they are in."), style: .warning).show(on: window) }
                 }
-            }.button("Cancel", role: .cancel).show(on: window)
+            }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     func delete() {
         let some = selected
@@ -299,7 +299,7 @@ final class MusicWindow {
         if let id = list.playlist { removeSelected(from: id) } else if place == .loved, album == nil { library.love(some.map(\.path), false) } else { trash(some.filter { library[$0.path] != nil }) }
     }
     func importPlaylist() {
-        FileDialog.open("Import Playlist", kinds: "Playlists", endings: ["m3u", "m3u8"], on: window) { [weak self] in self?.readPlaylists($0) }
+        FileDialog.open(tr("Import Playlist"), kinds: tr("Playlists"), endings: ["m3u", "m3u8"], on: window) { [weak self] in self?.readPlaylists($0) }
     }
     func readPlaylists(_ files: [String]) {
         for file in files {
@@ -307,12 +307,12 @@ final class MusicWindow {
             let all = M3U.read(data, in: (file as NSString).deletingLastPathComponent), known = all.filter { library[$0] != nil }, name = ((file as NSString).lastPathComponent as NSString).deletingPathExtension
             let id = library.makePlaylist(name, known)
             show(.list(id))
-            if known.count < all.count { Alert("\(count(all.count - known.count, "song")) of “\(name)” \(all.count - known.count == 1 ? "is" : "are") not in the library.", message: "Add their files to the library, and import the playlist again.").show(on: window) }
+            if known.count < all.count { Alert(tr("\(all.count - known.count) songs of “\(name)” are not in the library.", one: "\(all.count - known.count) song of “\(name)” is not in the library.", count: all.count - known.count), message: tr("Add their files to the library, and import the playlist again.")).show(on: window) }
         }
     }
     func exportPlaylist(_ id: String) {
         guard let list = library.playlist(id) else { return }
-        FileDialog.save("Export Playlist", name: list.name.replacingOccurrences(of: "/", with: "-") + ".m3u8", in: Library.folders[0], on: window) { [weak self] in
+        FileDialog.save(tr("Export Playlist"), name: list.name.replacingOccurrences(of: "/", with: "-") + ".m3u8", in: Library.folders[0], on: window) { [weak self] in
             guard let self, let out = $0?.files.first else { return }
             do { try SafeFile.write(Data(M3U.write(library.find(list.songs), in: (out as NSString).deletingLastPathComponent).utf8), to: out) }
             catch let p as SafeFile.Problem { Alert(p.title, message: p.message, style: .warning).show(on: window) } catch {}
@@ -350,7 +350,7 @@ final class ArtistPage: View {
         column.picture = { row, pixels in Covers.shared.image(cover(row), pixels) }
         column.pictureSize = 30
         names = TableView([column], style: .inset, rowHeight: 40, showsHeader: false)
-        names.accessibilityLabel = "Artists"
+        names.accessibilityLabel = tr("Artists")
         songs = SongList(.list, owner)
         split = SplitView(side: names, main: songs, length: 210, limits: 150...320, canCollapse: false)
         split.minimumMain = 320

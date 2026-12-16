@@ -153,7 +153,7 @@ final class Library {
                 guard fm.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue || MediaFile.sounds.contains((path as NSString).pathExtension.lowercased()) else { continue }
                 let name = (path as NSString).lastPathComponent, bare = (name as NSString).deletingPathExtension, ending = (name as NSString).pathExtension
                 let to = fm.fileExists(atPath: home + "/" + name) ? (2...).lazy.map { home + "/\(bare) \($0)" + (ending.isEmpty ? "" : "." + ending) }.first { !fm.fileExists(atPath: $0) }! : home + "/" + name
-                do { try fm.copyItem(atPath: path, toPath: to); added.append(to) } catch { try? fm.removeItem(atPath: to); problem = "“\(name)” could not be copied. Is there enough space?" }
+                do { try fm.copyItem(atPath: path, toPath: to); added.append(to) } catch { try? fm.removeItem(atPath: to); problem = tr("“\(name)” could not be copied. Is there enough space?") }
             }
             return (added, problem)
         }) { [self] added, problem in look(); done(added, problem) }
