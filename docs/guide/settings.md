@@ -25,8 +25,8 @@ Changes that affect the whole computer ask for an administrator's password.
 - **Appearance:** light, dark, or automatic; nine accent colours; reduce motion. Open windows
   change at once, Linux apps included.
 - **Wallpaper:** still and moving wallpapers, your own photos and films, or a plain colour.
-- **Desktop & Dock:** the Dock's size, zoom, position, hiding and minimize effect; desktops and
-  Overview.
+- **Desktop & Dock:** the Dock's size, zoom, position, hiding and minimize effect; whether a
+  click on the wallpaper shows the desktop; desktops and Overview.
 - **Menu Bar:** what the right end shows, and the clock's format.
 
 ## Displays

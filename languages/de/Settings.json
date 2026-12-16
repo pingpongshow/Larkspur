@@ -2,6 +2,8 @@
   "192.168.1.20 or printer.local": "192.168.1.20 oder printer.local",
   "24-hour time": "24-Stunden-Format",
   "24-hour time is for all of Larkspur.": "Das 24-Stunden-Format gilt für ganz Larkspur.",
+  "Click the wallpaper to show the desktop": "Zum Anzeigen des Schreibtischs auf das Hintergrundbild klicken",
+  "Windows move aside, and another click on the wallpaper brings them back.": "Die Fenster rücken beiseite, und ein weiterer Klick auf das Hintergrundbild holt sie zurück.",
   "[action and device] {0} {1}": "{0}: {1}",
   "[notifications] Quiet": "Leise",
   "[when] {0}, {1}": "{0}, {1}",

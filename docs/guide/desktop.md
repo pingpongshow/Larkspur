@@ -83,7 +83,7 @@ windows and the Trash.
 |---|---|---|
 | Overview: all windows | ⌃↑ | Three or four fingers up |
 | The windows of the app in front | ⌃↓ | Three or four fingers down |
-| Show the desktop | F11 | Spread four fingers |
+| Show the desktop | F11, or click the wallpaper | Spread four fingers |
 | The desktop to the left or right | ⌃← or ⌃→ | Three or four fingers sideways |
 
 - Move the pointer to the top of Overview to see the row of desktops. Click **+** to add one,

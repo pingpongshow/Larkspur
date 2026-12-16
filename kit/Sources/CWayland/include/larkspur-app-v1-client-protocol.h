@@ -282,6 +282,7 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
 #define LARKSPUR_APP_V1_SET_BADGE 5
 #define LARKSPUR_APP_V1_REQUEST_ATTENTION 6
 #define LARKSPUR_APP_V1_CAPTURE_KEYS 7
+#define LARKSPUR_APP_V1_DESKTOP_CLICKED 8
 
 /**
  * @ingroup iface_larkspur_app_v1
@@ -340,6 +341,10 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
  * @ingroup iface_larkspur_app_v1
  */
 #define LARKSPUR_APP_V1_CAPTURE_KEYS_SINCE_VERSION 3
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_DESKTOP_CLICKED_SINCE_VERSION 4
 
 /** @ingroup iface_larkspur_app_v1 */
 static inline void
@@ -481,6 +486,21 @@ larkspur_app_v1_capture_keys(struct larkspur_app_v1 *larkspur_app_v1, uint32_t a
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
 			 LARKSPUR_APP_V1_CAPTURE_KEYS, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0, active);
+}
+
+/**
+ * @ingroup iface_larkspur_app_v1
+ *
+ * Only the app that shows the files on the desktop may send it, and only
+ * for a click that the user wants to show the desktop with. The windows
+ * step aside, as with Show Desktop. If they are aside already, they come
+ * back. From any other app it does nothing.
+ */
+static inline void
+larkspur_app_v1_desktop_clicked(struct larkspur_app_v1 *larkspur_app_v1)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
+			 LARKSPUR_APP_V1_DESKTOP_CLICKED, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0);
 }
 
 #ifdef  __cplusplus

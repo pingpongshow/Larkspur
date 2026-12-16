@@ -32,7 +32,7 @@ static const struct wl_message larkspur_app_manager_v1_requests[] = {
 };
 
 WL_PRIVATE const struct wl_interface larkspur_app_manager_v1_interface = {
-	"larkspur_app_manager_v1", 3,
+	"larkspur_app_manager_v1", 4,
 	2, larkspur_app_manager_v1_requests,
 	0, NULL,
 };
@@ -46,6 +46,7 @@ static const struct wl_message larkspur_app_v1_requests[] = {
 	{ "set_badge", "2s", larkspur_app_v1_types + 0 },
 	{ "request_attention", "2", larkspur_app_v1_types + 0 },
 	{ "capture_keys", "3u", larkspur_app_v1_types + 0 },
+	{ "desktop_clicked", "4", larkspur_app_v1_types + 0 },
 };
 
 static const struct wl_message larkspur_app_v1_events[] = {
@@ -58,8 +59,8 @@ static const struct wl_message larkspur_app_v1_events[] = {
 };
 
 WL_PRIVATE const struct wl_interface larkspur_app_v1_interface = {
-	"larkspur_app_v1", 3,
-	8, larkspur_app_v1_requests,
+	"larkspur_app_v1", 4,
+	9, larkspur_app_v1_requests,
 	6, larkspur_app_v1_events,
 };
 

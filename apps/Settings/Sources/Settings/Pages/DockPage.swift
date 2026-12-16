@@ -5,7 +5,7 @@ import LarkspurSystem
 final class DockPage: Page {
     private let store = DockSettings.store
     private static let edges: [DockSettings.Edge] = [.left, .bottom, .right]
-    private var size: Slider!, zoom: Slider!, zooms: Switch!, hides: Switch!, bounces: Switch!, dots: Switch!, place: SegmentedControl!, effect: SegmentedControl!
+    private var size: Slider!, zoom: Slider!, zooms: Switch!, hides: Switch!, bounces: Switch!, dots: Switch!, reveals: Switch!, place: SegmentedControl!, effect: SegmentedControl!
 
     override func build() {
         let now = store.settings
@@ -19,6 +19,7 @@ final class DockPage: Page {
         hides = Switch { [unowned self] on in store.change { $0.hides = on } }
         bounces = Switch { [unowned self] on in store.change { $0.bounces = on } }
         dots = Switch { [unowned self] on in store.change { $0.showsIndicators = on } }
+        reveals = Switch { on in DesktopSettings.store.change { $0.clickShowsDesktop = on } }
         add(tr("Dock"), [
             Row(tr("Size"), share: 0.6, ends(size, tr("Small"), tr("Large"))),
             Row(tr("Magnification"), zooms),
@@ -31,7 +32,10 @@ final class DockPage: Page {
             Row(tr("Animate opening apps"), bounces),
             Row(tr("Show indicators for open apps"), dots),
         ])
-        add(tr("Desktops"), [LinkRow(tr("Shortcuts for Overview and desktops")) { [unowned self] in owner.go(to: .keyboard) }])
+        add(tr("Desktops"), [
+            Row(tr("Click the wallpaper to show the desktop"), reveals),
+            LinkRow(tr("Shortcuts for Overview and desktops")) { [unowned self] in owner.go(to: .keyboard) },
+        ], note: tr("Windows move aside, and another click on the wallpaper brings them back."))
     }
     override func refresh() {
         let now = store.settings
@@ -39,6 +43,7 @@ final class DockPage: Page {
         zoom.set(now.magnifiedSize)
         (zooms.isEnabled, effect.isEnabled, zoom.isEnabled) = (!Theme.reducesMotion, !Theme.reducesMotion, now.magnifies && !Theme.reducesMotion)
         (zooms.isOn, hides.isOn, bounces.isOn, dots.isOn) = (now.magnifies, now.hides, now.bounces, now.showsIndicators)
+        reveals.isOn = DesktopSettings.store.settings.clickShowsDesktop
         effect.select(DockSettings.Effect.allCases.firstIndex(of: now.minimizeEffect) ?? 0)
         place.select(Self.edges.firstIndex(of: now.edge) ?? 1)
     }

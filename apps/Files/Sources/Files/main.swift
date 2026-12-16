@@ -13,15 +13,9 @@ app.staysWithoutWindows = true
 app.mainMenu = MainMenu.make()
 app.onReopen = { if Browser.all.isEmpty { Browser.open(.folder(Place.home)) } }
 app.shouldQuit = {
-    guard Operations.shared.isWorking else { return quitOrStay() }
+    guard Operations.shared.isWorking else { return true }
     Alert(tr("Files are still being copied or moved."), message: tr("If you quit now, what is not finished yet stays where it was."), style: .warning)
-        .button(tr("Continue"), role: .cancel).button(tr("Quit"), role: .destructive) { if quitOrStay() { app.quit() } }.show()
-    return false
-}
-/// With the desktop, quitting closes the windows, and the files on the desktop stay.
-func quitOrStay() -> Bool {
-    guard showsDesktop else { return true }
-    for browser in Browser.all { browser.window.requestClose() }
+        .button(tr("Continue"), role: .cancel).button(tr("Quit"), role: .destructive) { app.quit() }.show()
     return false
 }
 FilesSettings.store.onChange = Browser.settingsChanged
@@ -35,3 +29,6 @@ if showsDesktop { app.staysOpen = true; Desktop.start() }
 Service.start(CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }, inBackground: CommandLine.arguments.contains("--background"),
               inNewWindow: CommandLine.arguments.contains("--new-window"), withDesktop: showsDesktop)
 app.run()
+// The window server starts the one with the desktop again at once when it ends
+// so, and the desktop is back with no windows open, as after a restart.
+exit(showsDesktop ? 75 : 0)

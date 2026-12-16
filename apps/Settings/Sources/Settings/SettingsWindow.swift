@@ -51,6 +51,7 @@ final class SettingsWindow {
         NightLightSettings.store.onChange = refresh
         WallpaperSettings.store.onChange = refresh
         DockSettings.store.onChange = refresh
+        DesktopSettings.store.onChange = refresh
         KeyboardSettings.store.onChange = refresh
         PointerSettings.store.onChange = refresh
         DisplaySettings.store.onChange = refresh

@@ -67,6 +67,10 @@ Files shows the Desktop folder on the wallpaper, with connected disks and server
   Click a stack to open it.
 - Everything that works in a window works on the desktop: dragging, renaming, Quick Preview,
   tags, undo and the menus.
+- **Click the wallpaper** where no file lies to move all windows aside, and click it again to
+  bring them back. Settings › Desktop & Dock turns this off.
+- **Quitting Files** (⌘Q) closes its windows, and Files starts again at once, so the desktop
+  stays.
 
 ![The desktop with stacks](../images/desktop-stacks.png)
 

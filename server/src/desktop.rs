@@ -59,6 +59,21 @@ impl Larkspur {
         true
     }
 
+    /// A click on the wallpaper where no file lies: the windows step aside, as
+    /// with Show Desktop, and the next such click brings them back.
+    pub fn desktop_clicked(&mut self) {
+        if self.lock.is_locked() {
+            return;
+        }
+        match &self.overview.kind {
+            Some(Kind::Desktop) if self.overview.is_open => self.close_overview(),
+            // Not while the overview, or windows already on their way, are there.
+            Some(_) => {}
+            None if self.space.elements().any(|window| self.is_on_desk(window)) => self.open_overview(Kind::Desktop),
+            None => {}
+        }
+    }
+
     /// An app without windows is in use. If it is the one with the desktop,
     /// keys go there.
     pub fn stay_with(&mut self, key: AppKey) {

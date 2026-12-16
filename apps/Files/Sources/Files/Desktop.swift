@@ -315,6 +315,8 @@ final class DesktopIcons: IconsView {
     private var tops: [String: Int] = [:], scrolled = 0.0
     private var pictures: [String: Image] = [:]
     private var stackPress: (path: String, at: Point)?
+    /// Where the wallpaper was pressed, beside all files.
+    private var wallpaperPress: Point?
     private var desktop: Desktop? { owner as? Desktop }
 
     // On a picture, letters are white with a shadow, whatever the appearance.
@@ -364,6 +366,7 @@ final class DesktopIcons: IconsView {
 
     override func mouseDown(_ event: MouseEvent) {
         stackPress = nil
+        wallpaperPress = index(at: event.location) == nil && event.modifiers.isEmpty ? event.location : nil
         if let i = index(at: event.location), items[i].file.isStack, event.modifiers.isDisjoint(with: [.command, .shift]) {
             // The second click of a double click would open all of them.
             if event.clickCount > 1 { return }
@@ -374,7 +377,11 @@ final class DesktopIcons: IconsView {
     override func mouseUp(_ event: MouseEvent) {
         super.mouseUp(event)
         if let press = stackPress, abs(event.location.x - press.at.x) + abs(event.location.y - press.at.y) < 5 { desktop?.toggle(press.path) }
-        stackPress = nil
+        // A click, not the start of a frame around files, shows the desktop.
+        if let press = wallpaperPress, abs(event.location.x - press.x) + abs(event.location.y - press.y) < 5, DesktopSettings.store.settings.clickShowsDesktop {
+            Application.shared.desktopClicked()
+        }
+        (stackPress, wallpaperPress) = (nil, nil)
     }
     /// Scrolling over a closed pile goes through its files.
     override func scroll(_ event: ScrollEvent) -> Bool {

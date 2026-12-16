@@ -21,6 +21,9 @@ def at(name, dy=0.3):
 def near(a, b, d=8): return abs(a[0] - b[0]) < d and abs(a[1] - b[1]) < d
 def front(): return mdbg.send("shell").split("\n")[0]
 def is_front(): return "Files" in front()
+def overview(): return mdbg.send("overview").split("\n")[0]
+def change(**new): open(STORE + ".new", "w").write(json.dumps({**settings(), **new})); os.rename(STORE + ".new", STORE)
+def desktop_pid(): return subprocess.run(["pgrep", "-f", "Files --desktop"], capture_output=True, text=True).stdout.split()
 
 EMPTY = (WIDTH * 0.25, HEIGHT * 0.8)
 check("the files are on the desktop", wait(lambda: there() == FIRST, 8), there()); settle(); shot("01-desktop")
@@ -28,7 +31,11 @@ check("in a column at the right", at("Photo 1.png")[0] > WIDTH - 90 and at("Phot
 check("another app is in front", not is_front(), front())
 
 # --- The desktop as an app
-click(*EMPTY); check("a click on it turns to Files", wait(is_front), front()); settle(); shot("02-in-use")
+click(*EMPTY); check("a click on it turns to Files", wait(is_front), front())
+check("and the windows step aside", wait(lambda: overview().startswith("desktop open=true")), overview()); settle(); shot("02-aside")
+click(*EMPTY); check("another click brings them back", wait(lambda: overview().startswith("none")), overview()); check("with Files still in use", is_front(), front())
+a = at("Plan.txt"); drag((a[0] - 80, a[1] - 30), (a[0] + 10, a[1] + 100), 0.4); check("a frame around files does not", wait(lambda: "Plan.txt" in chosen()) and overview().startswith("none"), overview())
+change(clickShowsDesktop=False); time.sleep(0.5); click(*EMPTY); time.sleep(0.6); check("nor a click, when it is turned off", overview().startswith("none"), overview()); settle(); shot("02-in-use")
 click(*at("Plan.txt")); check("a click selects", wait(lambda: chosen() == ["Plan.txt"]), chosen())
 key(e.KEY_UP); check("the arrow goes up", wait(lambda: chosen() == ["Photo 2.png"]), chosen()); time.sleep(1.1)
 type_text("sh"); check("typing finds a file", wait(lambda: chosen() == ["Shopping list.txt"]), chosen())
@@ -74,7 +81,8 @@ drag(icon("Alpha.txt"), target, 0.6); check("a file comes from a window", wait(l
 # --- Other things
 key(CMD, e.KEY_W); click(*EMPTY); wait(is_front); key(CMD, e.KEY_J); check("the options", wait(lambda: has("Show files on the desktop", "check box", files())), titles()); settle(); shot("13-options"); node("Show files on the desktop", "check box", files()).do_action(0); check("no files", wait(lambda: not there()), there())
 node("Show files on the desktop", "check box", files()).do_action(0); check("and all again", wait(lambda: "Idea.txt" in there()), there()); key(e.KEY_ESC)
-click(*EMPTY); wait(is_front); key(CMD, e.KEY_Q); time.sleep(0.5); check("it does not quit", "Idea.txt" in there())
+was = desktop_pid(); click(*EMPTY); wait(is_front); key(CMD, e.KEY_Q); check("it quits", wait(lambda: desktop_pid() != was), (was, desktop_pid()))
+check("and is back at once", wait(lambda: "Idea.txt" in there(), 4), there()); time.sleep(0.5)
 places = {n: at(n) for n in there()}; subprocess.run(["pkill", "-f", "Files --desktop"]); time.sleep(1); check("it comes back", wait(lambda: len(there()) == len(places), 10)); check("with all in place", wait(lambda: all(near(at(n), p) for n, p in places.items())), [(n, p, at(n)) for n, p in places.items()])
 check("nothing went wrong", "crashed" not in open(LOG).read() and "Fatal" not in open(LOG).read(), open(LOG).read()[-600:])
 finish()

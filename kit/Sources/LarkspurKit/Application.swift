@@ -210,6 +210,11 @@ public final class Application {
             larkspur_app_v1_set_badge(appObject, badge ?? "")
         }
     }
+    /// Only for the app with the files on the desktop: the wallpaper was clicked
+    /// where no file lies, so the windows step aside, or come back.
+    @_spi(Shell) public func desktopClicked() {
+        if let appObject, larkspur_app_v1_get_version(appObject) >= 4 { larkspur_app_v1_desktop_clicked(appObject) }
+    }
     /// Lets the app's icon jump in the Dock if the app is not in use.
     public func requestAttention() {
         if let appObject, larkspur_app_v1_get_version(appObject) >= 2 { larkspur_app_v1_request_attention(appObject) }
@@ -298,7 +303,7 @@ public final class Application {
         case "xdg_wm_base": wmBase = bind(cwl_xdg_wm_base(), 5)
         case "wl_seat": seat = bind(cwl_wl_seat(), 8)
         case "wl_data_device_manager": dataDevices = bind(cwl_wl_data_device_manager(), 3)
-        case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 3)
+        case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 4)
         case "larkspur_material_manager_v1": materialManager = bind(cwl_larkspur_material_manager_v1(), 1)
         case "larkspur_window_manager_v1": windowManager = bind(cwl_larkspur_window_manager_v1(), 3)
         case "zxdg_exporter_v2": exporter = bind(cwl_zxdg_exporter_v2(), 1)

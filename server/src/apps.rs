@@ -219,6 +219,7 @@ impl Dispatch<LarkspurAppV1, ()> for Larkspur {
                 }
             }
             Request::MenuUsed { item } => state.shell.menu_used(&(client.id(), None), item),
+            Request::DesktopClicked if crate::desktop::is_desktop_app(client) => state.desktop_clicked(),
             _ => {}
         }
     }

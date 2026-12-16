@@ -33,6 +33,8 @@ for i in (1, 2): shutil.copy(DESK + "/Photo 1.png", f"{DESK}/Screenshot {i}.png"
 open(DESK + "/Report.pdf", "w").write("%PDF-1.4\n")
 EMPTY = (WIDTH * 0.25, HEIGHT * 0.8)
 check("the files are on the desktop", wait(lambda: len(there()) == len(LOOSE) + 3, 8), there())
+# The windows stay where they are when the wallpaper is clicked, as desktop_test checks that.
+open(STORE + ".new", "w").write(json.dumps({**settings(), "clickShowsDesktop": False})); os.rename(STORE + ".new", STORE); time.sleep(0.5)
 click(*EMPTY); check("a click on it turns to Files", wait(is_front), front())
 
 # --- Piles

@@ -28,7 +28,7 @@ use crate::{
 
 /// A helper ends with this when it is done with its connection and wants the
 /// program after it to have a new one at once, as the welcome on the stick does
-/// before the shell.
+/// before the shell, and Files with the desktop does when it is asked to quit.
 const HANDS_OVER: i32 = 75;
 
 impl Larkspur {

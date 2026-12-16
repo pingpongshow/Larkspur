@@ -12,7 +12,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_app_manager_v1" version="3">
+  <interface name="larkspur_app_manager_v1" version="4">
     <description summary="creates the app object"/>
     <enum name="error">
       <entry name="already_created" value="0" summary="this connection already has an app"/>
@@ -36,7 +36,7 @@
     </request>
   </interface>
 
-  <interface name="larkspur_app_v1" version="3">
+  <interface name="larkspur_app_v1" version="4">
     <description summary="a running app">
       The app counts as running until this object is destroyed or the connection
       ends, whether or not it has windows.
@@ -183,5 +183,14 @@
       <arg name="accent" type="uint" enum="accent"/>
       <arg name="motion" type="uint" enum="motion"/>
     </event>
+
+    <request name="desktop_clicked" since="4">
+      <description summary="the wallpaper was clicked where no file lies">
+        Only the app that shows the files on the desktop may send it, and only
+        for a click that the user wants to show the desktop with. The windows
+        step aside, as with Show Desktop. If they are aside already, they come
+        back. From any other app it does nothing.
+      </description>
+    </request>
   </interface>
 </protocol>

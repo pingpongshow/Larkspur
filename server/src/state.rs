@@ -215,7 +215,7 @@ impl Larkspur {
         XdgDecorationState::new::<Self>(&dh);
         PointerGesturesState::new::<Self>(&dh);
         TextInputManagerState::new::<Self>(&dh);
-        dh.create_global::<Self, LarkspurAppManagerV1, _>(3, ());
+        dh.create_global::<Self, LarkspurAppManagerV1, _>(4, ());
         dh.create_global::<Self, LarkspurDisplaysV1, _>(2, ());
         dh.create_global::<Self, LarkspurMaterialManagerV1, _>(1, ());
         dh.create_global::<Self, LarkspurWindowManagerV1, _>(3, ());
