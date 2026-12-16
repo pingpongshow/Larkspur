@@ -9,14 +9,14 @@ final class InformationWindow {
         current!.window.activate(token: token)
     }
     let window: Window
-    private let holder = PageHolder(), list: SourceList<Chapter>, again = ToolbarButton(.redo, "Read Again") {}, save = ToolbarButton(.export, "Save Report") {}
+    private let holder = PageHolder(), list: SourceList<Chapter>, again = ToolbarButton(.redo, tr("Read Again")) {}, save = ToolbarButton(.export, tr("Save Report")) {}
     private var known: [Chapter: Content] = [:], turn = 0
     private(set) var chapter = Chapter.overview
 
     private init() {
         list = SourceList(Chapter.groups.map { ($0.0, $0.1.map { .init($0, $0.title, $0.symbol) }) }, selected: .overview)
-        list.accessibilityLabel = "Chapters"
-        window = Window(title: "System Information", size: Size(860, 600), minimumSize: Size(580, 380), toolbar: Toolbar(trailing: [again, save]), isFullHeight: true)
+        list.accessibilityLabel = tr("Chapters")
+        window = Window(title: tr("System Information"), size: Size(860, 600), minimumSize: Size(580, 380), toolbar: Toolbar(trailing: [again, save]), isFullHeight: true)
         window.content.addSubview(Filling(SplitView(side: SidebarBackground(list), main: BelowToolbar(holder), length: 210, limits: 180...300)))
         list.onSelect = { [unowned self] in choose($0) }
         again.action = { [unowned self] in known = [:]; choose(chapter) }
@@ -49,7 +49,7 @@ final class InformationWindow {
         let inspector = inspector
         Application.shared.loop.inBackground({ Chapter.groups.flatMap(\.1).map { ($0, inspector.read($0)) } }) { [weak self] all in
             guard let self else { return }
-            let name = ProcessInfo.processInfo.hostName.split(separator: ".").first.map(String.init) ?? "Computer"
+            let name = ProcessInfo.processInfo.hostName.split(separator: ".").first.map(String.init) ?? tr("Computer")
             let pages = PrintPages(title: name)
             pages.heading(name, size: 20)
             for (chapter, content) in all {
@@ -71,13 +71,13 @@ final class InformationWindow {
         }
     }
     func saveReport() {
-        let name = ProcessInfo.processInfo.hostName.split(separator: ".").first.map(String.init) ?? "Computer"
-        FileDialog.save("Save Report", name: "\(name).txt", on: window) { [weak self] answer in
+        let name = ProcessInfo.processInfo.hostName.split(separator: ".").first.map(String.init) ?? tr("Computer")
+        FileDialog.save(tr("Save Report"), name: "\(name).txt", on: window) { [weak self] answer in
             guard let self, let path = answer?.files.first else { return }
             let inspector = inspector
             Application.shared.loop.inBackground({ () -> String? in
                 do { try report(inspector.read).write(toFile: path, atomically: true, encoding: .utf8); return nil } catch { return error.localizedDescription }
-            }) { [weak self] problem in if let problem { Alert("The report can’t be saved.", message: problem, style: .warning).show(on: self?.window) } }
+            }) { [weak self] problem in if let problem { Alert(tr("The report can’t be saved."), message: problem, style: .warning).show(on: self?.window) } }
         }
     }
     /// The chapter that is shown, as text.
@@ -182,5 +182,5 @@ private final class ItemCard: View {
         canvas.fill(bounds, radius: 10, theme.fieldBackground)
         canvas.stroke(bounds, radius: 10, width: 1, theme.separator)
     }
-    override func menu(for event: MouseEvent) -> Menu? { let text = Content.items([item]).text; return Menu([MenuItem("Copy") { Clipboard.shared.copy(text) }]) }
+    override func menu(for event: MouseEvent) -> Menu? { let text = Content.items([item]).text; return Menu([MenuItem(tr("Copy")) { Clipboard.shared.copy(text) }]) }
 }

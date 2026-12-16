@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 import LarkspurSystem
 
 /// Looks at what the kernel tells about the computer. It needs no rights that
@@ -69,7 +70,7 @@ struct Inspector: Sendable {
     var processorName: String {
         let first = cpuinfo.first ?? [:]
         return first["model name"]?.replacingOccurrences(of: "(R)", with: "").replacingOccurrences(of: "(TM)", with: "").split(separator: " ").joined(separator: " ")
-            ?? read("/sys/firmware/devicetree/base/model") ?? first["CPU implementer"].map { (Self.arm[$0] ?? "ARM") + " processor" } ?? "Unknown"
+            ?? read("/sys/firmware/devicetree/base/model") ?? first["CPU implementer"].map { tr("\(Self.arm[$0] ?? "ARM") processor") } ?? tr("Unknown")
     }
     private var cores: (real: Int, threads: Int) {
         let all = cpuinfo, real = Set(all.compactMap { cpu in cpu["core id"].map { (cpu["physical id"] ?? "") + "/" + $0 } }).count
@@ -81,47 +82,47 @@ struct Inspector: Sendable {
         if [8, 9, 10, 14].contains(type) {
             let devices = list("/sys/bus/acpi/devices")
             // PNP0C0A is a battery, PNP0C0D a lid.
-            if !devices.isEmpty, !devices.contains(where: { $0.hasPrefix("PNP0C0A") || $0.hasPrefix("PNP0C0D") }) { return "Desktop" }
+            if !devices.isEmpty, !devices.contains(where: { $0.hasPrefix("PNP0C0A") || $0.hasPrefix("PNP0C0D") }) { return tr("Desktop") }
         }
-        return [3: "Desktop", 4: "Desktop", 6: "Tower", 7: "Tower", 8: "Portable", 9: "Laptop", 10: "Notebook", 13: "All in one", 14: "Notebook", 23: "Server", 30: "Tablet", 31: "Convertible", 32: "Detachable", 35: "Mini PC", 36: "Stick PC"][type]
+        return [3: tr("Desktop"), 4: tr("Desktop"), 6: tr("Tower"), 7: tr("Tower"), 8: tr("Portable"), 9: tr("Laptop"), 10: tr("Notebook"), 13: tr("All in one"), 14: tr("Notebook"), 23: tr("Server"), 30: tr("Tablet"), 31: tr("Convertible"), 32: tr("Detachable"), 35: tr("Mini PC"), 36: tr("Stick PC")][type]
     }
     private func overview() -> [Item] {
         var item = Item(title: [dmi("sys_vendor"), dmi("product_name")].compactMap { $0 }.reduce("") { $1.hasPrefix($0) ? $1 : $0 + " " + $1 }.trimmingCharacters(in: .whitespaces))
-        if item.title.isEmpty { item.title = read("/sys/firmware/devicetree/base/model") ?? "This Computer" }
-        item.add("Model version", dmi("product_version"))
-        item.add("Kind", kind)
-        item.add("Processor", processorName)
+        if item.title.isEmpty { item.title = read("/sys/firmware/devicetree/base/model") ?? tr("This Computer") }
+        item.add(tr("Model version"), dmi("product_version"))
+        item.add(tr("Kind"), kind)
+        item.add(tr("Processor"), processorName)
         let (real, threads) = cores
-        item.add("Cores", real == threads ? "\(real)" : "\(real), running \(threads) threads")
-        item.add("Memory", installed ?? total)
-        item.add("Graphics", renderer)
-        item.add("Main board", [dmi("board_vendor"), dmi("board_name")].compactMap { $0 }.joined(separator: " "))
-        item.add("Firmware", [dmi("bios_vendor"), dmi("bios_version"), dmi("bios_date")].compactMap { $0 }.joined(separator: ", "))
-        item.add("Starts with", FileManager.default.fileExists(atPath: root + "/sys/firmware/efi") ? "UEFI" : "BIOS")
-        if let version = read("/sys/class/tpm/tpm0/tpm_version_major") { item.add("Security chip", "TPM \(version).0") } else { item.add("Security chip", "None") }
+        item.add(tr("Cores"), real == threads ? "\(real)" : tr("\(real), running \(threads) threads"))
+        item.add(tr("Memory"), installed ?? total)
+        item.add(tr("Graphics"), renderer)
+        item.add(tr("Main board"), [dmi("board_vendor"), dmi("board_name")].compactMap { $0 }.joined(separator: " "))
+        item.add(tr("Firmware"), [dmi("bios_vendor"), dmi("bios_version"), dmi("bios_date")].compactMap { $0 }.joined(separator: ", "))
+        item.add(tr("Starts with"), FileManager.default.fileExists(atPath: root + "/sys/firmware/efi") ? "UEFI" : "BIOS")
+        if let version = read("/sys/class/tpm/tpm0/tpm_version_major") { item.add(tr("Security chip"), tr("TPM \(version).0")) } else { item.add(tr("Security chip"), tr("None")) }
         return [item]
     }
     private func processor() -> [Item] {
         let first = cpuinfo.first ?? [:], (real, threads) = cores, base = "/sys/devices/system/cpu/cpu0/"
         var item = Item(title: processorName)
-        item.add("Cores", "\(real)")
-        if threads != real { item.add("Threads", "\(threads)") }
-        item.add("Kind", run("uname", ["-m"]).trimmingCharacters(in: .whitespacesAndNewlines))
+        item.add(tr("Cores"), "\(real)")
+        if threads != real { item.add(tr("Threads"), "\(threads)") }
+        item.add(tr("Kind"), run("uname", ["-m"]).trimmingCharacters(in: .whitespacesAndNewlines))
         func speed(_ name: String) -> String? { read(base + "cpufreq/" + name).flatMap { Double($0) }.map { "\(($0 / 1e6).formatted(.number.precision(.fractionLength(2)))) GHz" } }
-        item.add("Highest speed", speed("cpuinfo_max_freq"))
-        item.add("Lowest speed", speed("cpuinfo_min_freq"))
-        if let family = first["cpu family"], let model = first["model"] { item.add("Family, model, stepping", "\(family), \(model), \(first["stepping"] ?? "0")") }
-        item.add("Microcode", first["microcode"])
+        item.add(tr("Highest speed"), speed("cpuinfo_max_freq"))
+        item.add(tr("Lowest speed"), speed("cpuinfo_min_freq"))
+        if let family = first["cpu family"], let model = first["model"] { item.add(tr("Family, model, stepping"), "\(family), \(model), \(first["stepping"] ?? "0")") }
+        item.add(tr("Microcode"), first["microcode"])
         for cache in list(base + "cache") where cache.hasPrefix("index") {
             let at = base + "cache/" + cache + "/"
             guard let level = read(at + "level"), let size = read(at + "size") else { continue }
-            let kind = read(at + "type").map { $0 == "Data" ? " for data" : $0 == "Instruction" ? " for programs" : "" } ?? ""
-            item.add("Cache \(level)\(kind)", size.hasSuffix("K") ? Int(size.dropLast()).map { Self.size(Double($0) * 1024, binary: true) } : size)
+            let type = read(at + "type"), name = type == "Data" ? tr("Cache \(level) for data") : type == "Instruction" ? tr("Cache \(level) for programs") : tr("Cache \(level)")
+            item.add(name, size.hasSuffix("K") ? Int(size.dropLast()).map { Self.size(Double($0) * 1024, binary: true) } : size)
         }
         let flags = Set((first["flags"] ?? first["Features"] ?? "").split(separator: " ").map(String.init))
-        item.add("Can run virtual machines", flags.contains("vmx") || flags.contains("svm") ? "Yes" : nil)
-        item.add("Encrypts by itself", flags.contains("aes") ? "Yes" : "No")
-        var known = Item(title: "Known Weaknesses")
+        item.add(tr("Can run virtual machines"), flags.contains("vmx") || flags.contains("svm") ? tr("Yes") : nil)
+        item.add(tr("Encrypts by itself"), flags.contains("aes") ? tr("Yes") : tr("No"))
+        var known = Item(title: tr("Known Weaknesses"))
         for name in list("/sys/devices/system/cpu/vulnerabilities") {
             guard let state = read("/sys/devices/system/cpu/vulnerabilities/" + name), state != "Not affected" else { continue }
             known.add(name.replacingOccurrences(of: "_", with: " ").capitalized, state.replacingOccurrences(of: "Mitigation: ", with: "Protected: "))
@@ -135,26 +136,26 @@ struct Inspector: Sendable {
     /// The memory modules as udev read them from the firmware: an item for each, and its size.
     static func modules(_ facts: [String: String]) -> [(Item, Double)] {
         (0..<64).compactMap { i in
-            func fact(_ name: String) -> String? { facts["MEMORY_DEVICE_\(i)_\(name)"].flatMap { ["", "Unknown", "Not Specified", "None", "Other"].contains($0) ? nil : $0 } }
+            func fact(_ name: String) -> String? { facts["MEMORY_DEVICE_\(i)_\(name)"].flatMap { ["", "Unknown", "Not Specified", "None", "Other"].contains($0) ? nil : $0 } }  // What makers leave in, never shown.
             guard let size = fact("SIZE").flatMap(Double.init), size > 0 else { return nil }
-            var item = Item(title: fact("LOCATOR") ?? "Module \(i + 1)")
-            item.add("Size", Self.size(size, binary: true))
-            item.add("Kind", [fact("TYPE"), fact("FORM_FACTOR")].compactMap { $0 }.joined(separator: ", "))
-            item.add("Speed", (fact("CONFIGURED_SPEED_MTS") ?? fact("SPEED_MTS")).map { "\($0) MT/s" })
-            item.add("Maker", fact("MANUFACTURER"))
-            item.add("Part number", fact("PART_NUMBER"))
+            var item = Item(title: fact("LOCATOR") ?? tr("Module \(i + 1)"))
+            item.add(tr("Size"), Self.size(size, binary: true))
+            item.add(tr("Kind"), [fact("TYPE"), fact("FORM_FACTOR")].compactMap { $0 }.joined(separator: ", "))
+            item.add(tr("Speed"), (fact("CONFIGURED_SPEED_MTS") ?? fact("SPEED_MTS")).map { "\($0) MT/s" })
+            item.add(tr("Maker"), fact("MANUFACTURER"))
+            item.add(tr("Part number"), fact("PART_NUMBER"))
             return (item, size)
         }
     }
     private func memory() -> [Item] {
-        var item = Item(title: "Memory")
+        var item = Item(title: tr("Memory"))
         let facts = memoryFacts, modules = Self.modules(facts), now = Self.pairs(read("/proc/meminfo") ?? "", ":")
         func amount(_ name: String) -> String? { now[name]?.split(separator: " ").first.flatMap { Double($0) }.flatMap { $0 > 0 ? Self.size($0 * 1024, binary: true) : nil } }
-        item.add("Installed", installed)
-        item.add("For programs", amount("MemTotal"))
-        item.add("Swap", amount("SwapTotal"))
-        item.add("Most that fits", facts["MEMORY_ARRAY_MAX_CAPACITY"].flatMap(Double.init).map { Self.size($0, binary: true) })
-        item.add("Slots", facts["MEMORY_ARRAY_NUM_DEVICES"].map { "\($0), \(modules.count) in use" })
+        item.add(tr("Installed"), installed)
+        item.add(tr("For programs"), amount("MemTotal"))
+        item.add(tr("Swap"), amount("SwapTotal"))
+        item.add(tr("Most that fits"), facts["MEMORY_ARRAY_MAX_CAPACITY"].flatMap(Double.init).map { Self.size($0, binary: true) })
+        item.add(tr("Slots"), facts["MEMORY_ARRAY_NUM_DEVICES"].map { tr("\($0), \(modules.count) in use") })
         return [item] + modules.map(\.0)
     }
 
@@ -174,16 +175,16 @@ struct Inspector: Sendable {
         return (maker, nil)
     }
     private func ids(_ kind: String) -> String { read("/usr/share/misc/\(kind).ids") ?? "" }
-    private static let classes: [String: String] = ["01": "Storage", "02": "Network", "03": "Graphics", "04": "Sound and video", "05": "Memory", "06": "Bridge", "07": "Communication", "08": "System", "09": "Input", "0b": "Processor", "0c": "Serial bus", "0d": "Wireless", "10": "Encryption", "11": "Signals", "12": "Accelerator"]
+    private static let classes: [String: String] = ["01": tr("Storage"), "02": tr("Network"), "03": tr("Graphics"), "04": tr("Sound and video"), "05": tr("Memory"), "06": tr("Bridge"), "07": tr("Communication"), "08": tr("System"), "09": tr("Input"), "0b": tr("Processor"), "0c": tr("Serial bus"), "0d": tr("Wireless"), "10": tr("Encryption"), "11": tr("Signals"), "12": tr("Accelerator")]
     private func card(_ id: String, _ ids: String) -> Item {
         let at = "/sys/bus/pci/devices/" + id + "/", vendor = String((read(at + "vendor") ?? "0x").dropFirst(2)), device = String((read(at + "device") ?? "0x").dropFirst(2))
         let name = Self.name(ids, vendor: vendor, device: device)
-        var item = Item(title: name.device ?? "Device \(device)")
-        item.add("Maker", name.vendor ?? vendor)
-        item.add("Kind", read(at + "class").flatMap { Self.classes[String($0.dropFirst(2).prefix(2))] })
-        item.add("Driver", link(at + "driver") ?? "None")
-        if let width = read(at + "current_link_width"), width != "0", width != "255", let speed = read(at + "current_link_speed"), !speed.hasPrefix("Unknown") { item.add("Link", "\(width) × \(speed.replacingOccurrences(of: " PCIe", with: ""))") }
-        item.add("Numbers", "\(vendor):\(device), at \(id)")
+        var item = Item(title: name.device ?? tr("Device \(device)"))
+        item.add(tr("Maker"), name.vendor ?? vendor)
+        item.add(tr("Kind"), read(at + "class").flatMap { Self.classes[String($0.dropFirst(2).prefix(2))] })
+        item.add(tr("Driver"), link(at + "driver") ?? tr("None"))
+        if let width = read(at + "current_link_width"), width != "0", width != "255", let speed = read(at + "current_link_speed"), !speed.hasPrefix("Unknown") { item.add(tr("Link"), "\(width) × \(speed.replacingOccurrences(of: " PCIe", with: ""))") }
+        item.add(tr("Numbers"), tr("\(vendor):\(device), at \(id)"))
         return item
     }
     private func cards() -> [Item] { let ids = ids("pci"); return list("/sys/bus/pci/devices").map { card($0, ids) } }
@@ -193,16 +194,16 @@ struct Inspector: Sendable {
             let at = "/sys/bus/usb/devices/" + id + "/"
             guard let vendor = read(at + "idVendor"), let device = read(at + "idProduct") else { return nil }
             let name = Self.name(ids, vendor: vendor, device: device), isRoot = id.hasPrefix("usb")
-            var item = Item(title: isRoot ? "Bus \(id.dropFirst(3))" : read(at + "product") ?? name.device ?? "Device \(device)")
-            if !isRoot { item.add("Maker", read(at + "manufacturer") ?? name.vendor) }
-            item.add("Speed", read(at + "speed").flatMap { Double($0) }.map { $0 >= 1000 ? "\(($0 / 1000).formatted()) Gbit/s" : "\($0.formatted()) Mbit/s" })
-            item.add("USB version", read(at + "version"))
+            var item = Item(title: isRoot ? tr("Bus \(id.dropFirst(3))") : read(at + "product") ?? name.device ?? tr("Device \(device)"))
+            if !isRoot { item.add(tr("Maker"), read(at + "manufacturer") ?? name.vendor) }
+            item.add(tr("Speed"), read(at + "speed").flatMap { Double($0) }.map { $0 >= 1000 ? "\(($0 / 1000).formatted()) Gbit/s" : "\($0.formatted()) Mbit/s" })
+            item.add(tr("USB version"), read(at + "version"))
             if !isRoot {
-                item.add("Takes up to", read(at + "bMaxPower").flatMap { $0 == "0mA" ? nil : $0.replacingOccurrences(of: "mA", with: " mA") })
-                item.add("Driver", Set(list(at).filter { $0.contains(":") }.compactMap { link(at + $0 + "/driver") }).sorted().joined(separator: ", "))
-                item.add("Serial number", read(at + "serial"))
+                item.add(tr("Takes up to"), read(at + "bMaxPower").flatMap { $0 == "0mA" ? nil : $0.replacingOccurrences(of: "mA", with: " mA") })
+                item.add(tr("Driver"), Set(list(at).filter { $0.contains(":") }.compactMap { link(at + $0 + "/driver") }).sorted().joined(separator: ", "))
+                item.add(tr("Serial number"), read(at + "serial"))
             }
-            item.add("Numbers", "\(vendor):\(device), at \(id)")
+            item.add(tr("Numbers"), tr("\(vendor):\(device), at \(id)"))
             return item
         }
     }
@@ -211,15 +212,15 @@ struct Inspector: Sendable {
     static func display(_ edid: [UInt8]) -> Item? {
         guard edid.count >= 128, edid.prefix(8).elementsEqual([0, 255, 255, 255, 255, 255, 255, 0]) else { return nil }
         let letters = Int(edid[8]) << 8 | Int(edid[9]), maker = String([10, 5, 0].map { Character(Unicode.Scalar(UInt8(64 + (letters >> $0 & 31)))) })
-        var item = Item(title: "Display")
+        var item = Item(title: tr("Display"))
         for at in [54, 72, 90, 108] where edid[at] == 0 && edid[at + 1] == 0 && [0xFC, 0xFF].contains(edid[at + 3]) {
             let text = String(decoding: edid[(at + 5)..<(at + 18)].prefix { $0 != 10 }, as: UTF8.self).trimmingCharacters(in: .whitespaces)
-            if edid[at + 3] == 0xFC, !text.isEmpty { item.title = text } else { item.add("Serial number", text) }
+            if edid[at + 3] == 0xFC, !text.isEmpty { item.title = text } else { item.add(tr("Serial number"), text) }
         }
-        item.facts.insert(("Maker", maker), at: 0)
-        if edid[54] != 0 || edid[55] != 0 { item.add("Best resolution", "\(Int(edid[56]) | Int(edid[58] & 0xF0) << 4) × \(Int(edid[59]) | Int(edid[61] & 0xF0) << 4)") }
-        if edid[21] > 0, edid[22] > 0 { item.add("Size", "\(edid[21]) × \(edid[22]) cm, \((sqrt(Double(edid[21]) * Double(edid[21]) + Double(edid[22]) * Double(edid[22])) / 2.54).formatted(.number.precision(.fractionLength(1))))″") }
-        if edid[17] > 0 { item.add("Made in", "\(1990 + Int(edid[17]))") }
+        item.facts.insert((tr("Maker"), maker), at: 0)
+        if edid[54] != 0 || edid[55] != 0 { item.add(tr("Best resolution"), "\(Int(edid[56]) | Int(edid[58] & 0xF0) << 4) × \(Int(edid[59]) | Int(edid[61] & 0xF0) << 4)") }
+        if edid[21] > 0, edid[22] > 0 { item.add(tr("Size"), tr("\(edid[21]) × \(edid[22]) cm, \((sqrt(Double(edid[21]) * Double(edid[21]) + Double(edid[22]) * Double(edid[22])) / 2.54).formatted(.number.precision(.fractionLength(1))))″")) }
+        if edid[17] > 0 { item.add(tr("Made in"), "\(1990 + Int(edid[17]))") }
         return item
     }
     private func graphics() -> [Item] {
@@ -228,19 +229,19 @@ struct Inspector: Sendable {
         for card in list("/sys/class/drm") where card.hasPrefix("card") && !card.contains("-") {
             let at = "/sys/class/drm/\(card)/device/"
             var item: Item
-            if let id = link("/sys/class/drm/\(card)/device"), read(at + "vendor") != nil, id.contains(":") { item = self.card(id, ids) } else { item = Item(title: "Graphics"); item.add("Driver", link(at + "driver")) }
-            item.add("Draws with", renderer)
-            item.add("Own memory", read(at + "mem_info_vram_total").flatMap(Double.init).map { Self.size($0, binary: true) })
+            if let id = link("/sys/class/drm/\(card)/device"), read(at + "vendor") != nil, id.contains(":") { item = self.card(id, ids) } else { item = Item(title: tr("Graphics")); item.add(tr("Driver"), link(at + "driver")) }
+            item.add(tr("Draws with"), renderer)
+            item.add(tr("Own memory"), read(at + "mem_info_vram_total").flatMap(Double.init).map { Self.size($0, binary: true) })
             out.append(item)
         }
         for port in list("/sys/class/drm") where port.contains("-") && read("/sys/class/drm/\(port)/status") == "connected" {
             let edid = (try? Data(contentsOf: URL(fileURLWithPath: root + "/sys/class/drm/\(port)/edid"))).map { [UInt8]($0) } ?? []
-            var item = Self.display(edid) ?? Item(title: "Display")
-            item.add("Connected at", String(port.drop { $0 != "-" }.dropFirst()))
-            if item.facts.first(where: { $0.0 == "Best resolution" }) == nil { item.add("Best resolution", read("/sys/class/drm/\(port)/modes")?.split(separator: "\n").first?.replacingOccurrences(of: "x", with: " × ")) }
+            var item = Self.display(edid) ?? Item(title: tr("Display"))
+            item.add(tr("Connected at"), String(port.drop { $0 != "-" }.dropFirst()))
+            if item.facts.first(where: { $0.0 == "Best resolution" }) == nil { item.add(tr("Best resolution"), read("/sys/class/drm/\(port)/modes")?.split(separator: "\n").first?.replacingOccurrences(of: "x", with: " × ")) }
             out.append(item)
         }
-        if !screen.isEmpty, !out.isEmpty { out[0].add("Shows now", screen) }
+        if !screen.isEmpty, !out.isEmpty { out[0].add(tr("Shows now"), screen) }
         return out
     }
 
@@ -250,21 +251,21 @@ struct Inspector: Sendable {
         func facts(_ disk: Disk, _ depth: Int, _ item: inout Item) {
             for part in disk.children ?? [] {
                 let place = (part.mountpoints ?? []).compactMap { $0 }.filter { $0 != "[SWAP]" }
-                let kind = part.fstype == "crypto_LUKS" ? "encrypted" : part.fstype
-                item.add(String(repeating: "  ", count: depth) + (part.label ?? part.name), [part.size.map { Self.size(Double($0)) }, kind, place.first.map { "at \($0)" }].compactMap { $0 }.joined(separator: ", "))
+                let kind = part.fstype == "crypto_LUKS" ? tr("encrypted") : part.fstype
+                item.add(String(repeating: "  ", count: depth) + (part.label ?? part.name), [part.size.map { Self.size(Double($0)) }, kind, place.first.map { tr("at \($0)") }].compactMap { $0 }.joined(separator: ", "))
                 facts(part, depth + 1, &item)
             }
         }
         guard let data = run("lsblk", ["-J", "-b", "-o", "NAME,TYPE,SIZE,MODEL,VENDOR,SERIAL,TRAN,ROTA,RM,RO,FSTYPE,LABEL,MOUNTPOINTS,REV"]).data(using: .utf8), let all = try? JSONDecoder().decode(Answer.self, from: data) else { return [] }
         return all.blockdevices.filter { $0.type == "disk" && ($0.size ?? 0) > 0 && !$0.name.hasPrefix("zram") }.map { disk in
             var item = Item(title: disk.model?.trimmingCharacters(in: .whitespaces) ?? disk.name)
-            item.add("Size", disk.size.map { Self.size(Double($0)) })
-            item.add("Kind", disk.rota == true ? "Hard disk" : "Solid state")
-            item.add("Connected by", disk.tran.map { ["nvme": "NVMe", "sata": "SATA", "usb": "USB", "virtio": "Virtio", "mmc": "SD or eMMC", "ata": "ATA", "sas": "SAS"][$0] ?? $0 })
-            item.add("Can be removed", disk.rm == true ? "Yes" : "No")
-            item.add("Firmware", disk.rev)
-            item.add("Serial number", disk.serial)
-            item.add("Name", "/dev/\(disk.name)")
+            item.add(tr("Size"), disk.size.map { Self.size(Double($0)) })
+            item.add(tr("Kind"), disk.rota == true ? tr("Hard disk") : tr("Solid state"))
+            item.add(tr("Connected by"), disk.tran.map { ["nvme": "NVMe", "sata": "SATA", "usb": "USB", "virtio": "Virtio", "mmc": tr("SD or eMMC"), "ata": "ATA", "sas": "SAS"][$0] ?? $0 })
+            item.add(tr("Can be removed"), disk.rm == true ? tr("Yes") : tr("No"))
+            item.add(tr("Firmware"), disk.rev)
+            item.add(tr("Serial number"), disk.serial)
+            item.add(tr("Name"), "/dev/\(disk.name)")
             facts(disk, 0, &item)
             return item
         }
@@ -273,9 +274,9 @@ struct Inspector: Sendable {
         (read("/proc/asound/cards") ?? "").split(separator: "\n").filter { $0.contains("]: ") }.map { line in
             let parts = line.components(separatedBy: "]: "), number = line.split(separator: " ").first.map(String.init) ?? ""
             let names = parts.last?.components(separatedBy: " - ") ?? []
-            var item = Item(title: names.last ?? "Sound")
-            item.add("Driver", link("/sys/class/sound/card\(number)/device/driver") ?? names.first)
-            for codec in list("/proc/asound/card\(number)") where codec.hasPrefix("codec#") { item.add("Chip", read("/proc/asound/card\(number)/\(codec)")?.split(separator: "\n").first.map { $0.replacingOccurrences(of: "Codec: ", with: "") }) }
+            var item = Item(title: names.last ?? tr("Sound"))
+            item.add(tr("Driver"), link("/sys/class/sound/card\(number)/device/driver") ?? names.first)
+            for codec in list("/proc/asound/card\(number)") where codec.hasPrefix("codec#") { item.add(tr("Chip"), read("/proc/asound/card\(number)/\(codec)")?.split(separator: "\n").first.map { $0.replacingOccurrences(of: "Codec: ", with: "") }) }
             return item
         }
     }
@@ -284,28 +285,28 @@ struct Inspector: Sendable {
             let at = "/sys/class/power_supply/" + name + "/"
             func number(_ file: String) -> Double? { read(at + file).flatMap(Double.init) }
             guard read(at + "type") == "Battery", read(at + "scope") != "Device" else { return nil }
-            var item = Item(title: "Battery")
-            item.add("Charge", read(at + "capacity").map { $0 + "%" })
-            item.add("State", read(at + "status"))
+            var item = Item(title: tr("Battery"))
+            item.add(tr("Charge"), read(at + "capacity").map { $0 + "%" })
+            item.add(tr("State"), read(at + "status"))
             let full = number("energy_full") ?? number("charge_full"), new = number("energy_full_design") ?? number("charge_full_design")
-            if let full, let new, new > 0 { item.add("Health", "\(Int((full / new * 100).rounded()))% of what it held when it was new") }
-            if let full = number("energy_full") { item.add("Holds", "\((full / 1e6).formatted(.number.precision(.fractionLength(1)))) Wh") }
-            item.add("Times charged", read(at + "cycle_count").flatMap { $0 == "0" ? nil : $0 })
-            item.add("Voltage", number("voltage_now").map { "\(($0 / 1e6).formatted(.number.precision(.fractionLength(2)))) V" })
-            item.add("Chemistry", read(at + "technology").flatMap { $0 == "Unknown" ? nil : $0 })
-            item.add("Maker", read(at + "manufacturer")); item.add("Model", read(at + "model_name")); item.add("Serial number", read(at + "serial_number"))
+            if let full, let new, new > 0 { item.add(tr("Health"), tr("\(Int((full / new * 100).rounded()))% of what it held when it was new")) }
+            if let full = number("energy_full") { item.add(tr("Holds"), tr("\((full / 1e6).formatted(.number.precision(.fractionLength(1)))) Wh")) }
+            item.add(tr("Times charged"), read(at + "cycle_count").flatMap { $0 == "0" ? nil : $0 })
+            item.add(tr("Voltage"), number("voltage_now").map { "\(($0 / 1e6).formatted(.number.precision(.fractionLength(2)))) V" })
+            item.add(tr("Chemistry"), read(at + "technology").flatMap { $0 == "Unknown" ? nil : $0 })
+            item.add(tr("Maker"), read(at + "manufacturer")); item.add(tr("Model"), read(at + "model_name")); item.add(tr("Serial number"), read(at + "serial_number"))
             return item
         }
     }
     private func sensors() -> [Item] {
         list("/sys/class/hwmon").compactMap { chip in
             let at = "/sys/class/hwmon/" + chip + "/", name = read(at + "name") ?? chip
-            var item = Item(title: ["coretemp": "Processor", "k10temp": "Processor", "zenpower": "Processor", "amdgpu": "Graphics", "nouveau": "Graphics", "i915": "Graphics", "nvme": "NVMe Disk", "drivetemp": "Disk", "acpitz": "Computer"][name] ?? name)
+            var item = Item(title: ["coretemp": tr("Processor"), "k10temp": tr("Processor"), "zenpower": tr("Processor"), "amdgpu": tr("Graphics"), "nouveau": tr("Graphics"), "i915": tr("Graphics"), "nvme": tr("NVMe Disk"), "drivetemp": tr("Disk"), "acpitz": tr("Computer")][name] ?? name)
             for file in list(at) where file.hasSuffix("_input") {
                 let sensor = String(file.dropLast(6)), label = read(at + sensor + "_label")
                 guard let value = read(at + file).flatMap(Double.init) else { continue }
-                if sensor.hasPrefix("temp") { item.add(label ?? "Temperature \(sensor.dropFirst(4))", "\((value / 1000).formatted(.number.precision(.fractionLength(0)))) °C") }
-                if sensor.hasPrefix("fan") { item.add(label ?? "Fan \(sensor.dropFirst(3))", "\(value.formatted()) turns a minute") }
+                if sensor.hasPrefix("temp") { item.add(label ?? tr("Temperature \(sensor.dropFirst(4))"), tr("\((value / 1000).formatted(.number.precision(.fractionLength(0)))) °C")) }
+                if sensor.hasPrefix("fan") { item.add(label ?? tr("Fan \(sensor.dropFirst(3))"), tr("\(value.formatted()) turns a minute")) }
             }
             return item.facts.isEmpty ? nil : item
         }
@@ -315,14 +316,14 @@ struct Inspector: Sendable {
         let links = run("ip", ["-j", "address"]).data(using: .utf8).flatMap { try? JSONDecoder().decode([Link].self, from: $0) } ?? [], ids = ids("pci")
         return list("/sys/class/net").filter { $0 != "lo" }.map { name in
             let at = "/sys/class/net/" + name + "/", device = link(at + "device"), isWireless = FileManager.default.fileExists(atPath: root + at + "wireless") || FileManager.default.fileExists(atPath: root + at + "phy80211"), known = links.first { $0.ifname == name }
-            var item = Item(title: isWireless ? "Wi-Fi" : device == nil ? "Virtual Connection" : "Ethernet")
-            item.add("Name", name)
-            if let device, device.contains(":"), read("/sys/bus/pci/devices/\(device)/vendor") != nil { let card = card(device, ids); item.add("Device", card.title) }
-            item.add("Driver", link(at + "device/driver"))
-            item.add("State", read(at + "operstate").map { $0 == "up" ? "Connected" : $0 == "down" ? "Not connected" : $0.capitalized })
-            item.add("Speed", read(at + "speed").flatMap(Int.init).flatMap { $0 > 0 ? $0 >= 1000 ? "\((Double($0) / 1000).formatted()) Gbit/s" : "\($0) Mbit/s" : nil })
-            item.add("Hardware address", read(at + "address"))
-            for address in known?.addr_info ?? [] { item.add(address.local?.contains(":") == true ? "IPv6 address" : "IPv4 address", address.local) }
+            var item = Item(title: isWireless ? tr("Wi-Fi") : device == nil ? tr("Virtual Connection") : tr("Ethernet"))
+            item.add(tr("Name"), name)
+            if let device, device.contains(":"), read("/sys/bus/pci/devices/\(device)/vendor") != nil { let card = card(device, ids); item.add(tr("Device"), card.title) }
+            item.add(tr("Driver"), link(at + "device/driver"))
+            item.add(tr("State"), read(at + "operstate").map { $0 == "up" ? tr("Connected") : $0 == "down" ? tr("Not connected") : $0.capitalized })
+            item.add(tr("Speed"), read(at + "speed").flatMap(Int.init).flatMap { $0 > 0 ? $0 >= 1000 ? "\((Double($0) / 1000).formatted()) Gbit/s" : "\($0) Mbit/s" : nil })
+            item.add(tr("Hardware address"), read(at + "address"))
+            for address in known?.addr_info ?? [] { item.add(address.local?.contains(":") == true ? tr("IPv6 address") : tr("IPv4 address"), address.local) }
             return item
         }
     }
@@ -330,32 +331,32 @@ struct Inspector: Sendable {
     // MARK: Software
 
     private func system() -> [Item] {
-        var item = Item(title: "System"), os = Self.pairs(read("/etc/os-release") ?? "", "=")
+        var item = Item(title: tr("System")), os = Self.pairs(read("/etc/os-release") ?? "", "=")
         os = os.filter { !$0.value.isEmpty }
-        item.add("System", os["ID"] == "larkspur" ? os["PRETTY_NAME"] : "Larkspur, based on \(os["PRETTY_NAME"] ?? "Linux")")
-        item.add("Build", os["IMAGE_VERSION"])
-        item.add("Kernel", run("uname", ["-sr"]))
-        item.add("Computer name", read("/etc/hostname"))
+        item.add(tr("System"), os["ID"] == "larkspur" ? os["PRETTY_NAME"] : tr("Larkspur, based on \(os["PRETTY_NAME"] ?? "Linux")"))
+        item.add(tr("Build"), os["IMAGE_VERSION"])
+        item.add(tr("Kernel"), run("uname", ["-sr"]))
+        item.add(tr("Computer name"), read("/etc/hostname"))
         if let seconds = read("/proc/uptime")?.split(separator: " ").first.flatMap({ Double($0) }) {
             let days = Int(seconds) / 86400, hours = Int(seconds) / 3600 % 24, minutes = Int(seconds) / 60 % 60
-            item.add("Running for", (days > 0 ? "\(days) d " : "") + (days > 0 || hours > 0 ? "\(hours) h " : "") + "\(minutes) min")
+            item.add(tr("Running for"), ((days > 0 ? [tr("\(days) d")] : []) + (days > 0 || hours > 0 ? [tr("\(hours) h")] : []) + [tr("\(minutes) min")]).joined(separator: " "))
         }
-        item.add("Started with", read("/proc/cmdline"))
+        item.add(tr("Started with"), read("/proc/cmdline"))
         let boot = (try? FileManager.default.contentsOfDirectory(atPath: root + "/sys/firmware/efi/efivars"))?.first { $0.hasPrefix("SecureBoot-") }
-        if let boot, let data = try? Data(contentsOf: URL(fileURLWithPath: root + "/sys/firmware/efi/efivars/" + boot)), let last = data.last { item.add("Secure Boot", last == 1 ? "On" : "Off") }
+        if let boot, let data = try? Data(contentsOf: URL(fileURLWithPath: root + "/sys/firmware/efi/efivars/" + boot)), let last = data.last { item.add(tr("Secure Boot"), last == 1 ? tr("On") : tr("Off")) }
         return [item]
     }
     private func apps() -> Table {
-        Table(columns: ["Name", "What it does", "Where"], rows: FileApps.all().sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }.map { app in [app.name, app.comment, Self.origin(app)] })
+        Table(columns: [tr("Name"), tr("What it does"), tr("Where")], rows: FileApps.all().sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }.map { app in [app.name, app.comment, Self.origin(app)] })
     }
-    static func origin(_ app: DesktopEntry) -> String { app.id.hasPrefix("org.larkspur.") ? "Larkspur" : app.path.contains("/flatpak/") ? "Flatpak" : app.path.contains(".app/") ? "Application folder" : app.path.hasPrefix(NSHomeDirectory()) ? "Added by you" : "Package" }
+    static func origin(_ app: DesktopEntry) -> String { app.id.hasPrefix("org.larkspur.") ? "Larkspur" : app.path.contains("/flatpak/") ? "Flatpak" : app.path.contains(".app/") ? tr("Application folder") : app.path.hasPrefix(NSHomeDirectory()) ? tr("Added by you") : tr("Package") }
     private func drivers() -> Table {
         let rows = (read("/proc/modules") ?? "").split(separator: "\n").compactMap { line -> [String]? in
             let parts = line.split(separator: " ").map(String.init)
             guard parts.count > 3, let bytes = Double(parts[1]) else { return nil }
             return [parts[0], Self.size(bytes), parts[3] == "-" ? "" : parts[3].split(separator: ",").joined(separator: ", ")]
         }
-        return Table(columns: ["Name", "Size", "Used by"], rows: rows.sorted { $0[0] < $1[0] })
+        return Table(columns: [tr("Name"), tr("Size"), tr("Used by")], rows: rows.sorted { $0[0] < $1[0] })
     }
 }
 extension Double { var nonzero: Double? { self == 0 ? nil : self } }

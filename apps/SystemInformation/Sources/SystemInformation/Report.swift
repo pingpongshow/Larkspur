@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 
 /// One thing with what is known about it.
 struct Item: Equatable, Sendable {
@@ -11,33 +12,33 @@ struct Table: Equatable, Sendable { var columns: [String], rows: [[String]] }
 /// A page of the report.
 enum Chapter: String, CaseIterable, Sendable {
     case overview, processor, memory, graphics, storage, usb, cards, sound, power, sensors, network, system, apps, drivers
-    static let groups: [(String, [Chapter])] = [("Hardware", [.overview, .processor, .memory, .graphics, .storage, .usb, .cards, .sound, .power, .sensors]), ("Network", [.network]), ("Software", [.system, .apps, .drivers])]
+    static let groups: [(String, [Chapter])] = [(tr("Hardware"), [.overview, .processor, .memory, .graphics, .storage, .usb, .cards, .sound, .power, .sensors]), (tr("Network"), [.network]), (tr("Software"), [.system, .apps, .drivers])]
     var title: String {
         switch self {
-        case .overview: "Overview"
-        case .processor: "Processor"
-        case .memory: "Memory"
-        case .graphics: "Graphics and Displays"
-        case .storage: "Storage"
+        case .overview: tr("Overview")
+        case .processor: tr("Processor")
+        case .memory: tr("Memory")
+        case .graphics: tr("Graphics and Displays")
+        case .storage: tr("Storage")
         case .usb: "USB"
-        case .cards: "Cards and Chips"
-        case .sound: "Sound"
-        case .power: "Power"
-        case .sensors: "Temperatures and Fans"
-        case .network: "Connections"
-        case .system: "System"
-        case .apps: "Applications"
-        case .drivers: "Drivers"
+        case .cards: tr("Cards and Chips")
+        case .sound: tr("Sound")
+        case .power: tr("Power")
+        case .sensors: tr("Temperatures and Fans")
+        case .network: tr("Connections")
+        case .system: tr("System")
+        case .apps: tr("Applications")
+        case .drivers: tr("Drivers")
         }
     }
     /// What it says if there is nothing.
     var nothing: String {
         switch self {
-        case .sensors: "This computer does not tell its temperatures."
-        case .power: "This computer has no battery."
-        case .sound: "No sound devices were found."
-        case .usb: "No USB devices were found."
-        default: "Nothing was found."
+        case .sensors: tr("This computer does not tell its temperatures.")
+        case .power: tr("This computer has no battery.")
+        case .sound: tr("No sound devices were found.")
+        case .usb: tr("No USB devices were found.")
+        default: tr("Nothing was found.")
         }
     }
 }
