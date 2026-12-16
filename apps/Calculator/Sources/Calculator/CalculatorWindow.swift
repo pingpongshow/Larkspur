@@ -15,7 +15,7 @@ final class CalculatorWindow {
 
     let window: Window
     private let engine = CalculatorWindow.engine, face = Face()
-    private let modeButton = ToolbarButton(.calculator, "Mode") {}, historyButton = ToolbarButton(.history, "History") {}
+    private let modeButton = ToolbarButton(.calculator, tr("Mode")) {}, historyButton = ToolbarButton(.history, tr("History")) {}
     private var watching: [Observation] = []
     private var isSecond = false
 
@@ -23,7 +23,7 @@ final class CalculatorWindow {
         let size = Self.size(CalculatorSettings.now)
         let toolbar = Toolbar(trailing: [modeButton, historyButton])
         toolbar.showsTitle = false
-        window = Window(title: "Calculator", size: size, minimumSize: size, toolbar: toolbar)
+        window = Window(title: tr("Calculator"), size: size, minimumSize: size, toolbar: toolbar)
         modeButton.menuOnPress = { Menu(MainMenu.modes()) }
         historyButton.action = { CalculatorSettings.store.change { $0.showsHistory.toggle() } }
         face.onKey = { [unowned self] in typed($0) }
@@ -100,20 +100,20 @@ final class Face: View {
         (display, converter, bitField, bases, width, signed) = (nil, nil, nil, nil, nil, nil)
         if new == .convert {
             converter = Converter()
-            for part in [converter!.source, converter!.target] { part.contextMenu = { [unowned self] in Menu([MenuItem("Copy") { [unowned self] in perform(.copy) }, MenuItem("Paste") { [unowned self] in perform(.paste) }]) } }
+            for part in [converter!.source, converter!.target] { part.contextMenu = { [unowned self] in Menu([MenuItem(tr("Copy")) { [unowned self] in perform(.copy) }, MenuItem(tr("Paste")) { [unowned self] in perform(.paste) }]) } }
             addSubview(converter!)
         } else {
             display = Display()
-            display!.contextMenu = { [unowned self] in Menu([MenuItem("Copy") { [unowned self] in perform(.copy) }, MenuItem("Paste") { [unowned self] in perform(.paste) }]) }
+            display!.contextMenu = { [unowned self] in Menu([MenuItem(tr("Copy")) { [unowned self] in perform(.copy) }, MenuItem(tr("Paste")) { [unowned self] in perform(.paste) }]) }
             addSubview(display!)
         }
         if new == .programmer {
             let all = [2, 8, 10, 16], widths = [8, 16, 32, 64]
-            bases = SegmentedControl(["Bin", "Oct", "Dec", "Hex"], selected: 2) { i in CalculatorSettings.store.change { $0.base = all[i] } }
-            bases!.accessibilityLabel = "Base"
-            width = PopUpButton(widths.map { "\($0) Bits" }) { i in CalculatorSettings.store.change { $0.width = widths[i] } }
-            width!.accessibilityLabel = "Size"
-            signed = Checkbox("Signed") { on in CalculatorSettings.store.change { $0.isSigned = on } }
+            bases = SegmentedControl([tr("Bin"), tr("Oct"), tr("Dec"), tr("Hex")], selected: 2) { i in CalculatorSettings.store.change { $0.base = all[i] } }
+            bases!.accessibilityLabel = tr("Base")
+            width = PopUpButton(widths.map { tr("\($0) Bits") }) { i in CalculatorSettings.store.change { $0.width = widths[i] } }
+            width!.accessibilityLabel = tr("Size")
+            signed = Checkbox(tr("Signed")) { on in CalculatorSettings.store.change { $0.isSigned = on } }
             bitField = BitField { [unowned self] in engine.flip(bit: $0) }
             for view in [bases!, width!, signed!, bitField!] as [View] { addSubview(view) }
         }

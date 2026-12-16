@@ -6,7 +6,7 @@ import LarkspurSystem
 final class HistoryPanel: View {
     static let width = 220.0
     private let rows = Stack(.vertical, spacing: 0, alignment: .fill), scroller: ScrollView
-    private let clear = Button("Clear") {}, none = Label("No History", font: Font(size: 13), isSecondary: true, alignment: .center)
+    private let clear = Button(tr("Clear")) {}, none = Label(tr("No History"), font: Font(size: 13), isSecondary: true, alignment: .center)
     private var shown: [Entry]?
     private let choose: (Entry) -> Void
 
@@ -30,7 +30,7 @@ final class HistoryPanel: View {
             let start = calendar.startOfDay(for: entry.date)
             if start != day {
                 day = start
-                let name = calendar.isDateInToday(start) ? "Today" : calendar.isDateInYesterday(start) ? "Yesterday" : format.string(from: start)
+                let name = calendar.isDateInToday(start) ? tr("Today") : calendar.isDateInYesterday(start) ? tr("Yesterday") : format.string(from: start)
                 let title = Label(name, font: Font(size: 11, weight: 600), isSecondary: true)
                 title.isHeading = true
                 rows.addSubview(Inset(title, Insets(top: 12, left: 14, bottom: 4, right: 14)))
@@ -52,7 +52,7 @@ final class HistoryPanel: View {
         canvas.fill(Rect(0, 0, 1, bounds.height), theme.separator)
         canvas.fill(Rect(0, bounds.height - 44, bounds.width, 1), theme.separator)
     }
-    override var accessibility: Accessibility? { Accessibility(.list, label: "History") }
+    override var accessibility: Accessibility? { Accessibility(.list, label: tr("History")) }
 }
 
 private final class HistoryRow: PressControl {
@@ -66,10 +66,10 @@ private final class HistoryRow: PressControl {
     override func mouseExited() { isHovered = false }
     override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 200, 48) }
     override func menu(for event: MouseEvent) -> Menu? {
-        Menu([MenuItem("Use Result") { [action] in action() }, .separator,
-              MenuItem("Copy Result") { [entry] in Clipboard.shared.copy(entry.result.replacingOccurrences(of: "−", with: "-")) },
-              MenuItem("Copy Calculation") { [entry] in Clipboard.shared.copy("\(entry.formula) = \(entry.result)") }, .separator,
-              MenuItem("Delete") { [entry] in CalculatorSettings.store.change { $0.history.removeAll { $0 == entry } } }])
+        Menu([MenuItem(tr("Use Result")) { [action] in action() }, .separator,
+              MenuItem(tr("Copy Result")) { [entry] in Clipboard.shared.copy(entry.result.replacingOccurrences(of: "−", with: "-")) },
+              MenuItem(tr("Copy Calculation")) { [entry] in Clipboard.shared.copy("\(entry.formula) = \(entry.result)") }, .separator,
+              MenuItem(tr("Delete")) { [entry] in CalculatorSettings.store.change { $0.history.removeAll { $0 == entry } } }])
     }
     override func draw(_ canvas: Canvas) {
         if isPressed || isHovered { canvas.fill(bounds.insetBy(6, 1), radius: 6, theme.text.opacity(isPressed ? 0.12 : 0.06)) }

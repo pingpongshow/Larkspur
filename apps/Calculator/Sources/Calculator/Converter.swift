@@ -7,15 +7,15 @@ final class Converter: View {
     static let height = 226.0, currency = "currency"
     private var kinds: [String] { [Self.currency] + MeasuringUnit.Kind.allCases.map(\.rawValue) }
     private let kind = PopUpButton([]), from = PopUpButton([]), to = PopUpButton([]), note = Label("", font: Font(size: 11), isSecondary: true, alignment: .center)
-    private lazy var swap = RoundButton(.swap, "Swap Units") { [unowned self] in change { $0 = .init(from: $0.to, to: $0.from) } }
+    private lazy var swap = RoundButton(.swap, tr("Swap Units")) { [unowned self] in change { $0 = .init(from: $0.to, to: $0.from) } }
     let source = Display(), target = Display()
     private var value = Value.zero
 
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         super.init(frame: frame)
         [kind, source, from, swap, target, to, note].forEach(addSubview)
-        kind.accessibilityLabel = "Measure"
-        (from.accessibilityLabel, to.accessibilityLabel) = ("From", "To")
+        kind.accessibilityLabel = tr("Measure")
+        (from.accessibilityLabel, to.accessibilityLabel) = (tr("From", context: "unit"), tr("To", context: "unit"))
         kind.onChange = { [unowned self] i in let new = kinds[i]; CalculatorSettings.store.change { $0.kind = new } }
         from.onChange = { [unowned self] i in choose(i, isTarget: false) }
         to.onChange = { [unowned self] i in choose(i, isTarget: true) }
@@ -60,7 +60,7 @@ final class Converter: View {
     func refresh() {
         if isCurrency { Rates.shared.refresh() }
         let pair = pair, ids = ids
-        kind.choices = kinds.map { $0 == Self.currency ? "Currency" : MeasuringUnit.Kind(rawValue: $0)!.title }
+        kind.choices = kinds.map { $0 == Self.currency ? tr("Currency") : MeasuringUnit.Kind(rawValue: $0)!.title }
         kind.selected = kinds.firstIndex(of: now)!
         let names = isCurrency ? ids.map { "\(Rates.shared.name($0)) (\($0))" } : MeasuringUnit.Kind(rawValue: now)!.units.map { "\($0.name) (\($0.symbol))" }
         (from.choices, to.choices) = (names, names)

@@ -83,6 +83,13 @@
 "“{0}” is not available in content scripts."
 "“{0}” is not available in this browser."
 
+[Calculator]
+""
+"Deg"
+"Rad"
+"Rand"
+"{0} = {1}"
+
 [Clock]
 ""
 "Abu Dhabi"

@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 
 enum Operator: String, Codable {
     case add, subtract, multiply, divide, power, root, logBase, remainder
@@ -12,7 +13,7 @@ enum Operator: String, Codable {
         case .divide: " ÷ "
         case .power: " ^ "
         case .root: " ʸ√ "
-        case .logBase: " log base "
+        case .logBase: " " + tr("log base") + " "
         case .remainder: " mod "
         case .and: " AND "
         case .or: " OR "
@@ -83,7 +84,7 @@ enum Token: Equatable, Codable {
 
 struct Trouble: Error, Equatable {
     let message: String
-    static let zero = Trouble(message: "Cannot divide by zero"), undefined = Trouble(message: "Not defined"), large = Trouble(message: "Too large"), incomplete = Trouble(message: "Not complete")
+    static let zero = Trouble(message: tr("Cannot divide by zero")), undefined = Trouble(message: tr("Not defined")), large = Trouble(message: tr("Too large")), incomplete = Trouble(message: tr("Not complete"))
 }
 
 /// What one can count with: numbers, or the bits of whole ones.

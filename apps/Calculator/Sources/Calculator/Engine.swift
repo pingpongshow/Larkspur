@@ -1,9 +1,10 @@
 import Foundation
+import LarkspurKit
 
 enum Mode: String, Codable, CaseIterable {
     case basic, scientific, programmer, convert
     var title: String {
-        switch self { case .basic: "Basic"; case .scientific: "Scientific"; case .programmer: "Programmer"; case .convert: "Convert" }
+        switch self { case .basic: tr("Basic"); case .scientific: tr("Scientific"); case .programmer: tr("Programmer"); case .convert: tr("Convert") }
     }
 }
 

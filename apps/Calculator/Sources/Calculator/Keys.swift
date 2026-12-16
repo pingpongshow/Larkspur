@@ -10,12 +10,12 @@ struct KeyFace {
         (self.key, self.title, self.name, self.look, self.symbol) = (key, title, name ?? title, look, symbol)
     }
     static func digit(_ n: Int) -> KeyFace { KeyFace(.digit(n), String(n, radix: 16).uppercased(), nil, .digit) }
-    static let plus = KeyFace(.op(.add), "+", "Add", .sign), minus = KeyFace(.op(.subtract), "−", "Subtract", .sign)
-    static let times = KeyFace(.op(.multiply), "×", "Multiply", .sign), divided = KeyFace(.op(.divide), "÷", "Divide", .sign)
-    static let equals = KeyFace(.equals, "=", "Equals", .sign), clear = KeyFace(.clear, "AC", "All Clear")
-    static let delete = KeyFace(.delete, "", "Delete", symbol: .backspace), percent = KeyFace(.ending(.percent), "%", "Percent"), sign = KeyFace(.sign, "±", "Change Sign", .digit)
-    static var point: KeyFace { KeyFace(.point, Writing.point, "Decimal Point", .digit) }
-    static let open = KeyFace(.open, "(", "Open Parenthesis"), close = KeyFace(.close, ")", "Close Parenthesis")
+    static let plus = KeyFace(.op(.add), "+", tr("Add", context: "math"), .sign), minus = KeyFace(.op(.subtract), "−", tr("Subtract"), .sign)
+    static let times = KeyFace(.op(.multiply), "×", tr("Multiply"), .sign), divided = KeyFace(.op(.divide), "÷", tr("Divide"), .sign)
+    static let equals = KeyFace(.equals, "=", tr("Equals"), .sign), clear = KeyFace(.clear, "AC", tr("All Clear"))
+    static let delete = KeyFace(.delete, "", tr("Delete"), symbol: .backspace), percent = KeyFace(.ending(.percent), "%", tr("Percent")), sign = KeyFace(.sign, "±", tr("Change Sign"), .digit)
+    static var point: KeyFace { KeyFace(.point, Writing.point, tr("Decimal Point"), .digit) }
+    static let open = KeyFace(.open, "(", tr("Open Parenthesis")), close = KeyFace(.close, ")", tr("Close Parenthesis"))
 
     static var basic: [[KeyFace]] {
         [[.delete, .clear, .percent, .divided], [.digit(7), .digit(8), .digit(9), .times], [.digit(4), .digit(5), .digit(6), .minus],
@@ -24,25 +24,25 @@ struct KeyFace {
     static func scientific(_ second: Bool, degrees: Bool) -> [[KeyFace]] {
         func f(_ function: Function, _ name: String) -> KeyFace { KeyFace(.function(function), function.sign, name) }
         let left: [[KeyFace]] = [
-            [.open, .close, KeyFace(.memoryClear, "mc", "Memory Clear"), KeyFace(.memoryAdd, "m+", "Memory Add"), KeyFace(.memorySubtract, "m−", "Memory Subtract"), KeyFace(.memoryRead, "mr", "Memory Recall")],
-            [KeyFace(.second, "2nd", "Second Functions"), KeyFace(.ending(.square), "x²", "Square"), KeyFace(.ending(.cube), "x³", "Cube"), KeyFace(.op(.power), "xʸ", "Power"),
-             second ? KeyFace(.raise("2"), "2ˣ", "2 to the Power of") : KeyFace(.raise("e"), "eˣ", "e to the Power of"), KeyFace(.raise("10"), "10ˣ", "10 to the Power of")],
-            [KeyFace(.ending(.inverse), "¹⁄x", "Reciprocal"), KeyFace(.function(.sqrt), "√x", "Square Root"), KeyFace(.function(.cbrt), "∛x", "Cube Root"), KeyFace(.op(.root), "ʸ√x", "Root"),
-             second ? f(.log2, "Logarithm to Base 2") : f(.ln, "Natural Logarithm"), second ? KeyFace(.op(.logBase), "logᵧ", "Logarithm to Base") : f(.log, "Logarithm to Base 10")],
-            [KeyFace(.ending(.factorial), "x!", "Factorial")] + (second ? [f(.asin, "Inverse Sine"), f(.acos, "Inverse Cosine"), f(.atan, "Inverse Tangent")] : [f(.sin, "Sine"), f(.cos, "Cosine"), f(.tan, "Tangent")])
-                + [KeyFace(.e, "e"), KeyFace(.exponent, "EE", "Exponent")],
-            [KeyFace(.random, "Rand", "Random Number")] + (second ? [f(.asinh, "Inverse Hyperbolic Sine"), f(.acosh, "Inverse Hyperbolic Cosine"), f(.atanh, "Inverse Hyperbolic Tangent")]
-                : [f(.sinh, "Hyperbolic Sine"), f(.cosh, "Hyperbolic Cosine"), f(.tanh, "Hyperbolic Tangent")]) + [KeyFace(.pi, "π", "Pi"), KeyFace(.degrees, degrees ? "Rad" : "Deg", degrees ? "Use Radians" : "Use Degrees")],
+            [.open, .close, KeyFace(.memoryClear, "mc", tr("Memory Clear")), KeyFace(.memoryAdd, "m+", tr("Memory Add")), KeyFace(.memorySubtract, "m−", tr("Memory Subtract")), KeyFace(.memoryRead, "mr", tr("Memory Recall"))],
+            [KeyFace(.second, "2nd", tr("Second Functions")), KeyFace(.ending(.square), "x²", tr("Square", context: "math")), KeyFace(.ending(.cube), "x³", tr("Cube")), KeyFace(.op(.power), "xʸ", tr("Power", context: "math")),
+             second ? KeyFace(.raise("2"), "2ˣ", tr("2 to the Power of")) : KeyFace(.raise("e"), "eˣ", tr("e to the Power of")), KeyFace(.raise("10"), "10ˣ", tr("10 to the Power of"))],
+            [KeyFace(.ending(.inverse), "¹⁄x", tr("Reciprocal")), KeyFace(.function(.sqrt), "√x", tr("Square Root")), KeyFace(.function(.cbrt), "∛x", tr("Cube Root")), KeyFace(.op(.root), "ʸ√x", tr("Root")),
+             second ? f(.log2, tr("Logarithm to Base 2")) : f(.ln, tr("Natural Logarithm")), second ? KeyFace(.op(.logBase), "logᵧ", tr("Logarithm to Base")) : f(.log, tr("Logarithm to Base 10"))],
+            [KeyFace(.ending(.factorial), "x!", tr("Factorial"))] + (second ? [f(.asin, tr("Inverse Sine")), f(.acos, tr("Inverse Cosine")), f(.atan, tr("Inverse Tangent"))] : [f(.sin, tr("Sine")), f(.cos, tr("Cosine")), f(.tan, tr("Tangent"))])
+                + [KeyFace(.e, "e"), KeyFace(.exponent, "EE", tr("Exponent"))],
+            [KeyFace(.random, "Rand", tr("Random Number"))] + (second ? [f(.asinh, tr("Inverse Hyperbolic Sine")), f(.acosh, tr("Inverse Hyperbolic Cosine")), f(.atanh, tr("Inverse Hyperbolic Tangent"))]
+                : [f(.sinh, tr("Hyperbolic Sine")), f(.cosh, tr("Hyperbolic Cosine")), f(.tanh, tr("Hyperbolic Tangent"))]) + [KeyFace(.pi, "π", tr("Pi")), KeyFace(.degrees, degrees ? "Rad" : "Deg", degrees ? tr("Use Radians") : tr("Use Degrees"))],
         ]
         return zip(left, basic).map { $0 + $1 }
     }
     static let programmer: [[KeyFace]] = [
         [KeyFace(.op(.and), "AND"), KeyFace(.op(.or), "OR"), .digit(13), .digit(14), .digit(15), .delete, .clear],
-        [KeyFace(.op(.nor), "NOR"), KeyFace(.op(.xor), "XOR"), .digit(10), .digit(11), .digit(12), KeyFace(.rotateLeft, "RoL", "Rotate Left"), KeyFace(.rotateRight, "RoR", "Rotate Right")],
-        [KeyFace(.shiftLeft, "<<", "Shift Left by One"), KeyFace(.shiftRight, ">>", "Shift Right by One"), .digit(7), .digit(8), .digit(9), KeyFace(.twosComplement, "2’s", "Two’s Complement"), KeyFace(.onesComplement, "1’s", "One’s Complement")],
-        [KeyFace(.op(.shiftLeft), "x<<y", "Shift Left"), KeyFace(.op(.shiftRight), "x>>y", "Shift Right"), .digit(4), .digit(5), .digit(6), .divided, .minus],
-        [KeyFace(.flipBytes, "flip₈", "Flip Bytes"), KeyFace(.flipWords, "flip₁₆", "Flip Words"), .digit(1), .digit(2), .digit(3), .times, .plus],
-        [.open, .close, KeyFace(.twoDigits("FF"), "FF", nil, .digit), .digit(0), KeyFace(.twoDigits("00"), "00", nil, .digit), KeyFace(.op(.remainder), "mod", "Remainder"), .equals],
+        [KeyFace(.op(.nor), "NOR"), KeyFace(.op(.xor), "XOR"), .digit(10), .digit(11), .digit(12), KeyFace(.rotateLeft, "RoL", tr("Rotate Left", context: "math")), KeyFace(.rotateRight, "RoR", tr("Rotate Right", context: "math"))],
+        [KeyFace(.shiftLeft, "<<", tr("Shift Left by One")), KeyFace(.shiftRight, ">>", tr("Shift Right by One")), .digit(7), .digit(8), .digit(9), KeyFace(.twosComplement, "2’s", tr("Two’s Complement")), KeyFace(.onesComplement, "1’s", tr("One’s Complement"))],
+        [KeyFace(.op(.shiftLeft), "x<<y", tr("Shift Left", context: "math")), KeyFace(.op(.shiftRight), "x>>y", tr("Shift Right", context: "math")), .digit(4), .digit(5), .digit(6), .divided, .minus],
+        [KeyFace(.flipBytes, "flip₈", tr("Flip Bytes")), KeyFace(.flipWords, "flip₁₆", tr("Flip Words")), .digit(1), .digit(2), .digit(3), .times, .plus],
+        [.open, .close, KeyFace(.twoDigits("FF"), "FF", nil, .digit), .digit(0), KeyFace(.twoDigits("00"), "00", nil, .digit), KeyFace(.op(.remainder), "mod", tr("Remainder")), .equals],
     ]
 }
 
@@ -117,5 +117,5 @@ final class Keypad: View {
     override func layout() {
         for (y, row) in buttons.enumerated() { for (x, button) in row.enumerated() { button.frame = Rect(Self.margin + Double(x) * (size.width + Self.gap), Double(y) * (size.height + Self.gap), size.width, size.height) } }
     }
-    override var accessibility: Accessibility? { Accessibility(.group, label: "Keys") }
+    override var accessibility: Accessibility? { Accessibility(.group, label: tr("Keys")) }
 }

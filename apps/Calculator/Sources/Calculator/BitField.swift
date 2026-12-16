@@ -34,8 +34,8 @@ final class BitField: Control {
         return true
     }
     override var accessibility: Accessibility? {
-        var out = Accessibility(.textField, label: "Bits", value: "Bit \(chosen) is \(bits >> UInt64(chosen) & 1)")
-        out.description = "Arrow keys choose a bit, the space bar turns it over."
+        var out = Accessibility(.textField, label: tr("Bits"), value: tr("Bit \(chosen) is \(bits >> UInt64(chosen) & 1)"))
+        out.description = tr("Arrow keys choose a bit, the space bar turns it over.")
         out.isAnnounced = isFocused
         return out
     }

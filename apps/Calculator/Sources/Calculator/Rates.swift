@@ -49,12 +49,12 @@ final class Rates {
     }
     /// Where they come from, and from when.
     var note: String {
-        guard let table else { return isAsking ? "Asking for today’s rates…" : "Rates need a connection to the internet." }
+        guard let table else { return isAsking ? tr("Asking for today’s rates…") : tr("Rates need a connection to the internet.") }
         let read = DateFormatter()
         (read.locale, read.timeZone, read.dateFormat) = (Locale(identifier: "en_US_POSIX"), TimeZone(identifier: "UTC"), "yyyy-MM-dd")
-        guard let date = read.date(from: table.day) else { return "European Central Bank" }
+        guard let date = read.date(from: table.day) else { return tr("European Central Bank") }
         let write = RegionSettings.format("dMMMMyyyy")
         write.timeZone = read.timeZone
-        return "European Central Bank, " + write.string(from: date)
+        return tr("European Central Bank, \(write.string(from: date))")
     }
 }

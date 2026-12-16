@@ -57,7 +57,7 @@ final class Display: View {
     }
     override var accessibility: Accessibility? {
         var out = Accessibility(.label, value: isTrouble ? main : spoken(main))
-        out.description = "Result"
+        out.description = tr("Result")
         out.isAnnounced = true
         return out
     }

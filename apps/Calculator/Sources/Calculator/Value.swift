@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 
 /// A number as exact as it can be had: with 38 decimal digits, so that 0.1 + 0.2
 /// is 0.3, or as a floating-point number where it is too large for that or comes
@@ -107,7 +108,7 @@ enum Writing {
     /// Whole numbers show all digits that they have; others fifteen at most.
     static func text(_ value: Value, digits: Int = 15, isGrouped: Bool = true) -> String {
         let d = value.double
-        guard d.isFinite else { return d.isNaN ? "Not a number" : d < 0 ? "−∞" : "∞" }
+        guard d.isFinite else { return d.isNaN ? tr("Not a number") : d < 0 ? "−∞" : "∞" }
         if d == 0 { return "0" }
         if abs(d) >= 1e21 || abs(d) < 1e-9 { return scientific(d, digits: min(digits, 12)) }
         var decimal: Decimal
