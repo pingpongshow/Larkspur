@@ -63,5 +63,5 @@ final class ProcessorBar: View {
             canvas.fill(r, radius: 1, i < lit && value > 0.005 ? (Double(i) / Double(parts) > 0.8 ? Colors.system : Colors.good) : theme.text.opacity(0.09))
         }
     }
-    override var accessibility: Accessibility? { Accessibility(.label, value: "Processor \(number): \(Int((value * 100).rounded())) percent") }
+    override var accessibility: Accessibility? { Accessibility(.label, value: tr("Processor \(number): \(Int((value * 100).rounded())) percent")) }
 }

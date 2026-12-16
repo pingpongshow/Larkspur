@@ -22,7 +22,7 @@ final class Summary: View {
         setNeedsDisplay()
     }
     private var heading: String {
-        switch tab { case .cpu: "CPU Load"; case .memory: "Memory Pressure"; case .energy: "Energy Impact"; case .disk: "Data per Second"; case .network: "Data per Second" }
+        switch tab { case .cpu: tr("CPU Load"); case .memory: tr("Memory Pressure"); case .energy: tr("Energy Impact"); case .disk: tr("Data per Second"); case .network: tr("Data per Second") }
     }
     override func draw(_ canvas: Canvas) {
         canvas.fill(bounds, theme.windowBackground)
@@ -39,38 +39,38 @@ final class Summary: View {
 
     func update() {
         let load = monitor.load, past = monitor.history
-        func percent(_ n: Double) -> String { (n * 100).formatted(.number.precision(.fractionLength(1))) + "%" }
+        func percent(_ n: Double) -> String { tr("\((n * 100).formatted(.number.precision(.fractionLength(1))))%") }
         func rate(_ n: Double) -> String { FileSize.text(Int64(n)) + "/s" }
         func band(_ color: Color, _ value: (ComputerLoad) -> Double) -> Graph.Band { Graph.Band(values: past.map(value), color: color) }
         switch tab {
         case .cpu:
-            left!.show([("System", percent(load.system), Colors.system), ("User", percent(load.user), Colors.user), ("Idle", percent(load.idle), nil)])
-            right!.show([("Threads", load.threads.formatted(), nil), ("Processes", monitor.processCount.formatted(), nil), ("GPU", load.gpu.map(percent) ?? "–", nil)])
+            left!.show([(tr("System"), percent(load.system), Colors.system), (tr("User"), percent(load.user), Colors.user), (tr("Idle"), percent(load.idle), nil)])
+            right!.show([(tr("Threads"), load.threads.formatted(), nil), (tr("Processes"), monitor.processCount.formatted(), nil), ("GPU", load.gpu.map(percent) ?? "–", nil)])
             (graph.top, graph.isStacked) = (1, true)
             graph.show([band(Colors.system, \.system), band(Colors.user, \.user)])
         case .memory:
             let m = load.memory
-            left!.show([("Physical Memory", FileSize.text(m.total), nil), ("Memory Used", FileSize.text(m.used), nil), ("Cached Files", FileSize.text(m.cached), nil),
-                        ("Swap Used", FileSize.text(m.swapUsed), nil)])
-            right!.show([("App Memory", FileSize.text(m.apps), nil), ("Kernel", FileSize.text(m.kernel), nil), ("Compressed", FileSize.text(m.compressed), nil)])
+            left!.show([(tr("Physical Memory"), FileSize.text(m.total), nil), (tr("Memory Used"), FileSize.text(m.used), nil), (tr("Cached Files"), FileSize.text(m.cached), nil),
+                        (tr("Swap Used"), FileSize.text(m.swapUsed), nil)])
+            right!.show([(tr("App Memory"), FileSize.text(m.apps), nil), (tr("Kernel"), FileSize.text(m.kernel), nil), (tr("Compressed"), FileSize.text(m.compressed), nil)])
             (graph.top, graph.isStacked) = (1, false)
             // As a whole in the colour of now.
             graph.show([band(Self.color(of: m)) { Self.pressure(of: $0.memory) }])
         case .energy:
             let battery = Battery.shared
-            left!.show(battery.exists ? [("Remaining Charge", battery.percent, nil), ("Power", battery.isPluggedIn ? "Adapter" : "Battery", nil), ("", battery.summary, nil)] : [("Power", "Adapter", nil)])
+            left!.show(battery.exists ? [(tr("Remaining Charge"), battery.percent, nil), (tr("Power"), battery.isPluggedIn ? tr("Adapter") : tr("Battery"), nil), ("", battery.summary, nil)] : [(tr("Power"), tr("Adapter"), nil)])
             let awake = monitor.entries.filter(\.keepsAwake).map(\.name)
-            right!.show([("Impact of All", (monitor.energy.last ?? 0).formatted(.number.precision(.fractionLength(1))), nil), ("Preventing Sleep", awake.isEmpty ? "None" : Set(awake).sorted().joined(separator: ", "), nil)])
+            right!.show([(tr("Impact of All"), (monitor.energy.last ?? 0).formatted(.number.precision(.fractionLength(1))), nil), (tr("Preventing Sleep"), awake.isEmpty ? tr("None") : Set(awake).sorted().joined(separator: ", "), nil)])
             (graph.top, graph.isStacked) = (nil, false)
             graph.show([Graph.Band(values: monitor.energy, color: Colors.user)])
         case .disk:
-            left!.show([("Reads In", load.read.count.formatted(), Colors.user), ("Writes Out", load.written.count.formatted(), Colors.system), ("Reads/s", Int(load.read.countRate).formatted(), nil), ("Writes/s", Int(load.written.countRate).formatted(), nil)])
-            right!.show([("Data Read", FileSize.text(load.read.total), nil), ("Data Written", FileSize.text(load.written.total), nil), ("Read/s", rate(load.read.rate), nil), ("Written/s", rate(load.written.rate), nil)])
+            left!.show([(tr("Reads In"), load.read.count.formatted(), Colors.user), (tr("Writes Out"), load.written.count.formatted(), Colors.system), ("Reads/s", Int(load.read.countRate).formatted(), nil), ("Writes/s", Int(load.written.countRate).formatted(), nil)])
+            right!.show([(tr("Data Read"), FileSize.text(load.read.total), nil), (tr("Data Written"), FileSize.text(load.written.total), nil), ("Read/s", rate(load.read.rate), nil), ("Written/s", rate(load.written.rate), nil)])
             (graph.top, graph.isStacked) = (nil, false)
             graph.show([band(Colors.user, \.read.rate), band(Colors.system, \.written.rate)])
         case .network:
-            left!.show([("Packets In", load.received.count.formatted(), Colors.user), ("Packets Out", load.sent.count.formatted(), Colors.system), ("Packets In/s", Int(load.received.countRate).formatted(), nil), ("Packets Out/s", Int(load.sent.countRate).formatted(), nil)])
-            right!.show([("Data Received", FileSize.text(load.received.total), nil), ("Data Sent", FileSize.text(load.sent.total), nil), ("Received/s", rate(load.received.rate), nil), ("Sent/s", rate(load.sent.rate), nil)])
+            left!.show([(tr("Packets In"), load.received.count.formatted(), Colors.user), (tr("Packets Out"), load.sent.count.formatted(), Colors.system), (tr("Packets In/s"), Int(load.received.countRate).formatted(), nil), (tr("Packets Out/s"), Int(load.sent.countRate).formatted(), nil)])
+            right!.show([(tr("Data Received"), FileSize.text(load.received.total), nil), (tr("Data Sent"), FileSize.text(load.sent.total), nil), ("Received/s", rate(load.received.rate), nil), ("Sent/s", rate(load.sent.rate), nil)])
             (graph.top, graph.isStacked) = (nil, false)
             graph.show([band(Colors.user, \.received.rate), band(Colors.system, \.sent.rate)])
         }

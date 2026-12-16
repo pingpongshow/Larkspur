@@ -358,7 +358,7 @@ final class BluetoothPage: ControlPage {
             case .game: .game
             case .other: .bluetooth
             }
-            let isBusy = busy.contains(device.path), charge = device.battery.map { " \(Int(($0 * 100).rounded()))%" } ?? ""
+            let isBusy = busy.contains(device.path), charge = device.battery.map { " " + tr("\(Int(($0 * 100).rounded()))%") } ?? ""
             let detail = isBusy ? tr("Connecting…") : device.isConnected ? (charge.isEmpty ? tr("Connected") : charge) : ""
             list.addSubview(ChoiceRow(device.name, detail: detail, symbol: symbol, isChosen: device.isConnected, isBusy: isBusy) { [unowned self] in
                 problem.text = ""

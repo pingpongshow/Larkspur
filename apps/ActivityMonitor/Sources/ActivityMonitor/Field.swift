@@ -34,29 +34,29 @@ enum Field: String, Codable {
     }
     var title: String {
         switch self {
-        case .name: "Process Name"
-        case .load: "% CPU"
-        case .time: "CPU Time"
-        case .threads: "Threads"
-        case .wakeUps: "Idle Wake Ups"
-        case .gpu: "% GPU"
-        case .gpuTime: "GPU Time"
+        case .name: tr("Process Name")
+        case .load: tr("% CPU")
+        case .time: tr("CPU Time")
+        case .threads: tr("Threads")
+        case .wakeUps: tr("Idle Wake Ups")
+        case .gpu: tr("% GPU")
+        case .gpuTime: tr("GPU Time")
         case .pid: "PID"
-        case .user: "User"
-        case .memory: "Memory"
-        case .shared: "Shared Memory"
-        case .energy: "Energy Impact"
-        case .average: "Average Impact"
-        case .awake: "Preventing Sleep"
-        case .written: "Bytes Written"
-        case .read: "Bytes Read"
+        case .user: tr("User")
+        case .memory: tr("Memory")
+        case .shared: tr("Shared Memory")
+        case .energy: tr("Energy Impact")
+        case .average: tr("Average Impact")
+        case .awake: tr("Preventing Sleep")
+        case .written: tr("Bytes Written")
+        case .read: tr("Bytes Read")
         case .writeRate: "Written/s"
         case .readRate: "Read/s"
-        case .sent: "Sent Bytes"
-        case .received: "Rcvd Bytes"
+        case .sent: tr("Sent Bytes")
+        case .received: tr("Rcvd Bytes")
         case .sentRate: "Sent/s"
         case .receivedRate: "Rcvd/s"
-        case .connections: "Connections"
+        case .connections: tr("Connections")
         }
     }
     var width: Double {
@@ -71,7 +71,7 @@ enum Field: String, Codable {
         return switch self {
         case .name: .text(entry.name)
         case .user: .text(entry.user)
-        case .awake: .text(entry.keepsAwake ? "Yes" : "No")
+        case .awake: .text(entry.keepsAwake ? tr("Yes") : tr("No"))
         case .load: .number(p.load * 100)
         case .time: .number(Double(p.time))
         case .threads: .number(Double(p.threads))

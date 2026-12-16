@@ -13,7 +13,7 @@ final class InfoWindow {
 
     private let window: Window
     private var entry: Entry, hasEnded = false
-    private let parent = Button("") {}, quit = Button("Quit…") {}, note = Label("", font: Font(size: 12), isSecondary: true)
+    private let parent = Button("") {}, quit = Button(tr("Quit…")) {}, note = Label("", font: Font(size: 12), isSecondary: true)
     private let numbers = Grid(), facts = Grid(), files = TextView.scrolling()
     private var watching: Observation?
 
@@ -23,11 +23,11 @@ final class InfoWindow {
         files.1.allowsEditing = false
         files.1.font = Font(size: 11.5, family: "monospace")
         files.1.textInset = Size(8, 6)
-        files.1.accessibilityLabel = "Open Files and Connections"
-        let parentRow = Stack(.horizontal, spacing: 8, [Label("Parent Process:", isSecondary: true), parent, Spacer(), Label("User: \(entry.user)", isSecondary: true)])
-        let tabs = TabView([("Statistics", Stack(.vertical, spacing: 8, insets: Insets(8), alignment: .fill, [numbers])),
-                            ("Program", Stack(.vertical, spacing: 8, insets: Insets(8), alignment: .fill, [facts])),
-                            ("Open Files", files.0)])
+        files.1.accessibilityLabel = tr("Open Files and Connections")
+        let parentRow = Stack(.horizontal, spacing: 8, [Label(tr("Parent Process:"), isSecondary: true), parent, Spacer(), Label(tr("User: \(entry.user)"), isSecondary: true)])
+        let tabs = TabView([(tr("Statistics"), Stack(.vertical, spacing: 8, insets: Insets(8), alignment: .fill, [numbers])),
+                            (tr("Program"), Stack(.vertical, spacing: 8, insets: Insets(8), alignment: .fill, [facts])),
+                            (tr("Open Files"), files.0)])
         let buttons = Stack(.horizontal, spacing: 8, [note, Spacer(), quit])
         let stack = Stack(.vertical, spacing: 12, insets: Insets(16), alignment: .fill, [parentRow, tabs, buttons]).stretching(tabs)
         window.content.addSubview(Filling(stack))
@@ -46,33 +46,33 @@ final class InfoWindow {
         guard !hasEnded else { return }
         if let now = Monitor.shared.entry(entry.process.key) { entry = now } else {
             hasEnded = true
-            (note.text, quit.isEnabled) = ("This process has ended.", false)
+            (note.text, quit.isEnabled) = (tr("This process has ended."), false)
             return
         }
         let p = entry.process
-        parent.title = above.map { "\($0.name) (\($0.process.pid))" } ?? "None"
+        parent.title = above.map { "\($0.name) (\($0.process.pid))" } ?? tr("None")
         parent.isEnabled = above != nil
         func text(_ field: Field) -> String { field.text(entry) }
-        numbers.show([("% CPU", text(.load)), ("CPU Time", text(.time)), ("Threads", text(.threads)), ("Idle Wake Ups per Second", text(.wakeUps)), ("Energy Impact", text(.energy)),
-                      ("Memory", text(.memory)), ("Shared Memory", text(.shared)), ("Bytes Read", text(.read)), ("Bytes Written", text(.written)),
-                      ("Connections", text(.connections)), ("State", Self.name(p.state))])
+        numbers.show([(tr("% CPU"), text(.load)), (tr("CPU Time"), text(.time)), (tr("Threads"), text(.threads)), (tr("Idle Wake Ups per Second"), text(.wakeUps)), (tr("Energy Impact"), text(.energy)),
+                      (tr("Memory"), text(.memory)), (tr("Shared Memory"), text(.shared)), (tr("Bytes Read"), text(.read)), (tr("Bytes Written"), text(.written)),
+                      (tr("Connections"), text(.connections)), (tr("State"), Self.name(p.state))])
     }
     private static func name(_ state: RunningProcess.State) -> String {
         switch state {
-        case .running: "Running"
-        case .sleeping, .idle: "Waiting for something to do"
-        case .waiting: "Waiting for a disk"
-        case .stopped, .traced: "Stopped"
-        case .ended: "Ended, but not cleared away by its parent"
+        case .running: tr("Running")
+        case .sleeping, .idle: tr("Waiting for something to do")
+        case .waiting: tr("Waiting for a disk")
+        case .stopped, .traced: tr("Stopped")
+        case .ended: tr("Ended, but not cleared away by its parent")
         }
     }
     private func readProgram() {
         let p = entry.process
-        var rows = [("Program", p.program.isEmpty ? "–" : p.program), ("Command", p.words.isEmpty ? "–" : p.words.joined(separator: " "))]
-        if let folder = try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/\(p.pid)/cwd") { rows.append(("Folder", folder)) }
-        if let app = entry.app { rows.append(("App", app.name)) }
-        rows.append(("Started", Self.started(p).map { $0.formatted(date: .abbreviated, time: .standard) } ?? "–"))
-        rows.append(("Priority", "\(getpriority(__priority_which_t(PRIO_PROCESS.rawValue), id_t(p.pid)))"))
+        var rows = [(tr("Program"), p.program.isEmpty ? "–" : p.program), (tr("Command"), p.words.isEmpty ? "–" : p.words.joined(separator: " "))]
+        if let folder = try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/" + String(p.pid) + "/cwd") { rows.append((tr("Folder"), folder)) }
+        if let app = entry.app { rows.append((tr("App"), app.name)) }
+        rows.append((tr("Started"), Self.started(p).map { $0.formatted(date: .abbreviated, time: .standard) } ?? "–"))
+        rows.append((tr("Priority"), "\(getpriority(__priority_which_t(PRIO_PROCESS.rawValue), id_t(p.pid)))"))
         facts.show(rows)
     }
     private static func started(_ p: RunningProcess) -> Date? {
@@ -83,13 +83,13 @@ final class InfoWindow {
     private func readFiles() {
         let pid = entry.process.pid, text = files.1
         Application.shared.loop.inBackground({ () -> String in
-            let folder = "/proc/\(pid)/fd"
-            guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else { return "Only an administrator can see what processes of other users have open." }
+            let folder = "/proc/\(pid)/fd" // never shown
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else { return tr("Only an administrator can see what processes of other users have open.") }
             let all = names.compactMap { Int($0) }.sorted().compactMap { try? FileManager.default.destinationOfSymbolicLink(atPath: "\(folder)/\($0)") }
             // What is open without a name says nothing to anybody.
             let files = all.filter { $0.hasPrefix("/") && !$0.hasPrefix("/dev/null") && !$0.hasPrefix("/memfd:") }, sockets = all.filter { $0.hasPrefix("socket:") }.count, pipes = all.filter { $0.hasPrefix("pipe:") }.count
             var seen: Set<String> = []
-            return (files.filter { seen.insert($0).inserted } + ["", "\(sockets) connections, \(pipes) pipes, \(all.count) open in all"]).joined(separator: "\n")
+            return (files.filter { seen.insert($0).inserted } + ["", [tr("\(sockets) connections", one: "\(sockets) connection", count: sockets), tr("\(pipes) pipes", one: "\(pipes) pipe", count: pipes), tr("\(all.count) open in all", one: "\(all.count) open in all", count: all.count)].joined(separator: ", ")]).joined(separator: "\n")
         }) { text.text = $0 }
     }
 
@@ -138,7 +138,7 @@ enum ProcessorWindows {
         if let usage { return usage.activate() }
         let count = max(1, Monitor.shared.load.processors.count), columns = min(16, count), rows = (count + columns - 1) / columns
         let size = Size(max(110, Double(columns) * 18 + 24), Double(rows) * 96 + 24)
-        let new = Window(title: "CPU Usage", size: size, minimumSize: size, kind: .panel)
+        let new = Window(title: tr("CPU Usage"), size: size, minimumSize: size, kind: .panel)
         let bars = (0..<count).map { ProcessorBar($0 + 1) }, page = Tiles(bars, columns: columns, gap: 6)
         new.content.addSubview(Filling(page))
         usage = new
@@ -151,8 +151,8 @@ enum ProcessorWindows {
         if let history { return history.activate() }
         let count = max(1, Monitor.shared.load.processors.count), columns = count <= 2 ? 1 : count <= 8 ? 2 : 4
         let rows = (count + columns - 1) / columns
-        let new = Window(title: "CPU History", size: Size(Double(columns) * 190 + 24, Double(rows) * 64 + 24), minimumSize: Size(200, 100), kind: .panel)
-        let graphs = (0..<count).map { i in Graph("Processor \(i + 1)") { "\(Int(((Monitor.shared.load.processors.indices.contains(i) ? Monitor.shared.load.processors[i] : 0) * 100).rounded())) percent" } }
+        let new = Window(title: tr("CPU History"), size: Size(Double(columns) * 190 + 24, Double(rows) * 64 + 24), minimumSize: Size(200, 100), kind: .panel)
+        let graphs = (0..<count).map { i in Graph(tr("Processor \(i + 1)")) { tr("\(Int(((Monitor.shared.load.processors.indices.contains(i) ? Monitor.shared.load.processors[i] : 0) * 100).rounded())) percent") } }
         new.content.addSubview(Filling(Tiles(graphs, columns: columns, gap: 8)))
         history = new
         func show() { for (i, graph) in graphs.enumerated() { graph.show([Graph.Band(values: Monitor.shared.history.map { $0.processors.indices.contains(i) ? $0.processors[i] : 0 }, color: Colors.user)]) } }
@@ -165,9 +165,9 @@ enum ProcessorWindows {
     /// How busy the graphics card was. Some cards and drivers do not tell.
     static func showGraphics() {
         if let graphics { return graphics.activate() }
-        let new = Window(title: "GPU History", size: Size(300, 150), minimumSize: Size(200, 100), kind: .panel)
-        let graph = Graph("GPU") { Monitor.shared.load.gpu.map { "\(Int(($0 * 100).rounded())) percent" } ?? "Not known" }
-        let note = Label("This graphics card doesn’t tell how busy it is.", font: Font(size: 12), isSecondary: true, alignment: .center, maxLines: 0)
+        let new = Window(title: tr("GPU History"), size: Size(300, 150), minimumSize: Size(200, 100), kind: .panel)
+        let graph = Graph("GPU") { Monitor.shared.load.gpu.map { tr("\(Int(($0 * 100).rounded())) percent") } ?? tr("Not known") }
+        let note = Label(tr("This graphics card doesn’t tell how busy it is."), font: Font(size: 12), isSecondary: true, alignment: .center, maxLines: 0)
         new.content.addSubview(Filling(Tiles([graph], columns: 1, gap: 8)))
         new.content.addSubview(Filling(Stack(.vertical, insets: Insets(20), alignment: .center, [Spacer(), note, Spacer()])))
         graphics = new

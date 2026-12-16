@@ -257,7 +257,7 @@ private final class UsageBar: View {
 private final class BusyStrip: View {
     private let label = Label("", font: Font(size: 12.5)), bar = ProgressBar()
     init() { super.init(); addSubview(label); addSubview(bar) }
-    func show(_ text: String, _ value: Double?) { (label.text, bar.value) = (text + (value.map { " \(Int(($0 * 100).rounded(.down)))%" } ?? ""), value) }
+    func show(_ text: String, _ value: Double?) { (label.text, bar.value) = (text + (value.map { " " + tr("\(Int(($0 * 100).rounded(.down)))%") } ?? ""), value) }
     override func draw(_ canvas: Canvas) { canvas.fill(bounds, theme.fieldBackground); canvas.fill(Rect(0, 0, bounds.width, 1), theme.separator) }
     override func layout() {
         let w = (bounds.width - 64) / 2, rtl = Theme.isRightToLeft

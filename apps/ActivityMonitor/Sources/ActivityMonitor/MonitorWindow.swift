@@ -11,8 +11,8 @@ final class MonitorWindow {
     }
 
     let window: Window
-    private let monitor = Monitor.shared, page = Page(), tabs: SegmentedControl, search = SearchField("Search")
-    private let quit = ToolbarButton(.stopProcess, "Quit Process") {}, info = ToolbarButton(.inspect, "Show Info") {}
+    private let monitor = Monitor.shared, page = Page(), tabs: SegmentedControl, search = SearchField(tr("Search"))
+    private let quit = ToolbarButton(.stopProcess, tr("Quit Process")) {}, info = ToolbarButton(.inspect, tr("Show Info")) {}
     private var table: TableView!, fields: [Field] = [], rows: [Entry] = [], tab: Tab
     private var selection: Set<RunningProcess.Key> = [], lead: RunningProcess.Key?
     private var folded: Set<RunningProcess.Key> = [], unfolded: Set<RunningProcess.Key> = []
@@ -22,11 +22,11 @@ final class MonitorWindow {
         tab = MonitorSettings.now.tab
         tabs = SegmentedControl(Tab.allCases.map(\.title), selected: Tab.allCases.firstIndex(of: MonitorSettings.now.tab)!)
         let toolbar = Toolbar(leading: [quit, info], trailing: [tabs], search: search)
-        window = Window(title: "Activity Monitor", size: Size(960, 580), minimumSize: Size(720, 340), toolbar: toolbar)
+        window = Window(title: tr("Activity Monitor"), size: Size(960, 580), minimumSize: Size(720, 340), toolbar: toolbar)
         page.summary = Summary(tab)
         page.addSubview(page.summary)
         window.content.addSubview(Filling(page))
-        tabs.accessibilityLabel = "What to show"
+        tabs.accessibilityLabel = tr("What to show")
         tabs.onChange = { i in MonitorSettings.store.change { $0.tab = Tab.allCases[i] } }
         search.onChange = { [unowned self] _ in update() }
         search.onEnter = { [unowned self] in table.focus(); if selection.isEmpty, let first = rows.first { select([first.process.key]) } }
@@ -58,7 +58,7 @@ final class MonitorWindow {
         table?.removeFromSuperview()
         fields = Field.of(tab)
         let columns = fields.map { field in
-            let column = TableColumn(field == .name && tab == .energy ? "App Name" : field.title, width: field.width, minimumWidth: field == .name ? 180 : 56, alignment: field.isText ? .leading : .trailing, isFlexible: field == .name, canSort: true) { [unowned self] i in
+            let column = TableColumn(field == .name && tab == .energy ? tr("App Name") : field.title, width: field.width, minimumWidth: field == .name ? 180 : 56, alignment: field.isText ? .leading : .trailing, isFlexible: field == .name, canSort: true) { [unowned self] i in
                 rows.indices.contains(i) ? field.text(rows[i]) : ""
             }
             if field == .name { column.picture = { [unowned self] i, pixels in rows.indices.contains(i) ? picture(rows[i], pixels) : nil } }
@@ -66,7 +66,7 @@ final class MonitorWindow {
         }
         table = TableView(columns)
         table.allowsMultipleSelection = true
-        table.accessibilityLabel = "Processes"
+        table.accessibilityLabel = tr("Processes")
         table.onSelect = { [unowned self] chosen in selection = Set(chosen.compactMap { rows.indices.contains($0) ? rows[$0].process.key : nil }); lead = chosen.last.flatMap { rows.indices.contains($0) ? rows[$0].process.key : nil }; selected() }
         table.onOpen = { [unowned self] i in if rows.indices.contains(i) { InfoWindow.show(rows[i].process.key) } }
         table.onSort = { [unowned self] i, ascending in
@@ -103,7 +103,7 @@ final class MonitorWindow {
         // One that has ended is selected no longer.
         let left = Set(monitor.entries.map(\.process.key))
         selection.formIntersection(left)
-        table.emptyMessage = search.text.isEmpty ? (monitor.entries.isEmpty ? "" : "No processes") : "Nothing found"
+        table.emptyMessage = search.text.isEmpty ? (monitor.entries.isEmpty ? "" : tr("No processes")) : tr("Nothing found")
         table.refresh(count: rows.count, selected: IndexSet(rows.indices.filter { selection.contains(rows[$0].process.key) }), lead: rows.firstIndex { $0.process.key == lead })
         if was == 0, !rows.isEmpty { table.reload() }
         page.summary.update()
@@ -149,13 +149,13 @@ enum Ending {
 
     static func ask(_ entries: [Entry], on window: Window?) {
         guard let first = entries.first else { return }
-        let title = entries.count == 1 ? "Do you want to quit “\(first.name)”?" : "Do you want to quit these \(entries.count) processes?"
+        let title = entries.count == 1 ? tr("Do you want to quit “\(first.name)”?") : tr("Do you want to quit these \(entries.count) processes?", one: "Do you want to quit these \(entries.count) processes?", count: entries.count)
         let ends = entries.contains { ["larkspur-server", "larkspur-shell", "systemd", "greetd"].contains($0.process.name) }
-        let message = ends ? "Your session may end with it. What is not saved in any app is lost." : "What is not saved may be lost. Force Quit ends it at once, also if it does not respond."
+        let message = ends ? tr("Your session may end with it. What is not saved in any app is lost.") : tr("What is not saved may be lost. Force Quit ends it at once, also if it does not respond.")
         Alert(title, message: message, style: .warning)
-            .button("Quit") { end(entries, force: false, on: window) }
-            .button("Cancel", role: .cancel)
-            .button("Force Quit", role: .destructive) { end(entries, force: true, on: window) }
+            .button(tr("Quit")) { end(entries, force: false, on: window) }
+            .button(tr("Cancel"), role: .cancel)
+            .button(tr("Force Quit"), role: .destructive) { end(entries, force: true, on: window) }
             .show(on: window)
     }
     static func end(_ entries: [Entry], force: Bool, on window: Window?) {
@@ -167,11 +167,11 @@ enum Ending {
             case .failed(let reason): problems.append("\(entry.name): \(reason)")
             }
         }
-        if !problems.isEmpty { Alert("Not everything could be ended.", message: problems.joined(separator: "\n"), style: .warning).show(on: window) }
+        if !problems.isEmpty { Alert(tr("Not everything could be ended."), message: problems.joined(separator: "\n"), style: .warning).show(on: window) }
         guard !forbidden.isEmpty else { return }
         // Those of others need the password of an administrator. The system
         // asks for it, not we.
         let result = Launcher.run(["pkexec", "kill", force ? "-KILL" : "-TERM"] + forbidden.map { String($0.process.pid) })
-        if case .failure = result { Alert("“\(forbidden[0].name)” belongs to another user.", message: "It can’t be ended from here.", style: .warning).show(on: window) }
+        if case .failure = result { Alert(tr("“\(forbidden[0].name)” belongs to another user."), message: tr("It can’t be ended from here."), style: .warning).show(on: window) }
     }
 }

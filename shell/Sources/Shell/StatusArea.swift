@@ -369,7 +369,7 @@ final class StatusView: View {
             case .page(.bluetooth): StatusText.bluetooth(.shared)
             case .page(.battery): "\(Battery.shared.percent), \(Battery.shared.summary)"
             case .page(.weather): now.map { "\(Weather.shared.places[0].name), \(degrees), \($0.sky.title(isDay: $0.isDay))" } ?? ""
-            case .page(.sound): "\(Int(((Audio.shared.output?.loudness ?? 0) * 100).rounded()))%"
+            case .page(.sound): tr("\(Int(((Audio.shared.output?.loudness ?? 0) * 100).rounded()))%")
             case .page(.control): Audio.shared.isRecording ? tr("An app uses the microphone") : ""
             case .focus: Notifications.shared.focusSummary
             case .layout: bar.layoutName?.title ?? ""

@@ -62,7 +62,7 @@ final class Monitor {
     private func named(_ entry: Entry) -> Entry {
         var entry = entry
         entry.app = app(of: entry.process)
-        entry.name = entry.process.pid == 2 ? "Kernel" : entry.app?.name ?? entry.process.name
+        entry.name = entry.process.pid == 2 ? tr("Kernel") : entry.app?.name ?? entry.process.name
         return entry
     }
     private func user(_ id: UInt32) -> String {
@@ -143,7 +143,7 @@ final class Monitor {
         return errno == ESRCH ? .gone : errno == EPERM ? .forbidden : .failed(String(cString: strerror(errno)))
     }
     private static func start(of pid: Int32) -> UInt64? {
-        guard let bytes = FileManager.default.contents(atPath: "/proc/\(pid)/stat") else { return nil }
+        guard let bytes = FileManager.default.contents(atPath: "/proc/\(pid)/stat") else { return nil } // never shown
         return Array(bytes).withUnsafeBufferPointer { RunningProcess.parse(stat: $0, page: 1)?.start }
     }
 }

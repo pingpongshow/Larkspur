@@ -1,10 +1,11 @@
 import Foundation
+import LarkspurKit
 import LarkspurSystem
 
 enum Tab: String, Codable, CaseIterable {
     case cpu, memory, energy, disk, network
     var title: String {
-        switch self { case .cpu: "CPU"; case .memory: "Memory"; case .energy: "Energy"; case .disk: "Disk"; case .network: "Network" }
+        switch self { case .cpu: "CPU"; case .memory: tr("Memory"); case .energy: tr("Energy"); case .disk: tr("Disk"); case .network: tr("Network") }
     }
 }
 
@@ -13,14 +14,14 @@ enum Filter: String, Codable, CaseIterable {
     case all, tree, mine, system, others, active, inactive, apps
     var title: String {
         switch self {
-        case .all: "All Processes"
-        case .tree: "All Processes, Hierarchically"
-        case .mine: "My Processes"
-        case .system: "System Processes"
-        case .others: "Other User Processes"
-        case .active: "Active Processes"
-        case .inactive: "Inactive Processes"
-        case .apps: "Apps"
+        case .all: tr("All Processes")
+        case .tree: tr("All Processes, Hierarchically")
+        case .mine: tr("My Processes")
+        case .system: tr("System Processes")
+        case .others: tr("Other User Processes")
+        case .active: tr("Active Processes")
+        case .inactive: tr("Inactive Processes")
+        case .apps: tr("Apps")
         }
     }
 }
@@ -34,7 +35,7 @@ struct MonitorSettings: Codable, Equatable {
 
     static let store = SettingsStore("activity-monitor", initial: MonitorSettings())
     static var now: MonitorSettings { store.settings }
-    static let intervals: [(title: String, seconds: Double)] = [("Very Often (1 second)", 1), ("Often (2 seconds)", 2), ("Normally (5 seconds)", 5)]
+    static let intervals: [(title: String, seconds: Double)] = [(tr("Very Often (1 second)"), 1), (tr("Often (2 seconds)"), 2), (tr("Normally (5 seconds)"), 5)]
 
     init() {}
     init(from decoder: Decoder) throws {

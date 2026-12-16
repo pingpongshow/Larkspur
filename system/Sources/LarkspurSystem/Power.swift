@@ -32,7 +32,7 @@ public final class Battery {
         let time = object[state == .charging ? "TimeToFull" : "TimeToEmpty"]?.number ?? 0
         return time > 0 && state != .full ? time : nil
     }
-    public var percent: String { "\(Int((level * 100).rounded()))%" }
+    public var percent: String { tr("\(Int((level * 100).rounded()))%") }
     public var summary: String {
         switch state {
         case .full: tr("Fully Charged")

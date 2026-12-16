@@ -446,6 +446,7 @@
   "{0} min": "{0} min",
   "{0} until full": "{0} avant la charge complète",
   "{0} {1} Move it to the Trash, and get it again from its developer.": "{0} {1} Placez-la dans la corbeille, puis récupérez-la à nouveau auprès de son développeur.",
+  "{0}%": "{0} %",
   "“{0}” can’t be opened.": "Impossible d’ouvrir « {0} ».",
   "“{0}” can’t be printed.": "Impossible d’imprimer « {0} ».",
   "“{0}” can’t be saved.": "Impossible d’enregistrer « {0} ».",
