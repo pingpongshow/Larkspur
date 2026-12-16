@@ -113,18 +113,21 @@ public final class NumberFields: Control {
         }
         private func type(_ text: String) -> Bool {
             guard let c = text.first, text.count == 1 else { return false }
-            if !part.names.isEmpty {
+            // Names, as months are, can be typed by their first letter or by their number, from 1.
+            let isNamed = !part.names.isEmpty
+            if isNamed, c.wholeNumberValue == nil {
                 guard let i = part.names.firstIndex(where: { $0.lowercased().hasPrefix(c.lowercased()) }) else { return false }
                 owner?.change(index, to: i)
                 return true
             }
-            if c == ":" || c == "." || c == "," { owner?.move(from: index, by: 1); return true }
+            if c == ":" || c == "." || c == "," || c == "/" || c == "-" { owner?.move(from: index, by: 1); return true }
             guard let n = c.wholeNumberValue, n < 10 else { return false }
-            let most = part.range.upperBound, longest = "\(most)".count
+            let least = isNamed ? 1 : part.range.lowerBound, most = isNamed ? part.names.count : part.range.upperBound
+            let longest = "\(most)".count
             if Int(typed + "\(n)")! > most { typed = "" }
             typed += "\(n)"
             let new = Int(typed)!
-            if new >= part.range.lowerBound { owner?.change(index, to: new) }
+            if new >= least { owner?.change(index, to: isNamed ? new - 1 : new) }
             // No further digit fits.
             if typed.count == longest || new * 10 > most { typed = ""; owner?.move(from: index, by: 1) }
             return true
