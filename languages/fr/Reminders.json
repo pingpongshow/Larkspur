@@ -14,6 +14,7 @@
   "[undo] Flag": "le marquage",
   "[undo] Indent": "l’augmentation du retrait",
   "[undo] Move Reminder": "le déplacement du rappel",
+  "[undo] Move to List": "le déplacement vers la liste",
   "[undo] Not Completed": "le retour à non terminé",
   "[undo] Outdent": "la réduction du retrait",
   "[undo] Paste Reminder": "le collage du rappel",

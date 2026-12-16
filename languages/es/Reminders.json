@@ -14,6 +14,7 @@
   "[undo] Flag": "marcado",
   "[undo] Indent": "aumento de sangría",
   "[undo] Move Reminder": "traslado del recordatorio",
+  "[undo] Move to List": "traslado a la lista",
   "[undo] Not Completed": "no completado",
   "[undo] Outdent": "reducción de sangría",
   "[undo] Paste Reminder": "pegado del recordatorio",

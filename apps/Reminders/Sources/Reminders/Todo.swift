@@ -86,7 +86,7 @@ final class Todo {
 
     func add(_ entry: Entry, to book: String) -> String {
         var name = ""
-        Books.shared.step("Add Reminder") { name = Books.shared.save(entry, in: book) }
+        Books.shared.step(tr("Add Reminder", context: "undo")) { name = Books.shared.save(entry, in: book) }
         return book + "/" + name
     }
     func toggle(_ tasks: [Task]) {
@@ -95,7 +95,7 @@ final class Todo {
         for one in some {
             if isDone { stay(one.key) } else { staying.remove(one.key) }
         }
-        Books.shared.step(isDone ? "Complete" : "Not Completed") {
+        Books.shared.step(isDone ? tr("Complete", context: "undo") : tr("Not Completed", context: "undo")) {
             Books.shared.together {
                 for one in some {
                     var entry = entry(one)
@@ -115,13 +115,13 @@ final class Todo {
     func delete(_ tasks: [Task]) {
         let tasks = whole(tasks).filter { !isFixed($0.book) }
         guard !tasks.isEmpty else { return }
-        Books.shared.step(tasks.count == 1 ? "Delete Reminder" : "Delete \(tasks.count) Reminders") { Books.shared.together { for one in tasks { Books.shared.remove(one.item, in: one.book) } } }
+        Books.shared.step(tasks.count == 1 ? tr("Delete Reminder", context: "undo") : tr("Delete \(tasks.count) Reminders", one: "Delete \(tasks.count) Reminder", count: tasks.count, context: "undo")) { Books.shared.together { for one in tasks { Books.shared.remove(one.item, in: one.book) } } }
     }
     func move(_ tasks: [Task], to book: String) {
         let tasks = whole(tasks).filter { !isFixed($0.book) && $0.book != book }
         guard !tasks.isEmpty, !isFixed(book) else { return }
         let moved = Set(tasks.map(\.uid))
-        Books.shared.step("Move to List") {
+        Books.shared.step(tr("Move to List", context: "undo")) {
             Books.shared.together {
                 for one in tasks {
                     var entry = entry(one)
@@ -141,20 +141,20 @@ final class Todo {
         let i = after.flatMap { a in level.firstIndex { $0.key == a.key } ?? level.lastIndex { $0.uid == a.parent } }.map { $0 + 1 } ?? 0
         if let orders = Arranging.between(i > 0 ? level[i - 1].order : nil, i < level.count ? level[i].order : nil, tasks.count) {
             let new = Dictionary(uniqueKeysWithValues: zip(tasks.map(\.key), orders))
-            return change(tasks, "Move Reminder") { one, c in c["X-APPLE-SORT-ORDER"] = Property("X-APPLE-SORT-ORDER", String(Int(new[one.key]!))); c.belongs(to: parent) }
+            return change(tasks, tr("Move Reminder", context: "undo")) { one, c in c["X-APPLE-SORT-ORDER"] = Property("X-APPLE-SORT-ORDER", String(Int(new[one.key]!))); c.belongs(to: parent) }
         }
         // No number is left between them, so all are counted anew.
         var all = level
         all.insert(contentsOf: tasks, at: i)
         let places = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($1.key, $0 + 1) }), moved = Set(tasks.map(\.key))
-        change(all, "Move Reminder") { one, c in
+        change(all, tr("Move Reminder", context: "undo")) { one, c in
             c["X-APPLE-SORT-ORDER"] = Property("X-APPLE-SORT-ORDER", String(places[one.key]! * 1000))
             if moved.contains(one.key) { c.belongs(to: parent) }
         }
     }
-    func set(parent: String?, of tasks: [Task]) { change(tasks, parent == nil ? "Outdent" : "Indent") { $1.belongs(to: parent) } }
+    func set(parent: String?, of tasks: [Task]) { change(tasks, parent == nil ? tr("Outdent", context: "undo") : tr("Indent", context: "undo")) { $1.belongs(to: parent) } }
     func set(day: Date?, of tasks: [Task]) {
-        change(tasks, "Change Date") { one, c in
+        change(tasks, tr("Change Date", context: "undo")) { one, c in
             guard let day else { c.clearDue(); return }
             // The time of day stays.
             if let old = one.due, !one.isDay { let t = Task.calendar.dateComponents([.hour, .minute], from: old); c.setDue(Moment(Task.calendar.date(bySettingHour: t.hour!, minute: t.minute!, second: 0, of: day) ?? day)) }
@@ -164,8 +164,8 @@ final class Todo {
     func clearDone(in book: String, on window: Window) {
         let done = all.filter { $0.book == book && $0.isDone }
         guard !done.isEmpty else { return }
-        Alert(done.count == 1 ? "Delete the completed reminder?" : "Delete \(done.count) completed reminders?", message: "They are in “\(Books.shared[book]?.info.name ?? "")”.", style: .warning)
-            .button("Delete", role: .destructive) { [unowned self] in delete(done) }.button("Cancel", role: .cancel).show(on: window)
+        Alert(done.count == 1 ? tr("Delete the completed reminder?") : tr("Delete \(done.count) completed reminders?", one: "Delete \(done.count) completed reminder?", count: done.count), message: tr("They are in “\(Books.shared[book]?.info.name ?? "")”."), style: .warning)
+            .button(tr("Delete"), role: .destructive) { [unowned self] in delete(done) }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
 }
 
