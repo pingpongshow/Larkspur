@@ -28,6 +28,8 @@ CATALOGS = os.path.join(ROOT, "languages")
 UNTRANSLATED = os.path.join(CATALOGS, "untranslated.txt")
 # Where the Swift sources are whose text people see.
 SOURCES = ["kit", "shell", "system", "data", "mailbox", "media", "web", "pages", "apps/*"]
+# Demos of the kit for developers and the tests: no launcher shows them, and the tests read what they print in English.
+DEMOS = {"apps/Gallery", "apps/Hello"}
 # Rust: what is marked with tr("…") in these.
 RUST = ["server/src"]
 
@@ -69,6 +71,7 @@ def module_of(path):
 def swift_files():
     for pattern in SOURCES:
         for top in sorted(glob.glob(os.path.join(ROOT, pattern))):
+            if os.path.relpath(top, ROOT) in DEMOS: continue
             for dp, dn, fn in os.walk(top):
                 dn[:] = sorted(d for d in dn if d not in (".build", "Tests"))
                 for f in sorted(fn):

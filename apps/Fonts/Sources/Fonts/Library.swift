@@ -21,12 +21,28 @@ struct Family: Equatable, Sendable {
 /// Languages with letters of their own, each known by one that fontconfig names.
 enum Script: String, CaseIterable {
     case latin = "en", greek = "el", cyrillic = "ru", arabic = "ar", hebrew = "he", devanagari = "hi", bengali = "bn", tamil = "ta", thai = "th", georgian = "ka", armenian = "hy", chinese = "zh-cn", japanese = "ja", korean = "ko"
-    var title: String { switch self { case .chinese: "Chinese"; case .japanese: "Japanese"; case .korean: "Korean"; default: rawTitle } }
-    private var rawTitle: String { let name = "\(self)"; return name.prefix(1).uppercased() + name.dropFirst() }
+    var title: String {
+        switch self {
+        case .latin: tr("Latin", context: "script")
+        case .greek: tr("Greek", context: "script")
+        case .cyrillic: tr("Cyrillic", context: "script")
+        case .arabic: tr("Arabic", context: "script")
+        case .hebrew: tr("Hebrew", context: "script")
+        case .devanagari: tr("Devanagari", context: "script")
+        case .bengali: tr("Bengali", context: "script")
+        case .tamil: tr("Tamil", context: "script")
+        case .thai: tr("Thai", context: "script")
+        case .georgian: tr("Georgian", context: "script")
+        case .armenian: tr("Armenian", context: "script")
+        case .chinese: tr("Chinese", context: "script")
+        case .japanese: tr("Japanese", context: "script")
+        case .korean: tr("Korean", context: "script")
+        }
+    }
     /// A sentence, and a letter or two that show the style.
     var sample: (sentence: String, letters: String) {
         switch self {
-        case .latin: ("The quick brown fox jumps over the lazy dog", "Ag")
+        case .latin: (tr("The quick brown fox jumps over the lazy dog", context: "sample"), "Ag")
         case .greek: ("Ξεσκεπάζω την ψυχοφθόρα βδελυγμία", "Αγ")
         case .cyrillic: ("Съешь же ещё этих мягких французских булок", "Аф")
         case .arabic: ("نص حكيم له سر قاطع وذو شأن عظيم", "أب")
@@ -148,7 +164,7 @@ struct FontNames {
             guard at + 12 <= table.count else { break }
             let platform = number(at), language = number(at + 4), item = number(at + 6), length = number(at + 8), from = start + number(at + 10)
             guard length > 0, from + length <= table.count else { continue }
-            // English of Windows first, then any other, then that of old Macs.
+            // English of Windows first, then any other, then that of the oldest platform (1).
             let rank = platform == 3 && language == 0x409 ? 3 : platform == 3 || platform == 0 ? 2 : language == 0 ? 1 : 0
             guard rank > ranks[item, default: 0] else { continue }
             let bytes = table[from..<(from + length)]

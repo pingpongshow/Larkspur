@@ -10,14 +10,14 @@ final class FontsWindow {
     }
     enum Group: Equatable {
         case all, own, fixed, off, script(Script)
-        var title: String { switch self { case .all: "All Fonts"; case .own: "My Fonts"; case .fixed: "Fixed Width"; case .off: "Turned Off"; case .script(let s): s.title } }
+        var title: String { switch self { case .all: tr("All Fonts"); case .own: tr("My Fonts"); case .fixed: tr("Fixed Width"); case .off: tr("Turned Off"); case .script(let s): s.title } }
         func holds(_ f: Family) -> Bool {
             switch self { case .all: true; case .own: f.isOwn; case .fixed: f.isFixed; case .off: f.isOff; case .script(let s): f.languages.contains(s.rawValue) }
         }
     }
 
     let window: Window
-    private let back = ToolbarButton(.chevronLeft, "Back") {}, plus = ToolbarButton(.plus, "Add Fonts") {}, search = SearchField("Search"), pages: SegmentedControl, toolbar: Toolbar
+    private let back = ToolbarButton(.chevronLeft, tr("Back")) {}, plus = ToolbarButton(.plus, tr("Add Fonts")) {}, search = SearchField(tr("Search")), pages: SegmentedControl, toolbar: Toolbar
     private let side: TableView, holder: FontsHolder, grid = FontGrid(), message = Label("", font: Font(size: 14), isSecondary: true, alignment: .center, maxLines: 3)
     private let gridScroller: ScrollView
     private(set) var families: [Family] = []
@@ -28,14 +28,14 @@ final class FontsWindow {
     private init() {
         var turnTo: (Int) -> Void = { _ in }, title: (Int) -> String = { _ in "" }
         pages = SegmentedControl(Page.allCases.map(\.title)) { turnTo($0) }
-        pages.accessibilityLabel = "Pages"
+        pages.accessibilityLabel = tr("Pages")
         side = TableView(list: 1, style: .sidebar) { title($0) }
-        side.accessibilityLabel = "Groups"
+        side.accessibilityLabel = tr("Groups")
         gridScroller = ScrollView(grid)
         gridScroller.background = { $0.fieldBackground }
         holder = FontsHolder(gridScroller, message)
         toolbar = Toolbar(leading: [back], trailing: [pages, plus], search: search)
-        window = Window(title: "Fonts", size: Size(920, 620), minimumSize: Size(640, 420), toolbar: toolbar)
+        window = Window(title: tr("Fonts"), size: Size(920, 620), minimumSize: Size(640, 420), toolbar: toolbar)
         window.content.addSubview(Filling(SplitView(side: SidebarBackground(side), main: holder, length: 180, limits: 150...280)))
         turnTo = { [unowned self] i in page = Page(rawValue: i)!; detail?.show(page) }
         title = { [unowned self] in groups.indices.contains($0) ? groups[$0].title : "" }
@@ -81,11 +81,11 @@ final class FontsWindow {
         let text = search.text.trimmingCharacters(in: .whitespaces)
         let shown = families.filter { group.holds($0) && (text.isEmpty || $0.name.localizedStandardContains(text)) }
         grid.show(shown, in: { if case .script(let script) = group { script } else { nil } }())
-        message.text = !isLoaded || !shown.isEmpty ? "" : !text.isEmpty ? "No font has “\(text)” in its name." : group == .own ? "Fonts that you add are shown here.\nDrag font files into this window." : group == .off ? "All fonts are on." : "No Fonts"
+        message.text = !isLoaded || !shown.isEmpty ? "" : !text.isEmpty ? tr("No font has “\(text)” in its name.") : group == .own ? tr("Fonts that you add are shown here.\nDrag font files into this window.") : group == .off ? tr("All fonts are on.") : tr("No Fonts")
         holder.detail = detail
         back.isEnabled = detail != nil
         toolbar.omitted = detail == nil ? [pages] : [plus]
-        window.title = detail?.family.name ?? "Fonts"
+        window.title = detail?.family.name ?? tr("Fonts")
         MainMenu.refresh()
         window.accessibilityNeedsUpdate()
     }
@@ -102,32 +102,32 @@ final class FontsWindow {
     }
     func find() { search.edit() }
     static func note(_ f: Family) -> String {
-        (f.faces.count == 1 ? "1 style" : "\(f.faces.count) styles") + " · " + (f.isOff ? "Turned off" : f.isNeeded ? "Larkspur writes with it" : f.isOwn ? "Added by you" : "Came with the system")
+        tr("\(f.faces.count) styles", one: "\(f.faces.count) style", count: f.faces.count) + " · " + (f.isOff ? tr("Turned off") : f.isNeeded ? tr("Larkspur writes with it") : f.isOwn ? tr("Added by you", context: "font") : tr("Came with the system"))
     }
     private func buttons(_ f: Family) -> [View] {
         var out: [View] = []
-        if f.isOwn { out.append(Button("Remove…") { [unowned self] in remove(f) }) }
-        if !f.isNeeded { out.append(Button(f.isOff ? "Turn On" : "Turn Off") { [unowned self] in toggle(f) }) }
+        if f.isOwn { out.append(Button(tr("Remove…")) { [unowned self] in remove(f) }) }
+        if !f.isNeeded { out.append(Button(f.isOff ? tr("Turn On") : tr("Turn Off")) { [unowned self] in toggle(f) }) }
         return out
     }
     private func menu(of f: Family) -> Menu {
-        Menu([MenuItem("Open") { [unowned self] in open(f) }, .separator, MenuItem(f.isOff ? "Turn On" : "Turn Off", isEnabled: !f.isNeeded) { [unowned self] in toggle(f) },
-              MenuItem("Remove…", isEnabled: f.isOwn) { [unowned self] in remove(f) }, .separator, MenuItem("Show in Files") { FilesApp.show([f.main.path]) }])
+        Menu([MenuItem(tr("Open")) { [unowned self] in open(f) }, .separator, MenuItem(f.isOff ? tr("Turn On") : tr("Turn Off"), isEnabled: !f.isNeeded) { [unowned self] in toggle(f) },
+              MenuItem(tr("Remove…"), isEnabled: f.isOwn) { [unowned self] in remove(f) }, .separator, MenuItem(tr("Show in Files")) { FilesApp.show([f.main.path]) }])
     }
     func toggle(_ f: Family) {
-        if let problem = Library.turn(f.name, off: !f.isOff) { Alert("“\(f.name)” can’t be turned \(f.isOff ? "on" : "off").", message: problem, style: .warning).show(on: window) }
+        if let problem = Library.turn(f.name, off: !f.isOff) { Alert(f.isOff ? tr("“\(f.name)” can’t be turned on.") : tr("“\(f.name)” can’t be turned off."), message: problem, style: .warning).show(on: window) }
         load()
     }
     func remove(_ f: Family) {
-        Alert("Remove “\(f.name)”?", message: "Its files go to the Trash. Documents that use it are then shown with another font.", style: .warning).button("Remove", role: .destructive) { [unowned self] in
+        Alert(tr("Remove “\(f.name)”?"), message: tr("Its files go to the Trash. Documents that use it are then shown with another font."), style: .warning).button(tr("Remove"), role: .destructive) { [unowned self] in
             let failed = Set(f.faces.map(\.path)).filter { Trash.move($0) == nil }
-            if !failed.isEmpty { Alert("Not all files can be removed.", message: failed.sorted().joined(separator: "\n"), style: .warning).show(on: window) }
+            if !failed.isEmpty { Alert(tr("Not all files can be removed."), message: failed.sorted().joined(separator: "\n"), style: .warning).show(on: window) }
             _ = Library.turn(f.name, off: false)
             load()
-        }.button("Cancel", role: .cancel).show(on: window)
+        }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     static func add() {
-        FileDialog.open("Add Fonts", kinds: "Fonts", endings: Library.endings, on: current?.window) { paths in if !paths.isEmpty { install(paths) } }
+        FileDialog.open(tr("Add Fonts"), kinds: tr("Fonts"), endings: Library.endings, on: current?.window) { paths in if !paths.isEmpty { install(paths) } }
     }
     /// Installs files, tells what went wrong, and shows what is new.
     static func install(_ paths: [String], then: @escaping () -> Void = {}) {
@@ -145,7 +145,7 @@ final class FontsWindow {
             guard let (file, problem) = failed.first else { return }
             switch problem {
             case _ where failed.count > 1: Alert("\(failed.count) fonts were not added.", message: failed.prefix(8).map(\.0).joined(separator: "\n") + "\nThey are there already, or their files are damaged.", style: .warning).show(on: window.window)
-            case .already(let name): Alert("“\(name)” is there already.", message: "To replace it, remove the old one first.").show(on: window.window)
+            case .already(let name): Alert("“\(name)” is there already.", message: tr("To replace it, remove the old one first.")).show(on: window.window)
             case .damaged: Alert("“\(file)” can’t be added.", message: "It is no font that Larkspur knows, or the file is damaged.", style: .warning).show(on: window.window)
             case .other(let words): Alert("“\(file)” can’t be added.", message: words, style: .warning).show(on: window.window)
             }
@@ -194,7 +194,7 @@ final class FileWindow {
             return (family, known.contains { $0.name == family.name && $0.faces.contains { $0.style == first.style } })
         }) { family, isThere in
             guard let family else {
-                Alert("“\((path as NSString).lastPathComponent)” can’t be opened.", message: "It is no font that Larkspur knows, or the file is damaged.", style: .warning).show()
+                Alert(tr("“\((path as NSString).lastPathComponent)” can’t be opened."), message: tr("It is no font that Larkspur knows, or the file is damaged."), style: .warning).show()
                 return
             }
             all[path] = FileWindow(path, family, isThere)
@@ -205,11 +205,11 @@ final class FileWindow {
         self.path = path
         var turn: (Int) -> Void = { _ in }, close: () -> Void = {}
         let pages = SegmentedControl(Page.allCases.map(\.title)) { turn($0) }
-        pages.accessibilityLabel = "Pages"
+        pages.accessibilityLabel = tr("Pages")
         window = Window(title: (path as NSString).lastPathComponent, size: Size(720, 480), minimumSize: Size(520, 340), toolbar: Toolbar(center: pages))
-        let button = Button(isThere ? "Installed" : "Install", style: isThere ? .standard : .prominent) { FontsWindow.install([path]) { close() } }
+        let button = Button(isThere ? tr("Installed") : tr("Install"), style: isThere ? .standard : .prominent) { FontsWindow.install([path]) { close() } }
         button.isEnabled = !isThere
-        let detail = Detail(family, page: .samples, note: family.faces.count == 1 ? "1 style" : "\(family.faces.count) styles", buttons: [button])
+        let detail = Detail(family, page: .samples, note: tr("\(family.faces.count) styles", one: "\(family.faces.count) style", count: family.faces.count), buttons: [button])
         window.content.addSubview(Filling(detail))
         turn = { detail.show(Page(rawValue: $0)!) }
         close = { [unowned self] in window.close() }

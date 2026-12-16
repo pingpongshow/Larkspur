@@ -204,6 +204,16 @@
 "Unmounted"
 "smb://"
 
+[Fonts]
+""
+"Ag"
+"Inter"
+"JetBrains Mono"
+"Noto Color Emoji"
+"Noto Sans"
+"Noto Serif"
+"Regular"
+
 [Hello]
 "Hello, Larkspur"
 "It's alive."

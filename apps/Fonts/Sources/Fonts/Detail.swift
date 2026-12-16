@@ -2,7 +2,7 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
-enum Page: Int, CaseIterable { case samples, characters, facts; var title: String { switch self { case .samples: "Samples"; case .characters: "Characters"; case .facts: "Information" } } }
+enum Page: Int, CaseIterable { case samples, characters, facts; var title: String { switch self { case .samples: tr("Samples"); case .characters: tr("Characters"); case .facts: tr("Information") } } }
 
 /// Everything about one typeface.
 final class Detail: View {
@@ -17,12 +17,12 @@ final class Detail: View {
         self.note = Label(note, font: Font(size: 12), isSecondary: true)
         self.buttons = Stack(.horizontal, spacing: 8, buttons)
         styles = PopUpButton(family.faces.map(\.style), selected: family.faces.firstIndex(of: family.main) ?? 0)
-        styles.accessibilityLabel = "Style"
+        styles.accessibilityLabel = tr("Style")
         let settings = FontsSettings.store.settings
-        sample = TextField(settings.sample, placeholder: "Type a sample")
-        sample.accessibilityLabel = "Sample"
+        sample = TextField(settings.sample, placeholder: tr("Type a sample"))
+        sample.accessibilityLabel = tr("Sample")
         size = Slider(log(settings.size), in: log(FontsSettings.sizes.lowerBound)...log(FontsSettings.sizes.upperBound))
-        size.accessibilityLabel = "Size"
+        size.accessibilityLabel = tr("Size")
         super.init()
         ([title, self.note, self.buttons, styles, sample, size] as [View]).forEach(addSubview)
         styles.onChange = { [unowned self] i in face = family.faces[i]; show(self.page) }
@@ -124,7 +124,7 @@ final class Characters: Control {
     static func name(_ c: UInt32) -> String {
         guard let scalar = Unicode.Scalar(c) else { return "" }
         let name = scalar.properties.name ?? scalar.properties.nameAlias ?? ""
-        return name.isEmpty ? "No Name" : name.lowercased().split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+        return name.isEmpty ? tr("No Name") : name.lowercased().split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     }
     static func code(_ c: UInt32) -> String { let hex = String(c, radix: 16, uppercase: true); return "U+" + String(repeating: "0", count: max(0, 4 - hex.count)) + hex }
     override func draw(_ canvas: Canvas) {
@@ -153,7 +153,7 @@ final class Characters: Control {
         let first = max(0, Int((event.location.y - Self.margin) / Self.cell)) * columns
         chosen = (first..<(first + columns)).first { $0 < characters.count && place($0).contains(event.location) }
     }
-    override func menu(for event: MouseEvent) -> Menu? { mouseDown(event); return chosen.map { _ in Menu([MenuItem("Copy Character") { [unowned self] in copy() }]) } }
+    override func menu(for event: MouseEvent) -> Menu? { mouseDown(event); return chosen.map { _ in Menu([MenuItem(tr("Copy Character")) { [unowned self] in copy() }]) } }
     private func copy() { if let chosen, let scalar = Unicode.Scalar(characters[chosen]) { Clipboard.shared.copy(String(Character(scalar))) } }
     override func canPerform(_ command: EditCommand) -> Bool { command == .copy && chosen != nil }
     override func perform(_ command: EditCommand) { if command == .copy { copy() } }
@@ -172,7 +172,7 @@ final class Characters: Control {
     }
     /// What is above all the rest moves along with it.
     func scrolled() { if chosen != nil { setNeedsDisplay() } }
-    override var accessibility: Accessibility? { Accessibility(.label, label: "Characters", value: chosen.map { "\(Self.name(characters[$0])), \(Self.code(characters[$0]))" } ?? "\(characters.count) characters") }
+    override var accessibility: Accessibility? { Accessibility(.label, label: tr("Characters"), value: chosen.map { "\(Self.name(characters[$0])), \(Self.code(characters[$0]))" } ?? tr("\(characters.count) characters", one: "\(characters.count) character", count: characters.count)) }
 }
 
 enum Facts {
@@ -180,13 +180,13 @@ enum Facts {
         let file = Files.file(face), names = FontNames(file?.table("name") ?? [])
         func row(_ name: String, _ value: String?) -> View? { value.flatMap { $0.isEmpty ? nil : LongFact(name, $0) } }
         let languages = Script.allCases.filter { face.languages.contains($0.rawValue) }.map(\.title)
-        let kind = file.map { $0.table("CFF ").isEmpty && $0.table("CFF2").isEmpty ? "TrueType" : "OpenType" }.map { $0 + (file!.table("fvar").isEmpty ? "" : ", variable") }
-        let count = file.map { "\($0.characters.count.formatted()) characters, \($0.glyphCount.formatted()) shapes" }
+        let kind = file.map { $0.table("CFF ").isEmpty && $0.table("CFF2").isEmpty ? "TrueType" : "OpenType" }.map { file!.table("fvar").isEmpty ? $0 : tr("\($0), variable") }
+        let count = file.map { tr("\($0.characters.count.formatted()) characters", one: "\($0.characters.count.formatted()) character", count: $0.characters.count) + ", " + tr("\($0.glyphCount.formatted()) shapes", one: "\($0.glyphCount.formatted()) shape", count: $0.glyphCount) }
         let place = face.path.hasPrefix(NSHomeDirectory() + "/") ? "~" + face.path.dropFirst(NSHomeDirectory().count) : face.path
         return Stack(.vertical, spacing: 9, alignment: .fill, [
-            row("Full name", face.name), row("PostScript name", names[.postscript]), row("Style", face.style), row("Kind", kind), row("Version", names[.version]), row("Has", count),
-            row("Languages", languages.joined(separator: ", ")), row("Designer", names[.designer]), row("Maker", names[.maker]), row("About", names[.about]), row("Copyright", names[.copyright]), row("Trademark", names[.trademark]),
-            row("License", names[.license]), row("License at", names[.licenseAddress]), row("File", place)].compactMap { $0 })
+            row(tr("Full name"), face.name), row(tr("PostScript name"), names[.postscript]), row(tr("Style"), face.style), row(tr("Kind"), kind), row(tr("Version"), names[.version]), row(tr("Has"), count),
+            row(tr("Languages"), languages.joined(separator: ", ")), row(tr("Designer"), names[.designer]), row(tr("Maker"), names[.maker]), row(tr("About"), names[.about]), row(tr("Copyright"), names[.copyright]), row(tr("Trademark"), names[.trademark]),
+            row(tr("License"), names[.license]), row(tr("License at"), names[.licenseAddress]), row(tr("File"), place)].compactMap { $0 })
     }
 }
 /// A name, and something about it that may be long.

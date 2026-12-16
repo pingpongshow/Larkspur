@@ -90,7 +90,7 @@ final class FontTile: PressControl {
     private var card: Rect { Rect((bounds.width - 124) / 2, 4, 124, 92) }
     override var ringRect: Rect { card }
     override var ringRadius: Double { 10 }
-    private var note: String { family.isOff ? "Off" : family.faces.count == 1 ? "1 style" : "\(family.faces.count) styles" }
+    private var note: String { family.isOff ? tr("Off", context: "font") : tr("\(family.faces.count) styles", one: "\(family.faces.count) style", count: family.faces.count) }
     override func draw(_ canvas: Canvas) {
         let color = family.isOff ? theme.disabledText : theme.text
         canvas.fill(card, radius: 10, pressed(isHovered ? theme.text.opacity(0.09) : theme.text.opacity(0.05)))
