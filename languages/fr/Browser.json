@@ -354,5 +354,22 @@
   "Unpin Tab": "Détacher l’onglet",
   "Use Dark Mode on This Site": "Utiliser le mode sombre sur ce site",
   "Window with {0} Tabs": {"one": "Fenêtre avec 1 onglet", "many": "Fenêtre avec {0} d’onglets", "other": "Fenêtre avec {0} onglets"},
-  "“{0}” opens as an app of its own, in a window without tabs. It keeps its own cookies, so you sign in there once more.": "« {0} » s’ouvre comme une app à part, dans une fenêtre sans onglets. Elle garde ses propres cookies : vous vous y connecterez donc une nouvelle fois."
+  "“{0}” opens as an app of its own, in a window without tabs. It keeps its own cookies, so you sign in there once more.": "« {0} » s’ouvre comme une app à part, dans une fenêtre sans onglets. Elle garde ses propres cookies : vous vous y connecterez donc une nouvelle fois.",
+  "Always Allow Pop-up Windows on This Site": "Toujours autoriser les fenêtres pop-up sur ce site",
+  "Block Without Notice on This Site": "Bloquer sans avertir sur ce site",
+  "Block and Notify": "Bloquer et avertir",
+  "Dark": "Sombre",
+  "Pop-up Window Blocked": "Fenêtre pop-up bloquée",
+  "Pop-up Windows": "Fenêtres pop-up",
+  "Pop-up windows": "Fenêtres pop-up",
+  "Pop-ups allowed": "Pop-up autorisées",
+  "Pop-ups blocked with notice": "Pop-up bloquées avec avertissement",
+  "Pop-ups blocked": "Pop-up bloquées",
+  "Show “{0}”": "Afficher « {0} »",
+  "Show All {0} Pop-up Windows": "Afficher les {0} fenêtres pop-up",
+  "Sites": "Sites",
+  "Windows a site opens by itself, on sites without a choice of their own.": "Fenêtres qu’un site ouvre de lui-même, sur les sites sans choix propre.",
+  "{0} Pop-up Windows Blocked": {"one": "Fenêtre pop-up bloquée", "many": "{0} de fenêtres pop-up bloquées", "other": "{0} fenêtres pop-up bloquées"},
+  "{0} items hidden": {"one": "1 élément masqué", "many": "{0} d’éléments masqués", "other": "{0} éléments masqués"},
+  "Block Without Notice": "Bloquer sans avertir"
 }

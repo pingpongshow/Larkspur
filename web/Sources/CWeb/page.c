@@ -262,7 +262,8 @@ static cw_page *create(WebKitNetworkSession *session, WebKitWebView *related, cw
     WebKitSettings *s = related ? g_object_ref(webkit_web_view_get_settings(related)) : webkit_settings_new_with_settings(
         "default-font-family", "Liberation Serif", "serif-font-family", "Liberation Serif", "sans-serif-font-family", "Inter", "monospace-font-family", "JetBrains Mono",
         "enable-developer-extras", TRUE, "enable-media-stream", TRUE, "enable-webrtc", TRUE, "enable-mediasource", TRUE, "enable-smooth-scrolling", TRUE,
-        "javascript-can-open-windows-automatically", FALSE, "media-playback-requires-user-gesture", FALSE,
+        // Every window a page opens comes to "create", which says whether the user asked for it; the app decides.
+        "javascript-can-open-windows-automatically", TRUE, "media-playback-requires-user-gesture", FALSE,
         // On paper, as in other browsers: the page's colours and pictures behind its text cost ink and hide it.
         "print-backgrounds", FALSE, NULL);
     // For finding out why a page does not work.

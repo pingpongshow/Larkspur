@@ -22,6 +22,8 @@ final class Tab {
     private(set) var isLight = false
     /// The user is choosing what to hide on it.
     private(set) var isPicking = false
+    /// Windows the page opened by itself and was kept from, to open when the user wants them.
+    private(set) var blockedPopUps: [String] = []
     /// Where it is going, before anything has come.
     private(set) var wanted = ""
     /// Another page opened it, and may write into it without any address.
@@ -138,8 +140,21 @@ final class Tab {
             return .use
         }
         page.onOpen = { [unowned self] visit, make in
-            // What opens by itself is what nobody asked for.
-            guard visit.isByUser else { return nil }
+            // What opens by itself is what nobody asked for, unless the site may.
+            if !visit.isByUser {
+                switch PopUps.choice(for: page.address) {
+                case PopUps.allow: break
+                case PopUps.block: return nil
+                default:
+                    // Only what has an address can be opened again; it is told once.
+                    let to = visit.address
+                    if !to.isEmpty, to != "about:blank", !blockedPopUps.contains(to), blockedPopUps.count < 20 {
+                        blockedPopUps.append(to)
+                        owner.changed(self)
+                    }
+                    return nil
+                }
+            }
             let new = make(page)
             owner.insert(Tab(owner, new), selected: !visit.modifiers.contains(.command), after: self)
             return new
@@ -170,13 +185,21 @@ final class Tab {
         if BrowserSettings.now.blocks { Privacy.whenReady { [weak self] in self?.chooseRules() } }
         if !owner.session.isPrivate { Extensions.shared.adopt(self) }
     }
+    func forgetBlocked() { blockedPopUps = []; owner.changed(self) }
+    /// One window that was kept back, or all of them, as tabs beside this one.
+    func openBlocked(_ address: String? = nil) {
+        let some = address.map { [$0] } ?? blockedPopUps
+        blockedPopUps.removeAll { some.contains($0) }
+        for a in some { owner.add(address: a, selected: true, after: self) }
+        owner.changed(self)
+    }
     private func chooseRules() { page.use(BrowserSettings.now.blocks && AllSites.of(address).blocks != false ? Privacy.compiled : nil) }
     func blocksChanged() { chooseRules(); reload() }
 
     private func loaded(_ load: WebPage.Load) {
         switch load {
         case .starts:
-            (problem, isLight, isPicking) = (nil, false, false)
+            (problem, isLight, isPicking, blockedPopUps) = (nil, false, false, [])
             leaveReader()
             canRead = false
             chooseRules()

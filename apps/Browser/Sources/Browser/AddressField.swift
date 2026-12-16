@@ -9,6 +9,8 @@ final class AddressField: View {
         var isPrivate = false, canRead = false, isReading = false
         /// A light page while the system is dark, which can be shown dark; or one that is.
         var canDarken = false, isDarkened = false
+        /// How many pop-up windows were kept back.
+        var popUps = 0
     }
     var state = State() { didSet { if state != oldValue { stateChanged(from: oldValue) } } }
     /// Return was pressed, with the modifiers of that key.
@@ -17,8 +19,10 @@ final class AddressField: View {
     var pageMenu: () -> Menu = { Menu([]) }, siteInfo: (View) -> Void = { _ in }
     /// While something is written: what to propose, and which of them the arrow keys chose.
     var onChange: (String) -> Void = { _ in }, onMove: (Int) -> String? = { _ in nil }, onLeave: () -> Void = {}, onRead: () -> Void = {}, onDark: () -> Void = {}
+    /// What to offer for the pop-up windows that were kept back, below the button that shows them.
+    var popUpMenu: () -> Menu = { Menu([]) }
     private let field = TextField(placeholder: tr("Search or enter website name"), isPlain: true)
-    private let reload: Small, page: Small, lock: Small, read: Small, dark = Small(.moon, tr("Use Dark Mode on This Site"))
+    private let reload: Small, page: Small, lock: Small, read: Small, dark = Small(.moon, tr("Use Dark Mode on This Site")), popUps = Small(PopUps.symbol, tr("Pop-up Window Blocked"))
     private var ring = Spring(0, response: 0.2, damping: 1), bar = Spring(0, response: 0.35, damping: 1), barOpacity = Spring(0, response: 0.3, damping: 1)
     private var isHovered = false { didSet { setNeedsDisplay() } }
     private(set) var isEditing = false
@@ -34,7 +38,8 @@ final class AddressField: View {
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         (reload, page, lock, read) = (Small(.redo, tr("Reload")), Small(.letters, tr("Page Menu")), Small(.lock, tr("Connection")), Small(.document, tr("Show Reader")))
         super.init(frame: frame)
-        for v in [field, reload, page, lock, read, dark] as [View] { addSubview(v) }
+        for v in [field, reload, page, lock, read, dark, popUps] as [View] { addSubview(v) }
+        popUps.action = { [unowned self] in popUpMenu().open(below: popUps) }
         dark.action = { [unowned self] in onDark() }
         reload.action = { [unowned self] in if state.isLoading { onStop() } else { onReload(Application.shared.modifiers.contains(.shift)) } }
         page.action = { [unowned self] in pageMenu().open(below: page) }
@@ -72,7 +77,7 @@ final class AddressField: View {
             written = Address.long(state.address)
             field.text = written
             field.isHidden = false
-            for v in [reload, page, lock, read, dark] { v.isHidden = true }
+            for v in [reload, page, lock, read, dark, popUps] { v.isHidden = true }
             setNeedsLayout(); setNeedsDisplay()
         }
         window?.focus(field)
@@ -98,6 +103,8 @@ final class AddressField: View {
         (read.isOn, read.label) = (state.isReading, state.isReading ? tr("Hide Reader") : tr("Show Reader"))
         dark.isHidden = isEditing || !isPage || !(state.canDarken || state.isDarkened)
         (dark.isOn, dark.label) = (state.isDarkened, state.isDarkened ? tr("Show This Site Light") : tr("Use Dark Mode on This Site"))
+        popUps.isHidden = isEditing || !isPage || state.popUps == 0
+        popUps.label = tr("\(state.popUps) Pop-up Windows Blocked", one: "Pop-up Window Blocked", count: state.popUps)
         lock.isHidden = isEditing || !isPage || Address.isSecure(state.address) && !state.isBad || state.address.hasPrefix("file:")
         (reload.symbol, reload.label) = state.isLoading ? (.cross, tr("Stop")) : (.redo, tr("Reload"))
         lock.symbol = state.isBad ? .warning : .info
@@ -121,11 +128,12 @@ final class AddressField: View {
         read.frame = Rect(33, 2, 28, h - 4)
         reload.frame = Rect(w - 33, 2, 30, h - 4)
         dark.frame = Rect(w - 61, 2, 28, h - 4)
+        popUps.frame = Rect(dark.isHidden ? w - 61 : w - 89, 2, 28, h - 4)
         let text = min(textWidth, w - side * 2)
         lock.frame = Rect(max(side - 18, (w - text) / 2 - 26), 4, 24, h - 8)
     }
     /// What the buttons need at both ends.
-    private var side: Double { read.isHidden && dark.isHidden ? 50 : 64 }
+    private var side: Double { !popUps.isHidden && !dark.isHidden ? 92 : read.isHidden && dark.isHidden && popUps.isHidden ? 50 : 64 }
     private var shownName: String { state.address.isEmpty ? tr("Search or enter website name") : Address.short(state.address) }
     private static let font = Font(size: 13, weight: 450)
     private var textWidth: Double { TextLayout(control: shownName, font: Self.font, color: theme.text).width }

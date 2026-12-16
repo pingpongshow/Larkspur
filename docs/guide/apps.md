@@ -47,6 +47,10 @@ A web browser on the WebKit engine, with Larkspur's own windows, tabs and menus.
 - **Privacy:** trackers that follow you across sites are blocked, each site runs in a process of
   its own, and the camera, microphone and your location are only used after a question.
 - **Passwords** are kept in the system keyring and filled in for you.
+- **Pop-up windows** that a site opens by itself are blocked. A button in the address field says
+  so and opens them, or always allows them on that site. The page menu (Aa) › Pop-up Windows
+  chooses for each site: Block and Notify, Block Without Notice or Allow; Browser › Settings ›
+  Websites chooses for all others.
 - **Extensions** made for Chrome or Firefox (Manifest V3, the kind most use today) are added from
   their files (`.crx`, `.xpi` or `.zip`) or a folder in Browser › Settings › Extensions.
 - **Printing** lays a page out for the paper and orientation you choose; **File › Export as

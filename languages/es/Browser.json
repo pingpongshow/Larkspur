@@ -354,5 +354,22 @@
   "Unpin Tab": "Soltar pestaña",
   "Use Dark Mode on This Site": "Usar el modo oscuro en este sitio",
   "Window with {0} Tabs": {"one": "Ventana con 1 pestaña", "many": "Ventana con {0} de pestañas", "other": "Ventana con {0} pestañas"},
-  "“{0}” opens as an app of its own, in a window without tabs. It keeps its own cookies, so you sign in there once more.": "«{0}» se abre como una app propia, en una ventana sin pestañas. Guarda sus propias cookies, así que tendrás que iniciar sesión allí otra vez."
+  "“{0}” opens as an app of its own, in a window without tabs. It keeps its own cookies, so you sign in there once more.": "«{0}» se abre como una app propia, en una ventana sin pestañas. Guarda sus propias cookies, así que tendrás que iniciar sesión allí otra vez.",
+  "Always Allow Pop-up Windows on This Site": "Permitir siempre ventanas emergentes en este sitio",
+  "Block Without Notice on This Site": "Bloquear sin aviso en este sitio",
+  "Block and Notify": "Bloquear y avisar",
+  "Dark": "Oscuro",
+  "Pop-up Window Blocked": "Ventana emergente bloqueada",
+  "Pop-up Windows": "Ventanas emergentes",
+  "Pop-up windows": "Ventanas emergentes",
+  "Pop-ups allowed": "Ventanas emergentes permitidas",
+  "Pop-ups blocked with notice": "Ventanas emergentes bloqueadas con aviso",
+  "Pop-ups blocked": "Ventanas emergentes bloqueadas",
+  "Show “{0}”": "Mostrar «{0}»",
+  "Show All {0} Pop-up Windows": "Mostrar las {0} ventanas emergentes",
+  "Sites": "Sitios",
+  "Windows a site opens by itself, on sites without a choice of their own.": "Ventanas que un sitio abre por sí solo, en los sitios sin elección propia.",
+  "{0} Pop-up Windows Blocked": {"one": "Ventana emergente bloqueada", "many": "{0} de ventanas emergentes bloqueadas", "other": "{0} ventanas emergentes bloqueadas"},
+  "{0} items hidden": {"one": "1 elemento oculto", "many": "{0} de elementos ocultos", "other": "{0} elementos ocultos"},
+  "Block Without Notice": "Bloquear sin aviso"
 }

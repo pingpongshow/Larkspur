@@ -245,8 +245,9 @@ final class Extensions {
             guard let self, let page else { return answer(nil, "The page is gone") }
             self.asked(page, nil, name, json, answer)
         }
-        // What it opens goes into a tab, as it has no window of its own.
+        // What it opens goes into a tab, as it has no window of its own; only when asked.
         page.onOpen = { visit, _ in
+            guard visit.isByUser else { return nil }
             Application.shared.loop.post { BrowserWindow.inFront.add(address: visit.address) }
             return nil
         }

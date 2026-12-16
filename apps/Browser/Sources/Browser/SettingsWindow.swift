@@ -102,13 +102,24 @@ enum SettingsWindow {
     }
     private static func sites() -> [View] {
         let all = AllSites.store.settings.sites.sorted { $0.key < $1.key }
-        guard !all.isEmpty else { return [Label(tr("What you choose for a site, such as its size or whether it may use the camera, will be here."), isSecondary: true, maxLines: 0)] }
-        return [Card(all.map { site, s in
+        let popUps = PopUpButton(PopUps.all.map(PopUps.name), selected: PopUps.all.firstIndex(of: BrowserSettings.now.popUps) ?? 0) { i in
+            set { $0.popUps = PopUps.all[i] }
+            // A site whose choice is now the same for all has none of its own.
+            AllSites.store.change { for (site, s) in $0.sites where s.popUps == PopUps.all[i] { $0.sites[site]?.popUps = nil; if $0.sites[site]?.isPlain == true { $0.sites[site] = nil } } }
+            fill()
+        }
+        popUps.accessibilityLabel = tr("Pop-up windows")
+        let common = Card([Row(tr("Pop-up windows"), note: tr("Windows a site opens by itself, on sites without a choice of their own."), popUps)])
+        guard !all.isEmpty else { return [common, Label(tr("What you choose for a site, such as its size or whether it may use the camera, will be here."), isSecondary: true, maxLines: 0)] }
+        return [common, Heading(tr("Sites")), Card(all.map { site, s in
             var words: [String] = []
             if let z = s.zoom { words.append("\(Int((z * 100).rounded())) %") }
             if s.reader == true { words.append(tr("Reader")) }
             if s.blocks == false { words.append(tr("Followers allowed")) }
             if s.keepsPassword == false { words.append(tr("Passwords never kept")) }
+            if s.dark == true { words.append(tr("Dark")) }
+            if let h = s.hidden, !h.isEmpty { words.append(tr("\(h.count) items hidden", one: "1 item hidden", count: h.count)) }
+            if let p = s.popUps { words.append(p == PopUps.allow ? tr("Pop-ups allowed") : p == PopUps.block ? tr("Pop-ups blocked") : tr("Pop-ups blocked with notice")) }
             words += s.allowed.sorted { $0.key < $1.key }.map { Self.permission($0.key, isAllowed: $0.value) }
             return Row(site, note: words.joined(separator: ", "), Button(tr("Forget")) { AllSites.store.change { $0.sites[site] = nil }; fill() })
         })]

@@ -45,6 +45,8 @@ struct SiteSettings: Codable, Equatable {
     var dark: Bool?
     /// What the user hid on it, as CSS selectors.
     var hidden: [String]?
+    /// Its own choice for pop-up windows, as in PopUps.
+    var popUps: String?
     var isPlain: Bool { self == SiteSettings() }
 }
 struct AllSites: Codable, Equatable {

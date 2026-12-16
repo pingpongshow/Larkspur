@@ -109,6 +109,7 @@ final class BrowserWindow {
         address.pageMenu = { [unowned self] in pageMenu() }
         address.onRead = { [unowned self] in tab.read() }
         address.onDark = { [unowned self] in toggleDark() }
+        address.popUpMenu = { [unowned self] in popUpMenu() }
         address.siteInfo = { [unowned self] _ in
             Alert(tr("“\(Address.short(tab.address))” is not protected"), message: tr("What you enter here, such as passwords, could be read by others on the way."), style: .warning).button(tr("OK")).show(on: window)
         }
@@ -410,6 +411,7 @@ final class BrowserWindow {
         var state = address.state
         (state.address, state.isLoading, state.progress, state.isBad) = (tab.isEmpty ? "" : tab.address, page.isLoading, page.progress, tab.problem?.isUnsafe == true || page.protection == .bad)
         (state.canRead, state.isReading) = (tab.canRead && tab.problem == nil, tab.reader != nil)
+        state.popUps = tab.blockedPopUps.count
         address.state = state
         if let p = tab.problem { problem.show(p) } else { problem.forget() }
         updateTint()
@@ -514,8 +516,30 @@ final class BrowserWindow {
             MenuItem(tr("Show Hidden Items"), symbol: .eye, isEnabled: !(site.hidden ?? []).isEmpty) { [unowned self] in AllSites.change(here) { $0.hidden = nil }; tab.reload() },
             MenuItem(tr("Use Dark Mode on This Site"), symbol: .moon, isEnabled: Theme.appearance == .dark, state: site.dark == true ? .on : .off) { [unowned self] in toggleDark() }, .separator,
             MenuItem(tr("Block Followers on This Site"), symbol: .lock, isEnabled: BrowserSettings.now.blocks, state: BrowserSettings.now.blocks && site.blocks != false ? .on : .off) { [unowned self] in AllSites.change(here) { $0.blocks = $0.blocks == false ? nil : false }; tab.blocksChanged() },
+            MenuItem(tr("Pop-up Windows"), symbol: PopUps.symbol, submenu: popUpChoices()),
             MenuItem(tr("Ask Again for Permissions"), symbol: .question, isEnabled: !site.allowed.isEmpty) { AllSites.change(here) { $0.allowed = [:] } },
         ] + (page.usesCamera || page.usesMicrophone ? [MenuItem(tr("Stop Camera and Microphone"), symbol: .camera) { page.stopCapture() }] : []))
+    }
+    /// What may happen on this site to windows it opens by itself.
+    private func popUpChoices() -> Menu {
+        let here = tab.address, now = PopUps.choice(for: here)
+        return Menu(PopUps.all.map { choice in
+            MenuItem(PopUps.name(choice), state: now == choice ? .on : .off) { [unowned self] in popUpsChosen(choice, here) }
+        })
+    }
+    private func popUpsChosen(_ choice: String, _ here: String) {
+        PopUps.choose(choice, for: here)
+        // What was kept back is what the user now lets through.
+        if choice == PopUps.allow, tab.address == here { tab.openBlocked() } else { update() }
+    }
+    /// The pop-up windows that were kept back, from the button in the address field.
+    private func popUpMenu() -> Menu {
+        let blocked = tab.blockedPopUps, here = tab.address
+        let each = blocked.map { a in MenuItem(tr("Show “\(PopUps.shown(a))”"), symbol: PopUps.symbol) { [unowned self] in tab.openBlocked(a) } }
+        return Menu(each + (blocked.count > 1 ? [MenuItem(tr("Show All \(blocked.count) Pop-up Windows")) { [unowned self] in tab.openBlocked() }] : []) + [.separator,
+            MenuItem(tr("Always Allow Pop-up Windows on This Site")) { [unowned self] in popUpsChosen(PopUps.allow, here) },
+            MenuItem(tr("Block Without Notice on This Site")) { [unowned self] in popUpsChosen(PopUps.block, here); tab.forgetBlocked() },
+        ])
     }
     private func shareMenu() -> Menu {
         let here = tab.address, title = tab.title, isPage = !tab.isEmpty, has = Bookmarks.shared.has(here), others = Protection.others

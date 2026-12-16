@@ -18,6 +18,8 @@ struct BrowserSettings: Codable, Equatable {
     /// Tabs not looked at for so many days close by themselves; 0 for never. Pinned ones stay.
     var closesTabs = 0
     var showsFavoritesBar = false
+    /// What happens to windows a page opens by itself: "notify", "block" or "allow".
+    var popUps = PopUps.notify
     var start = StartLook()
     /// What the start page shows.
     struct StartLook: Codable, Equatable {
@@ -58,5 +60,6 @@ struct BrowserSettings: Codable, Equatable {
         closesTabs = try c.decodeIfPresent(Int.self, forKey: .closesTabs) ?? first.closesTabs
         showsFavoritesBar = try c.decodeIfPresent(Bool.self, forKey: .showsFavoritesBar) ?? first.showsFavoritesBar
         start = try c.decodeIfPresent(StartLook.self, forKey: .start) ?? first.start
+        popUps = try c.decodeIfPresent(String.self, forKey: .popUps) ?? first.popUps
     }
 }
