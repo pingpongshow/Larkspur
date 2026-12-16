@@ -43,7 +43,7 @@ final class WordsView: View {
     }
     override func menu(for event: MouseEvent) -> Menu? {
         let text = text
-        return Menu((word(at: event.location).map { [string($0)] } ?? []).map { word in MenuItem("Look Up “\(word)”") { [weak self] in self?.onWord(word) } } + [MenuItem("Copy") { Clipboard.shared.copy(text) }])
+        return Menu((word(at: event.location).map { [string($0)] } ?? []).map { word in MenuItem(tr("Look Up “\(word)”")) { [weak self] in self?.onWord(word) } } + [MenuItem(tr("Copy")) { Clipboard.shared.copy(text) }])
     }
     override func draw(_ canvas: Canvas) {
         let layout = layout(bounds.width)
@@ -69,7 +69,7 @@ final class WordLink: PressControl {
         return new
     }
     override func naturalSize(forWidth width: Double? = nil) -> Size { let l = layout(Ink.link); return Size(l.width.rounded(.up), l.height.rounded(.up)) }
-    override func menu(for event: MouseEvent) -> Menu? { let word = word; return Menu([MenuItem("Copy") { Clipboard.shared.copy(word) }]) }
+    override func menu(for event: MouseEvent) -> Menu? { let word = word; return Menu([MenuItem(tr("Copy")) { Clipboard.shared.copy(word) }]) }
     override func draw(_ canvas: Canvas) {
         let l = layout(Ink.link)
         canvas.draw(l, at: Point(0, 0))
@@ -148,7 +148,7 @@ final class Article: View {
             title(entry.kind.title, size, gap: size)
             for sense in senses {
                 add(WordsView(sense.definition, font: Font(size: size - 1), isSecondary: true, onWord), gap: size)
-                if !sense.synonyms.isEmpty { add(WordsRow("The same", sense.synonyms, size: size, onWord), gap: 6) }
+                if !sense.synonyms.isEmpty { add(WordsRow(tr("The same"), sense.synonyms, size: size, onWord), gap: 6) }
                 for relation in WordNet.Relation.allCases { if let words = sense.others[relation] { add(WordsRow(relation.title, words, size: size, onWord), gap: 6) } }
             }
         }

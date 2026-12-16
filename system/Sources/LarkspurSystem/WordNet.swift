@@ -8,7 +8,7 @@ public final class WordNet {
     public static let shared = WordNet()
     public enum Kind: String, CaseIterable, Sendable {
         case noun, verb, adj, adv
-        public var title: String { switch self { case .noun: "noun"; case .verb: "verb"; case .adj: "adjective"; case .adv: "adverb" } }
+        public var title: String { switch self { case .noun: tr("noun", context: "word"); case .verb: tr("verb", context: "word"); case .adj: tr("adjective", context: "word"); case .adv: tr("adverb", context: "word") } }
         init?(letter: Substring) { switch letter { case "n": self = .noun; case "v": self = .verb; case "a", "s": self = .adj; case "r": self = .adv; default: return nil } }
     }
     public enum Relation: CaseIterable, Sendable {

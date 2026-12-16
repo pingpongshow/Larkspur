@@ -176,6 +176,9 @@
 "page"
 "{0}, {1}"
 
+[Dictionary]
+"WordNet 3.0 © 2006 Princeton University"
+
 [DiskUtility]
 ""
 "1 GB"
