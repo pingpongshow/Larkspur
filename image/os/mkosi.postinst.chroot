@@ -23,3 +23,8 @@ for file in /usr/bin/{ntfs-3g,chage,chfn,expiry,gpasswd} /usr/lib/openssh/ssh-ke
 done
 left=$(find /usr -xdev -perm -4000 -type f -printf '%f\n' | sort | paste -sd' ')
 [ "$left" = "chsh dbus-daemon-launch-helper fusermount3 mount newgidmap newuidmap passwd pkexec polkit-agent-helper-1 su sudo umount" ] || { echo "Somebody else has the rights of root: $left"; exit 1; }
+# ssl-cert, which CUPS brings, made a private key here that every computer would share. Nothing
+# uses it, and no private key may go out with the image.
+rm -f /etc/ssl/private/ssl-cert-snakeoil.key /etc/ssl/certs/ssl-cert-snakeoil.pem
+left=$(find /etc /usr -xdev -type f \( -path '*/private/*' -o -name '*.key' \) -exec grep -lE 'BEGIN ([A-Z0-9]+ )?PRIVATE KEY' {} + 2>/dev/null || true)
+[ -z "$left" ] || { echo "A private key would go out with the image: $left"; exit 1; }
