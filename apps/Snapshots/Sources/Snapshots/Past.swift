@@ -1,4 +1,6 @@
 import Foundation
+import InstallWork
+import LarkspurKit
 import SnapshotWork
 import LarkspurSystem
 
@@ -6,7 +8,7 @@ import LarkspurSystem
 struct PastFile: Equatable {
     enum Since { case same, changed, deleted }
     var file: FileEntry, since: Since
-    var note: String { switch since { case .same: ""; case .changed: "Changed since"; case .deleted: "Not there any more" } }
+    var note: String { switch since { case .same: ""; case .changed: tr("Changed since"); case .deleted: tr("Not there any more") } }
 }
 /// A moment that can be looked at: here, on the backup disk, or on both.
 struct Moment: Equatable {
@@ -62,6 +64,14 @@ enum Past {
 /// The part with the administrator's rights.
 enum KeeperTool {
     private static let test = ProcessInfo.processInfo.environment["LARKSPUR_SNAPSHOTS_TOOL"]
+    /// What it says is in English, as it has no language of its own: this says it in the one of the app.
+    static func translated(_ message: String) -> String {
+        for module in ["SnapshotWork", "larkspur_snapshots"] {
+            let out = Language.translate(message: message, module: module)
+            if out != message { return out }
+        }
+        return Trouble.translated(message)
+    }
     static func ask(_ request: SnapshotRequest) -> String? {
         let name = request.isHarmless ? "larkspur-snapshots-ask" : "larkspur-snapshots-change"
         let words = test.map { [$0, name] } ?? ["/usr/bin/pkexec", "/usr/lib/larkspur/bin/" + name]
@@ -72,12 +82,12 @@ enum KeeperTool {
             try process.run()
             try input.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(request))
             try input.fileHandleForWriting.close()
-        } catch { return "This computer has no program for it." }
+        } catch { return tr("This computer has no program for it.") }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         // The user changed their mind about the password.
         if process.terminationStatus == 126 { return "" }
-        guard let answer = try? JSONDecoder().decode(SnapshotAnswer.self, from: data) else { return "The system did not answer." }
+        guard let answer = try? JSONDecoder().decode(SnapshotAnswer.self, from: data) else { return tr("The system did not answer.") }
         return answer.trouble
     }
 }

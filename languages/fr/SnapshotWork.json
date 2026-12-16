@@ -1,0 +1,21 @@
+{
+  "Snapshots are busy.": "Instantanés est occupé.",
+  "That is not the password of this disk.": "Ce n’est pas le mot de passe de ce disque.",
+  "The backup broke off.": "La sauvegarde s’est interrompue.",
+  "The backup could not be finished. The disk may have been unplugged.": "La sauvegarde n’a pas pu être terminée. Le disque a peut-être été débranché.",
+  "The backup disk is full.": "Le disque de sauvegarde est plein.",
+  "The backup disk is not plugged in.": "Le disque de sauvegarde n’est pas branché.",
+  "The backup disk is still in use.": "Le disque de sauvegarde est encore utilisé.",
+  "The disk could not be prepared.": "Le disque n’a pas pu être préparé.",
+  "The disk is not the one that was chosen, or it has changed meanwhile.": "Le disque n’est pas celui qui a été choisi, ou il a changé entre-temps.",
+  "The home folders are not on a disk that can take snapshots.": "Les dossiers personnels ne se trouvent pas sur un disque qui permet les instantanés.",
+  "The key of the backup disk does not fit any more. Choose the disk again.": "La clé du disque de sauvegarde ne correspond plus. Choisissez de nouveau le disque.",
+  "The settings can’t be written.": "Les réglages ne peuvent pas être écrits.",
+  "The snapshot could not be taken. The disk may be full.": "L’instantané n’a pas pu être pris. Le disque est peut-être plein.",
+  "There is no backup disk yet.": "Il n’y a pas encore de disque de sauvegarde.",
+  "There is no such snapshot.": "Cet instantané n’existe pas.",
+  "This disk is in use, or it can’t be changed.": "Ce disque est utilisé ou ne peut pas être modifié.",
+  "This disk is too small for backups.": "Ce disque est trop petit pour les sauvegardes.",
+  "This disk needs its password.": "Ce disque a besoin de son mot de passe.",
+  "This is not a backup disk of Larkspur.": "Ce n’est pas un disque de sauvegarde de Larkspur."
+}

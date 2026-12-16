@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurLanguage
 import InstallWork
 
 /// Takes snapshots, throws old ones away, and brings them to a backup disk. With the administrator's rights.
@@ -14,7 +15,7 @@ public final class Keeper {
     private func write(_ data: Data, _ path: String, _ rights: Int) throws {
         try fm.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
         unlink(path + ".new")
-        guard fm.createFile(atPath: path + ".new", contents: data, attributes: [.posixPermissions: rights]), rename(path + ".new", path) == 0 else { throw Trouble("The settings can’t be written.") }
+        guard fm.createFile(atPath: path + ".new", contents: data, attributes: [.posixPermissions: rights]), rename(path + ".new", path) == 0 else { throw Trouble(tr("The settings can’t be written.")) }
     }
     private func note(_ change: (inout SnapshotState) -> Void) { var s = SnapshotState.read(at.state); change(&s); if let d = try? JSONEncoder().encode(s) { try? write(d, at.state, 0o644) } }
     private var settings: SnapshotSettings { SnapshotSettings.read(at.settings) }
@@ -27,7 +28,7 @@ public final class Keeper {
     private func alone<T>(_ work: () throws -> T) throws -> T {
         try fm.createDirectory(atPath: "/run/larkspur", withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
         let file = open("/run/larkspur/snapshots.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
-        guard file >= 0 else { throw Trouble("Snapshots are busy.") }
+        guard file >= 0 else { throw Trouble(tr("Snapshots are busy.")) }
         defer { close(file) }
         flock(file, LOCK_EX)
         return try work()
@@ -35,7 +36,7 @@ public final class Keeper {
     /// `isAsked`: somebody wants one now, also if the hourly ones are off.
     public func run(isAsked: Bool = false) throws {
         guard isAsked || settings.isOn else { return }
-        guard isPossible else { throw Trouble("The home folders are not on a disk that can take snapshots.") }
+        guard isPossible else { throw Trouble(tr("The home folders are not on a disk that can take snapshots.")) }
         try alone {
             note { $0.isWorking = true }
             do {
@@ -55,7 +56,7 @@ public final class Keeper {
         guard !fm.fileExists(atPath: at.here + "/" + new.name) else { return }
         // The full disk is the last moment to make it fuller.
         while Self.free(at.here) < 0.05, let last = Snapshot.all(in: at.here).last { try delete(at.here + "/" + last.name) }
-        do { try Tool.run(["btrfs", "subvolume", "snapshot", "-r", at.home, at.here + "/" + new.name]) } catch { throw Trouble("The snapshot could not be taken. The disk may be full.") }
+        do { try Tool.run(["btrfs", "subvolume", "snapshot", "-r", at.home, at.here + "/" + new.name]) } catch { throw Trouble(tr("The snapshot could not be taken. The disk may be full.")) }
         note { $0.taken = new.date.timeIntervalSince1970 }
     }
     private func delete(_ path: String) throws { try Tool.run(["btrfs", "subvolume", "delete", path]) }
@@ -78,11 +79,11 @@ public final class Keeper {
     /// False if it is not plugged in.
     @discardableResult public func openDisk() throws -> Bool {
         if isMounted { return true }
-        guard let disk = settings.disk else { throw Trouble("There is no backup disk yet.") }
+        guard let disk = settings.disk else { throw Trouble(tr("There is no backup disk yet.")) }
         guard var path = try part(disk.id) else { return false }
         if disk.isEncrypted {
             if !fm.fileExists(atPath: "/dev/mapper/" + Self.volume) {
-                do { try Tool.run(["cryptsetup", "open", "--key-file=\(at.key)", path, Self.volume]) } catch { throw Trouble("The key of the backup disk does not fit any more. Choose the disk again.") }
+                do { try Tool.run(["cryptsetup", "open", "--key-file=\(at.key)", path, Self.volume]) } catch { throw Trouble(tr("The key of the backup disk does not fit any more. Choose the disk again.")) }
             }
             path = "/dev/mapper/" + Self.volume
         }
@@ -103,7 +104,7 @@ public final class Keeper {
     }
     public func closeDisk() throws { try alone { try shut() } }
     private func shut() throws {
-        if isMounted { do { try Tool.run(["umount", at.disk]) } catch { throw Trouble("The backup disk is still in use.") } }
+        if isMounted { do { try Tool.run(["umount", at.disk]) } catch { throw Trouble(tr("The backup disk is still in use.")) } }
         if fm.fileExists(atPath: "/dev/mapper/" + Self.volume) { _ = try? Tool.run(["cryptsetup", "close", Self.volume]) }
     }
     private func backUp() throws {
@@ -119,7 +120,7 @@ public final class Keeper {
         while Self.free(at.disk) < 0.1, let s = rest.popLast() { try? delete(backup + "/" + s.name); _ = try? Tool.run(["btrfs", "subvolume", "sync", at.disk]) }
         do { try send(at.here + "/" + new.name, since: parent.map { at.here + "/" + $0.name }) } catch {
             try? delete(backup + "/" + new.name)
-            throw Trouble(Self.free(at.disk) < 0.05 ? "The backup disk is full." : "The backup could not be finished. The disk may have been unplugged.")
+            throw Trouble(Self.free(at.disk) < 0.05 ? tr("The backup disk is full.") : tr("The backup could not be finished. The disk may have been unplugged."))
         }
         _ = try? Tool.run(["btrfs", "filesystem", "sync", at.disk])
         note { $0.backedUp = Date().timeIntervalSince1970 }
@@ -141,7 +142,7 @@ public final class Keeper {
         try? pipe.fileHandleForWriting.close()
         from.waitUntilExit()
         to.waitUntilExit()
-        guard from.terminationStatus == 0, to.terminationStatus == 0 else { throw Trouble("The backup broke off.") }
+        guard from.terminationStatus == 0, to.terminationStatus == 0 else { throw Trouble(tr("The backup broke off.")) }
     }
 
     // MARK: What people want
@@ -149,15 +150,15 @@ public final class Keeper {
     public func answer(_ request: SnapshotRequest) throws {
         switch request {
         case .take: try run(isAsked: true)
-        case .openDisk: guard try alone({ try openDisk() }) else { throw Trouble("The backup disk is not plugged in.") }
+        case .openDisk: guard try alone({ try openDisk() }) else { throw Trouble(tr("The backup disk is not plugged in.")) }
         case .closeDisk: try closeDisk()
         case .turn(let on): try keep { $0.isOn = on }
         case .delete(let name):
-            guard let s = Snapshot(name) else { throw Trouble("There is no such snapshot.") }
+            guard let s = Snapshot(name) else { throw Trouble(tr("There is no such snapshot.")) }
             try alone {
                 var found = false
                 for folder in [at.here, backup] where fm.fileExists(atPath: folder + "/" + s.name) { try delete(folder + "/" + s.name); found = true }
-                if !found { throw Trouble("There is no such snapshot.") }
+                if !found { throw Trouble(tr("There is no such snapshot.")) }
             }
         case .forgetDisk: try alone { try? shut(); unlink(at.key); try keep { $0.disk = nil }; note { ($0.backedUp, $0.problem) = (0, "") } }
         case .useDisk(let path, let fingerprint, let password): try alone { try useDisk(path, fingerprint, password) }
@@ -166,15 +167,15 @@ public final class Keeper {
     }
     /// Everything on it is erased.
     private func useDisk(_ path: String, _ fingerprint: String, _ password: String?) throws {
-        guard let disk = try Disk.all().first(where: { $0.path == path }), disk.fingerprint == fingerprint else { throw Trouble("The disk is not the one that was chosen, or it has changed meanwhile.") }
-        guard !disk.isOurs, !disk.isReadOnly, disk.parts.allSatisfy({ $0.mounts.allSatisfy { $0.hasPrefix("/media/") || $0.hasPrefix("/run/media/") || $0 == at.disk } }) else { throw Trouble("This disk is in use, or it can’t be changed.") }
-        guard disk.size > 8_000_000_000 else { throw Trouble("This disk is too small for backups.") }
+        guard let disk = try Disk.all().first(where: { $0.path == path }), disk.fingerprint == fingerprint else { throw Trouble(tr("The disk is not the one that was chosen, or it has changed meanwhile.")) }
+        guard !disk.isOurs, !disk.isReadOnly, disk.parts.allSatisfy({ $0.mounts.allSatisfy { $0.hasPrefix("/media/") || $0.hasPrefix("/run/media/") || $0 == at.disk } }) else { throw Trouble(tr("This disk is in use, or it can’t be changed.")) }
+        guard disk.size > 8_000_000_000 else { throw Trouble(tr("This disk is too small for backups.")) }
         try shut()
         for part in disk.parts { for place in part.mounts where place != at.disk { try Tool.run(["umount", place]) } }
         try Tool.run(["wipefs", "--all", "--quiet", path])
         try Tool.run(["sfdisk", "--quiet", "--wipe=always", "--wipe-partitions=always", path], secret: Data("label: gpt\ntype=linux, name=\"\(SnapshotPlace.partition)\"\n".utf8))
         try Tool.run(["udevadm", "settle", "--timeout=20"])
-        guard var part = try Disk.all().first(where: { $0.path == path })?.parts.first?.path else { throw Trouble("The disk could not be prepared.") }
+        guard var part = try Disk.all().first(where: { $0.path == path })?.parts.first?.path else { throw Trouble(tr("The disk could not be prepared.")) }
         let outer = part
         if let password {
             try write(Data(password.utf8), at.key, 0o600)
@@ -191,14 +192,14 @@ public final class Keeper {
     private func id(of part: String) throws -> String { String(decoding: try Tool.run(["blkid", "--probe", "--match-tag=UUID", "--output=value", part]), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) }
     /// One that has backups already, perhaps of another computer. Nothing on it is erased.
     private func adopt(_ path: String, _ password: String?) throws {
-        guard let disk = try Disk.all().first(where: { $0.path == path }), let part = disk.parts.first(where: { $0.name == SnapshotPlace.partition }) else { throw Trouble("This is not a backup disk of Larkspur.") }
+        guard let disk = try Disk.all().first(where: { $0.path == path }), let part = disk.parts.first(where: { $0.name == SnapshotPlace.partition }) else { throw Trouble(tr("This is not a backup disk of Larkspur.")) }
         let isEncrypted = part.fileSystem == "crypto_LUKS"
         try shut()
         if isEncrypted {
-            guard let password, !password.isEmpty else { throw Trouble("This disk needs its password.") }
+            guard let password, !password.isEmpty else { throw Trouble(tr("This disk needs its password.")) }
             try write(Data(password.utf8), at.key + ".try", 0o600)
             defer { unlink(at.key + ".try") }
-            do { try Tool.run(["cryptsetup", "open", "--key-file=\(at.key).try", part.path, Self.volume]) } catch { throw Trouble("That is not the password of this disk.") }
+            do { try Tool.run(["cryptsetup", "open", "--key-file=\(at.key).try", part.path, Self.volume]) } catch { throw Trouble(tr("That is not the password of this disk.")) }
             try write(Data(password.utf8), at.key, 0o600)
         }
         try mountDisk(isEncrypted ? "/dev/mapper/" + Self.volume : part.path)

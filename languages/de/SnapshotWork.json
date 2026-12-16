@@ -1,0 +1,21 @@
+{
+  "Snapshots are busy.": "Schnappschüsse ist beschäftigt.",
+  "That is not the password of this disk.": "Das ist nicht das Passwort dieses Laufwerks.",
+  "The backup broke off.": "Das Backup wurde abgebrochen.",
+  "The backup could not be finished. The disk may have been unplugged.": "Das Backup konnte nicht abgeschlossen werden. Das Laufwerk wurde vielleicht getrennt.",
+  "The backup disk is full.": "Das Backup-Laufwerk ist voll.",
+  "The backup disk is not plugged in.": "Das Backup-Laufwerk ist nicht angeschlossen.",
+  "The backup disk is still in use.": "Das Backup-Laufwerk wird noch verwendet.",
+  "The disk could not be prepared.": "Das Laufwerk konnte nicht vorbereitet werden.",
+  "The disk is not the one that was chosen, or it has changed meanwhile.": "Das Laufwerk ist nicht das ausgewählte, oder es hat sich inzwischen geändert.",
+  "The home folders are not on a disk that can take snapshots.": "Die persönlichen Ordner liegen nicht auf einem Laufwerk, das Schnappschüsse kann.",
+  "The key of the backup disk does not fit any more. Choose the disk again.": "Der Schlüssel des Backup-Laufwerks passt nicht mehr. Wählen Sie das Laufwerk erneut aus.",
+  "The settings can’t be written.": "Die Einstellungen können nicht geschrieben werden.",
+  "The snapshot could not be taken. The disk may be full.": "Der Schnappschuss konnte nicht gemacht werden. Das Laufwerk ist vielleicht voll.",
+  "There is no backup disk yet.": "Es gibt noch kein Backup-Laufwerk.",
+  "There is no such snapshot.": "Diesen Schnappschuss gibt es nicht.",
+  "This disk is in use, or it can’t be changed.": "Dieses Laufwerk wird verwendet oder kann nicht geändert werden.",
+  "This disk is too small for backups.": "Dieses Laufwerk ist zu klein für Backups.",
+  "This disk needs its password.": "Dieses Laufwerk braucht sein Passwort.",
+  "This is not a backup disk of Larkspur.": "Dies ist kein Backup-Laufwerk von Larkspur."
+}

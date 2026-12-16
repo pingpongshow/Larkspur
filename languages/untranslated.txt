@@ -798,6 +798,13 @@
 "~"
 "→"
 
+[SnapshotWork]
+"Larkspur Backup"
+
+[Snapshots]
+""
+"/"
+
 [SystemInformation]
 "/dev/{0}"
 "/proc/asound/card{0}/{1}"

@@ -19,7 +19,7 @@ final class SnapshotsWindow {
     }
     let window: Window
     private let side = SourceList<String>(), table: TableView, foot = RestoreBar()
-    private let up = ToolbarButton(.chevronUp, "Enclosing Folder") {}, changed = ToolbarButton(.past, "Only What Is Different") {}, now = ToolbarButton(.plus, "Take a Snapshot Now") {}
+    private let up = ToolbarButton(.chevronUp, tr("Enclosing Folder")) {}, changed = ToolbarButton(.past, tr("Only What Is Different")) {}, now = ToolbarButton(.plus, tr("Take a Snapshot Now")) {}
     private(set) var folder = Past.home, moments: [Moment] = [], all: [PastFile] = [], shown: [PastFile] = [], onlyChanged = false, isReading = 0, isTaking = false
     private var chosen: Set<String> = [], watch: FolderWatch?, diskWatch: FolderWatch?, stateWatch: FolderWatch?, problem: String?
     /// The file that somebody came for: only the moments with another version of it.
@@ -31,32 +31,32 @@ final class SnapshotsWindow {
 
     private init() {
         var row: (Int) -> PastFile? = { _ in nil }, refresh: () -> Void = {}
-        let name = TableColumn("Name", width: 240, isFlexible: true, text: { row($0)?.file.title ?? "" })
+        let name = TableColumn(tr("Name"), width: 240, isFlexible: true, text: { row($0)?.file.title ?? "" })
         name.isMain = true
         name.picture = { i, pixels in row(i).flatMap { Icons.shared.image($0.file.subject, pixels: pixels) { _ in refresh() } } }
-        let since = TableColumn("Since Then", width: 158, text: { row($0)?.note ?? "" })
+        let since = TableColumn(tr("Since Then"), width: 158, text: { row($0)?.note ?? "" })
         since.mark = { i, theme in row(i).flatMap { switch $0.since { case .same: nil; case .changed: Color(hex: 0xF5A623); case .deleted: Color(hex: 0xE5484D) } } }
-        table = TableView([name, since, TableColumn("Modified", width: 172, text: { row($0).map { Date(timeIntervalSince1970: $0.file.modified).formatted(date: .abbreviated, time: .shortened) } ?? "" }),
-                           TableColumn("Size", width: 80, alignment: .trailing, text: { row($0).map { $0.file.isFolder ? "" : FileSize.text($0.file.size) } ?? "" })], rowHeight: 26)
-        table.accessibilityLabel = "Files"
+        table = TableView([name, since, TableColumn(tr("Modified"), width: 172, text: { row($0).map { Date(timeIntervalSince1970: $0.file.modified).formatted(date: .abbreviated, time: .shortened) } ?? "" }),
+                           TableColumn(tr("Size"), width: 80, alignment: .trailing, text: { row($0).map { $0.file.isFolder ? "" : FileSize.text($0.file.size) } ?? "" })], rowHeight: 26)
+        table.accessibilityLabel = tr("Files")
         table.allowsMultipleSelection = true
-        window = Window(title: "Snapshots", size: Size(960, 620), minimumSize: Size(640, 400), toolbar: Toolbar(leading: [up], trailing: [changed, now]), isFullHeight: true)
+        window = Window(title: tr("Snapshots"), size: Size(960, 620), minimumSize: Size(640, 400), toolbar: Toolbar(leading: [up], trailing: [changed, now]), isFullHeight: true)
         window.content.addSubview(Filling(SplitView(side: SidebarBackground(side), main: BelowToolbar(SplitView(side: foot, main: table, edge: .bottom, length: 64, limits: 64...64)), length: 220, limits: 170...320)))
         row = { [unowned self] in shown.indices.contains($0) ? shown[$0] : nil }
         refresh = { [weak self] in self?.table.reload() }
-        side.accessibilityLabel = "Moments"
+        side.accessibilityLabel = tr("Moments")
         side.onSelect = { [unowned self] _ in back = nil; read() }
         side.menuOf = { [unowned self] id in
             guard let m = moments.first(where: { $0.snapshot.name == id }) else { return nil }
-            return Menu([MenuItem("Delete This Snapshot…") { [unowned self] in delete(m) }])
+            return Menu([MenuItem(tr("Delete This Snapshot…")) { [unowned self] in delete(m) }])
         }
         table.onSelect = { [unowned self] rows in chosen = Set(rows.compactMap { row($0)?.file.name }); back = nil; tell() }
         table.onOpen = { [unowned self] i in if let f = row(i) { openFile(f) } }
         table.rowMenu = { [unowned self] _ in
             let one = files.count == 1 ? files[0] : nil
-            return Menu([MenuItem("Open") { [unowned self] in if let one { openFile(one) } }, .separator, MenuItem("Restore", isEnabled: !files.isEmpty) { [unowned self] in restore() },
-                         MenuItem("Restore To…", isEnabled: !files.isEmpty) { [unowned self] in restoreElsewhere() }, .separator,
-                         MenuItem("Show Only Moments with Another Version", isEnabled: one?.file.isFolder == false) { [unowned self] in if let one { only(folder + "/" + one.file.name) } }])
+            return Menu([MenuItem(tr("Open")) { [unowned self] in if let one { openFile(one) } }, .separator, MenuItem(tr("Restore"), isEnabled: !files.isEmpty) { [unowned self] in restore() },
+                         MenuItem(tr("Restore To…"), isEnabled: !files.isEmpty) { [unowned self] in restoreElsewhere() }, .separator,
+                         MenuItem(tr("Show Only Moments with Another Version"), isEnabled: one?.file.isFolder == false) { [unowned self] in if let one { only(folder + "/" + one.file.name) } }])
         }
         foot.onRestore = { [unowned self] in restore() }
         foot.onAll = { [unowned self] in only(nil) }
@@ -90,7 +90,7 @@ final class SnapshotsWindow {
         let calendar = Calendar.current
         for m in all {
             let date = m.snapshot.date, days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: Date())).day ?? 0
-            let group = days <= 0 ? "Today" : days == 1 ? "Yesterday" : days < 31 ? "Last 30 Days" : date.formatted(.dateTime.month(.wide).year())
+            let group = days <= 0 ? tr("Today") : days == 1 ? tr("Yesterday") : days < 31 ? tr("Last 30 Days") : date.formatted(.dateTime.month(.wide).year())
             let title = days <= 1 ? date.formatted(date: .omitted, time: .shortened) : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
             if out.last?.title != group { out.append((group, [])) }
             out[out.count - 1].entries.append(.init(m.snapshot.name, title, m.isHere ? .past : .drive))
@@ -104,7 +104,7 @@ final class SnapshotsWindow {
         Application.shared.loop.inBackground({ Past.files(of: folder, in: moment, showsHidden: showsHidden) }) { [weak self] files in
             guard let self, turn == isReading else { return }
             all = files ?? []
-            problem = files == nil ? "This folder was not there at that time." : nil
+            problem = files == nil ? tr("This folder was not there at that time.") : nil
             show()
         }
     }
@@ -112,10 +112,10 @@ final class SnapshotsWindow {
         shown = onlyChanged ? all.filter { $0.since != .same } : all
         chosen.formIntersection(shown.map(\.file.name))
         let selected = IndexSet(shown.indices.filter { chosen.contains(shown[$0].file.name) })
-        table.emptyMessage = moments.isEmpty ? Past.isPossible ? "The first snapshot is taken within an hour." : "The home folders of this system are on a disk that can’t take snapshots." : problem ?? (onlyChanged && !all.isEmpty ? "Everything here is as it was." : "This folder was empty.")
+        table.emptyMessage = moments.isEmpty ? Past.isPossible ? tr("The first snapshot is taken within an hour.") : tr("The home folders of this system are on a disk that can’t take snapshots.") : problem ?? (onlyChanged && !all.isEmpty ? tr("Everything here is as it was.") : tr("This folder was empty."))
         table.refresh(count: shown.count, selected: selected)
         if let first = selected.first { table.scrollToRow(first) }
-        window.title = folder == Past.home ? "Home" : (folder as NSString).lastPathComponent
+        window.title = folder == Past.home ? tr("Home") : (folder as NSString).lastPathComponent
         up.isEnabled = folder != Past.home
         changed.isOn = onlyChanged
         (now.isEnabled, isTaking) = (Past.isPossible && !isTaking, isTaking)
@@ -124,7 +124,9 @@ final class SnapshotsWindow {
     private func tell() {
         let when = moment.map { $0.snapshot.date.formatted(date: .complete, time: .shortened) } ?? ""
         let text: String
-        if moments.isEmpty { text = "" } else if files.isEmpty { text = "Choose what you want back." } else if files.count == 1 { text = "“\(files[0].file.title)”" + (files[0].since == .same && !files[0].file.isFolder ? " is the same now." : files[0].since == .deleted ? " is not there any more." : files[0].since == .changed ? " has changed since." : "") } else { text = "\(files.count) things chosen" }
+        if moments.isEmpty { text = "" } else if files.isEmpty { text = tr("Choose what you want back.") } else if files.count == 1 { let title = files[0].file.title
+            text = files[0].since == .same && !files[0].file.isFolder ? tr("“\(title)” is the same now.") : files[0].since == .deleted ? tr("“\(title)” is not there any more.") : files[0].since == .changed ? tr("“\(title)” has changed since.") : "“\(title)”"
+        } else { text = tr("\(files.count) things chosen", one: "\(files.count) thing chosen", count: files.count) }
         foot.show(when, text, canRestore: !files.isEmpty, only: wanted.map { ($0 as NSString).lastPathComponent })
         if let back { foot.done(back.0, back.1) }
     }
@@ -135,7 +137,7 @@ final class SnapshotsWindow {
     func open(_ path: String) {
         let path = (path as NSString).standardizingPath
         guard path == Past.home || path.hasPrefix(Past.home + "/") else {
-            return DispatchQueue.main.async { [weak self] in Alert("There are no snapshots of this place.", message: "Snapshots are kept of what is in your home folder.", style: .warning).show(on: self?.window) }
+            return DispatchQueue.main.async { [weak self] in Alert(tr("There are no snapshots of this place."), message: tr("Snapshots are kept of what is in your home folder."), style: .warning).show(on: self?.window) }
         }
         var isFolder: ObjCBool = false
         if FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), !isFolder.boolValue { folder = (path as NSString).deletingLastPathComponent; chosen = [(path as NSString).lastPathComponent]; only(path) } else { (folder, chosen) = (path, []); only(nil) }
@@ -160,17 +162,17 @@ final class SnapshotsWindow {
     func restore() { bring(files, to: folder) }
     func restoreElsewhere() {
         let files = files
-        FileDialog.openFolder("Where should it go?", on: window) { [weak self] in self?.bring(files, to: $0) }
+        FileDialog.openFolder(tr("Where should it go?"), on: window) { [weak self] in self?.bring(files, to: $0) }
     }
     private func bring(_ files: [PastFile], to place: String) {
         guard !files.isEmpty else { return }
         let items = files.map { FileWork.Item(from: $0.file.path, to: place + "/" + $0.file.name) }, taken = items.filter { FileEntry($0.to) != nil }
         guard !taken.isEmpty else { return carryOut(items, .replace) }
         let name = (taken[0].to as NSString).lastPathComponent
-        let alert = Alert(taken.count == 1 ? "“\(name)” is there already." : "\(taken.count) of them are there already.", message: "Do you want the one of now replaced by the one from then? What is replaced goes to the Trash.")
-        alert.button("Replace") { [unowned self] in carryOut(items, .replace) }
-        alert.button("Keep Both") { [unowned self] in carryOut(items, .keepBoth) }
-        alert.button("Cancel", role: .cancel)
+        let alert = Alert(taken.count == 1 ? tr("“\(name)” is there already.") : tr("\(taken.count) of them are there already.", one: "\(taken.count) of them is there already.", count: taken.count), message: tr("Do you want the one of now replaced by the one from then? What is replaced goes to the Trash."))
+        alert.button(tr("Replace")) { [unowned self] in carryOut(items, .replace) }
+        alert.button(tr("Keep Both")) { [unowned self] in carryOut(items, .keepBoth) }
+        alert.button(tr("Cancel"), role: .cancel)
         alert.show(on: window)
     }
     private func carryOut(_ items: [FileWork.Item], _ answer: FileWork.Answer) {
@@ -184,8 +186,8 @@ final class SnapshotsWindow {
             guard let self else { return }
             foot.isBusy = false
             read()
-            if let first = result.failures.first { Alert("Not everything could be brought back.", message: "“\(first.name)”: \(first.reason)", style: .warning).show(on: window); return }
-            back = (result.items.count == 1 ? "“\((result.items[0].to as NSString).lastPathComponent)” is back." : "\(result.items.count) things are back.", result.items.map(\.to))
+            if let first = result.failures.first { Alert(tr("Not everything could be brought back."), message: tr("“\(first.name)”: \(first.reason)"), style: .warning).show(on: window); return }
+            back = (result.items.count == 1 ? tr("“\((result.items[0].to as NSString).lastPathComponent)” is back.") : tr("\(result.items.count) things are back.", one: "\(result.items.count) thing is back.", count: result.items.count), result.items.map(\.to))
             tell()
         }
     }
@@ -194,7 +196,7 @@ final class SnapshotsWindow {
 
     private func ask(_ request: SnapshotRequest, _ title: String, _ done: @escaping () -> Void = {}) {
         Application.shared.loop.inBackground({ KeeperTool.ask(request) }) { [weak self] trouble in
-            if let trouble, !trouble.isEmpty { Alert(title, message: trouble, style: .warning).show(on: self?.window) }
+            if let trouble, !trouble.isEmpty { Alert(title, message: KeeperTool.translated(trouble), style: .warning).show(on: self?.window) }
             done()
         }
     }
@@ -202,12 +204,12 @@ final class SnapshotsWindow {
         guard !isTaking else { return }
         isTaking = true
         show()
-        ask(.take, "The snapshot could not be taken.") { [weak self] in self?.isTaking = false; self?.show(); self?.look() }
+        ask(.take, tr("The snapshot could not be taken.")) { [weak self] in self?.isTaking = false; self?.show(); self?.look() }
     }
     private func delete(_ m: Moment) {
-        let alert = Alert("Delete this snapshot?", message: "How everybody’s files were on \(m.snapshot.date.formatted(date: .long, time: .shortened)) can’t be looked at any more. Your files of now stay as they are.", style: .warning)
-        alert.button("Delete", role: .destructive) { [unowned self] in ask(.delete(m.snapshot.name), "The snapshot can’t be deleted.") { [weak self] in self?.look() } }
-        alert.button("Cancel", role: .cancel)
+        let alert = Alert(tr("Delete this snapshot?"), message: tr("How everybody’s files were on \(m.snapshot.date.formatted(date: .long, time: .shortened)) can’t be looked at any more. Your files of now stay as they are."), style: .warning)
+        alert.button(tr("Delete"), role: .destructive) { [unowned self] in ask(.delete(m.snapshot.name), tr("The snapshot can’t be deleted.")) { [weak self] in self?.look() } }
+        alert.button(tr("Cancel"), role: .cancel)
         alert.show(on: window)
     }
     func deleteChosen() { if let moment { delete(moment) } }
@@ -217,15 +219,15 @@ final class SnapshotsWindow {
 /// Below the files: which moment this is, and the button that everybody is here for.
 private final class RestoreBar: View {
     var onRestore: () -> Void = {}, onAll: () -> Void = {}
-    var isBusy = false { didSet { button.isEnabled = !isBusy && canRestore; button.title = isBusy ? "Restoring…" : "Restore"; setNeedsLayout() } }
+    var isBusy = false { didSet { button.isEnabled = !isBusy && canRestore; button.title = isBusy ? tr("Restoring…") : tr("Restore"); setNeedsLayout() } }
     private let time = Label("", font: Font(size: 13, weight: 600)), text = Label("", font: Font(size: 12), isSecondary: true)
-    private lazy var button = Button("Restore", style: .prominent) { [unowned self] in onRestore() }
-    private lazy var every = Button("Show All Moments") { [unowned self] in onAll() }
-    private lazy var reveal = Button("Show in Files") { [unowned self] in FilesApp.show(back) }
+    private lazy var button = Button(tr("Restore"), style: .prominent) { [unowned self] in onRestore() }
+    private lazy var every = Button(tr("Show All Moments")) { [unowned self] in onAll() }
+    private lazy var reveal = Button(tr("Show in Files")) { [unowned self] in FilesApp.show(back) }
     private var canRestore = false, back: [String] = []
     init() { super.init(); for view in [time, text, button, every, reveal] as [View] { addSubview(view) }; (button.isEnabled, every.isHidden, reveal.isHidden) = (false, true, true) }
     func show(_ when: String, _ what: String, canRestore: Bool, only name: String?) {
-        (time.text, text.text, self.canRestore) = (when, name.map { "Moments with another version of “\($0)”. " + what } ?? what, canRestore)
+        (time.text, text.text, self.canRestore) = (when, name.map { tr("Moments with another version of “\($0)”.") + " " + what } ?? what, canRestore)
         button.isEnabled = canRestore && !isBusy
         (every.isHidden, reveal.isHidden) = (name == nil, true)
         setNeedsLayout()

@@ -1,5 +1,6 @@
 import Foundation
 import InstallWork
+import LarkspurLanguage
 import SnapshotWork
 
 // Keeps how the home folders were. docs/snapshots.md explains how.
@@ -8,11 +9,13 @@ import SnapshotWork
 //   larkspur-snapshots-change      the app changes what is kept, and where. For administrators.
 signal(SIGPIPE, SIG_IGN)
 umask(0o022)
+// It answers in English; the app translates what it says.
+Language.use("en")
 func answer(_ trouble: String?) -> Never {
     if let d = try? JSONEncoder().encode(SnapshotAnswer(trouble)) { print(String(decoding: d, as: UTF8.self)) }
     exit(trouble == nil ? 0 : 1)
 }
-guard getuid() == 0 else { answer("This needs the administrator’s rights.") }
+guard getuid() == 0 else { answer(tr("This needs the administrator’s rights.")) }
 let name = (CommandLine.arguments[0] as NSString).lastPathComponent
 do {
     if name == "larkspur-snapshots" {
@@ -20,8 +23,8 @@ do {
         try Keeper().run()
         exit(0)
     }
-    guard let d = try FileHandle.standardInput.read(upToCount: 100_000), let request = try? JSONDecoder().decode(SnapshotRequest.self, from: d) else { answer("The request could not be read.") }
-    guard request.isHarmless || name == "larkspur-snapshots-change" else { answer("Only an administrator can change that.") }
+    guard let d = try FileHandle.standardInput.read(upToCount: 100_000), let request = try? JSONDecoder().decode(SnapshotRequest.self, from: d) else { answer(tr("The request could not be read.")) }
+    guard request.isHarmless || name == "larkspur-snapshots-change" else { answer(tr("Only an administrator can change that.")) }
     try Keeper().answer(request)
     answer(nil)
 } catch {
