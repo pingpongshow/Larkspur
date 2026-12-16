@@ -1,6 +1,15 @@
 # Literals that look like text but are never shown to people: names for programs,
 # log lines, test data and the like. languages_check.py skips them. By module.
 
+[Books]
+""
+"A+"
+"A−"
+"Inter"
+"JetBrains Mono"
+"Noto Serif"
+"protected"
+
 [Browser]
 ""
 "\n"

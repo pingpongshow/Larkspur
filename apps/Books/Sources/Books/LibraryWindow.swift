@@ -14,7 +14,7 @@ enum Place: Hashable {
     case all, reading, finished, epub, pdf, collection(String)
     var word: String { switch self { case .all: "all"; case .reading: "reading"; case .finished: "finished"; case .epub: "epub"; case .pdf: "pdf"; case .collection(let id): "collection " + id } }
     init(_ w: String) { switch w { case "reading": self = .reading; case "finished": self = .finished; case "epub": self = .epub; case "pdf": self = .pdf; default: self = w.hasPrefix("collection ") ? .collection(String(w.dropFirst(11))) : .all } }
-    var title: String { switch self { case .all: "All Books"; case .reading: "Reading Now"; case .finished: "Finished"; case .epub: "Books"; case .pdf: "PDF Files"; case .collection(let id): Shelf.shared.collection(id)?.name ?? "Collection" } }
+    var title: String { switch self { case .all: tr("All Books"); case .reading: tr("Reading Now"); case .finished: tr("Finished"); case .epub: tr("Books"); case .pdf: tr("PDF Files"); case .collection(let id): Shelf.shared.collection(id)?.name ?? tr("Collection") } }
 }
 
 /// A book as it stands on the shelf.
@@ -26,7 +26,7 @@ final class BookTile: GridTile {
     override func refresh() { if let new = find(index) { book = new }; setNeedsDisplay() }
     override var label: String { book.title }
     private var reading: Reading { Shelf.shared.reading(book.path) }
-    override var note: String { [book.author, reading.isFinished ? "finished" : reading.opened > 0 ? "\(Int(reading.progress * 100)) percent read" : "", book.trouble == nil ? "" : "can’t be read"].filter { !$0.isEmpty }.joined(separator: ", ") }
+    override var note: String { [book.author, reading.isFinished ? tr("finished") : reading.opened > 0 ? tr("\(Int(reading.progress * 100)) percent read") : "", book.trouble == nil ? "" : tr("can’t be read")].filter { !$0.isEmpty }.joined(separator: ", ") }
     static func height(_ w: Double) -> Double { (w * 1.5).rounded() + 40 }
 
     override func draw(_ canvas: Canvas) {
@@ -74,7 +74,7 @@ final class LibraryWindow {
     }
     let window: Window
     private(set) var place: Place, books: [Book] = []
-    private let side = SourceList<Place>(), split: SplitView, search = SearchField("Search Books"), grid: GridView
+    private let side = SourceList<Place>(), split: SplitView, search = SearchField(tr("Search Books")), grid: GridView
     private var observation: Observation?
     private var shelf: Shelf { .shared }
 
@@ -85,13 +85,13 @@ final class LibraryWindow {
         let pane = DropPane(grid)
         split = SplitView(side: SidebarBackground(side), main: BelowToolbar(pane), length: 190, limits: 150...300)
         split.minimumMain = 380
-        side.accessibilityLabel = "Library"
-        let toggle = ToolbarButton(.sidebar, "Sidebar") {}, plus = ToolbarButton(.plus, "Add Books") {}, order = ToolbarButton(.chevronUpDown, "Sort By") {}
-        window = Window(title: "Books", size: Size(1000, 680), minimumSize: Size(600, 420), toolbar: Toolbar(leading: [toggle], trailing: [order, plus], search: search), isFullHeight: true)
+        side.accessibilityLabel = tr("Library")
+        let toggle = ToolbarButton(.sidebar, tr("Sidebar")) {}, plus = ToolbarButton(.plus, tr("Add Books")) {}, order = ToolbarButton(.chevronUpDown, tr("Sort By")) {}
+        window = Window(title: tr("Books"), size: Size(1000, 680), minimumSize: Size(600, 420), toolbar: Toolbar(leading: [toggle], trailing: [order, plus], search: search), isFullHeight: true)
         window.content.addSubview(Filling(split))
         split.setCollapsed(!now.showsSidebar, animated: false)
         pane.onFiles = { [unowned self] in add($0) }
-        grid.accessibilityLabel = "Books"
+        grid.accessibilityLabel = tr("Books")
         (grid.gap, grid.margin) = (26, 28)
         grid.tileHeight = BookTile.height
         grid.allowsMultipleSelection = true
@@ -104,7 +104,7 @@ final class LibraryWindow {
         plus.action = { [unowned self] in askToAdd() }
         order.menuOnPress = { Menu(LibraryWindow.orders.map { o in MenuItem(o.title, state: BookSettings.now.order == o.name ? .on : .off) { LibraryWindow.current?.sort(o.name) } }) }
         side.onSelect = { [unowned self] in show($0) }
-        side.menuOf = { [unowned self] in if case .collection(let id) = $0 { return Menu([MenuItem("Rename…") { [unowned self] in rename(id) }, MenuItem("Delete Collection") { [unowned self] in remove(id) }]) }; return nil }
+        side.menuOf = { [unowned self] in if case .collection(let id) = $0 { return Menu([MenuItem(tr("Rename…")) { [unowned self] in rename(id) }, MenuItem(tr("Delete Collection")) { [unowned self] in remove(id) }]) }; return nil }
         side.takesFiles = { if case .collection = $0 { true } else { false } }
         side.onFiles = { [unowned self] p, files in if case .collection(let id) = p { add(files, to: id) } }
         search.onChange = { [unowned self] _ in refresh() }
@@ -116,15 +116,15 @@ final class LibraryWindow {
         refresh()
         grid.focus()
     }
-    static let orders = [(name: "opened", title: "Last Opened"), (name: "title", title: "Title"), (name: "author", title: "Author"), (name: "added", title: "Date Added")]
+    static let orders = [(name: "opened", title: tr("Last Opened")), (name: "title", title: tr("Title")), (name: "author", title: tr("Author")), (name: "added", title: tr("Date Added"))]
 
     private func some(_ rows: IndexSet) -> [Book] { rows.filter(books.indices.contains).map { books[$0] } }
     var selected: [Book] { some(grid.selected) }
     func refresh() {
         if case .collection(let id) = place, shelf.hasLoaded, shelf.collection(id) == nil { place = .all }
         let all = shelf.books, words = Book.fold(search.text).split(whereSeparator: \.isWhitespace)
-        side.groups = [("Library", [.init(.all, "All Books", .book), .init(.reading, "Reading Now", .clock), .init(.finished, "Finished", .done)] + (all.contains(where: \.isPDF) ? [.init(.epub, "Books", .stack), .init(.pdf, "PDF Files", .document)] : [])),
-                       ("Collections", shelf.mine.collections.map { .init(.collection($0.id), $0.name, .folder) })]
+        side.groups = [(tr("Library"), [.init(.all, tr("All Books"), .book), .init(.reading, tr("Reading Now"), .clock), .init(.finished, tr("Finished"), .done)] + (all.contains(where: \.isPDF) ? [.init(.epub, tr("Books"), .stack), .init(.pdf, tr("PDF Files"), .document)] : [])),
+                       (tr("Collections"), shelf.mine.collections.map { .init(.collection($0.id), $0.name, .folder) })]
         side.selected = place
         var new = all.filter { b in
             let r = shelf.reading(b.path)
@@ -139,7 +139,7 @@ final class LibraryWindow {
         }
         let keep = Set(selected.map(\.path)), isSame = new.map(\.path) == books.map(\.path)
         books = new
-        grid.emptyMessage = !shelf.hasLoaded ? "" : !words.isEmpty ? "Nothing Found for “\(search.text)”" : all.isEmpty ? (shelf.isScanning ? "Looking for Books…" : "Drop EPUB books and PDF files here.") : place == .reading ? "Books that you have begun are here." : place == .finished ? "Books that you have finished are here." : "Drag books here."
+        grid.emptyMessage = !shelf.hasLoaded ? "" : !words.isEmpty ? tr("Nothing Found for “\(search.text)”") : all.isEmpty ? (shelf.isScanning ? tr("Looking for Books…") : tr("Drop EPUB books and PDF files here.")) : place == .reading ? tr("Books that you have begun are here.") : place == .finished ? tr("Books that you have finished are here.") : tr("Drag books here.")
         if isSame { grid.refresh() } else { grid.show(new.count, selected: IndexSet(new.indices.filter { keep.contains(new[$0].path) })) }
         window.title = place.title
         MainMenu.refresh()
@@ -159,22 +159,22 @@ final class LibraryWindow {
     // MARK: Changing the library
 
     func askToAdd() {
-        FileDialog.open("Add Books", kinds: "Books", endings: ["epub", "pdf"], on: window) { [weak self] in self?.add($0) }
+        FileDialog.open(tr("Add Books"), kinds: tr("Books"), endings: ["epub", "pdf"], on: window) { [weak self] in self?.add($0) }
     }
     func add(_ files: [String], to id: String? = nil) {
-        guard files.contains(where: Book.isOne) else { Alert("These files are no books.", message: "Books reads EPUB books and PDF files.").show(on: window); return }
+        guard files.contains(where: Book.isOne) else { Alert(tr("These files are no books."), message: tr("Books reads EPUB books and PDF files.")).show(on: window); return }
         shelf.add(files) { [weak self] added, problem in
             if let id { Shelf.shared.add(added, toCollection: id) }
-            if let self, let problem { Alert("Some books were not added.", message: problem, style: .warning).show(on: window) }
+            if let self, let problem { Alert(tr("Some books were not added."), message: problem, style: .warning).show(on: window) }
         }
     }
-    func newCollection(_ books: [String]) { ask("New Collection", "", "Create") { [unowned self] in show(.collection(shelf.makeCollection($0, books))) } }
-    private func rename(_ id: String) { ask("Rename Collection", shelf.collection(id)?.name ?? "", "Rename") { [unowned self] n in shelf.editCollection(id) { $0.name = n } } }
+    func newCollection(_ books: [String]) { ask(tr("New Collection"), "", tr("Create")) { [unowned self] in show(.collection(shelf.makeCollection($0, books))) } }
+    private func rename(_ id: String) { ask(tr("Rename Collection"), shelf.collection(id)?.name ?? "", tr("Rename")) { [unowned self] n in shelf.editCollection(id) { $0.name = n } } }
     private func ask(_ title: String, _ text: String, _ word: String, _ done: @escaping (String) -> Void) {
-        let field = TextField(text, placeholder: "Name"), alert = Alert(title)
-        field.accessibilityLabel = "Name"
+        let field = TextField(text, placeholder: tr("Name")), alert = Alert(title)
+        field.accessibilityLabel = tr("Name")
         alert.extra = field
-        alert.button(word) { done(field.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.button("Cancel", role: .cancel)
+        alert.button(word) { done(field.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.button(tr("Cancel"), role: .cancel)
         func check(_ t: String) { alert.setReady(!t.allSatisfy(\.isWhitespace)) }
         field.onChange = check
         check(text)
@@ -183,23 +183,23 @@ final class LibraryWindow {
     }
     private func remove(_ id: String) {
         let name = shelf.collection(id)?.name ?? ""
-        Alert("Delete the collection “\(name)”?", message: "Its books stay in the library.").button("Delete", role: .destructive) { Shelf.shared.removeCollection(id) }.button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("Delete the collection “\(name)”?"), message: tr("Its books stay in the library.")).button(tr("Delete"), role: .destructive) { Shelf.shared.removeCollection(id) }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     func trash(_ some: [Book]) {
         guard !some.isEmpty else { return }
-        Alert(some.count == 1 ? "Move “\(some[0].title)” to the Trash?" : "Move \(some.count) books to the Trash?", message: "Your place, bookmarks and notes are kept in case it comes back.").button("Move to Trash", role: .destructive) { [weak self] in
-            Shelf.shared.trash(some.map(\.path)) { left in if let self, !left.isEmpty { Alert("Some books could not be moved to the Trash.", style: .warning).show(on: self.window) } }
-        }.button("Cancel", role: .cancel).show(on: window)
+        Alert(some.count == 1 ? tr("Move “\(some[0].title)” to the Trash?") : tr("Move \(some.count) books to the Trash?", one: "Move \(some.count) book to the Trash?", count: some.count), message: tr("Your place, bookmarks and notes are kept in case it comes back.")).button(tr("Move to Trash"), role: .destructive) { [weak self] in
+            Shelf.shared.trash(some.map(\.path)) { left in if let self, !left.isEmpty { Alert(tr("Some books could not be moved to the Trash."), style: .warning).show(on: self.window) } }
+        }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     func menu(_ some: [Book]) -> Menu {
         let paths = some.map(\.path), isDone = some.allSatisfy { shelf.reading($0.path).isFinished }
-        var items = [MenuItem("Open") { some.prefix(5).forEach { BookWindow.open($0) } }, .separator,
-                     MenuItem(isDone ? "Mark as Not Finished" : "Mark as Finished") { for p in paths { Shelf.shared.edit(p) { $0.isFinished = !isDone } } },
-                     MenuItem("Add to Collection", submenu: Menu(shelf.mine.collections.map { c in MenuItem(c.name) { Shelf.shared.add(paths, toCollection: c.id) } } + (shelf.mine.collections.isEmpty ? [] : [.separator]) + [MenuItem("New Collection…") { [unowned self] in newCollection(paths) }]))]
-        if case .collection(let id) = place { items.append(MenuItem("Remove from Collection") { Shelf.shared.editCollection(id) { c in c.books.removeAll { paths.contains($0) } } }) }
+        var items = [MenuItem(tr("Open")) { some.prefix(5).forEach { BookWindow.open($0) } }, .separator,
+                     MenuItem(isDone ? tr("Mark as Not Finished") : tr("Mark as Finished")) { for p in paths { Shelf.shared.edit(p) { $0.isFinished = !isDone } } },
+                     MenuItem(tr("Add to Collection"), submenu: Menu(shelf.mine.collections.map { c in MenuItem(c.name) { Shelf.shared.add(paths, toCollection: c.id) } } + (shelf.mine.collections.isEmpty ? [] : [.separator]) + [MenuItem(tr("New Collection…")) { [unowned self] in newCollection(paths) }]))]
+        if case .collection(let id) = place { items.append(MenuItem(tr("Remove from Collection")) { Shelf.shared.editCollection(id) { c in c.books.removeAll { paths.contains($0) } } }) }
         let loose = paths.filter(shelf.mine.loose.contains)
-        if loose.count == paths.count { items.append(MenuItem("Remove from Library") { loose.forEach(Shelf.shared.forget) }) }
-        return Menu(items + [.separator, MenuItem("Show in Files") { FilesApp.show(paths) }, MenuItem("Move to Trash…") { [unowned self] in trash(some) }])
+        if loose.count == paths.count { items.append(MenuItem(tr("Remove from Library")) { loose.forEach(Shelf.shared.forget) }) }
+        return Menu(items + [.separator, MenuItem(tr("Show in Files")) { FilesApp.show(paths) }, MenuItem(tr("Move to Trash…")) { [unowned self] in trash(some) }])
     }
 }
 

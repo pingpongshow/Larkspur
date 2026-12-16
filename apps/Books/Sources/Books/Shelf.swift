@@ -249,7 +249,7 @@ final class Shelf {
                     to = home + "/\(bare) \(n).\(ending)"; n += 1
                 }
                 if isThere { added.append(to); continue }
-                do { try fm.copyItem(atPath: path, toPath: to); added.append(to) } catch { try? fm.removeItem(atPath: to); problem = "“\(name)” could not be copied. Is there enough space?" }
+                do { try fm.copyItem(atPath: path, toPath: to); added.append(to) } catch { try? fm.removeItem(atPath: to); problem = tr("“\(name)” could not be copied. Is there enough space?") }
             }
             return (added, problem)
         }) { [self] added, problem in look(); done(added, problem) }

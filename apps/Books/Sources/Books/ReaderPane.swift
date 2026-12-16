@@ -55,7 +55,7 @@ class ReaderPane: View {
     override var acceptsMouse: Bool { true }
     override var acceptsFocus: Bool { true }
     override var takesFocusOnClick: Bool { true }
-    override var accessibility: Accessibility? { let f = footer; return Accessibility(.group, label: "Pages", value: [f.left, f.middle, f.right].filter { !$0.isEmpty }.joined(separator: ", ")) }
+    override var accessibility: Accessibility? { let f = footer; return Accessibility(.group, label: tr("Pages"), value: [f.left, f.middle, f.right].filter { !$0.isEmpty }.joined(separator: ", ")) }
     override func accessibilityScroll(_ d: AccessibilityScroll) { turn(d == .down || d == .right ? 1 : -1) }
     /// Books in Arabic or Hebrew go the other way.
     func turnToThe(right: Bool) { turn(right != isRightToLeft ? 1 : -1) }
@@ -139,7 +139,7 @@ final class EpubPane: ReaderPane {
     }
     private func prepare(_ v: PageView) {
         addSubview(v)
-        v.title = "Page"
+        v.title = tr("Page")
         v.onLink = { [unowned self] in follow($0) }
         v.extraItems = { [unowned self] in itemsOf($0) }
         v.onClick = { [unowned self, unowned v] p in
@@ -169,7 +169,7 @@ final class EpubPane: ReaderPane {
     /// The chapter that is open, on paper in black on white.
     override func print(on window: Window, saving: Bool) {
         let i = chapter, path = book.chapters[i].path, book = self.book
-        let pages = PrintPages(title: book.title.isEmpty ? "Book" : book.title)
+        let pages = PrintPages(title: book.title.isEmpty ? tr("Book") : book.title)
         let tallest = pages.setup.content.height
         pages.view { width in
             var o = Page.Options()
@@ -295,7 +295,7 @@ final class EpubPane: ReaderPane {
     override var footer: (left: String, middle: String, right: String) {
         guard let l = laid[chapter] else { return ("", "", "") }
         let last = min(l.pages.count, at + columns), left = l.pages.count - last
-        return (placeName, l.pages.count == 1 ? "" : last == at + 1 ? "Page \(last) of \(l.pages.count)" : "Pages \(at + 1)–\(last) of \(l.pages.count)", left > 0 && left < 100 ? "\(left) left in this chapter  ·  \(Int(progress * 100)) %" : "\(Int(progress * 100)) %")
+        return (placeName, l.pages.count == 1 ? "" : last == at + 1 ? tr("Page \(last) of \(l.pages.count)") : tr("Pages \(at + 1)–\(last) of \(l.pages.count)"), left > 0 && left < 100 ? tr("\(left) pages left in this chapter  ·  \(Int(progress * 100)) %", one: "\(left) page left in this chapter  ·  \(Int(progress * 100)) %", count: left) : "\(Int(progress * 100)) %")
     }
     private func swap(_ by: Int) { (now, before) = (before, now); startTurn(by) }
     override func turn(_ by: Int) -> Bool {
@@ -380,7 +380,7 @@ final class PDFPane: ReaderPane {
         let file = self.file, name = (file as NSString).lastPathComponent
         let read: (@escaping (Data?) -> Void) -> Void = { done in Application.shared.loop.inBackground({ FileManager.default.contents(atPath: file) }, then: done) }
         if saving {
-            FileDialog.save("Export as PDF", name: name, [FileDialog.Kind("PDF Document", ["pdf"])], on: window) { answer in
+            FileDialog.save(tr("Export as PDF"), name: name, [FileDialog.Kind(tr("PDF Document"), ["pdf"])], on: window) { answer in
                 guard let to = answer?.files.first, to != file else { return }
                 read { data in if let data { try? data.write(to: URL(fileURLWithPath: to), options: .atomic) } }
             }
@@ -456,10 +456,10 @@ final class PDFPane: ReaderPane {
     override var shown: ClosedRange<Spot> { let s = spread(at); return Spot(chapter: s[0])...Spot(chapter: s.last!, offset: .max) }
     override var progress: Double { Double(spread(at).last! + 1) / Double(info.pages.count) }
     private func name(_ i: Int) -> String { let l = info.pages[i].label; return l.isEmpty ? "\(i + 1)" : l }
-    override var placeName: String { contents.last { $0.chapter <= at }?.title ?? "Page \(name(at))" }
+    override var placeName: String { contents.last { $0.chapter <= at }?.title ?? tr("Page \(name(at))") }
     override var footer: (left: String, middle: String, right: String) {
         let s = spread(at)
-        return (contents.last { $0.chapter <= at }?.title ?? "", (s.count == 1 ? "Page \(name(s[0]))" : "Pages \(name(s[0]))–\(name(s[1]))") + " of \(info.pages.count)", "\(Int(progress * 100)) %")
+        return (contents.last { $0.chapter <= at }?.title ?? "", (s.count == 1 ? tr("Page \(name(s[0])) of \(info.pages.count)") : tr("Pages \(name(s[0]))–\(name(s[1])) of \(info.pages.count)")), "\(Int(progress * 100)) %")
     }
     private func move(_ i: Int) {
         let new = min(max(0, i), info.pages.count - 1), now = spread(at)
@@ -496,7 +496,7 @@ final class PDFPane: ReaderPane {
             guard i < info.pages.count else { return found(nil) }
             texts.ask(["text", "\(i)"], { PageText(json: $0) }) { [weak self] answer in
                 guard let self, !isOver else { return }
-                if let t = try? answer.get() { let hits = t.find(pattern).map { Hit(spot: Spot(chapter: i, offset: $0.lowerBound), length: $0.count, words: t.surroundings($0), place: "Page \(self.name(i))") }; if !hits.isEmpty { found(hits) } }
+                if let t = try? answer.get() { let hits = t.find(pattern).map { Hit(spot: Spot(chapter: i, offset: $0.lowerBound), length: $0.count, words: t.surroundings($0), place: tr("Page \(self.name(i))")) }; if !hits.isEmpty { found(hits) } }
                 step(i + 1)
             }
         }

@@ -13,7 +13,7 @@ final class BookWindow {
         if let w = all.first(where: { $0.book.path == book.path }) { return w.window.activate(token: token) }
         let host = LibraryWindow.current?.window
         func fail(_ trouble: String?) {
-            let t = trouble == "protected" ? ("“\(book.title)” is locked by the shop it came from.", "Only the shop’s own program can open books with copy protection.") : ("“\(book.title)” can’t be opened.", "The file is damaged, or it is no book.")
+            let t = trouble == "protected" ? (tr("“\(book.title)” is locked by the shop it came from."), tr("Only the shop’s own program can open books with copy protection.")) : (tr("“\(book.title)” can’t be opened."), tr("The file is damaged, or it is no book."))
             if host == nil { LibraryWindow.show(token: token) }
             Alert(t.0, message: t.1, style: .warning).show(on: LibraryWindow.current!.window)
         }
@@ -25,11 +25,11 @@ final class BookWindow {
                     case .success(let pane): show(book, pane, token)
                     case .failure(.said("password")):
                         if LibraryWindow.current == nil { LibraryWindow.show(token: token) }
-                        let field = TextField("", placeholder: "Password", isSecure: true)
-                        field.accessibilityLabel = "Password"
-                        let alert = Alert(isWrong ? "That is not the password." : "“\(book.title)” has a password.")
+                        let field = TextField("", placeholder: tr("Password"), isSecure: true)
+                        field.accessibilityLabel = tr("Password")
+                        let alert = Alert(isWrong ? tr("That is not the password.") : tr("“\(book.title)” has a password."))
                         alert.extra = field
-                        alert.button("Open") { ask(field.text, true) }.button("Cancel", role: .cancel)
+                        alert.button(tr("Open")) { ask(field.text, true) }.button(tr("Cancel"), role: .cancel)
                         alert.show(on: LibraryWindow.current!.window)
                         field.window?.focus(field)
                     default: fail(nil)
@@ -55,7 +55,7 @@ final class BookWindow {
     static func saveAll() { all.forEach { $0.keepPlace() } }
 
     let window: Window, book: Book, pane: ReaderPane
-    private let side = BookSide(), split: SplitView, search = SearchField("Search in Book"), mark: ToolbarButton, letters: ToolbarButton
+    private let side = BookSide(), split: SplitView, search = SearchField(tr("Search in Book")), mark: ToolbarButton, letters: ToolbarButton
     private var observation: Observation?, popover: Popover?, keeping: EventLoop.Timer?, typing: EventLoop.Timer?, stopSearch: () -> Void = {}
     private var epub: EpubPane? { pane as? EpubPane }
     /// Where one was before following a link.
@@ -64,10 +64,10 @@ final class BookWindow {
 
     private init(_ book: Book, _ pane: ReaderPane) {
         (self.book, self.pane) = (book, pane)
-        let toggle = ToolbarButton(.sidebar, "Contents") {}
-        backButton = ToolbarButton(.back, "Back to Where You Were") {}
-        mark = ToolbarButton(.bookmark, "Bookmark") {}
-        letters = ToolbarButton(.letters, "Appearance") {}
+        let toggle = ToolbarButton(.sidebar, tr("Contents")) {}
+        backButton = ToolbarButton(.back, tr("Back to Where You Were")) {}
+        mark = ToolbarButton(.bookmark, tr("Bookmark")) {}
+        letters = ToolbarButton(.letters, tr("Appearance")) {}
         split = SplitView(side: SidebarBackground(side), main: BelowToolbar(pane), length: 250, limits: 190...400)
         split.minimumMain = 420
         window = Window(title: book.title, size: Size(1120, 780), minimumSize: Size(560, 440), toolbar: Toolbar(leading: [toggle, backButton], trailing: [letters, mark], search: search), isFullHeight: true)
@@ -151,8 +151,8 @@ final class BookWindow {
     var canMark: Bool { !(epub?.selection.isEmpty ?? true) }
     private func markItems(_ r: Range<Int>) -> [MenuItem] {
         let words = epub?.words(r) ?? ""
-        return [MenuItem("Search in Book") { [unowned self] in search.text = String(words.prefix(60)); find(); if split.isCollapsed { toggleSidebar() } }, .separator]
-            + PageTheme.colors.map { c in MenuItem("Mark in \(c.title)") { [unowned self] in mark(c.name) } } + [MenuItem("Add Note…") { [unowned self] in addNote() }, .separator]
+        return [MenuItem(tr("Search in Book")) { [unowned self] in search.text = String(words.prefix(60)); find(); if split.isCollapsed { toggleSidebar() } }, .separator]
+            + PageTheme.colors.map { c in MenuItem(tr("Mark in \(c.title)")) { [unowned self] in mark(c.name) } } + [MenuItem(tr("Add Note…")) { [unowned self] in addNote() }, .separator]
     }
     @discardableResult func mark(_ color: String) -> Note? {
         guard let epub, !epub.selection.isEmpty else { return nil }
@@ -172,12 +172,12 @@ final class BookWindow {
         let path = book.path
         func edit(_ e: @escaping (inout Note) -> Void) { Shelf.shared.edit(path) { x in if let i = x.notes.firstIndex(where: { $0.id == n.id }) { e(&x.notes[i]) } } }
         let (scroller, text) = TextView.scrolling(n.text)
-        text.accessibilityLabel = "Note"
-        text.placeholder = "Write a note"
+        text.accessibilityLabel = tr("Note")
+        text.placeholder = tr("Write a note")
         text.onChange = { t in edit { $0.text = t } }
         let colors = SegmentedControl(PageTheme.colors.map(\.title), selected: PageTheme.colors.firstIndex { $0.name == n.color } ?? 0) { i in edit { $0.color = PageTheme.colors[i].name } }
-        colors.accessibilityLabel = "Color"
-        let remove = Button("Remove") { [weak self] in self?.popover?.close(); self?.removeNote(n.id) }, done = Button("Done", style: .prominent) { [weak self] in self?.popover?.close() }
+        colors.accessibilityLabel = tr("Color")
+        let remove = Button(tr("Remove")) { [weak self] in self?.popover?.close(); self?.removeNote(n.id) }, done = Button(tr("Done"), style: .prominent) { [weak self] in self?.popover?.close() }
         let stack = Stack(.vertical, spacing: 10, insets: Insets(12), alignment: .fill, [colors, Sized(scroller, Size(280, 96)), Stack(.horizontal, [remove, Spacer(), done])])
         popover = Popover(stack, width: 304, beside: r, of: epub.selectionView, .below)
         popover!.start(in: text)
@@ -187,7 +187,7 @@ final class BookWindow {
     func exportNotes() {
         let r = shelf.reading(book.path), name = { [unowned self] (n: Note) in (epub?.book.entry(at: n.spot.chapter)?.title).map { "\($0)\n" } ?? "" }
         let text = "\(book.title)\(book.author.isEmpty ? "" : "\n\(book.author)")\n\n" + r.notes.map { name($0) + "“\($0.words)”" + ($0.text.isEmpty ? "" : "\n— \($0.text)") }.joined(separator: "\n\n") + "\n"
-        FileDialog.save("Export Notes", name: "\(book.title.replacingOccurrences(of: "/", with: "-")) – Notes.txt", on: window) { [weak self] answer in
+        FileDialog.save(tr("Export Notes"), name: tr("\(book.title.replacingOccurrences(of: "/", with: "-")) – Notes") + ".txt", on: window) { [weak self] answer in
             guard let path = answer?.files.first else { return }
             do { try SafeFile.write(Data(text.utf8), to: path) } catch { if let self, let p = error as? SafeFile.Problem { Alert(p.title, message: p.message, style: .warning).show(on: window) } }
         }
@@ -201,7 +201,7 @@ final class BookWindow {
         let r = shelf.reading(book.path)
         if !search.text.allSatisfy(\.isWhitespace) {
             side.isSearch = true
-            side.empty = isSearching ? "Searching…" : "Nothing Found"
+            side.empty = isSearching ? tr("Searching…") : tr("Nothing Found")
             var groups: [SourceList<BookSide.Row>.Group] = []
             for (i, h) in hits.enumerated() { if groups.last?.title == h.place { groups[groups.count - 1].entries.append(.init(.hit(i), h.words)) } else { groups.append((h.place, [.init(.hit(i), h.words)])) } }
             return side.list.groups = groups
@@ -209,14 +209,14 @@ final class BookWindow {
         side.isSearch = false
         switch side.tab {
         case 0:
-            side.empty = "This book has no contents."
+            side.empty = tr("This book has no contents.")
             side.list.groups = [("", pane.contents.enumerated().map { .init(.entry($0), $1.title, level: $1.level) })]
             side.list.selected = here
         case 1:
-            side.empty = "Press the ribbon to keep a place."
-            side.list.groups = [("", r.bookmarks.enumerated().map { .init(.bookmark($0), $1.title.isEmpty ? "Bookmark" : $1.title, .bookmark) })]
+            side.empty = tr("Press the ribbon to keep a place.")
+            side.list.groups = [("", r.bookmarks.enumerated().map { .init(.bookmark($0), $1.title.isEmpty ? tr("Bookmark") : $1.title, .bookmark) })]
         default:
-            side.empty = epub == nil ? "PDF files are marked with Preview." : "Select words and mark them with the secondary button."
+            side.empty = epub == nil ? tr("PDF files are marked with Preview.") : tr("Select words and mark them with the secondary button.")
             side.list.groups = [("", r.notes.enumerated().map { .init(.note($0), $1.text.isEmpty ? "“\($1.words)”" : $1.text.replacingOccurrences(of: "\n", with: " "), $1.text.isEmpty ? .flag : .pencil) })]
         }
     }
@@ -231,11 +231,11 @@ final class BookWindow {
     }
     private func menu(_ row: BookSide.Row) -> Menu? {
         switch row {
-        case .bookmark(let i): return Menu([MenuItem("Remove Bookmark") { [unowned self] in shelf.edit(book.path) { if $0.bookmarks.indices.contains(i) { $0.bookmarks.remove(at: i) } } }])
+        case .bookmark(let i): return Menu([MenuItem(tr("Remove Bookmark")) { [unowned self] in shelf.edit(book.path) { if $0.bookmarks.indices.contains(i) { $0.bookmarks.remove(at: i) } } }])
         case .note(let i):
             let all = shelf.reading(book.path).notes
             guard all.indices.contains(i) else { return nil }
-            return Menu([MenuItem("Copy") { Clipboard.shared.copy("“\(all[i].words)”" + (all[i].text.isEmpty ? "" : "\n\(all[i].text)")) }, MenuItem("Remove") { [unowned self] in removeNote(all[i].id) }])
+            return Menu([MenuItem(tr("Copy")) { Clipboard.shared.copy("“\(all[i].words)”" + (all[i].text.isEmpty ? "" : "\n\(all[i].text)")) }, MenuItem(tr("Remove")) { [unowned self] in removeNote(all[i].id) }])
         default: return nil
         }
     }
@@ -269,17 +269,17 @@ final class BookWindow {
         if let popover, !popover.isClosed { popover.close(); return }
         let l = BookSettings.now.look, spacings = [1.2, 1.35, 1.5, 1.7, 2.0]
         let themes = SegmentedControl(PageTheme.choices.map(\.title), selected: PageTheme.choices.firstIndex { $0.name == l.theme } ?? 0) { [unowned self] i in change { $0.theme = PageTheme.choices[i].name } }
-        themes.accessibilityLabel = "Paper"
-        let columns = PopUpButton(["As It Fits", "One Page", "Two Pages"], selected: l.columns) { [unowned self] i in change { $0.columns = i } }
+        themes.accessibilityLabel = tr("Paper")
+        let columns = PopUpButton([tr("As It Fits"), tr("One Page"), tr("Two Pages")], selected: l.columns) { [unowned self] i in change { $0.columns = i } }
         var rows: [View] = [themes]
         if epub != nil {
             let smaller = Button("A−") { [unowned self] in change { $0.size -= 1 } }, larger = Button("A+") { [unowned self] in change { $0.size += 1 } }
-            smaller.accessibilityLabel = "Smaller Letters"; larger.accessibilityLabel = "Larger Letters"
+            smaller.accessibilityLabel = tr("Smaller Letters"); larger.accessibilityLabel = tr("Larger Letters")
             let fonts = PopUpButton(readingFonts.map(\.title), selected: readingFonts.firstIndex { $0.name == l.font } ?? 0) { [unowned self] i in change { $0.font = readingFonts[i].name } }
-            let lines = PopUpButton(["Close", "Closer", "Usual", "Wide", "Wider"], selected: spacings.firstIndex { abs($0 - l.spacing) < 0.05 } ?? 2) { [unowned self] i in change { $0.spacing = spacings[i] } }
+            let lines = PopUpButton([tr("Closer", context: "lines"), tr("Close", context: "lines"), tr("Usual", context: "lines"), tr("Wide", context: "lines"), tr("Wider", context: "lines")], selected: spacings.firstIndex { abs($0 - l.spacing) < 0.05 } ?? 2) { [unowned self] i in change { $0.spacing = spacings[i] } }
             let even = Switch(isOn: l.isJustified) { [unowned self] on in change { $0.isJustified = on } }
-            rows.append(Card([Row("Size", smaller, larger), Row("Font", fonts), Row("Lines", lines), Row("Straight Right Edge", even), Row("Pages", columns)]))
-        } else { rows.append(Card([Row("Pages", columns)])) }
+            rows.append(Card([Row(tr("Size"), smaller, larger), Row(tr("Font"), fonts), Row(tr("Lines"), lines), Row(tr("Straight Right Edge"), even), Row(tr("Pages"), columns)]))
+        } else { rows.append(Card([Row(tr("Pages"), columns)])) }
         popover = Popover(Stack(.vertical, spacing: 12, insets: Insets(14), alignment: .fill, rows), width: 310, of: letters, .below)
         popover!.start()
     }
@@ -288,7 +288,7 @@ final class BookWindow {
 
     private func openLink(_ href: String) {
         guard href.lowercased().hasPrefix("http://") || href.lowercased().hasPrefix("https://") || href.lowercased().hasPrefix("mailto:") else { return }
-        Alert("Open this address?", message: href).button("Open") { _ = Launcher.run(["xdg-open", href]) }.button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("Open this address?"), message: href).button(tr("Open")) { _ = Launcher.run(["xdg-open", href]) }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     func copy() { epub?.copy() }
 }
@@ -304,11 +304,11 @@ final class BookSide: View {
     var empty = "" { didSet { setNeedsLayout() } }
     init() {
         var chosen: () -> Void = {}
-        tabs = SegmentedControl(["Contents", "Marks", "Notes"]) { _ in chosen() }
+        tabs = SegmentedControl([tr("Contents"), tr("Marks"), tr("Notes")]) { _ in chosen() }
         super.init()
         chosen = { [unowned self] in onTab() }
-        tabs.accessibilityLabel = "Show"
-        list.accessibilityLabel = "Contents"
+        tabs.accessibilityLabel = tr("Show")
+        list.accessibilityLabel = tr("Contents")
         (note.alignment, note.maxLines) = (.center, 4)
         for v in [list, note, tabs] as [View] { addSubview(v) }
     }
