@@ -17,7 +17,7 @@ final class FloatingThumbnail {
         let size = Size(max(48, (Double(picture.width) * fit).rounded()), max(36, (Double(picture.height) * fit).rounded()))
         let sharp = 2.0, w = max(1, Int(Double(picture.width) * fit * sharp)), h = max(1, Int(Double(picture.height) * fit * sharp))
         view = ThumbnailView((w < picture.width ? picture.scaled(to: w, h) : picture)?.image, size, isFilm: path.hasSuffix(".mp4"))
-        panel = ScreenPanel("Screenshot Thumbnail", atBottomEndOf: screen, size: Size(size.width + 2 * Self.shadow, size.height + 2 * Self.shadow),
+        panel = ScreenPanel(tr("Screenshot Thumbnail"), atBottomEndOf: screen, size: Size(size.width + 2 * Self.shadow, size.height + 2 * Self.shadow),
                             fromBottom: Self.margin - Self.shadow, fromSide: Self.margin - Self.shadow, content: view)
         view.path = path
         view.onPress = { [unowned self] in open(markup: true) }
@@ -57,16 +57,16 @@ final class FloatingThumbnail {
         let isFilm = path.hasSuffix(".mp4")
         timer?.cancel()
         return Menu([
-            MenuItem("Open", shortcut: nil) { [unowned self] in open(markup: false) },
-            MenuItem("Markup", isEnabled: !isFilm) { [unowned self] in open(markup: true) },
-            MenuItem("Show in Files") { [unowned self] in FilesApp.show([path]); leave() },
+            MenuItem(tr("Open"), shortcut: nil) { [unowned self] in open(markup: false) },
+            MenuItem(tr("Markup"), isEnabled: !isFilm) { [unowned self] in open(markup: true) },
+            MenuItem(tr("Show in Files")) { [unowned self] in FilesApp.show([path]); leave() },
             .separator,
-            MenuItem("Delete") { [unowned self] in
-                if Trash.move(path) == nil { Alert("“\((path as NSString).lastPathComponent)” can’t be moved to the Trash.", style: .warning).show() } else { Sound.moveToTrash.play() }
+            MenuItem(tr("Delete")) { [unowned self] in
+                if Trash.move(path) == nil { Alert(tr("“\((path as NSString).lastPathComponent)” can’t be moved to the Trash."), style: .warning).show() } else { Sound.moveToTrash.play() }
                 leave()
             },
             .separator,
-            MenuItem("Close") { [unowned self] in leave() },
+            MenuItem(tr("Close")) { [unowned self] in leave() },
         ])
     }
 }
@@ -146,8 +146,8 @@ final class ThumbnailView: View {
         return true
     }
     override var accessibility: Accessibility? {
-        var out = Accessibility(.button, label: isFilm ? "Screen Recording" : "Screenshot")
-        out.description = "Opens \((path as NSString).lastPathComponent)"
+        var out = Accessibility(.button, label: isFilm ? tr("Screen Recording") : tr("Screenshot"))
+        out.description = tr("Opens \((path as NSString).lastPathComponent)")
         out.actions = [.press]
         return out
     }

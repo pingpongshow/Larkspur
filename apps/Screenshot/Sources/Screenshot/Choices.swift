@@ -9,11 +9,11 @@ enum Subject: String, Codable, CaseIterable {
     var hasArea: Bool { self == .area || self == .filmArea }
     var title: String {
         switch self {
-        case .screen: "Capture Entire Screen"
-        case .window: "Capture Selected Window"
-        case .area: "Capture Selected Area"
-        case .filmScreen: "Record Entire Screen"
-        case .filmArea: "Record Selected Area"
+        case .screen: tr("Capture Entire Screen")
+        case .window: tr("Capture Selected Window")
+        case .area: tr("Capture Selected Area")
+        case .filmScreen: tr("Record Entire Screen")
+        case .filmArea: tr("Record Selected Area")
         }
     }
 }
@@ -58,9 +58,11 @@ enum Saving {
     /// Such as “Screenshot 2026-12-13 at 16.52.34.png”. A colon would be a
     /// nuisance in scripts and on other systems.
     static func name(_ what: String, _ date: Date, _ ending: String, number: Int = 1, in zone: TimeZone = .current) -> String {
-        let out = DateFormatter()
-        (out.locale, out.timeZone, out.dateFormat) = (Locale(identifier: "en_US_POSIX"), zone, "yyyy-MM-dd 'at' HH.mm.ss")
-        return "\(what) \(out.string(from: date))\(number > 1 ? " (\(number))" : "").\(ending)"
+        let day = DateFormatter(), time = DateFormatter()
+        (day.locale, day.timeZone, day.dateFormat) = (Locale(identifier: "en_US_POSIX"), zone, "yyyy-MM-dd")
+        (time.locale, time.timeZone, time.dateFormat) = (Locale(identifier: "en_US_POSIX"), zone, "HH.mm.ss")
+        let stem = tr("\(what) \(day.string(from: date)) at \(time.string(from: date))")
+        return stem + (number > 1 ? " (\(number))" : "") + "." + ending
     }
     /// One that is still free.
     static func path(_ what: String, _ date: Date, _ ending: String, in folder: String) -> String {

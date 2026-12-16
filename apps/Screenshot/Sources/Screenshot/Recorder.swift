@@ -18,7 +18,7 @@ final class Recorder {
     }
 
     func start() {
-        if let area, let cover = ScreenCover("Recorded Area", on: screen, content: Border(area)) {
+        if let area, let cover = ScreenCover(tr("Recorded Area"), on: screen, content: Border(area)) {
             cover.touchable = []
             cover.show()
             border = cover
@@ -39,7 +39,7 @@ final class Recorder {
         guard !isStopping else { return }
         connection.take(screen, area: area, pointer: pointer, onChange: !isFirst, reusing: frames.popLast()) { [weak self] pixels in
             guard let self, !isOver else { return }
-            guard let pixels else { return isFirst ? end("The screen could not be read.") : stop() }
+            guard let pixels else { return isFirst ? end(tr("The screen could not be read.")) : stop() }
             got(pixels, isFirst)
         }
     }
@@ -48,7 +48,7 @@ final class Recorder {
             first = pixels.raster(isOpaque: true).scaled(to: min(pixels.width, 800), max(1, pixels.height * min(pixels.width, 800) / pixels.width))
             let new = Encoder(width: pixels.width, height: pixels.height, sound: sound, to: path)
             new.onEnd = { [weak self] problem in self?.end(problem) }
-            guard new.start() else { return end("The program “ffmpeg” is missing, which makes films.") }
+            guard new.start() else { return end(tr("The program “ffmpeg” is missing, which makes films.")) }
             encoder = new
         }
         // Another size means that the display has changed. A film has only one.
@@ -93,7 +93,7 @@ final class Encoder {
     let width, height: Int
     private let sound: Bool, path: String
     private let process = Process(), pipe = Pipe(), problems = Pipe()
-    private let queue = DispatchQueue(label: "film")
+    private let queue = DispatchQueue(label: "film") // never shown
     private(set) var isBusy = false
     private var isFinished = false
     /// What went wrong, or nil. The file is complete then.
@@ -121,7 +121,7 @@ final class Encoder {
                 guard let self else { return }
                 let isBroken = status != 0 || !FileManager.default.fileExists(atPath: path)
                 if isBroken { FileHandle.standardError.write(Data("ffmpeg ended with \(status): \(said)\n".utf8)) }
-                onEnd(!isBroken ? nil : said.contains("No space left") ? "There is no space left for it." : sound && said.contains("pulse") ? "The microphone can’t be used." : "The film could not be written.")
+                onEnd(!isBroken ? nil : said.contains("No space left") ? tr("There is no space left for it.") : sound && said.contains("pulse") ? tr("The microphone can’t be used.") : tr("The film could not be written."))
             }
         }
         return (try? process.run()) != nil

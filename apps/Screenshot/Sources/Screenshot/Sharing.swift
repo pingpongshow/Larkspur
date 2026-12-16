@@ -20,7 +20,7 @@ final class Sharing {
 
     func next() {
         if ending == nil {
-            ending = Bus.session.subscribe(Self.name, Self.path, Self.interface, "Ended") { [unowned self] signal in
+            ending = Bus.session.subscribe(Self.name, Self.path, Self.interface, "Ended") { [unowned self] signal in // Names on the bus, never shown.
                 guard case .uint32(let id)? = signal.arguments.first else { return }
                 pickers.removeValue(forKey: id)?.close()
                 streams.removeValue(forKey: id)?.stop()
@@ -36,7 +36,7 @@ final class Sharing {
         }
     }
     func stop() {
-        for (id, stream) in streams { stream.stop(); tell("Stopped", id) }
+        for (id, stream) in streams { stream.stop(); tell("Stopped", id) } // never shown
         streams = [:]
         onChange()
     }
@@ -47,7 +47,7 @@ final class Sharing {
         connection.listWindows { [self] windows in
             pickers[request.id] = SharePicker(connection, request, request.kinds & 2 == 0 ? [] : windows) { [self] choice in
                 pickers[request.id] = nil
-                if let choice { begin(choice, request) } else { tell("Refused", request.id) }
+                if let choice { begin(choice, request) } else { tell("Refused", request.id) } // never shown
                 onChange()
             }
             onChange()
@@ -56,11 +56,11 @@ final class Sharing {
     private func begin(_ choice: SharePicker.Choice, _ request: Request) {
         let stream = ShareStream(connection, choice, pointer: request.showsPointer)
         streams[request.id] = stream
-        stream.onStart = { [unowned self, unowned stream] node in tell("Shared", request.id, [.uint32(node), .int32(Int32(stream.width)), .int32(Int32(stream.height)), .uint32(choice.window == nil ? 1 : 2)]) }
+        stream.onStart = { [unowned self, unowned stream] node in tell("Shared", request.id, [.uint32(node), .int32(Int32(stream.width)), .int32(Int32(stream.height)), .uint32(choice.window == nil ? 1 : 2)]) } // never shown
         stream.onEnd = { [unowned self, unowned stream] in
             guard streams[request.id] === stream else { return }
             streams[request.id] = nil
-            tell(stream.hasStarted ? "Stopped" : "Refused", request.id)
+            tell(stream.hasStarted ? "Stopped" : "Refused", request.id) // never shown
             onChange()
         }
         stream.start()
@@ -121,7 +121,7 @@ final class ShareStream {
             (width, height) = (w, h)
             let ear = Unmanaged.passRetained(Ear(self)), loop = Application.shared.loop
             self.ear = ear
-            share = share_start("Larkspur Screen", Int32(w), Int32(h), { data, state in
+            share = share_start("Larkspur Screen", Int32(w), Int32(h), { data, state in // The name of the stream, never shown.
                 let ear = Unmanaged<Ear>.fromOpaque(data!).takeUnretainedValue()
                 Application.shared.loop.post { [weak ear] in if state < 0 { ear?.stream?.end() } else { ear?.stream?.isLooking = state == 1 } }
             }, ear.toOpaque())
@@ -143,19 +143,19 @@ final class ShareStream {
 /// "Firefox wants to share your screen", with all there is as small pictures.
 final class SharePicker {
     struct Choice { var screen: Screen, window: Connection.Window?, title: String }
-    private let window: Window, done: (Choice?) -> Void, tiles: [ShareTile], share = Button("Share", style: .prominent) {}
+    private let window: Window, done: (Choice?) -> Void, tiles: [ShareTile], share = Button(tr("Share"), style: .prominent) {}
     private var isOver = false, chosen: Int?
 
     init(_ connection: Connection, _ request: Sharing.Request, _ windows: [Connection.Window], _ done: @escaping (Choice?) -> Void) {
         self.done = done
         let screens = Application.shared.screens
-        var choices = request.kinds & 1 == 0 ? [] : screens.enumerated().map { Choice(screen: $1, window: nil, title: screens.count == 1 ? "Entire Screen" : "Screen \($0 + 1)") }
-        for w in windows { if let screen = screens.first(where: { $0.name == w.screen }) { choices.append(Choice(screen: screen, window: w, title: w.title.isEmpty ? "Window" : w.title)) } }
+        var choices = request.kinds & 1 == 0 ? [] : screens.enumerated().map { Choice(screen: $1, window: nil, title: screens.count == 1 ? tr("Entire Screen") : tr("Screen \($0 + 1)")) }
+        for w in windows { if let screen = screens.first(where: { $0.name == w.screen }) { choices.append(Choice(screen: screen, window: w, title: w.title.isEmpty ? tr("Window") : w.title)) } }
         tiles = choices.map(ShareTile.init)
-        window = Window(title: "Share Your Screen", size: Size(660, 480), minimumSize: Size(480, 360))
-        let cancel = Button("Don’t Allow") {}, title = Label("“\(request.app)” wants to show your screen to others.", font: Font(size: 15, weight: 650), maxLines: 2)
+        window = Window(title: tr("Share Your Screen"), size: Size(660, 480), minimumSize: Size(480, 360))
+        let cancel = Button(tr("Don’t Allow")) {}, title = Label(tr("“\(request.app)” wants to show your screen to others."), font: Font(size: 15, weight: 650), maxLines: 2)
         title.isHeading = true
-        let text = Label("Choose what they can see. The menu bar shows it as long as it goes on, and ends it.", font: Font(size: 12.5), isSecondary: true, maxLines: 2)
+        let text = Label(tr("Choose what they can see. The menu bar shows it as long as it goes on, and ends it."), font: Font(size: 12.5), isSecondary: true, maxLines: 2)
         window.content.addSubview(Filling(PickerBody(title, text, tiles, [cancel, share])))
         share.isEnabled = false
         for (i, tile) in tiles.enumerated() {

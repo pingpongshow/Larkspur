@@ -193,7 +193,7 @@ final class Stage: View {
         var out = Accessibility(.group, label: session.subject.title)
         if subject.hasArea, let r = selection?.rect {
             let p = Selection.pixels(r, scale: scale)
-            out.description = "\(p.width) by \(p.height) pixels, \(p.x) from the left, \(p.y) from the top"
+            out.description = tr("\(p.width) by \(p.height) pixels, \(p.x) from the left, \(p.y) from the top")
         }
         return out
     }

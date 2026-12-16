@@ -44,7 +44,7 @@ final class Session {
     private func add(_ screen: Screen) {
         let stage = Stage(self, screen, bar: isQuick ? nil : CaptureBar(self))
         stage.still = stills[ObjectIdentifier(screen)]?.image
-        guard let cover = ScreenCover("Screenshot", on: screen, content: stage) else { return }
+        guard let cover = ScreenCover(tr("Screenshot"), on: screen, content: stage) else { return }
         if !isQuick, choices.remembersArea, let a = choices.area, choices.screen == screen.name { stage.select(Rect(a[0], a[1], a[2], a[3])) }
         cover.onKeyDown = { [unowned self, unowned stage] in key($0, stage) }
         cover.onKeyUp = { [unowned stage] in _ = stage.key($0, isDown: false) }
@@ -79,32 +79,32 @@ final class Session {
 
     func optionsMenu() -> Menu {
         let now = choices, desktop = UserFolder.desktop.path, documents = UserFolder.documents.path
-        var items = [MenuItem.heading("Save to")]
+        var items = [MenuItem.heading(tr("Save to"))]
         func place(_ title: String, _ folder: String?) -> MenuItem {
             MenuItem(title, state: !now.toClipboard && now.place == (folder ?? desktop) ? .on : .off) { [unowned self] in store.change { $0.folder = folder; $0.toClipboard = false } }
         }
-        items.append(place("Desktop", nil))
-        if let documents { items.append(place("Documents", documents)) }
-        if let pictures = UserFolder.pictures.path { items.append(place("Pictures", pictures)) }
+        items.append(place(tr("Desktop"), nil))
+        if let documents { items.append(place(tr("Documents"), documents)) }
+        if let pictures = UserFolder.pictures.path { items.append(place(tr("Pictures"), pictures)) }
         if !now.toClipboard, let folder = now.folder, ![desktop, documents, UserFolder.pictures.path].contains(folder), now.place == folder { items.append(place((folder as NSString).lastPathComponent, folder)) }
-        items.append(MenuItem("Clipboard", state: now.toClipboard ? .on : .off) { [unowned self] in store.change { $0.toClipboard = true } })
-        items.append(MenuItem("Other Folder…") { [unowned self] in chooseFolder() })
-        items += [.separator, .heading("Timer")]
-        for seconds in [0, 5, 10] { items.append(MenuItem(seconds == 0 ? "None" : "\(seconds) Seconds", state: now.delay == seconds ? .on : .off) { [unowned self] in store.change { $0.delay = seconds } }) }
-        items += [.separator, .heading("Microphone"),
-                  MenuItem("None", state: now.recordsSound ? .off : .on) { [unowned self] in store.change { $0.recordsSound = false } }]
+        items.append(MenuItem(tr("Clipboard"), state: now.toClipboard ? .on : .off) { [unowned self] in store.change { $0.toClipboard = true } })
+        items.append(MenuItem(tr("Other Folder…")) { [unowned self] in chooseFolder() })
+        items += [.separator, .heading(tr("Timer"))]
+        for seconds in [0, 5, 10] { items.append(MenuItem(seconds == 0 ? tr("None") : tr("\(seconds) Seconds", one: "\(seconds) Second", count: seconds), state: now.delay == seconds ? .on : .off) { [unowned self] in store.change { $0.delay = seconds } }) }
+        items += [.separator, .heading(tr("Microphone")),
+                  MenuItem(tr("None"), state: now.recordsSound ? .off : .on) { [unowned self] in store.change { $0.recordsSound = false } }]
         if let input = Audio.shared.input { items.append(MenuItem(input.title, state: now.recordsSound ? .on : .off) { [unowned self] in store.change { $0.recordsSound = true } }) }
         func toggle(_ title: String, _ path: WritableKeyPath<Choices, Bool>) -> MenuItem {
             MenuItem(title, state: now[keyPath: path] ? .on : .off) { [unowned self] in store.change { $0[keyPath: path].toggle() } }
         }
-        items += [.separator, .heading("Options"), toggle("Show Floating Thumbnail", \.showsThumbnail), toggle("Remember Last Selection", \.remembersArea), toggle("Show Mouse Pointer", \.showsPointer)]
+        items += [.separator, .heading(tr("Options")), toggle(tr("Show Floating Thumbnail"), \.showsThumbnail), toggle(tr("Remember Last Selection"), \.remembersArea), toggle(tr("Show Mouse Pointer"), \.showsPointer)]
         return Menu(items)
     }
     private func chooseFolder() {
         let studio = studio, current = choices.place
         // It is a window like any other, so all this would be in its way.
         close()
-        FileDialog.openFolder("Save Screenshots to", in: current) { folder in
+        FileDialog.openFolder(tr("Save Screenshots to"), in: current) { folder in
             if let folder { Choices.store.change { $0.folder = folder; $0.toClipboard = false } }
             studio.begin(isQuick: false, toClipboard: false)
         }

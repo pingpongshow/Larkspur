@@ -19,9 +19,9 @@ final class CaptureBar: MaterialView {
 
     init(_ session: Session) {
         self.session = session
-        closeButton = ToolbarButton(.cross, "Close") { [unowned session] in session.cancel() }
-        options = Button("Options", symbol: .chevronDown) {}
-        goButton = Button("Capture", style: .prominent) { [unowned session] in session.go() }
+        closeButton = ToolbarButton(.cross, tr("Close")) { [unowned session] in session.cancel() }
+        options = Button(tr("Options"), symbol: .chevronDown) {}
+        goButton = Button(tr("Capture"), style: .prominent) { [unowned session] in session.go() }
         super.init(.menu)
         cornerRadius = 16
         options.action = { [unowned self] in session.optionsMenu().open(below: options) }
@@ -43,7 +43,7 @@ final class CaptureBar: MaterialView {
     }
     func refresh() {
         for (subject, button) in subjects { button.isOn = subject == session.subject }
-        goButton.title = session.subject.isFilm ? "Record" : "Capture"
+        goButton.title = session.subject.isFilm ? tr("Record") : tr("Capture")
         // A window is taken with a click on it.
         goButton.isEnabled = session.subject != .window
     }
@@ -74,7 +74,7 @@ final class CaptureBar: MaterialView {
     }
     override var drawingOutset: Double { 30 }
     override var acceptsMouse: Bool { true }
-    override var accessibility: Accessibility? { Accessibility(.toolbar, label: "Screenshot") }
+    override var accessibility: Accessibility? { Accessibility(.toolbar, label: tr("Screenshot")) }
     override func mouseDown(_ event: MouseEvent) { from = event.location }
     override func mouseDragged(_ event: MouseEvent) { if let from { onDrag(Point(event.location.x - from.x, event.location.y - from.y)) } }
     override func mouseUp(_ event: MouseEvent) { from = nil }
@@ -86,7 +86,7 @@ final class Countdown {
     private var timer: EventLoop.Timer?
 
     init(_ seconds: Int, on screen: Screen, cancelled: @escaping () -> Void, done: @escaping () -> Void) {
-        panel = ScreenPanel("Screenshot Timer", on: screen, size: Size(150, 150), content: view)
+        panel = ScreenPanel(tr("Screenshot Timer"), on: screen, size: Size(150, 150), content: view)
         view.left = seconds
         view.onPress = { [unowned self] in stop(); cancelled() }
         panel?.touchable = [Rect(25, 25, 100, 100)]
@@ -125,7 +125,7 @@ final class Countdown {
                 let line = TextLayout(String(face?.left ?? 0), font: Font(size: 44, weight: 600), color: theme.text)
                 canvas.draw(line, at: Point((bounds.width - line.width) / 2, (bounds.height - line.height) / 2))
             }
-            override var accessibility: Accessibility? { var out = Accessibility(.button, label: "Cancel Screenshot, \(face?.left ?? 0) seconds left"); out.actions = [.press]; return out }
+            override var accessibility: Accessibility? { var out = Accessibility(.button, label: tr("Cancel Screenshot, \(face?.left ?? 0) seconds left", one: "Cancel Screenshot, \(face?.left ?? 0) second left", count: face?.left ?? 0)); out.actions = [.press]; return out }
         }
     }
 }

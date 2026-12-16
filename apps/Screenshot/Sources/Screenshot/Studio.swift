@@ -82,7 +82,7 @@ final class Studio {
     /// Puts pictures where the user wants them, and shows that it did.
     func finish(_ pictures: [Raster?], scale: Double, toClipboard: Bool, on screen: Screen) {
         let taken = pictures.compactMap { $0 }
-        guard let first = taken.first else { return problems.tell("The picture can’t be taken.", "The screen could not be read.") }
+        guard let first = taken.first else { return problems.tell(tr("The picture can’t be taken."), tr("The screen could not be read.")) }
         Sound.screenshot.play()
         let toClipboard = toClipboard || choices.toClipboard, folder = choices.place, date = Date()
         atWork += 1
@@ -91,13 +91,13 @@ final class Studio {
             try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
             var paths: [String] = []
             for picture in taken {
-                let path = Saving.path("Screenshot", date, "png", in: folder)
+                let path = Saving.path(tr("Screenshot", context: "file"), date, "png", in: folder)
                 if Saving.save(picture, scale: scale, to: path) { paths.append(path) }
             }
             return ([Data](), paths)
         } then: { [self] (copies: [Data], paths: [String]) in
             if let png = copies.first { connection.putOnClipboard(png) }
-            if copies.isEmpty, paths.count < taken.count { problems.tell("The screenshot can’t be saved.", "There may be no space left, or no permission to change the folder “\((folder as NSString).lastPathComponent)”.") }
+            if copies.isEmpty, paths.count < taken.count { problems.tell(tr("The screenshot can’t be saved."), tr("There may be no space left, or no permission to change the folder “\((folder as NSString).lastPathComponent)”.")) }
             if !toClipboard, let path = paths.first, choices.showsThumbnail { show(first, path, on: screen) }
             atWork -= 1
         }
@@ -115,13 +115,13 @@ final class Studio {
 
     func record(_ screen: Screen, area: Rect?, scale: Double) {
         guard recorder == nil else { return }
-        let path = Saving.path("Screen Recording", Date(), "mp4", in: choices.place)
+        let path = Saving.path(tr("Screen Recording", context: "file"), Date(), "mp4", in: choices.place)
         try? FileManager.default.createDirectory(atPath: choices.place, withIntermediateDirectories: true)
         let new = Recorder(connection, screen, area: area, pointer: choices.showsPointer, sound: choices.recordsSound, path)
         new.onEnd = { [unowned self] problem, first in
             recorder = nil
             showRecording()
-            if let problem { problems.tell("The screen can’t be recorded.", problem) }
+            if let problem { problems.tell(tr("The screen can’t be recorded."), problem) }
             else {
                 Sound.screenshot.play()
                 if choices.showsThumbnail, let first { show(first, path, on: app.screens.contains { $0 === screen } ? screen : app.screens[0]) }
@@ -141,6 +141,6 @@ final class Problems {
     var areOpen: Bool { open > 0 }
     func tell(_ title: String, _ message: String) {
         open += 1
-        Alert(title, message: message, style: .warning).button("OK", role: .cancel) { [self] in open -= 1 }.show()
+        Alert(title, message: message, style: .warning).button(tr("OK"), role: .cancel) { [self] in open -= 1 }.show()
     }
 }
