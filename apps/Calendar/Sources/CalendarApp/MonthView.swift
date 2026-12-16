@@ -194,7 +194,7 @@ final class WeekRow: View {
         setNeedsDisplay()
         window?.accessibilityNeedsUpdate()
     }
-    override var accessibility: Accessibility? { Accessibility(.group, label: "Week of " + DateWords.text(Days.date(first), "dMMMMy")) }
+    override var accessibility: Accessibility? { Accessibility(.group, label: tr("Week of \(DateWords.text(Days.date(first), "dMMMMy"))")) }
 
     override func draw(_ canvas: Canvas) {
         let today = Days.today, chosen = month.controller.day, rtl = Theme.isRightToLeft, calendar = Days.calendar
@@ -251,8 +251,8 @@ private final class MoreButton: PressControl {
     override func press() { action() }
     override func draw(_ canvas: Canvas) {
         if isPressed { canvas.fill(bounds, radius: 4, theme.text.opacity(0.08)) }
-        TextRow.draw("\(DateWords.number(count)) more", in: Rect(10, 0, bounds.width - 12, bounds.height), theme.secondaryText, size: 11, weight: 500, canvas)
+        TextRow.draw(tr("\(DateWords.number(count)) more", one: "\(DateWords.number(count)) more", count: count, context: "events"), in: Rect(10, 0, bounds.width - 12, bounds.height), theme.secondaryText, size: 11, weight: 500, canvas)
         drawFocusRing(canvas)
     }
-    override var accessibility: Accessibility? { var out = Accessibility(.button, label: "\(count) more events"); out.actions = [.press]; return out }
+    override var accessibility: Accessibility? { var out = Accessibility(.button, label: tr("\(count) more events", one: "\(count) more event", count: count)); out.actions = [.press]; return out }
 }

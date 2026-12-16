@@ -20,9 +20,9 @@ final class EventEditor {
     init(_ shown: Shown, isNew: Bool, beside view: View, _ controller: CalendarWindow) {
         let entry = Books.shared[shown.book]?.items[shown.item]?.entry, start = Details(shown, entry)
         (self.shown, self.isNew, self.controller, old, now) = (shown, isNew, controller, start, start)
-        title = TextField(start.title, placeholder: "New Event", font: Font(size: 17, weight: 600), isPlain: true)
-        place = TextField(start.place, placeholder: "Add a place", isPlain: true)
-        page = TextField(start.page, placeholder: "Address of a page")
+        title = TextField(start.title, placeholder: tr("New Event"), font: Font(size: 17, weight: 600), isPlain: true)
+        place = TextField(start.place, placeholder: tr("Add a place"), isPlain: true)
+        page = TextField(start.page, placeholder: tr("Address of a page"))
         notes = TextView.scrolling(start.notes)
         allDay = Switch(isOn: start.isDay)
         let last = start.isDay ? Days.date(Days.index(start.end) - 1) : start.end
@@ -33,11 +33,11 @@ final class EventEditor {
         repeats = RepeatEditor(start.rule, start: start.moment(shown.occurrence.content, entry?.zones ?? .none))
         alerts = AlertEditor(start.alerts, isDay: start.isDay)
 
-        (title.accessibilityLabel, place.accessibilityLabel, notes.text.accessibilityLabel) = ("Title", "Place", "Notes")
-        (from.accessibilityLabel, fromTime.accessibilityLabel, to.accessibilityLabel, toTime.accessibilityLabel) = ("Start day", "Start time", "End day", "End time")
-        (notes.text.tabMovesOn, notes.text.placeholder, notes.text.textInset) = (true, "Notes", Size(6, 6))
+        (title.accessibilityLabel, place.accessibilityLabel, notes.text.accessibilityLabel) = (tr("Title"), tr("Place"), tr("Notes"))
+        (from.accessibilityLabel, fromTime.accessibilityLabel, to.accessibilityLabel, toTime.accessibilityLabel) = (tr("Start day"), tr("Start time"), tr("End day"), tr("End time"))
+        (notes.text.tabMovesOn, notes.text.placeholder, notes.text.textInset) = (true, tr("Notes"), Size(6, 6))
         var tint: () -> Color = { Agenda.shared.tint(start.book) }
-        fixedRows = (Row("All day", allDay), Row("Starts", from, fromTime), Row("Ends", to, toTime), Row("Calendar", ColorDot { tint() }, calendar), Row("Page", share: 0.7, page))
+        fixedRows = (Row(tr("All day"), allDay), Row(tr("Starts"), from, fromTime), Row(tr("Ends"), to, toTime), Row(tr("Calendar"), ColorDot { tint() }, calendar), Row(tr("Page"), share: 0.7, page))
         tint = { [unowned self] in Agenda.shared.tint(now.book) }
         title.onChange = { [unowned self] in self.now.title = $0.trimmingCharacters(in: .whitespacesAndNewlines); self.changed() }
         place.onChange = { [unowned self] in self.now.place = $0.trimmingCharacters(in: .whitespacesAndNewlines); self.changed() }
@@ -61,9 +61,9 @@ final class EventEditor {
         for field in [title, place, page] { field.onSubmit = { [unowned self] _ in self.popover.close(); return true } }
 
         let head = Stack(.vertical, spacing: 2, insets: Insets(top: 2, left: 4, bottom: 0, right: 4), alignment: .fill, [title, place])
-        let done = Button("Done", style: .prominent) { [unowned self] in popover.close() }
+        let done = Button(tr("Done"), style: .prominent) { [unowned self] in popover.close() }
         done.isDefault = true
-        let delete = Button(isNew ? "Discard" : "Delete") { [unowned self] in self.wasDeleted = true; popover.close() }
+        let delete = Button(isNew ? tr("Discard") : tr("Delete")) { [unowned self] in self.wasDeleted = true; popover.close() }
         let box = Boxed(notes.view)
         let parts: [View] = [head, card, box] + Self.guests(shown.occurrence.content) + [Stack(.horizontal, [delete, Spacer(), done])]
         let stack = Stack(.vertical, spacing: 10, insets: Insets(top: 12, left: 14, bottom: 14, right: 14), alignment: .fill, parts)
@@ -86,10 +86,10 @@ final class EventEditor {
         guard !all.isEmpty else { return [] }
         let names = all.prefix(8).map { p -> String in
             let name = p.parameter("CN") ?? p.value.replacingOccurrences(of: "mailto:", with: "", options: .caseInsensitive)
-            let says = switch p.parameter("PARTSTAT")?.uppercased() { case "ACCEPTED": "accepted"; case "DECLINED": "declined"; case "TENTATIVE": "maybe"; default: "no answer yet" }
-            return "\(name) (\(says))"
+            return switch p.parameter("PARTSTAT")?.uppercased() { case "ACCEPTED": tr("\(name) (accepted)"); case "DECLINED": tr("\(name) (declined)"); case "TENTATIVE": tr("\(name) (maybe)"); default: tr("\(name) (no answer yet)") }
         }
-        return [Note("Invited: " + names.joined(separator: ", ") + (all.count > 8 ? " and \(all.count - 8) more" : ""))]
+        let list = names.joined(separator: ", ")
+        return [Note(all.count > 8 ? tr("Invited: \(list) and \(all.count - 8) more") : tr("Invited: \(list)"))]
     }
 
     // MARK: Times
@@ -161,7 +161,7 @@ enum EventCard {
         if let entry = Books.shared[shown.book]?.items[shown.item]?.entry, let rule = entry.rule { parts.append(Label(rule.words(from: shown.occurrence.id), font: Font(size: 12), isSecondary: true, maxLines: 3)) }
         let notes = c.text("DESCRIPTION")
         if !notes.isEmpty { parts += [Rule(), Label(String(notes.prefix(1500)), font: Font(size: 12), maxLines: 14)] }
-        let from = shown.book == Agenda.birthdays ? "From your contacts" : Books.shared[shown.book].map { "In “\($0.info.name)”, which can’t be changed here" } ?? ""
+        let from = shown.book == Agenda.birthdays ? tr("From your contacts") : Books.shared[shown.book].map { tr("In “\($0.info.name)”, which can’t be changed here") } ?? ""
         parts += [Rule(), Label(from, font: Font(size: 11), isSecondary: true, maxLines: 2)]
         let popover = Popover(Stack(.vertical, spacing: 6, insets: Insets(16), alignment: .fill, parts), width: width, beside: view.start, of: view)
         popover.onClose = { controller.editorClosed() }

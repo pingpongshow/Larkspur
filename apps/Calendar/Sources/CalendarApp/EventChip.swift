@@ -65,7 +65,7 @@ final class EventChip: Control {
     override func focusedByKeyboard() { scrollToVisible() }
     override func accessibilityPress() { owner?.controller.select(event.key); owner?.controller.open(event) }
     override var accessibility: Accessibility? {
-        let book = event.book == Agenda.birthdays ? "Birthdays" : Books.shared[event.book]?.info.name ?? ""
+        let book = event.book == Agenda.birthdays ? tr("Birthdays") : Books.shared[event.book]?.info.name ?? ""
         var out = Accessibility(.button, label: ([event.name, event.when, event.place.components(separatedBy: "\n")[0], book].filter { !$0.isEmpty }).joined(separator: ", "))
         (out.actions, out.isSelected) = ([.press], isSelected)
         return out

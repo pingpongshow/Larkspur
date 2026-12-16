@@ -52,12 +52,12 @@ enum CalendarPrint {
             for one in today {
                 let o = one.occurrence
                 let time = o.isDay ? "all-day" : DateWords.time(o.start) + " – " + DateWords.time(o.end)
-                var words = one.title.isEmpty ? "New Event" : one.title
+                var words = one.title.isEmpty ? tr("New Event") : one.title
                 if !one.place.isEmpty { words += "\n" + one.place }
                 pages.field(time, words, nameWidth: 110)
             }
         }
-        if !any { pages.text("Nothing is planned for these days.", color: Color(hex: 0x555A62)) }
+        if !any { pages.text(tr("Nothing is planned for these days."), color: Color(hex: 0x555A62)) }
         return pages
     }
 }
@@ -108,11 +108,11 @@ private final class MonthSheet: View {
             let y = area.y + Double(i) * line, tint = Agenda.shared.tint(one.book)
             let time = one.occurrence.isDay ? "" : DateWords.time(one.occurrence.start) + " "
             canvas.fill(Rect(area.x, y + 1.5, 2, line - 3), radius: 1, tint)
-            let words = TextLayout(time + (one.title.isEmpty ? "New Event" : one.title), font: Font(size: 8), color: Color(0, 0, 0, 1), maxLines: 1, maxWidth: area.width - 5)
+            let words = TextLayout(time + (one.title.isEmpty ? tr("New Event") : one.title), font: Font(size: 8), color: Color(0, 0, 0, 1), maxLines: 1, maxWidth: area.width - 5)
             canvas.draw(words, at: Point(area.x + 5, y))
         }
         if shown < today.count {
-            let more = TextLayout("\(today.count - shown) more", font: Font(size: 8, weight: 600), color: Color(hex: 0x555A62), maxWidth: area.width)
+            let more = TextLayout(tr("\(today.count - shown) more", one: "\(today.count - shown) more", count: today.count - shown, context: "events"), font: Font(size: 8, weight: 600), color: Color(hex: 0x555A62), maxWidth: area.width)
             canvas.draw(more, at: Point(area.x + 5, area.y + Double(shown) * line))
         }
     }

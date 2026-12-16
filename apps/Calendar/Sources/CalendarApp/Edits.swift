@@ -58,13 +58,13 @@ enum Edits {
             if let rule = details.rule { c["RRULE"] = Property("RRULE", rule.text) }
         }
         var name = ""
-        Books.shared.step("Add Event") { name = Books.shared.save(entry, in: details.book) }
+        Books.shared.step(tr("Add Event", context: "undo")) { name = Books.shared.save(entry, in: details.book) }
         return entry.occurrences(from: details.start.addingTimeInterval(-86400), to: .distantFuture, most: 1).first.map { Shown(details.book, name, $0, repeats: entry.repeats) }
     }
 
     /// Writes changes of an event, after asking for which of its times if it
     /// repeats. `done` runs in any case, with false if nothing was changed.
-    static func change(_ shown: Shown, from old: Details, to new: Details, _ title: String = "Change Event", on window: Window, _ done: @escaping (Bool) -> Void) {
+    static func change(_ shown: Shown, from old: Details, to new: Details, _ title: String = tr("Change Event", context: "undo"), on window: Window, _ done: @escaping (Bool) -> Void) {
         guard new != old, let entry = entry(shown) else { return done(false) }
         let isFirst = entry.occurrences(from: .distantPast, to: .distantFuture, most: 1).first?.id == shown.occurrence.id
         func finish(_ changed: Entry, _ rest: Entry? = nil) {
@@ -97,13 +97,13 @@ enum Edits {
         other.book = old.book
         // Another calendar, or another way to repeat, is for all of them.
         guard entry.repeats, other != old, new.rule == old.rule else { return all() }
-        Alert("Change only this event, or all that follow?", message: "“\(shown.name)” repeats.")
-            .button("Only This Event") { one() }
-            .button(isFirst ? "All Events" : "This and All Future Events") { all() }
-            .button("Cancel", role: .cancel) { done(false) }.show(on: window)
+        Alert(tr("Change only this event, or all that follow?"), message: tr("“\(shown.name)” repeats."))
+            .button(tr("Only This Event")) { one() }
+            .button(isFirst ? tr("All Events") : tr("This and All Future Events")) { all() }
+            .button(tr("Cancel"), role: .cancel) { done(false) }.show(on: window)
     }
 
-    static func delete(_ shown: Shown, on window: Window, _ title: String = "Delete Event") {
+    static func delete(_ shown: Shown, on window: Window, _ title: String = tr("Delete Event", context: "undo")) {
         guard let entry = entry(shown), !Agenda.shared.isFixed(shown.book) else { return }
         func gone() { Books.shared.step(title) { Books.shared.remove(shown.item, in: shown.book) } }
         guard entry.repeats else {
@@ -113,16 +113,16 @@ enum Edits {
             return
         }
         let isFirst = entry.occurrences(from: .distantPast, to: .distantFuture, most: 1).first?.id == shown.occurrence.id
-        Alert("Delete only this event, or all that follow?", message: "“\(shown.name)” repeats.")
-            .button("Delete Only This Event") {
+        Alert(tr("Delete only this event, or all that follow?"), message: tr("“\(shown.name)” repeats."))
+            .button(tr("Delete Only This Event")) {
                 var rest = entry
                 if rest.remove(shown.occurrence) { Books.shared.step(title) { Books.shared.save(rest, as: shown.item, in: shown.book) } } else { gone() }
             }
-            .button(isFirst ? "Delete All Events" : "Delete All Future Events", role: .destructive) {
+            .button(isFirst ? tr("Delete All Events") : tr("Delete All Future Events"), role: .destructive) {
                 var rest = entry
                 if !isFirst, rest.end(before: shown.occurrence) { Books.shared.step(title) { Books.shared.save(rest, as: shown.item, in: shown.book) } } else { gone() }
             }
-            .button("Cancel", role: .cancel).show(on: window)
+            .button(tr("Cancel"), role: .cancel).show(on: window)
     }
 
     /// The same once more as an event of its own, on another day if there is one.

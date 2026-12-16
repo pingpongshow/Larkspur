@@ -255,7 +255,7 @@ private final class BarArea: View {
     override init(frame: Rect = Rect(0, 0, 0, 0)) { super.init(frame: frame); area.clipsToBounds = true; addSubview(area) }
     override func draw(_ canvas: Canvas) {
         let rtl = Theme.isRightToLeft
-        text.draw("all day", in: Rect(rtl ? bounds.width - 54 : 4, 4, 50, 18), font: Font(size: 10), color: theme.secondaryText, alignment: rtl ? .leading : .trailing, on: canvas)
+        text.draw(tr("all day"), in: Rect(rtl ? bounds.width - 54 : 4, 4, 50, 18), font: Font(size: 10), color: theme.secondaryText, alignment: rtl ? .leading : .trailing, on: canvas)
         canvas.fill(Rect(0, 0, bounds.width, 1), theme.separator)
         canvas.fill(Rect(0, bounds.height - 1, bounds.width, 1), theme.separator)
     }
@@ -283,8 +283,8 @@ private final class BarMore: PressControl {
     private let action: () -> Void
     init(_ action: @escaping () -> Void) { self.action = action; super.init() }
     override func press() { action() }
-    override func draw(_ canvas: Canvas) { TextRow.draw("\(DateWords.number(count)) more", in: bounds.insetBy(5, 0), theme.secondaryText, size: 11, weight: 500, canvas); drawFocusRing(canvas) }
-    override var accessibility: Accessibility? { var out = Accessibility(.button, label: "\(count) more events"); out.actions = [.press]; return out }
+    override func draw(_ canvas: Canvas) { TextRow.draw(tr("\(DateWords.number(count)) more", one: "\(DateWords.number(count)) more", count: count, context: "events"), in: bounds.insetBy(5, 0), theme.secondaryText, size: 11, weight: 500, canvas); drawFocusRing(canvas) }
+    override var accessibility: Accessibility? { var out = Accessibility(.button, label: tr("\(count) more events", one: "\(count) more event", count: count)); out.actions = [.press]; return out }
 }
 
 /// The hours with their lines, and the line for now.

@@ -17,7 +17,7 @@ final class CalendarSide: View {
         addSubview(grid)
         grid.onPick = { [unowned self] in controller?.go(to: Days.index($0)) }
         grid.onOpen = { [unowned self] in controller?.showDay(Days.index($0)) }
-        accessibilityLabel = "Calendars"
+        accessibilityLabel = tr("Calendars")
     }
     func refresh() {
         let settings = CalendarSettings.now, accounts = AccountSettings.store.settings
@@ -36,9 +36,9 @@ final class CalendarSide: View {
         }
         let all = Books.shared.books(.events).map(\.info).sorted { ($0.order, $0.name) < ($1.order, $1.name) }
         func names(_ books: [BookInfo]) -> [(id: String, name: String)] { books.map { ($0.id, $0.name) } }
-        group("On This Computer", names(all.filter { $0.account == nil && $0.subscription == nil }))
+        group(tr("On This Computer"), names(all.filter { $0.account == nil && $0.subscription == nil }))
         for account in accounts.accounts { group(account.name, names(all.filter { $0.account == account.id }), problem: accounts.problems[account.id]) }
-        group("Other", names(all.filter { $0.subscription != nil }) + (settings.showsBirthdays && Books.shared.books(.people).contains { $0.items.values.contains { $0.person?.birthday != nil } } ? [(Agenda.birthdays, "Birthdays")] : []))
+        group(tr("Other"), names(all.filter { $0.subscription != nil }) + (settings.showsBirthdays && Books.shared.books(.people).contains { $0.items.values.contains { $0.person?.birthday != nil } } ? [(Agenda.birthdays, tr("Birthdays"))] : []))
         let month = Days.index(grid.month)
         var busy = Set<Int>()
         for event in Agenda.shared.events((month - 7)...(month + 42)) { for day in event.days where event.days.count < 100 { busy.insert(day) } }
@@ -48,14 +48,14 @@ final class CalendarSide: View {
         accessibilityChanged()
     }
     func toggle(_ id: String) { CalendarSettings.store.change { if $0.hidden.contains(id) { $0.hidden.remove(id) } else { $0.hidden.insert(id) } } }
-    override func menu(for event: MouseEvent) -> Menu? { controller.map { c in Menu([MenuItem("New Calendar…") { Sheets.newCalendar(c) }, MenuItem("New Subscription…") { Sheets.subscribe(c) }]) } }
+    override func menu(for event: MouseEvent) -> Menu? { controller.map { c in Menu([MenuItem(tr("New Calendar…")) { Sheets.newCalendar(c) }, MenuItem(tr("New Subscription…")) { Sheets.subscribe(c) }]) } }
     func menu(of id: String) -> Menu? {
         guard let controller else { return nil }
-        let only = MenuItem("Show Only This") { [unowned self] in let all = Set(rows.keys); CalendarSettings.store.change { $0.hidden = all.subtracting([id]) } }
-        let every = MenuItem("Show All", isEnabled: !CalendarSettings.now.hidden.isEmpty) { CalendarSettings.store.change { $0.hidden = [] } }
+        let only = MenuItem(tr("Show Only This")) { [unowned self] in let all = Set(rows.keys); CalendarSettings.store.change { $0.hidden = all.subtracting([id]) } }
+        let every = MenuItem(tr("Show All"), isEnabled: !CalendarSettings.now.hidden.isEmpty) { CalendarSettings.store.change { $0.hidden = [] } }
         guard let info = Books.shared[id]?.info else { return Menu([only, every]) }
-        return Menu([MenuItem("Change Name or Color…") { BookSheet.show(.events, info, on: controller.window) }, .separator, only, every, .separator, MenuItem("Export…") { Sheets.export(info, controller) }, .separator,
-                     MenuItem(info.subscription == nil ? "Delete…" : "Unsubscribe…", isEnabled: info.subscription != nil || !info.isReadOnly) { BookSheet.delete(info, .events, on: controller.window) }])
+        return Menu([MenuItem(tr("Change Name or Color…")) { BookSheet.show(.events, info, on: controller.window) }, .separator, only, every, .separator, MenuItem(tr("Export…")) { Sheets.export(info, controller) }, .separator,
+                     MenuItem(info.subscription == nil ? tr("Delete…") : tr("Unsubscribe…"), isEnabled: info.subscription != nil || !info.isReadOnly) { BookSheet.delete(info, .events, on: controller.window) }])
     }
     override func layout() {
         let size = grid.naturalSize(), w = bounds.width - 20, height = size.height + 8
@@ -105,18 +105,18 @@ final class ResultList: View {
     init(_ controller: CalendarWindow) {
         self.controller = controller
         var event: (Int) -> Shown? = { _ in nil }
-        let name = TableColumn("Event", width: 260, isFlexible: true) { event($0)?.name ?? "" }
+        let name = TableColumn(tr("Event"), width: 260, isFlexible: true) { event($0)?.name ?? "" }
         name.mark = { row, _ in event(row).map { Agenda.shared.tint($0.book) } }
-        table = TableView([name, TableColumn("When", width: 290) { event($0)?.when ?? "" }, TableColumn("Place", width: 160) { event($0)?.place.components(separatedBy: "\n")[0] ?? "" }])
+        table = TableView([name, TableColumn(tr("When"), width: 290) { event($0)?.when ?? "" }, TableColumn(tr("Place"), width: 160) { event($0)?.place.components(separatedBy: "\n")[0] ?? "" }])
         super.init()
         event = { [unowned self] in events.indices.contains($0) ? events[$0] : nil }
-        table.accessibilityLabel = "Found Events"
+        table.accessibilityLabel = tr("Found Events")
         table.onOpen = { [unowned self] row in if let one = event(row) { self.controller.reveal(one) } }
         addSubview(table)
     }
     func show(_ new: [Shown], _ words: String) {
         events = new
-        table.emptyMessage = "No event has “\(words)” in it."
+        table.emptyMessage = tr("No event has “\(words)” in it.")
         // Begin with what is still to come.
         let now = Date(), next = new.firstIndex { $0.occurrence.end >= now } ?? new.count - 1
         table.refresh(count: new.count, selected: next >= 0 && !new.isEmpty ? [next] : [])

@@ -23,7 +23,7 @@ struct Shown: Equatable {
     /// Shown above the hours, as it takes a day or more.
     var isBar: Bool { isDay || occurrence.end.timeIntervalSince(occurrence.start) >= 86400 }
     var isCancelled: Bool { occurrence.content.text("STATUS").uppercased() == "CANCELLED" }
-    var name: String { title.isEmpty ? "New Event" : title }
+    var name: String { title.isEmpty ? tr("New Event") : title }
     static func sooner(_ a: Shown, _ b: Shown) -> Bool {
         if a.isBar != b.isBar { return a.isBar }
         if a.isBar { return (a.days.lowerBound, -a.days.count, a.title, a.key) < (b.days.lowerBound, -b.days.count, b.title, b.key) }
@@ -95,7 +95,7 @@ final class Agenda {
                 var content = Component("VEVENT"), moment = Moment(day: Days.date(at))
                 moment.isDay = true
                 let age = day.year.map { year - $0 } ?? 0
-                content.setText("SUMMARY", "\(title)’s Birthday" + (age > 0 ? " (\(age))" : ""))
+                content.setText("SUMMARY", age > 0 ? tr("\(title)’s Birthday (\(age))") : tr("\(title)’s Birthday"))
                 out.append(Shown(Self.birthdays, name, Entry.Occurrence(start: Days.date(at), end: Days.date(at + 1), isDay: true, id: moment, content: content), repeats: true))
             }
         }
@@ -130,7 +130,12 @@ final class Agenda {
 }
 
 struct CalendarSettings: Codable, Equatable {
-    enum Mode: String, Codable, CaseIterable { case day, week, month, year; var title: String { rawValue.capitalized } }
+    enum Mode: String, Codable, CaseIterable {
+        case day, week, month, year
+        var title: String { switch self { case .day: tr("Day"); case .week: tr("Week"); case .month: tr("Month"); case .year: tr("Year") } }
+        /// In the View menu.
+        var choice: String { switch self { case .day: tr("By Day"); case .week: tr("By Week"); case .month: tr("By Month"); case .year: tr("By Year") } }
+    }
     var mode = Mode.month, hidden: Set<String> = []
     /// Where new events go.
     var book: String?

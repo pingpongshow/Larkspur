@@ -15,7 +15,7 @@ final class CalendarWindow {
     private(set) var day = Days.today
     private(set) var selection: String?
     private(set) var page: CalendarPage!
-    private let board = Board(), head = PageHead(), modes: SegmentedControl, search = SearchField("Search Events"), split: SplitView, side: CalendarSide
+    private let board = Board(), head = PageHead(), modes: SegmentedControl, search = SearchField(tr("Search Events")), split: SplitView, side: CalendarSide
     private var results: ResultList?, editor: EventEditor?, observation: Observation?, minute: EventLoop.Timer?, typing: EventLoop.Timer?
     var card: Popover?
     private var mode: CalendarSettings.Mode { CalendarSettings.now.mode }
@@ -26,11 +26,11 @@ final class CalendarWindow {
         var choose: (Int) -> Void = { _ in }
         let all = CalendarSettings.Mode.allCases
         modes = SegmentedControl(all.map(\.title), selected: all.firstIndex(of: CalendarSettings.now.mode)!) { choose($0) }
-        modes.accessibilityLabel = "View"
+        modes.accessibilityLabel = tr("View")
         side = CalendarSide(Days.today)
         split = SplitView(side: SidebarBackground(side), main: BelowToolbar(board), length: 208, limits: 202...320)
-        let toggle = ToolbarButton(.sidebar, "Calendars") {}, add = ToolbarButton(.plus, "New Event") {}
-        window = Window(title: "Calendar", size: Size(1080, 720), minimumSize: Size(620, 420), toolbar: Toolbar(leading: [toggle, add], center: modes, search: search), isFullHeight: true)
+        let toggle = ToolbarButton(.sidebar, tr("Calendars")) {}, add = ToolbarButton(.plus, tr("New Event")) {}
+        window = Window(title: tr("Calendar"), size: Size(1080, 720), minimumSize: Size(620, 420), toolbar: Toolbar(leading: [toggle, add], center: modes, search: search), isFullHeight: true)
         window.content.addSubview(Filling(split))
         split.minimumMain = 420
         split.setCollapsed(!CalendarSettings.now.showsSidebar, animated: false)
@@ -174,7 +174,7 @@ final class CalendarWindow {
     }
     private func begin(_ draft: Shown?) {
         guard let draft else {
-            Alert("There is no calendar for new events.", message: "Make one with New Calendar in the File menu.").show(on: window)
+            Alert(tr("There is no calendar for new events."), message: tr("Make one with New Calendar in the File menu.")).show(on: window)
             return
         }
         Agenda.shared.draft = draft
@@ -236,7 +236,7 @@ final class CalendarWindow {
         let old = Details(shown, Books.shared[shown.book]?.items[shown.item]?.entry)
         var new = old
         (new.start, new.end) = (draft.occurrence.start, draft.occurrence.end)
-        Edits.change(shown, from: old, to: new, "Move Event", on: window) { [unowned self] _ in
+        Edits.change(shown, from: old, to: new, tr("Move Event", context: "undo"), on: window) { [unowned self] _ in
             Agenda.shared.draft = nil
             dayMoved(to: draft.days.lowerBound)
             refresh()
@@ -267,21 +267,21 @@ final class CalendarWindow {
 
     func menu(of shown: Shown) -> Menu {
         let fixed = Agenda.shared.isFixed(shown.book)
-        var items = [MenuItem(fixed ? "Show Details" : "Edit Event") { [unowned self] in open(shown) }]
-        if let page = shown.occurrence.content["URL"]?.value, page.hasPrefix("http") { items.append(MenuItem("Open Page") { _ = Launcher.run(["xdg-open", page]) }) }
+        var items = [MenuItem(fixed ? tr("Show Details") : tr("Edit Event")) { [unowned self] in open(shown) }]
+        if let page = shown.occurrence.content["URL"]?.value, page.hasPrefix("http") { items.append(MenuItem(tr("Open Page")) { _ = Launcher.run(["xdg-open", page]) }) }
         if !fixed {
-            items.append(MenuItem("Calendar", submenu: Menu(Books.shared.books(.events).filter { !Agenda.shared.isFixed($0.id) }.map { book in
+            items.append(MenuItem(tr("Calendar"), submenu: Menu(Books.shared.books(.events).filter { !Agenda.shared.isFixed($0.id) }.map { book in
                 MenuItem(book.info.name, state: book.id == shown.book ? .on : .off) { [unowned self] in if book.id != shown.book { move(shown, to: book.id) } }
             })))
         }
-        items += [.separator, MenuItem("Copy") { [unowned self] in copy(shown) }, MenuItem("Duplicate", isEnabled: CalendarSettings.bookForNew != nil) { [unowned self] in duplicate(shown) }]
-        if !fixed { items += [.separator, MenuItem("Delete") { [unowned self] in delete(shown) }] }
+        items += [.separator, MenuItem(tr("Copy")) { [unowned self] in copy(shown) }, MenuItem(tr("Duplicate"), isEnabled: CalendarSettings.bookForNew != nil) { [unowned self] in duplicate(shown) }]
+        if !fixed { items += [.separator, MenuItem(tr("Delete")) { [unowned self] in delete(shown) }] }
         return Menu(items)
     }
     func menu(ofDay day: Int, minute: Int? = nil) -> Menu {
-        Menu([MenuItem("New Event") { [unowned self] in if let minute { create(day, from: minute, to: minute + 60) } else { create(day...day) } },
-              MenuItem("Paste", isEnabled: copied != nil) { [unowned self] in paste(on: day) }, .separator,
-              MenuItem("Show Day") { [unowned self] in showDay(day) }, MenuItem("Go to Today") { [unowned self] in goToday() }])
+        Menu([MenuItem(tr("New Event")) { [unowned self] in if let minute { create(day, from: minute, to: minute + 60) } else { create(day...day) } },
+              MenuItem(tr("Paste"), isEnabled: copied != nil) { [unowned self] in paste(on: day) }, .separator,
+              MenuItem(tr("Show Day")) { [unowned self] in showDay(day) }, MenuItem(tr("Go to Today")) { [unowned self] in goToday() }])
     }
 
     // MARK: Searching
@@ -362,14 +362,14 @@ final class Board: View {
         case .undo: Books.shared.undo()
         case .redo: Books.shared.redo()
         case .copy: if let one = controller.selected { controller.copy(one) }
-        case .cut: if let one = controller.selected { controller.copy(one); Edits.delete(one, on: controller.window, "Cut Event"); controller.takeFocus() }
+        case .cut: if let one = controller.selected { controller.copy(one); Edits.delete(one, on: controller.window, tr("Cut Event", context: "undo")); controller.takeFocus() }
         case .paste: controller.paste(on: controller.day)
         case .delete: if let one = controller.selected { controller.delete(one) }
         default: break
         }
     }
     override func title(of command: EditCommand) -> String? {
-        switch command { case .undo: Books.shared.undoTitle.map { "Undo " + $0 }; case .redo: Books.shared.redoTitle.map { "Redo " + $0 }; default: nil }
+        switch command { case .undo: Books.shared.undoTitle.map { tr("Undo \($0)") }; case .redo: Books.shared.redoTitle.map { tr("Redo \($0)") }; default: nil }
     }
 }
 
@@ -380,9 +380,9 @@ final class PageHead: View {
     private let back: ToolbarButton, today: Button, forward: ToolbarButton
     init() {
         var step: (Int) -> Void = { _ in }
-        back = ToolbarButton(.back, "Back") { step(-1) }
-        today = Button("Today") { step(0) }
-        forward = ToolbarButton(.forward, "Forward") { step(1) }
+        back = ToolbarButton(.back, tr("Back")) { step(-1) }
+        today = Button(tr("Today")) { step(0) }
+        forward = ToolbarButton(.forward, tr("Forward")) { step(1) }
         super.init()
         step = { [unowned self] in onStep($0) }
         for view in [name, year, back, today, forward] as [View] { addSubview(view) }

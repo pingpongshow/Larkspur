@@ -90,6 +90,10 @@
 "Rand"
 "{0} = {1}"
 
+[CalendarApp]
+""
+"webcal://example.org/holidays.ics"
+
 [Clock]
 ""
 "Abu Dhabi"
