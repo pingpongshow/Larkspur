@@ -16,7 +16,7 @@ final class ListSide: View {
         super.init(frame: frame)
         addSubview(scroller)
         tiles.onPick = { [unowned self] in controller?.show($0) }
-        accessibilityLabel = "Lists"
+        accessibilityLabel = tr("Lists")
     }
     func refresh() {
         guard let controller else { return }
@@ -38,7 +38,7 @@ final class ListSide: View {
             }
         }
         let all = Todo.shared.lists.map(\.info).sorted { ($0.order, $0.name) < ($1.order, $1.name) }
-        group("My Lists", all.filter { one in !accounts.accounts.contains { $0.id == one.account } })
+        group(tr("My Lists"), all.filter { one in !accounts.accounts.contains { $0.id == one.account } })
         for account in accounts.accounts { group(account.name, all.filter { $0.account == account.id }, problem: accounts.problems[account.id]) }
         if let focused, let row = rows[focused], !row.isFocused { controller.window.focus(row) }
         setNeedsLayout()
@@ -67,7 +67,7 @@ final class ListSide: View {
 
     // MARK: Menus
 
-    override func menu(for event: MouseEvent) -> Menu? { controller.map { c in Menu([MenuItem("New List…") { c.newList() }]) } }
+    override func menu(for event: MouseEvent) -> Menu? { controller.map { c in Menu([MenuItem(tr("New List…")) { c.newList() }]) } }
     func menu(of id: String) -> Menu? {
         guard let controller, let info = Books.shared[id]?.info else { return nil }
         let fixed = info.isReadOnly || info.subscription != nil, group = Todo.shared.lists.map(\.info).filter { $0.account == info.account }.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
@@ -78,10 +78,10 @@ final class ListSide: View {
             Books.shared.together { for (n, var one) in new.enumerated() where one.order != n { one.order = n; Books.shared.save(one) } }
         }
         return Menu([
-            MenuItem("Change Name or Color…") { BookSheet.show(.tasks, info, on: controller.window) },
-            MenuItem("Move Up", isEnabled: i > 0) { move(-1) }, MenuItem("Move Down", isEnabled: i + 1 < group.count) { move(1) }, .separator,
-            MenuItem("New List…") { controller.newList() }, .separator,
-            MenuItem(info.subscription == nil ? "Delete…" : "Unsubscribe…", isEnabled: !fixed || info.subscription != nil) { BookSheet.delete(info, .tasks, on: controller.window) },
+            MenuItem(tr("Change Name or Color…")) { BookSheet.show(.tasks, info, on: controller.window) },
+            MenuItem(tr("Move Up"), isEnabled: i > 0) { move(-1) }, MenuItem(tr("Move Down"), isEnabled: i + 1 < group.count) { move(1) }, .separator,
+            MenuItem(tr("New List…")) { controller.newList() }, .separator,
+            MenuItem(info.subscription == nil ? tr("Delete…") : tr("Unsubscribe…"), isEnabled: !fixed || info.subscription != nil) { BookSheet.delete(info, .tasks, on: controller.window) },
         ])
     }
     override func layout() { scroller.frame = bounds }
@@ -108,7 +108,7 @@ private final class TileGrid: View {
             tile.frame = Rect(wide ? 0 : Double(column) * (bounds.width - w), Double(i / 2) * (Self.height + Self.gap), wide ? bounds.width : w, Self.height)
         }
     }
-    override var accessibility: Accessibility? { Accessibility(.group, label: "Overviews") }
+    override var accessibility: Accessibility? { Accessibility(.group, label: tr("Overviews")) }
 }
 private final class SmartTile: PressControl {
     let place: Place
@@ -128,7 +128,7 @@ private final class SmartTile: PressControl {
         title.draw(place.title, in: Rect(10, 35, w - 20, 18), font: Font(size: 12, weight: 600), color: isOn ? white : theme.secondaryText, on: canvas)
         drawFocusRing(canvas)
     }
-    override var accessibility: Accessibility? { var out = Accessibility(.radioButton, label: "\(place.title), \(count)"); (out.toggle, out.actions) = (isOn ? .on : .off, [.press]); return out }
+    override var accessibility: Accessibility? { var out = Accessibility(.radioButton, label: tr("\(place.title), \(count)")); (out.toggle, out.actions) = (isOn ? .on : .off, [.press]); return out }
 }
 private final class GroupTitle: View {
     private let title: String, problem: String?
@@ -168,5 +168,5 @@ private final class ListRow: PressControl {
         number.draw(DateWords.number(count), in: Rect(rtl ? 8 : w - 42, 0, 34, bounds.height), font: Font(size: 12), color: strong ? white : theme.secondaryText, alignment: .trailing, on: canvas)
         drawFocusRing(canvas)
     }
-    override var accessibility: Accessibility? { var out = Accessibility(.radioButton, label: "\(name), \(count)"); (out.toggle, out.actions) = (isOn ? .on : .off, [.press]); return out }
+    override var accessibility: Accessibility? { var out = Accessibility(.radioButton, label: tr("\(name), \(count)")); (out.toggle, out.actions) = (isOn ? .on : .off, [.press]); return out }
 }

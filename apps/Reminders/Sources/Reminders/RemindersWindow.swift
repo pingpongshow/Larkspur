@@ -12,15 +12,15 @@ final class RemindersWindow {
     let window: Window, todo = Todo.shared, side = ListSide()
     private(set) var table: TaskTable!
     private(set) var place = RemindersSettings.now.place
-    private let pane = Pane(), head = PlaceHead(), search = SearchField("Search Reminders"), split: SplitView, add: ToolbarButton
+    private let pane = Pane(), head = PlaceHead(), search = SearchField(tr("Search Reminders")), split: SplitView, add: ToolbarButton
     private var observation: Observation?, minute: EventLoop.Timer?, typing: EventLoop.Timer?, editor: TaskEditor?, most = 200
     var isSearching: Bool { !search.text.allSatisfy(\.isWhitespace) }
 
     private init() {
         split = SplitView(side: SidebarBackground(side), main: BelowToolbar(pane), length: 236, limits: 210...340)
-        let toggle = ToolbarButton(.sidebar, "Lists") {}
-        add = ToolbarButton(.plus, "New Reminder") {}
-        window = Window(title: "Reminders", size: Size(860, 600), minimumSize: Size(520, 360), toolbar: Toolbar(leading: [toggle, add], search: search), isFullHeight: true)
+        let toggle = ToolbarButton(.sidebar, tr("Lists")) {}
+        add = ToolbarButton(.plus, tr("New Reminder")) {}
+        window = Window(title: tr("Reminders"), size: Size(860, 600), minimumSize: Size(520, 360), toolbar: Toolbar(leading: [toggle, add], search: search), isFullHeight: true)
         window.content.addSubview(Filling(split))
         split.minimumMain = 320
         split.setCollapsed(!RemindersSettings.now.showsSidebar, animated: false)
@@ -61,7 +61,7 @@ final class RemindersWindow {
         let title = window.title, pages = PrintPages(title: title)
         pages.heading(title)
         let groups = table.groups.filter { !$0.tasks.isEmpty }
-        if groups.isEmpty { pages.text("No reminders", color: Color(hex: 0x555A62)) }
+        if groups.isEmpty { pages.text(tr("No reminders"), color: Color(hex: 0x555A62)) }
         for (i, group) in groups.enumerated() {
             if let name = group.title, !name.isEmpty {
                 if i > 0 { pages.space(10) }
@@ -90,16 +90,16 @@ final class RemindersWindow {
         if isSearching {
             let found = todo.search(words).sorted { ($0.isDone ? 1 : 0, $0.order) < ($1.isDone ? 1 : 0, $1.order) }
             groups = [Group(id: "found", title: nil, tasks: Array(found.prefix(500)))]
-            table.emptyWords = Books.shared.hasLoaded ? "No reminder has “\(words)” in it." : ""
-            head.show("Search", theme: nil, words: found.count == 1 ? "1 reminder" : "\(found.count) reminders", toggle: nil)
+            table.emptyWords = Books.shared.hasLoaded ? tr("No reminder has “\(words)” in it.") : ""
+            head.show(tr("Search"), theme: nil, words: tr("\(found.count) reminders", one: "\(found.count) reminder", count: found.count), toggle: nil)
         } else {
             groups = Arranging.groups(place, todo.all, names: names, showsDone: showsDone, staying: todo.staying, most: most).filter { place != .all || !$0.tasks.isEmpty }
             let open = todo.count(place), done: Int = { if case .list(let id) = place { todo.all.lazy.filter { $0.book == id && $0.isDone }.count } else { place == .all ? todo.count(.done) : 0 } }()
-            table.emptyWords = !Books.shared.hasLoaded ? "" : place == .today ? "Nothing is left for today." : place == .done ? "Nothing is completed yet." : place == .scheduled ? "No reminder has a day." : place == .flagged ? "No reminder is flagged." : done > 0 ? "All is done." : "No reminders"
-            head.show(place.title, theme: place.tint, words: place == .done ? "\(open)" : (open == 1 ? "1 reminder" : "\(open) reminders") + (done > 0 ? "  ·  \(done) completed" : ""), toggle: done > 0 ? showsDone ? "Hide Completed" : "Show Completed" : nil)
+            table.emptyWords = !Books.shared.hasLoaded ? "" : place == .today ? tr("Nothing is left for today.") : place == .done ? tr("Nothing is completed yet.") : place == .scheduled ? tr("No reminder has a day.") : place == .flagged ? tr("No reminder is flagged.") : done > 0 ? tr("All is done.") : tr("No reminders")
+            head.show(place.title, theme: place.tint, words: place == .done ? open.formatted() : tr("\(open) reminders", one: "\(open) reminder", count: open) + (done > 0 ? "  ·  " + tr("\(done) completed", one: "\(done) completed", count: done) : ""), toggle: done > 0 ? showsDone ? tr("Hide Completed") : tr("Show Completed") : nil)
         }
         table.hasOlder = !isSearching && place == .done && todo.count(.done) > most
-        window.title = isSearching ? "Reminders" : place.title.isEmpty ? "Reminders" : place.title
+        window.title = isSearching ? tr("Reminders") : place.title.isEmpty ? tr("Reminders") : place.title
         add.isEnabled = canAdd
         table.show(groups, animated: animated)
         side.refresh()
@@ -149,7 +149,7 @@ final class RemindersWindow {
         guard canAdd else { return tellNoList() }
         table.begin(after: table.selectedTasks.last?.key)
     }
-    func tellNoList() { Alert("Reminders can’t be added here.", message: "Make a list of your own with New List in the File menu.").show(on: window) }
+    func tellNoList() { Alert(tr("Reminders can’t be added here."), message: tr("Make a list of your own with New List in the File menu.")).show(on: window) }
     func newList() { BookSheet.show(.tasks, on: window) { [weak self] in self?.show(.list($0.id)) } }
     func openDetails(_ task: Task, beside row: TaskRow) {
         guard editor == nil, !todo.isFixed(task.book) else { return }
@@ -174,31 +174,31 @@ final class RemindersWindow {
         func day(_ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: today)! }
         let weekend = (calendar.nextDate(after: today, matching: DateComponents(weekday: 7), matchingPolicy: .nextTime) ?? day(6)), isDone = tasks.allSatisfy(\.isDone), isFlagged = tasks.allSatisfy(\.isFlagged)
         var items = [
-            MenuItem(isDone ? "Mark as Not Completed" : "Mark as Completed", isEnabled: can) { [unowned self] in todo.toggle(tasks) },
-            MenuItem("Show Details", isEnabled: can && tasks.count == 1) { [unowned self] in table.openDetails(first.key) }, .separator,
-            MenuItem("Due", submenu: Menu([
-                MenuItem("Today", isEnabled: can) { [unowned self] in todo.set(day: today, of: tasks) }, MenuItem("Tomorrow", isEnabled: can) { [unowned self] in todo.set(day: day(1), of: tasks) },
-                MenuItem("Saturday", isEnabled: can) { [unowned self] in todo.set(day: weekend, of: tasks) }, MenuItem("In a Week", isEnabled: can) { [unowned self] in todo.set(day: day(7), of: tasks) }, .separator,
-                MenuItem("No Day", isEnabled: can && tasks.contains { $0.due != nil }) { [unowned self] in todo.set(day: nil, of: tasks) },
+            MenuItem(isDone ? tr("Mark as Not Completed") : tr("Mark as Completed"), isEnabled: can) { [unowned self] in todo.toggle(tasks) },
+            MenuItem(tr("Show Details"), isEnabled: can && tasks.count == 1) { [unowned self] in table.openDetails(first.key) }, .separator,
+            MenuItem(tr("Due"), submenu: Menu([
+                MenuItem(tr("Today"), isEnabled: can) { [unowned self] in todo.set(day: today, of: tasks) }, MenuItem(tr("Tomorrow"), isEnabled: can) { [unowned self] in todo.set(day: day(1), of: tasks) },
+                MenuItem(tr("Saturday"), isEnabled: can) { [unowned self] in todo.set(day: weekend, of: tasks) }, MenuItem(tr("In a Week"), isEnabled: can) { [unowned self] in todo.set(day: day(7), of: tasks) }, .separator,
+                MenuItem(tr("No Day"), isEnabled: can && tasks.contains { $0.due != nil }) { [unowned self] in todo.set(day: nil, of: tasks) },
             ])),
-            MenuItem("Priority", submenu: Menu(["None", "Low", "Medium", "High"].enumerated().map { i, name in
-                MenuItem(name, isEnabled: can, state: tasks.allSatisfy { $0.importance == i } ? .on : .off) { [unowned self] in todo.change(tasks, "Change Priority") { $1.importance = i } }
+            MenuItem(tr("Priority"), submenu: Menu([tr("None", context: "priority"), tr("Low", context: "priority"), tr("Medium", context: "priority"), tr("High", context: "priority")].enumerated().map { i, name in
+                MenuItem(name, isEnabled: can, state: tasks.allSatisfy { $0.importance == i } ? .on : .off) { [unowned self] in todo.change(tasks, tr("Change Priority", context: "undo")) { $1.importance = i } }
             })),
-            MenuItem(isFlagged ? "Remove Flag" : "Flag", isEnabled: can) { [unowned self] in flag(tasks) },
-            MenuItem("Move to List", submenu: Menu(todo.lists.filter { !todo.isFixed($0.id) }.map { book in
+            MenuItem(isFlagged ? tr("Remove Flag") : tr("Flag"), isEnabled: can) { [unowned self] in flag(tasks) },
+            MenuItem(tr("Move to List"), submenu: Menu(todo.lists.filter { !todo.isFixed($0.id) }.map { book in
                 MenuItem(book.info.name, isEnabled: can, state: tasks.allSatisfy { $0.book == book.id } ? .on : .off) { [unowned self] in todo.move(tasks, to: book.id) }
             })), .separator,
         ]
         let page = first.entry.main["URL"]?.value ?? ""
-        if tasks.count == 1, page.hasPrefix("http") { items.append(MenuItem("Open Page") { _ = Launcher.run(["xdg-open", page]) }) }
-        items += [MenuItem("Copy") { [unowned self] in table.perform(.copy) }, MenuItem("Delete", isEnabled: can) { [unowned self] in table.deleteSelected() }]
+        if tasks.count == 1, page.hasPrefix("http") { items.append(MenuItem(tr("Open Page")) { _ = Launcher.run(["xdg-open", page]) }) }
+        items += [MenuItem(tr("Copy")) { [unowned self] in table.perform(.copy) }, MenuItem(tr("Delete"), isEnabled: can) { [unowned self] in table.deleteSelected() }]
         return Menu(items)
     }
-    func flag(_ tasks: [Task]) { let isFlagged = tasks.allSatisfy(\.isFlagged); todo.change(tasks, isFlagged ? "Remove Flag" : "Flag") { $1.isFlagged = !isFlagged } }
+    func flag(_ tasks: [Task]) { let isFlagged = tasks.allSatisfy(\.isFlagged); todo.change(tasks, isFlagged ? tr("Remove Flag", context: "undo") : tr("Flag", context: "undo")) { $1.isFlagged = !isFlagged } }
     func menuOfPlace() -> Menu? {
-        var items = [MenuItem("New Reminder", isEnabled: canAdd) { [unowned self] in create() }, MenuItem("Paste", isEnabled: canAdd && Clipboard.shared.hasText) { [unowned self] in table.perform(.paste) }]
-        if canToggleDone { items += [.separator, MenuItem(showsDone ? "Hide Completed" : "Show Completed") { [unowned self] in toggleDone() }] }
-        if case .list(let id) = place, !isSearching { items.append(MenuItem("Delete Completed…", isEnabled: !todo.isFixed(id) && todo.all.contains { $0.book == id && $0.isDone }) { [unowned self] in todo.clearDone(in: id, on: window) }) }
+        var items = [MenuItem(tr("New Reminder"), isEnabled: canAdd) { [unowned self] in create() }, MenuItem(tr("Paste"), isEnabled: canAdd && Clipboard.shared.hasText) { [unowned self] in table.perform(.paste) }]
+        if canToggleDone { items += [.separator, MenuItem(showsDone ? tr("Hide Completed") : tr("Show Completed")) { [unowned self] in toggleDone() }] }
+        if case .list(let id) = place, !isSearching { items.append(MenuItem(tr("Delete Completed…"), isEnabled: !todo.isFixed(id) && todo.all.contains { $0.book == id && $0.isDone }) { [unowned self] in todo.clearDone(in: id, on: window) }) }
         return Menu(items)
     }
 }
@@ -264,9 +264,9 @@ enum SettingsWindow {
         if let window { return window.activate() }
         let books = Todo.shared.lists.filter { !Todo.shared.isFixed($0.id) }
         let list = PopUpButton(books.map(\.info.name), selected: books.firstIndex { $0.id == Todo.shared.listForNew } ?? 0) { i in RemindersSettings.store.change { $0.list = books[i].id } }
-        let accounts = LinkRow("Accounts", value: "\(AccountSettings.store.settings.accounts.count)") { SettingsApp.open(.accounts) }
-        let stack = Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [Card([Row("List for new reminders", note: "For those made in Today, Scheduled or Flagged.", list)]), Card([accounts])])
-        let size = Size(460, stack.naturalSize(forWidth: 460).height.rounded(.up)), new = Window(title: "Reminders Settings", size: size, minimumSize: Size(460, 160), kind: .settings)
+        let accounts = LinkRow(tr("Accounts"), value: "\(AccountSettings.store.settings.accounts.count)") { SettingsApp.open(.accounts) }
+        let stack = Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [Card([Row(tr("List for new reminders"), note: tr("For those made in Today, Scheduled or Flagged."), list)]), Card([accounts])])
+        let size = Size(460, stack.naturalSize(forWidth: 460).height.rounded(.up)), new = Window(title: tr("Reminders Settings"), size: size, minimumSize: Size(460, 160), kind: .settings)
         new.content.addSubview(Filling(ScrollView(stack)))
         new.onClose = { window = nil }
         window = new

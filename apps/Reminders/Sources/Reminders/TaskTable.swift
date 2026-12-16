@@ -20,12 +20,12 @@ final class TaskTable: View {
 
     init(_ controller: RemindersWindow) {
         self.controller = controller
-        older = Button("Show Older") { controller.showOlder() }
+        older = Button(tr("Show Older")) { controller.showOlder() }
         super.init()
         empty.alignment = .center
         for view in [empty, older] as [View] { addSubview(view); view.isHidden = true }
         (editor.font, editor.textInset) = (TaskRow.titleFont, Size(2, 0))
-        editor.accessibilityLabel = "Reminder"
+        editor.accessibilityLabel = tr("Reminder")
         editor.onKey = { [unowned self] in editorKey($0) }
         editor.onChange = { [unowned self] _ in setNeedsLayout() }
         editor.onFocus = { [unowned self] isOn in if !isOn, !isSwitching, editing != nil { Application.shared.loop.schedule(after: 0) { [weak self] in self?.leave() } } }
@@ -164,7 +164,7 @@ final class TaskTable: View {
         guard let draft, draft.task.key == key else {
             if let task = Todo.shared[key], text != task.title {
                 if text.isEmpty { Todo.shared.delete([task]); return nil }
-                Todo.shared.change([task], "Change Reminder") { $1.setText("SUMMARY", text) }
+                Todo.shared.change([task], tr("Change Reminder", context: "undo")) { $1.setText("SUMMARY", text) }
             }
             return key
         }
@@ -357,7 +357,7 @@ final class TaskTable: View {
         }
     }
     override func title(of command: EditCommand) -> String? {
-        switch command { case .undo: Books.shared.undoTitle.map { "Undo " + $0 }; case .redo: Books.shared.redoTitle.map { "Redo " + $0 }; default: nil }
+        switch command { case .undo: Books.shared.undoTitle.map { tr("Undo \($0)") }; case .redo: Books.shared.redoTitle.map { tr("Redo \($0)") }; default: nil }
     }
     /// Every line becomes one.
     private func paste(_ text: String) {
@@ -368,7 +368,7 @@ final class TaskTable: View {
         guard !lines.isEmpty, let book = place ?? after?.book ?? Todo.shared.listForNew, !Todo.shared.isFixed(book) else { return }
         let list = Arranging.nested(Todo.shared.all.filter { $0.book == book }).tasks, last = list.map(\.order).max() ?? 0
         var new: [String] = []
-        Books.shared.step(lines.count == 1 ? "Paste Reminder" : "Paste \(lines.count) Reminders") {
+        Books.shared.step(lines.count == 1 ? tr("Paste Reminder", context: "undo") : tr("Paste \(lines.count) Reminders", one: "Paste \(lines.count) Reminder", count: lines.count, context: "undo")) {
             Books.shared.together {
                 for (i, line) in lines.enumerated() {
                     var entry = Entry(new: .task)
@@ -433,7 +433,7 @@ final class TaskTable: View {
         if !wasWriting, controller.canAdd { begin() }
     }
     override func menu(for event: MouseEvent) -> Menu? { controller.menuOfPlace() }
-    override var accessibility: Accessibility? { Accessibility(.list, label: "Reminders") }
+    override var accessibility: Accessibility? { Accessibility(.list, label: tr("Reminders")) }
 }
 
 private final class GroupHead: View {

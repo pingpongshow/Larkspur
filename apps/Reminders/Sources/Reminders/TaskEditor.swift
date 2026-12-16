@@ -29,23 +29,23 @@ final class TaskEditor {
     init(_ task: Task, beside view: View, at rect: Rect, _ controller: RemindersWindow) {
         let start = Details(task)
         (self.task, self.controller, old, now) = (task, controller, start, start)
-        title = TextField(start.title, placeholder: "Reminder", font: Font(size: 17, weight: 600), isPlain: true)
+        title = TextField(start.title, placeholder: tr("Reminder"), font: Font(size: 17, weight: 600), isPlain: true)
         notes = TextView.scrolling(start.notes)
-        page = TextField(start.page, placeholder: "Address of a page")
+        page = TextField(start.page, placeholder: tr("Address of a page"))
         let calendar = Task.calendar, parts = start.due.map { calendar.dateComponents([.hour, .minute], from: $0) }
         (hasDay, hasTime, flag) = (Switch(isOn: start.due != nil), Switch(isOn: start.due != nil && !start.isDay), Switch(isOn: start.isFlagged))
         day = DateField(start.due ?? Date())
         time = TimeField(start.due == nil || start.isDay ? min(23, calendar.component(.hour, from: Date()) + 1) * 60 : parts!.hour! * 60 + parts!.minute!)
-        importance = PopUpButton(["None", "Low", "Medium", "High"], selected: start.importance)
+        importance = PopUpButton([tr("None", context: "priority"), tr("Low", context: "priority"), tr("Medium", context: "priority"), tr("High", context: "priority")], selected: start.importance)
         let books = Todo.shared.lists.filter { !Todo.shared.isFixed($0.id) }
         list = PopUpButton(books.map(\.info.name), selected: books.firstIndex { $0.id == start.book } ?? 0)
         repeats = RepeatEditor(start.rule, start: task.entry.main.due ?? Moment(day: Date()))
-        early = AlertEditor(start.early, isDay: start.isDay, titles: ["Early reminder", "Another"], isEarly: true)
+        early = AlertEditor(start.early, isDay: start.isDay, titles: [tr("Early reminder"), tr("Another")], isEarly: true)
 
-        (title.accessibilityLabel, notes.text.accessibilityLabel) = ("Title", "Notes")
-        (hasDay.accessibilityLabel, hasTime.accessibilityLabel, day.accessibilityLabel, time.accessibilityLabel) = ("On a day", "At a time", "Day", "Time")
-        (notes.text.tabMovesOn, notes.text.placeholder, notes.text.textInset) = (true, "Notes", Size(6, 6))
-        fixed = (Row("Day", day, hasDay), Row("Time", time, hasTime))
+        (title.accessibilityLabel, notes.text.accessibilityLabel) = (tr("Title"), tr("Notes"))
+        (hasDay.accessibilityLabel, hasTime.accessibilityLabel, day.accessibilityLabel, time.accessibilityLabel) = (tr("On a day"), tr("At a time"), tr("Day"), tr("Time"))
+        (notes.text.tabMovesOn, notes.text.placeholder, notes.text.textInset) = (true, tr("Notes"), Size(6, 6))
+        fixed = (Row(tr("Day"), day, hasDay), Row(tr("Time"), time, hasTime))
         var tint: () -> Color = { Todo.shared.tint(start.book) }
         let dot = ColorDot { tint() }
         tint = { [unowned self] in Todo.shared.tint(now.book) }
@@ -70,10 +70,10 @@ final class TaskEditor {
         early.onRows = { [unowned self] in self.now.early = self.early.alerts; self.showRows() }
         for field in [title, page] { field.onSubmit = { [unowned self] _ in self.popover.close(); return true } }
 
-        let done = Button("Done", style: .prominent) { [unowned self] in popover.close() }
+        let done = Button(tr("Done"), style: .prominent) { [unowned self] in popover.close() }
         done.isDefault = true
-        let delete = Button("Delete") { [unowned self] in self.wasDeleted = true; popover.close() }
-        more.show([Row("Flag", flag), Row("Priority", importance), Row("List", dot, list), Row("Page", share: 0.7, page)])
+        let delete = Button(tr("Delete")) { [unowned self] in self.wasDeleted = true; popover.close() }
+        more.show([Row(tr("Flag"), flag), Row(tr("Priority"), importance), Row(tr("List"), dot, list), Row(tr("Page"), share: 0.7, page)])
         let head = Stack(.vertical, insets: Insets(top: 2, left: 4, bottom: 0, right: 4), alignment: .fill, [title])
         let stack = Stack(.vertical, spacing: 10, insets: Insets(top: 12, left: 14, bottom: 14, right: 14), alignment: .fill, [head, Boxed(notes.view), card, more, Stack(.horizontal, [delete, Spacer(), done])])
         card.show(rows)
@@ -110,7 +110,7 @@ final class TaskEditor {
         if wasDeleted { return Todo.shared.delete([task]) }
         guard !wasCancelled, now != old else { return }
         let (now, old) = (now, old), moment = now.due != nil ? moment : nil
-        Books.shared.step("Change Reminder") {
+        Books.shared.step(tr("Change Reminder", context: "undo")) {
             Todo.shared.change([task], "") { _, c in
                 if now.title != old.title, !now.title.isEmpty { c.setText("SUMMARY", now.title) }
                 if now.notes != old.notes { c.setText("DESCRIPTION", now.notes) }

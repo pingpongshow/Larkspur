@@ -31,7 +31,7 @@ final class TaskRow: View {
     func show(_ new: Task) {
         task = new
         (check.isOn, check.tint, check.isEnabled) = (new.isDone, Todo.shared.tint(new.book), !Todo.shared.isFixed(new.book) && new.item != "new")
-        check.name = new.title.isEmpty ? "New Reminder" : new.title
+        check.name = new.title.isEmpty ? tr("New Reminder") : new.title
         info.name = check.name
         info.isHidden = new.item == "new" || Todo.shared.isFixed(new.book)
         setNeedsDisplay()
@@ -90,7 +90,7 @@ final class TaskRow: View {
         let textW = textWidth(w), x = rtl ? w - textLeft - textW : textLeft
         var y = 7.0
         if let editor { y += max(18, editor.frame.height) } else {
-            if task.title.isEmpty { TextRowDrawing.placeholder("New Reminder", at: Point(x, y), textW, canvas) } else { canvas.draw(titleLayout!, at: Point(x, y)) }
+            if task.title.isEmpty { TextRowDrawing.placeholder(tr("New Reminder"), at: Point(x, y), textW, canvas) } else { canvas.draw(titleLayout!, at: Point(x, y)) }
             y += max(18, titleLayout!.height)
         }
         for line in detailLayouts { y += 2; canvas.draw(line, at: Point(x, y)); y += line.height }
@@ -134,7 +134,7 @@ final class TaskRow: View {
     }
     override var accessibility: Accessibility? {
         let more = [task.importance > 0 ? ["low", "medium", "high"][task.importance - 1] + " priority" : "", task.isFlagged ? "flagged" : ""].filter { !$0.isEmpty }
-        var out = Accessibility(.listItem, label: ([task.title.isEmpty ? "New Reminder" : task.title] + details().map(\.0) + more).joined(separator: ", "))
+        var out = Accessibility(.listItem, label: ([task.title.isEmpty ? tr("New Reminder") : task.title] + details().map(\.0) + more).joined(separator: ", "))
         (out.isSelected, out.actions) = (isSelected, [.press])
         return out
     }
@@ -178,5 +178,5 @@ final class InfoButton: PressControl {
     override func press() { action() }
     override var acceptsFocus: Bool { false }
     override func draw(_ canvas: Canvas) { if isShown || isPressed { canvas.draw(.info, in: bounds, size: 18, weight: 1.5, pressed(theme.accent)) } }
-    override var accessibility: Accessibility? { var out = Accessibility(.button, label: "Details of \(name)"); out.actions = [.press]; return out }
+    override var accessibility: Accessibility? { var out = Accessibility(.button, label: tr("Details of \(name)")); out.actions = [.press]; return out }
 }

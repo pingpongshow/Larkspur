@@ -1,4 +1,5 @@
 import Foundation
+import LarkspurKit
 import LarkspurBooks
 import LarkspurSystem
 
@@ -48,7 +49,7 @@ enum Place: Hashable, Codable {
     case today, scheduled, all, flagged, done, list(String)
     static let smart: [Place] = [.today, .scheduled, .all, .flagged, .done]
     var title: String {
-        switch self { case .today: "Today"; case .scheduled: "Scheduled"; case .all: "All"; case .flagged: "Flagged"; case .done: "Completed"; case .list(let id): Books.shared[id]?.info.name ?? "" }
+        switch self { case .today: tr("Today"); case .scheduled: tr("Scheduled"); case .all: tr("All", context: "reminders"); case .flagged: tr("Flagged"); case .done: tr("Completed"); case .list(let id): Books.shared[id]?.info.name ?? "" }
     }
 }
 
@@ -107,14 +108,14 @@ enum Arranging {
         case .scheduled:
             let due = all.filter { $0.due != nil && isOpen($0) }, late = due.filter { calendar.startOfDay(for: $0.due!) < today }
             let days = Dictionary(grouping: due.filter { calendar.startOfDay(for: $0.due!) >= today }) { calendar.startOfDay(for: $0.due!) }
-            return (late.isEmpty ? [] : [group("late", "Overdue", late, by: Task.sooner)]) + days.keys.sorted().map { group("\(Int($0.timeIntervalSince1970))", day($0), days[$0]!, day: $0, by: Task.sooner) }
+            return (late.isEmpty ? [] : [group("late", tr("Overdue"), late, by: Task.sooner)]) + days.keys.sorted().map { group("\(Int($0.timeIntervalSince1970))", day($0), days[$0]!, day: $0, by: Task.sooner) }
         case .done:
             let done = all.filter(\.isDone).sorted { ($0.finished ?? .distantPast, $0.uid) > ($1.finished ?? .distantPast, $1.uid) }.prefix(most)
             var out: [Group] = []
             for one in done {
                 let start = one.finished.map(calendar.startOfDay(for:))
                 let id = start.map { "\(Int($0.timeIntervalSince1970))" } ?? "before"
-                if out.last?.id == id { out[out.count - 1].tasks.append(one) } else { out.append(Group(id: id, title: start.map(day) ?? "Earlier", tasks: [one])) }
+                if out.last?.id == id { out[out.count - 1].tasks.append(one) } else { out.append(Group(id: id, title: start.map(day) ?? tr("Earlier"), tasks: [one])) }
             }
             return out
         }
