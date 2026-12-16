@@ -32,7 +32,7 @@ Underneath it is Debian 13: its kernel, drivers, firmware, and decades of hard-w
 - **A desktop built as one piece.** A global menu bar for every app, Linux apps included. A glass
   Dock that magnifies, with folders as stacks. Overview with any number of desktops, Control
   Center, notifications, and Search (⌘Space) for apps, files, settings, sums and definitions.
-- **32 apps that belong together.** Files, Browser, Mail, Calendar, Reminders, Contacts, Photos,
+- **32 apps that belong together.** Home (the file browser), Browser, Mail, Calendar, Reminders, Contacts, Photos,
   Music, Player, Books, Preview, Text Editor, Terminal, Calculator, Clock, Weather, Dictionary,
   Fonts, Screenshot, Software, Snapshots, Settings, Activity Monitor, Disk Utility, Print Center,
   System Information, Logs and more.
@@ -56,7 +56,7 @@ Underneath it is Debian 13: its kernel, drivers, firmware, and decades of hard-w
 
 | | |
 |:---:|:---:|
-| ![Files](docs/images/files.png) **Files** | ![Overview](docs/images/overview.png) **Overview** |
+| ![Home](docs/images/files.png) **Home** | ![Overview](docs/images/overview.png) **Overview** |
 | ![Mail](docs/images/mail.png) **Mail** | ![Calendar](docs/images/calendar.png) **Calendar** |
 | ![Photos](docs/images/photos.png) **Photos** | ![Music](docs/images/music.png) **Music** |
 | ![Browser](docs/images/browser.png) **Browser** | ![Settings](docs/images/settings.png) **Settings** |
@@ -86,7 +86,7 @@ encryption. All the details are in [Installing Larkspur](docs/guide/install.md).
 | [Installing](docs/guide/install.md) | [The design and the plan](PLAN.md) |
 | [The desktop](docs/guide/desktop.md) | [Updates and recovery](docs/updates.md) · [Snapshots](docs/snapshots.md) |
 | [Keyboard shortcuts](docs/guide/shortcuts.md) | [Permissions](docs/permissions.md) · [Software](docs/software.md) |
-| [Files](docs/guide/files.md) · [Apps](docs/guide/apps.md) · [Settings](docs/guide/settings.md) | [App bundles and signing](docs/app-bundles.md) |
+| [Home](docs/guide/files.md) · [Apps](docs/guide/apps.md) · [Settings](docs/guide/settings.md) | [App bundles and signing](docs/app-bundles.md) |
 | [Installing apps](docs/guide/software.md) · [Printing](docs/guide/printing.md) | [Browser engine](docs/browser.md) · [AppKit compatibility](docs/phase5.md) |
 | [Security](docs/guide/security.md) · [Updates](docs/guide/updates.md) | [The installer](docs/installer.md) · [USB test system](docs/usb.md) · [Languages](docs/languages.md) |
 | [Accessibility and languages](docs/guide/accessibility.md) · [Troubleshooting](docs/guide/troubleshooting.md) | [Audit](docs/audit.md) |

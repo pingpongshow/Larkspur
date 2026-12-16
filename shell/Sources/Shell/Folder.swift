@@ -96,6 +96,6 @@ enum FolderMenu {
             return item
         }
         if files.isEmpty { menu.items = [MenuItem(tr("Empty Folder"), isEnabled: false) {}] }
-        menu.items += [.separator, MenuItem(files.count > most ? tr("\(files.count - most) More in Files…") : tr("Open in Files")) { Launcher.openFiles([path]) }]
+        menu.items += [.separator, MenuItem(files.count > most ? tr("\(files.count - most) More in Home…") : tr("Open in Home")) { Launcher.openFiles([path]) }]
     }
 }

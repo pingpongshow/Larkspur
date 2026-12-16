@@ -15,7 +15,7 @@ def put_at(app, x, y):
     fx, fy, fw, fh = app.frames()[-1][:4]
     drag((fx + fw / 2, fy + 14), (x + fw / 2, y + 14), seconds=0.5); settle(); pump(0.3)
 
-files = App("Files", "Files", "/tmp/files-home")
+files = App("Files", "Home", "/tmp/files-home")
 check("Files is there", wait(lambda: files.frames(), 15)); settle(); pump(0.5)
 shot("00-files")
 

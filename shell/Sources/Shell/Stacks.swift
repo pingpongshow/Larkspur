@@ -55,7 +55,7 @@ class StackContent: View {
         for i in 0...shown {
             let file = i < shown ? files[i] : nil
             let more = files.count - shown
-            let cell = StackCell(file, title: file?.name ?? (more > 0 ? tr("\(more) More in Files") : tr("Open in Files")), isFan: isFan)
+            let cell = StackCell(file, title: file?.name ?? (more > 0 ? tr("\(more) More in Home") : tr("Open in Home")), isFan: isFan)
             cell.onEnter = { [unowned self] in chosen = i }
             cell.onExit = { [unowned self] in if chosen == i { chosen = nil } }
             cell.onPress = { [unowned self] in open(file) }

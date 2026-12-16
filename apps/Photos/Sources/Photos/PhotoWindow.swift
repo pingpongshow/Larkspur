@@ -289,7 +289,7 @@ final class PhotoWindow {
         if case .album(let id) = place { items.append(MenuItem(tr("Remove from Album")) { [unowned self] in library.edit(id) { a in a.photos.removeAll(where: paths.contains) } }) }
         items += [.separator, MenuItem(tr("Rotate Left"), isEnabled: !pictures.isEmpty) { [unowned self] in rotate(.left) }, MenuItem(tr("Rotate Right"), isEnabled: !pictures.isEmpty) { [unowned self] in rotate(.right) }]
         if some.contains(where: { library.mine.edits[$0.path] != nil }) { items.append(MenuItem(tr("Back to the Original…")) { [unowned self] in revert() }) }
-        items += [.separator, MenuItem(tr("Copy")) { Clipboard.shared.copy(files: paths) }, MenuItem(tr("Export…")) { [unowned self] in export(some) }, MenuItem(tr("Show in Files")) { FilesApp.show(paths) }]
+        items += [.separator, MenuItem(tr("Copy")) { Clipboard.shared.copy(files: paths) }, MenuItem(tr("Export…")) { [unowned self] in export(some) }, MenuItem(tr("Show in Home")) { FilesApp.show(paths) }]
         if isOne, !pictures.isEmpty { items.append(MenuItem(tr("Use as Wallpaper")) { [unowned self] in useAsWallpaper() }) }
         return Menu(items + [.separator, MenuItem(tr("Move to Trash")) { [unowned self] in trash(some) }])
     }

@@ -39,7 +39,7 @@ and only needs space for what changes afterwards.
 - **The Snapshots app** shows any folder as it was at any of those moments, marks what changed or
   disappeared since, opens files as they were, and brings them back: to their place or somewhere
   else. Whatever is replaced goes to the Trash.
-- **In Files**, **Older Versions…** in a file's menu shows only the moments when that file was
+- **In Home**, **Older Versions…** in a file's menu shows only the moments when that file was
   different.
 - Everyone sees only their own files. A snapshot can't be changed.
 - Turning hourly snapshots off, and deleting snapshots, need an administrator.

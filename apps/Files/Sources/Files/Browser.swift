@@ -15,7 +15,7 @@ final class Browser: FilesPane {
     private var sidebar: Sidebar!
     private var split: SplitView!
     private let holder = Holder()
-    private let pathBar = PathBar(), statusBar = StatusBar(), searchBar = SearchBar(), searchField = SearchField()
+    private let pathBar = PathBar(), statusBar = StatusBar(), searchBar = SearchBar(), searchField = SearchField(), tabBar = TabBar()
 
     /// A place in the history, as it was left.
     private struct Visit { var place: Place, selection: Set<String> = [], offset = Point(0, 0) }
@@ -27,12 +27,13 @@ final class Browser: FilesPane {
     private var listing: FolderListing?
     private var tree: [String: FolderListing] = [:]
     private var items: ItemsView?, scroller: ScrollView?, header: ColumnHeader?
-    private var columns: ColumnsView?
+    private var columns: ColumnsView?, gallery: GalleryView?
+    private let preview = PreviewPane()
     private var shown: FilesSettings.Layout?, shownColumns: [RowsView.Column] = []
     /// To select or do once the files are there.
     private var wanted: Set<String> = [], wantedOffset: Point?, renamesWanted = false
 
-    private let backButton, forwardButton, iconsButton, listButton, columnsButton, sortButton, folderButton: ToolbarButton
+    private let backButton, forwardButton, iconsButton, listButton, columnsButton, galleryButton, sortButton, folderButton: ToolbarButton
 
     // MARK: Windows
 
@@ -52,21 +53,37 @@ final class Browser: FilesPane {
         iconsButton = ToolbarButton(.grid, tr("as Icons")) { FilesSettings.change { $0.layout = .icons } }
         listButton = ToolbarButton(.list, tr("as List")) { FilesSettings.change { $0.layout = .list } }
         columnsButton = ToolbarButton(.columnsView, tr("as Columns")) { FilesSettings.change { $0.layout = .columns } }
+        galleryButton = ToolbarButton(.gallery, tr("as Gallery")) { FilesSettings.change { $0.layout = .gallery } }
         sortButton = ToolbarButton(.sort, tr("Sort")) {}
         folderButton = ToolbarButton(.newFolder, tr("New Folder")) {}
-        let toolbar = Toolbar(leading: [backButton, forwardButton], trailing: [iconsButton, listButton, columnsButton, sortButton, folderButton], search: searchField)
+        // In groups on plates of their own, as in today's Finder.
+        let folderGroup = ToolbarCapsule([folderButton])
+        let toolbar = Toolbar(leading: [ToolbarCapsule([backButton, forwardButton])],
+                              trailing: [ToolbarCapsule([iconsButton, listButton, columnsButton, galleryButton]), ToolbarCapsule([sortButton]), folderGroup], search: searchField)
         if let chooser {
-            folderButton.isHidden = true
+            toolbar.omitted = [folderGroup]
             window = Window(title: chooser.request.title, size: Size(now.dialogWidth, now.dialogHeight), minimumSize: Size(Chooser.narrowest, 360), kind: chooser.request.parent == nil ? .document : .modal, toolbar: toolbar, isFullHeight: true)
             if let parent = chooser.request.parent { window.belong(to: parent) }
         } else {
             window = Window(title: place.title, size: Size(now.windowWidth, now.windowHeight), minimumSize: Size(420, 260), toolbar: toolbar, isFullHeight: true)
         }
         sidebar = Sidebar(self)
-        split = SplitView(side: SidebarBackground(sidebar), main: holder, length: now.sidebarWidth, limits: 140...320)
+        split = SplitView(side: InsetSidebar(sidebar), main: holder, length: now.sidebarWidth, limits: 140...320)
+        split.showsLine = false
         split.onChange = { [unowned self] in if !split.isCollapsed { FilesSettings.change { $0.sidebarWidth = self.split.length } } }
         holder.owner = self
-        (holder.path, holder.status, holder.search) = (pathBar, statusBar, searchBar)
+        (holder.path, holder.status, holder.search, holder.tabs, holder.preview) = (pathBar, statusBar, searchBar, tabBar, preview)
+        tabs = [Tab(visit: Visit(place: place, selection: files))]
+        tabBar.isHidden = true
+        tabBar.onSelect = { [unowned self] in selectTab($0) }
+        tabBar.onClose = { [unowned self] in closeTab($0) }
+        tabBar.onNew = { [unowned self] in newTab() }
+        tabBar.onMove = { [unowned self] from, to in
+            tabs.insert(tabs.remove(at: from), at: to)
+            current = tabBar.selected
+            updateTabs()
+        }
+        tabBar.menu = { [unowned self] i in tabMenu(i) }
         searchField.onChange = { [unowned self] in look(for: $0) }
         searchField.onClear = { [unowned self] in endSearch() }
         searchField.onLeave = { [unowned self] in endSearch(); activeView?.focus() }
@@ -111,8 +128,10 @@ final class Browser: FilesPane {
         columns?.settingsChanged()
         if let icons = items as? IconsView { icons.iconSize = settings.iconSize }
         showSorting()
+        contentChanged()
         holder.setNeedsLayout()
         updateBars()
+        updateTabs()
     }
     /// Where files were found in an order of their own, it stays until the user wants another.
     private(set) var gatheredOrder: FileOrder?
@@ -135,6 +154,113 @@ final class Browser: FilesPane {
         if let folder, let disk = gone.first(where: { (folder + "/").hasPrefix($0 + "/") }) { folderVanished(disk) }
     }
     func redraw() { items?.setNeedsDisplay(); columns?.redraw() }
+
+    // MARK: Tabs
+
+    /// What a tab shows and where it has been. The one in front lives in the
+    /// window itself; the others wait as they were left.
+    private struct Tab {
+        final class ID {}
+        let id = ID()
+        var visit: Visit
+        var back: [Visit] = [], forward: [Visit] = []
+        var gatheredOrder: FileOrder?
+    }
+    private var tabs: [Tab] = []
+    private(set) var current = 0
+    var tabCount: Int { tabs.count }
+    var hasTabs: Bool { chooser == nil && tabs.count > 1 }
+
+    /// Keeps the tab in front as it is now.
+    private func keepTab() {
+        guard tabs.indices.contains(current) else { return }
+        (tabs[current].visit, tabs[current].back, tabs[current].forward, tabs[current].gatheredOrder) = (here, back, forward, gatheredOrder)
+    }
+    private func bringTab(_ i: Int) {
+        current = i
+        let tab = tabs[i]
+        (back, forward) = (tab.back, tab.forward)
+        show(tab.visit)
+        if tab.gatheredOrder != nil { gatheredOrder = tab.gatheredOrder; settingsChanged() }
+        updateTabs()
+    }
+    func selectTab(_ i: Int) {
+        guard tabs.indices.contains(i), i != current else { return }
+        keepTab()
+        bringTab(i)
+    }
+    func stepTab(_ by: Int) { if tabs.count > 1 { selectTab((current + by + tabs.count) % tabs.count) } }
+    /// Beside the one in front, showing `place`, or where that one is.
+    func newTab(_ place: Place? = nil) {
+        guard chooser == nil else { return }
+        keepTab()
+        let at = current + 1
+        tabs.insert(Tab(visit: Visit(place: place ?? (folder.map { .folder($0) } ?? self.place))), at: at)
+        bringTab(at)
+    }
+    func closeTab(_ i: Int) {
+        guard tabs.count > 1 else { return window.close() }
+        guard tabs.indices.contains(i) else { return }
+        if i != current {
+            tabs.remove(at: i)
+            if i < current { current -= 1 }
+            return updateTabs()
+        }
+        tabs.remove(at: i)
+        bringTab(min(i, tabs.count - 1))
+    }
+    /// The tab goes on in a window of its own, with where it has been.
+    func moveTabToNewWindow(_ i: Int) {
+        guard tabs.count > 1, tabs.indices.contains(i) else { return }
+        keepTab()
+        let tab = tabs[i]
+        closeTab(i)
+        let new = Browser.open(tab.visit.place, selecting: tab.visit.selection)
+        (new.back, new.forward) = (tab.back, tab.forward)
+        new.keepTab()
+        new.updateTitle()
+    }
+    /// All other windows become tabs of this one.
+    func mergeAllWindows() {
+        let others = Browser.all.filter { $0 !== self && $0.chooser == nil }
+        guard !others.isEmpty else { return }
+        keepTab()
+        for other in others {
+            other.keepTab()
+            tabs += other.tabs
+            other.tabs = []
+            other.window.close()
+        }
+        updateTabs()
+        window.activate()
+    }
+    static var canMerge: Bool { all.filter { $0.chooser == nil }.count > 1 }
+    private func tabMenu(_ i: Int) -> Menu {
+        Menu([
+            MenuItem(tr("New Tab")) { [unowned self] in newTab() },
+            .separator,
+            MenuItem(tr("Close Tab")) { [unowned self] in closeTab(i) },
+            MenuItem(tr("Close Other Tabs")) { [unowned self] in
+                keepTab()
+                let kept = tabs[i]
+                (tabs, current) = ([kept], 0)
+                if i != current { bringTab(0) } else { updateTabs() }
+            },
+            MenuItem(tr("Move Tab to New Window")) { [unowned self] in moveTabToNewWindow(i) },
+        ])
+    }
+    private func tabTitle(_ i: Int) -> String {
+        if i == current { return folder.map { Place.folder($0).title } ?? place.title }
+        let visit = tabs[i].visit
+        return visit.place.title
+    }
+    private func updateTabs() {
+        guard chooser == nil else { return }
+        let shows = tabs.count > 1 || settings.showsTabBar
+        if tabBar.isHidden == shows { tabBar.isHidden = !shows; holder.setNeedsLayout() }
+        if shows { tabBar.show(tabs.indices.map { TabBar.Tab(ObjectIdentifier(tabs[$0].id), tabTitle($0)) }, selected: current) }
+        window.onCloseTab = tabs.count > 1 ? { [unowned self] in closeTab(current) } : nil
+    }
 
     // MARK: Going places
 
@@ -272,7 +398,7 @@ final class Browser: FilesPane {
         // Only folders have more folders beside them.
         let layout: FilesSettings.Layout = settings.layout == .columns && place.folder == nil ? .list : settings.layout
         if layout == .columns, let path = place.folder {
-            (listing, tree, items, scroller, header, shownColumns) = (nil, [:], nil, nil, nil, [])
+            (listing, tree, items, scroller, header, shownColumns, gallery) = (nil, [:], nil, nil, nil, [], nil)
             let view = columns ?? ColumnsView(self), files = wanted
             if columns == nil || !(path + "/").hasPrefix((columnRoot ?? "/") == "/" ? "/" : columnRoot! + "/") || isSidebarPlace(path) { columnRoot = nil; columnRoot = isSidebarPlace(path) ? path : rootPath(of: path) }
             columns = view
@@ -280,11 +406,14 @@ final class Browser: FilesPane {
             wanted = []
             view.show(path, from: columnRoot!, selecting: files)
         } else {
-            (columns, columnRoot) = (nil, nil)
+            (columns, columnRoot, gallery) = (nil, nil, nil)
             let new = place.listing(order: order, showsHidden: settings.showsHidden || place == .trash)
             (listing, tree) = (new, [:])
             let view: ItemsView
-            if layout == .list {
+            if layout == .gallery {
+                let shown = GalleryView()
+                (view, header, shownColumns, gallery) = (shown.strip, nil, [], shown)
+            } else if layout == .list {
                 let rows = RowsView(listColumns, widths: settings.widths), header = ColumnHeader(rows.places, margin: 32)
                 rows.onUnfold = { [unowned self] in unfold($0, $1, all: $2) }
                 header.onSort = { [unowned self, unowned rows] in
@@ -304,11 +433,11 @@ final class Browser: FilesPane {
             view.owner = self
             view.folder = place.folder ?? (place == .trash ? Trash.shared.home + "/files" : "")
             view.accessibilityLabel = place.title
-            let scroller = ScrollView(view)
-            scroller.background = { $0.fieldBackground }
+            let scroller = gallery?.scroller ?? ScrollView(view)
+            if gallery == nil { scroller.background = { $0.fieldBackground } }
             scroller.onScroll = { [unowned self] in header?.offset = self.scroller?.offset.x ?? 0 }
             (items, self.scroller) = (view, scroller)
-            holder.show(scroller, header: header)
+            holder.show(gallery ?? scroller, header: header)
             new.onChange = { [unowned self] in listingChanged() }
             // A slow disk gets a sign that something is going on.
             Application.shared.loop.schedule(after: 0.5) { [weak view, weak new] in if new?.isLoaded == false { view?.message = tr("Loading…") } }
@@ -364,6 +493,8 @@ final class Browser: FilesPane {
             wanted = []
         }
         selectWanted()
+        // The gallery always shows one.
+        if gallery != nil, listing.isLoaded, items.selection.isEmpty, wanted.isEmpty, let first = rows.first { items.select([first.file.path]) }
         if let folder = place.folder, listing.isLoaded, listing.problem != nil, !FileManager.default.fileExists(atPath: folder) { folderVanished(folder) }
         contentChanged()
         if window.isDropTarget { window.refreshDrop() }
@@ -416,17 +547,21 @@ final class Browser: FilesPane {
     func contentChanged() {
         updateBars()
         updateTitle()
+        gallery?.update()
+        if !preview.isHidden { preview.show(selection.isEmpty ? (folder.flatMap { FileEntry($0) }.map { [$0] } ?? []) : selection) }
         QuickPreview.update(self)
     }
     private func updateTitle() {
         window.title = chooser?.request.title ?? folder.map { Place.folder($0).title } ?? place.title
         (backButton.isEnabled, forwardButton.isEnabled) = (canGoBack, canGoForward)
-        (iconsButton.isOn, listButton.isOn, columnsButton.isOn) = (settings.layout == .icons, settings.layout == .list, settings.layout == .columns)
+        (iconsButton.isOn, listButton.isOn, columnsButton.isOn, galleryButton.isOn) = (settings.layout == .icons, settings.layout == .list, settings.layout == .columns, settings.layout == .gallery)
         folderButton.isEnabled = canChangeFolder
         if chooser == nil { window.document.url = folder.map { URL(fileURLWithPath: $0) } }
+        updateTabs()
     }
     private func updateBars() {
         (pathBar.isHidden, statusBar.isHidden) = (!settings.showsPathBar && chooser == nil, !settings.showsStatusBar || chooser != nil)
+        preview.isHidden = !settings.showsPreview || chooser != nil
         chooser?.update()
         pathBar.show(folder: folder, place: place, selection: selection)
         statusBar.show(count: activeView?.items.count ?? 0, selection: selection, folder: folder, showsSlider: items is IconsView)
@@ -469,7 +604,10 @@ final class Browser: FilesPane {
         let folders = app == nil ? files.filter { $0.isFolder } : [], rest = files.filter { file in !folders.contains { $0.path == file.path } }
         // One folder opens here, more in windows of their own.
         if folders.count == 1, rest.isEmpty {
-            if Application.shared.modifiers.contains(.command), Application.shared.modifiers.contains(.option) { Browser.open(.folder(folders[0].path)) } else { go(to: .folder(folders[0].path)) }
+            let keys = Application.shared.modifiers
+            if keys.contains(.command), keys.contains(.option) { Browser.open(.folder(folders[0].path)) }
+            else if keys.contains(.command) { newTab(.folder(folders[0].path)) }
+            else { go(to: .folder(folders[0].path)) }
         } else { for folder in folders { Browser.open(.folder(folder.path)) } }
         openFiles(rest, with: app)
     }
@@ -535,6 +673,8 @@ final class Browser: FilesPane {
         var path: PathBar! { didSet { addSubview(path) } }
         var status: StatusBar! { didSet { addSubview(status) } }
         var search: SearchBar! { didSet { addSubview(search) } }
+        var tabs: TabBar! { didSet { addSubview(tabs) } }
+        var preview: PreviewPane! { didSet { addSubview(preview) } }
         private var content: View?, header: ColumnHeader?
         /// What a dialog has around the files.
         var top: View? { didSet { if let top { addSubview(top) } } }
@@ -550,18 +690,23 @@ final class Browser: FilesPane {
         }
         override func layout() {
             var top = window?.titleBarHeight ?? 0, bottom = bounds.height
+            if !tabs.isHidden { tabs.frame = Rect(0, top, bounds.width, TabBar.height); top += TabBar.height }
             if let view = self.top { let height = view.naturalSize(forWidth: bounds.width).height; view.frame = Rect(0, top, bounds.width, height); top += height }
             if let view = self.bottom { let height = view.naturalSize(forWidth: bounds.width).height; bottom -= height; view.frame = Rect(0, bottom, bounds.width, height) }
             if !status.isHidden { bottom -= StatusBar.height; status.frame = Rect(0, bottom, bounds.width, StatusBar.height) }
             if !path.isHidden { bottom -= PathBar.height; path.frame = Rect(0, bottom, bounds.width, PathBar.height) }
             if !search.isHidden { search.frame = Rect(0, top, bounds.width, SearchBar.height); top += SearchBar.height }
+            // The preview takes room from the files, as long as there is some left.
+            let side = preview.isHidden || bounds.width < PreviewPane.width + 240 ? 0 : PreviewPane.width, width = bounds.width - side
+            preview.frame = Rect(Theme.isRightToLeft ? 0 : width, top, side, max(0, bottom - top))
+            let x = Theme.isRightToLeft ? side : 0
             if let header {
-                header.places.fit(to: bounds.width)
-                header.frame = Rect(0, top, bounds.width, ColumnHeader.height)
+                header.places.fit(to: width)
+                header.frame = Rect(x, top, width, ColumnHeader.height)
                 top += ColumnHeader.height
-                if let scroller = content as? ScrollView { scroller.fitsWidth = header.places.width <= bounds.width + 0.5 }
+                if let scroller = content as? ScrollView { scroller.fitsWidth = header.places.width <= width + 0.5 }
             }
-            content?.frame = Rect(0, top, bounds.width, max(0, bottom - top))
+            content?.frame = Rect(x, top, width, max(0, bottom - top))
         }
     }
 }

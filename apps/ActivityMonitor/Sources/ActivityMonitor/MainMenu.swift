@@ -29,7 +29,7 @@ enum MainMenu {
     /// For the processes that are selected.
     static func processItems(_ window: MonitorWindow) -> [MenuItem] {
         let chosen = window.chosen
-        return [MenuItem(tr("Show Info")) { window.showInfo() }, MenuItem(tr("Show in Files"), isEnabled: chosen.contains { !$0.process.program.isEmpty }) { FilesApp.show(chosen.map(\.process.program).filter { !$0.isEmpty }) },
+        return [MenuItem(tr("Show Info")) { window.showInfo() }, MenuItem(tr("Show in Home"), isEnabled: chosen.contains { !$0.process.program.isEmpty }) { FilesApp.show(chosen.map(\.process.program).filter { !$0.isEmpty }) },
                 .separator, MenuItem(tr("Copy")) { Clipboard.shared.copy(chosen.map { "\($0.name)\t\($0.process.pid)\t\($0.process.words.joined(separator: " "))" }.joined(separator: "\n")) },
                 .separator, MenuItem(tr("Quit Process…"), isEnabled: window.canEnd) { window.end() }]
     }

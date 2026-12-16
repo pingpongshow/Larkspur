@@ -363,7 +363,7 @@ final class PreviewWindow {
 
     private func stripMenu(_ chosen: IndexSet) -> Menu? {
         guard let pdf else {
-            return Menu([MenuItem(tr("Show in Files")) { [unowned self] in FilesApp.show(chosen.map { documents[$0].path }) }, .separator,
+            return Menu([MenuItem(tr("Show in Home")) { [unowned self] in FilesApp.show(chosen.map { documents[$0].path }) }, .separator,
                          MenuItem(tr("Remove from Window"), isEnabled: chosen.count < documents.count) { [unowned self] in remove(chosen) }])
         }
         return Menu([MenuItem(tr("Rotate Left"), isEnabled: pdf.canArrange) { pdf.turn(chosen, by: -1) }, MenuItem(tr("Rotate Right"), isEnabled: pdf.canArrange) { pdf.turn(chosen, by: 1) }, .separator,

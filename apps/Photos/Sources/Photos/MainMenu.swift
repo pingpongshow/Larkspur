@@ -13,7 +13,7 @@ enum MainMenu {
                 MenuItem(tr("Import…"), shortcut: Shortcut("i", [.command, .shift]), isEnabled: !isEditing, action: with { $0.askToAdd() }),
                 MenuItem(tr("Import a Folder or Camera…"), isEnabled: !isEditing, action: with { $0.askToAddFolder() }),
                 MenuItem(tr("Export…"), shortcut: Shortcut("e", [.command, .shift]), isEnabled: !some.isEmpty) { w?.export(some) }, .separator,
-                MenuItem(tr("Show in Files"), shortcut: Shortcut("r", [.command, .shift]), isEnabled: !some.isEmpty) { FilesApp.show(some.map(\.path)) },
+                MenuItem(tr("Show in Home"), shortcut: Shortcut("r", [.command, .shift]), isEnabled: !some.isEmpty) { FilesApp.show(some.map(\.path)) },
                 MenuItem(tr("Look for New Photos"), isEnabled: !Library.shared.isScanning) { Library.shared.look() }, .separator,
                 MenuItem(tr("Export as PDF…"), isEnabled: some.contains { !$0.isFilm }) { if let w, let pages = w.printPages(some) { PrintDialog.saveAsPDF(pages, on: w.window) } },
                 MenuItem(tr("Print…"), shortcut: Shortcut("p"), isEnabled: some.contains { !$0.isFilm }) { if let w, let pages = w.printPages(some) { PrintDialog.show(pages, on: w.window) } },

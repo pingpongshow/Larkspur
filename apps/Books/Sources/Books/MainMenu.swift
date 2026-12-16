@@ -10,7 +10,7 @@ enum MainMenu {
                 MenuItem(tr("Add Books…"), shortcut: Shortcut("o")) { LibraryWindow.show(); LibraryWindow.current!.askToAdd() },
                 MenuItem(tr("New Collection…"), shortcut: Shortcut("n")) { LibraryWindow.show(); LibraryWindow.current!.newCollection([]) }, .separator,
                 MenuItem(tr("Open"), shortcut: Shortcut(.down), isEnabled: !some.isEmpty) { some.prefix(5).forEach { BookWindow.open($0) } },
-                MenuItem(tr("Show in Files"), shortcut: Shortcut("r", [.command, .shift]), isEnabled: w != nil || !some.isEmpty) { FilesApp.show(w.map { [$0.book.path] } ?? some.map(\.path)) },
+                MenuItem(tr("Show in Home"), shortcut: Shortcut("r", [.command, .shift]), isEnabled: w != nil || !some.isEmpty) { FilesApp.show(w.map { [$0.book.path] } ?? some.map(\.path)) },
                 MenuItem(tr("Export Notes…"), isEnabled: w?.hasNotes ?? false) { w?.exportNotes() }, .separator,
                 MenuItem(tr("Export as PDF…"), isEnabled: w != nil) { if let w { w.pane.print(on: w.window, saving: true) } },
                 MenuItem(tr("Print…"), shortcut: Shortcut("p"), isEnabled: w != nil) { if let w { w.pane.print(on: w.window, saving: false) } }, .separator,

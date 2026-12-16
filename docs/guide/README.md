@@ -16,7 +16,7 @@ Linux apps run too, and are made to fit in.
 
 ## Working with Larkspur
 
-- [Files and folders](files.md): Files, the desktop, Quick Preview, tags, archives, servers,
+- [Files and folders](files.md): Home, the desktop, Quick Preview, tags, archives, servers,
   the Trash, and opening and saving.
 - [The apps](apps.md): what comes with Larkspur, and what each app does.
 - [Installing apps](software.md): apps from Flathub, app bundles, Linux apps, and Darwin apps

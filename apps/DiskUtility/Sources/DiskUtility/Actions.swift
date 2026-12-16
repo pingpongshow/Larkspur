@@ -13,7 +13,7 @@ enum Actions {
         func add(_ title: String, if condition: Bool = true, _ action: @escaping () -> Void) { if condition { out.append(Button(title, action: action)) } }
         add(tr("Unlock…"), if: n.isEncrypted && n.children.isEmpty) { unlock(n, w) }
         add(tr("Open"), if: n.hasFiles && n.mounts.isEmpty && !n.isWhole) { work.open(n) { w.tell(tr("“\(n.name)” can’t be opened."), $0) } }
-        add(tr("Show in Files"), if: !n.mounts.isEmpty) { FilesApp.open([n.mounts[0]]) }
+        add(tr("Show in Home"), if: !n.mounts.isEmpty) { FilesApp.open([n.mounts[0]]) }
         add(tr("Check…"), if: n.all.contains(where: \.hasFiles) && !(n.isProtected && !n.isWhole)) { check(n, w) }
         add(tr("Erase…"), if: canErase(n)) { erase(n, w) }
         add(tr("Rename…"), if: canErase(n) && n.hasFiles && !n.isWhole && Format(rawValue: n.format) != nil) { rename(n, w) }
@@ -156,7 +156,7 @@ enum Actions {
             guard let path = answer?.files.first else { return }
             work.copy(n, file: path, isRestoring: false) { failure in
                 w.tell(tr("The image can’t be made."), failure)
-                if failure == nil { Alert(tr("The image is ready."), message: path).button(tr("OK")).button(tr("Show in Files")) { FilesApp.show([path]) }.show(on: w.window) }
+                if failure == nil { Alert(tr("The image is ready."), message: path).button(tr("OK")).button(tr("Show in Home")) { FilesApp.show([path]) }.show(on: w.window) }
             }
         }
     }

@@ -68,6 +68,13 @@ final class QuickPreview {
         window.content.addSubview(all)
     }
 
+    /// The file itself, as large as its place: the picture, the pages, the text,
+    /// or else its icon.
+    static func picture(for file: FileEntry) -> View {
+        let view = view(for: file)
+        return view is Facts ? BigIcon(file) : view
+    }
+
     private static func view(for file: FileEntry) -> View {
         let ending = file.ending
         if ending == "pdf", Thumbnail.canDraw(ending) { return Pages(file) }

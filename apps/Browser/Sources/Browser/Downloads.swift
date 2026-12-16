@@ -120,7 +120,7 @@ final class DownloadsList: View {
             bytes.countStyle = .file
             state.text = d.problem ?? (d.isOver ? bytes.string(fromByteCount: Int64(d.size)) : d.size > 0 ? tr("\(Int(d.progress * 100)) % of \(bytes.string(fromByteCount: Int64(d.size)))") : tr("Starting…"))
             (bar.isHidden, bar.value) = (d.isOver, d.progress)
-            (button.symbol, button.label) = !d.isOver ? (.cross, tr("Stop")) : d.problem == nil ? (.search, tr("Show in Files")) : (.cross, tr("Remove"))
+            (button.symbol, button.label) = !d.isOver ? (.cross, tr("Stop")) : d.problem == nil ? (.search, tr("Show in Home")) : (.cross, tr("Remove"))
             setNeedsLayout()
         }
         override func naturalSize(forWidth width: Double?) -> Size { Size(width ?? 320, 46) }

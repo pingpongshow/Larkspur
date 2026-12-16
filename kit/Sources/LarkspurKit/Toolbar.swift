@@ -1,5 +1,11 @@
 import Foundation
 
+/// Several buttons on one plate. When there is no room, they move into the
+/// menu at the end one by one, as buttons of their own do.
+public protocol ToolbarGroup: View {
+    var buttons: [ToolbarButton] { get }
+}
+
 /// Buttons and other controls in a window's title bar. What does not fit moves
 /// into a menu at the end.
 public final class Toolbar: View {
@@ -28,7 +34,11 @@ public final class Toolbar: View {
         super.init()
         for view in leading + [center].compactMap({ $0 }) + trailing + [more] + [search].compactMap({ $0 }) { addSubview(view) }
         more.menuOnPress = { [unowned self] in
-            Menu(trailing.compactMap { $0 as? ToolbarButton }.filter { button in button.isHidden && !omitted.contains { $0 === button } }.map { button in
+            let hidden = trailing.filter { view in view.isHidden && !omitted.contains { $0 === view } }
+            return Menu(hidden.flatMap { view -> [ToolbarButton] in
+                if let button = view as? ToolbarButton { return [button] }
+                return (view as? ToolbarGroup)?.buttons.filter { !$0.isHidden } ?? []
+            }.map { button in
                 MenuItem(button.label, symbol: button.symbol, isEnabled: button.isEnabled, state: button.isOn ? .on : .off) { button.press() }
             })
         }

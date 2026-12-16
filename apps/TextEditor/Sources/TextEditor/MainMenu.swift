@@ -41,7 +41,7 @@ enum MainMenu {
             item(tr("Save As…"), Shortcut("s", shift)) { if let window { window.saveAs(window.document) } },
             item(tr("Revert to Saved"), if: { hasFile() && window?.document.isEdited == true }) { window?.revert() },
             .separator,
-            item(tr("Show in Files"), Shortcut("r", shift), if: hasFile) { if let path = window?.document.path { FilesApp.show([path]) } },
+            item(tr("Show in Home"), Shortcut("r", shift), if: hasFile) { if let path = window?.document.path { FilesApp.show([path]) } },
             .separator,
             item(tr("Export as PDF…")) { window?.exportPDF() },
             item(tr("Print…"), Shortcut("p")) { window?.print() },

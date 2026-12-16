@@ -35,6 +35,8 @@ public final class Icons {
         case app(id: String, icon: String, name: String)
         case folder, trash(isFull: Bool), disk, innerDisk, server
         case file(path: String, isFolder: Bool, changed: Double)
+        /// One with a colour, an emoji or a symbol of its own.
+        case dressedFolder(path: String, look: FolderLook)
     }
     private struct Key: Hashable { var subject: Subject, pixels: Int, date: [String] }
     /// The calendar's icon shows which day it is.
@@ -103,6 +105,26 @@ public final class Icons {
         case .innerDisk: return own(["drive-harddisk"])
         case .server: return own(["folder-remote", "network-server", "drive-harddisk"])
         case .trash(let isFull): return own([isFull ? "user-trash-full" : "user-trash"])
+        case .dressedFolder(let path, let look):
+            // What is put on it takes the place of a folder's own sign.
+            let hasSign = look.emoji != nil || look.symbol != nil
+            guard let plain = own(hasSign ? ["folder"] : FileKinds.icons(forFolder: path)) else { return nil }
+            let color = look.color.flatMap(FolderLook.color)
+            let folder = color.flatMap { FolderLook.recolor(plain, to: $0) } ?? plain
+            guard hasSign else { return folder }
+            return drawn { canvas in
+                canvas.draw(folder, in: Rect(0, 0, 100, 100))
+                if let emoji = look.emoji {
+                    let text = TextLayout(emoji, font: Font(size: 32), color: Color(0, 0, 0), alignment: .center, maxWidth: 100)
+                    canvas.draw(text, at: Point(0, 58.5 - text.height / 2))
+                } else if let name = look.symbol, let symbol = FolderLook.symbols[name] {
+                    // Pressed into the front, as the signs of the folders of the system are.
+                    let ink = (color ?? Color(hex: 0x2F76C4)).mixed(with: Color(0, 0, 0), color == nil ? 0 : 0.3)
+                    let r = Rect(35, 43.5, 30, 30)
+                    canvas.draw(symbol, in: r.offsetBy(0, 0.9), size: 30, weight: 2.2, Color(1, 1, 1, 0.45))
+                    canvas.draw(symbol, in: r, size: 30, weight: 2.2, ink.opacity(0.7))
+                }
+            }
         case .file(let path, let isFolder, _):
             if isFolder { return own(FileKinds.icons(forFolder: path)) }
             let name = URL(fileURLWithPath: path).lastPathComponent, ending = URL(fileURLWithPath: path).pathExtension.lowercased()

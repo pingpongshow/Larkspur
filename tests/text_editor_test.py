@@ -41,7 +41,7 @@ def disk(name): return open(f"{DOCS}/{name}", "rb").read()
 def frames(): return [w for w in windows() if w[5] == "TextEditor" and w[4] not in ("hidden", "minimized")]
 env = {**os.environ, "WAYLAND_DISPLAY": mdbg.display(), "HOME": HOME, "CFFIXED_USER_HOME": HOME, "XDG_CONFIG_HOME": HOME + "/.config", "XDG_STATE_HOME": HOME + "/.local/state", "XDG_CURRENT_DESKTOP": "Larkspur"}
 def launch(*args): p = subprocess.Popen([EXE, *args], env=env, stdout=open("/tmp/editor.log", "a"), stderr=subprocess.STDOUT); atexit.register(p.kill); return p
-def dialog(): return next(iter(apps("Files")), None)
+def dialog(): return next(iter(apps("Files") + apps("Home")), None)
 def in_dialog(name): return [n for w in children(dialog()) for n in everything(w) if n.get_name() == name] if dialog() else []
 def put(s):
     p = subprocess.Popen(["wl-copy", "-f", "-t", "text/plain;charset=utf-8"], env=env, stdin=subprocess.PIPE); p.stdin.write(s.encode()); p.stdin.close(); atexit.register(p.kill); time.sleep(0.25)

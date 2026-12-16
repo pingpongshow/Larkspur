@@ -44,7 +44,7 @@ windows and the Trash.
 - **Drag** icons to reorder them. Drag an app from Applications to add it, or drag an icon out
   of the Dock to remove it. Drop a file on an app to open it there, or on the Trash to throw it away.
 - **Right-click** an app for its windows and commands, and **Options** (Keep in Dock, Open at
-  Login, Show in Files).
+  Login, Show in Home).
 - **Folders** on the right open as a fan, a grid or a list.
 - **Minimized windows** sit on the right as small live pictures.
 - **Settings › Desktop & Dock** sets the size, zoom, its edge (left, bottom or right),
@@ -103,7 +103,7 @@ Press ⌘Space to search from anywhere. It finds:
 - sums and unit conversions: `12*3`, `10 km in miles`
 - word definitions from Dictionary
 
-Return opens the first result, ⌘Return shows a file in Files, and Tab completes. Settings ›
+Return opens the first result, ⌘Return shows a file in Home, and Tab completes. Settings ›
 Search chooses folders to leave out. The index stays on your computer, and it slows down on
 battery.
 

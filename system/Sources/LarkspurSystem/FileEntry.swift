@@ -20,6 +20,8 @@ public struct FileEntry: Equatable, Sendable {
     /// In seconds since 1970. `created` is 0 where the disk does not keep it.
     public var modified = 0.0, created = 0.0
     public var tags: [String] = []
+    /// A folder's own colour, emoji or symbol, or that of its tags.
+    public var look: FolderLook?
     /// Several files of the desktop shown as one pile; see DesktopStacks.
     public var isStack = false
 
@@ -39,6 +41,7 @@ public struct FileEntry: Equatable, Sendable {
         created = Double(cf_created(path))
         tags = FileTags.read(path)
         if isFolder, AppBundle.isBundle(path) { (isFolder, isApp, size, title) = (false, true, 0, String(name.dropLast(4))) }
+        else if isFolder { look = FolderLook.of(path, tags: tags) }
         else if name.hasSuffix(".desktop"), !isFolder, !isBroken {
             // Links to those that are installed, too. Others could pretend to be a document, so they show their whole name.
             let file = isLink ? URL(fileURLWithPath: path).resolvingSymlinksInPath().path : path
@@ -66,7 +69,12 @@ public struct FileEntry: Equatable, Sendable {
         let rest = folder.hasPrefix(home + "/") ? String(folder.dropFirst(home.count + 1)) : folder
         return rest.split(separator: "/").joined(separator: Theme.isRightToLeft ? " ◂ " : " ▸ ")
     }
-    public var subject: Icons.Subject { isServer ? .server : isDisk ? .disk : .file(path: path, isFolder: isFolder, changed: modified) }
+    public var subject: Icons.Subject {
+        if isServer { return .server }
+        if isDisk { return .disk }
+        if let look { return .dressedFolder(path: path, look: look) }
+        return .file(path: path, isFolder: isFolder, changed: modified)
+    }
 }
 
 /// Labels that the user gives files, kept where other Linux desktops look for

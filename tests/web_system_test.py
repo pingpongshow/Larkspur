@@ -48,7 +48,7 @@ check("it is used for links", wait(lambda: app.has("Is used for links")), app.sa
 open(DOWN + "/old.html", "w").write('<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n<DT><H3>News &amp; More</H3>\n<DL><p>\n<DT><A HREF="http://localhost:8199/second">The Second</A>\n</DL><p>\n</DL><p>\n')
 menu("File", "Import Bookmarks…"); check("a dialog to find them", wait(lambda: app.in_dialog("Cancel"), 10)); settle(); pump(0.5)
 key(CMD, SHIFT, e.KEY_G); pump(0.5); key(CMD, e.KEY_A); type_text(DOWN); key(e.KEY_ENTER); pump(0.9); settle(); shot("import")
-file = next((n for n in app.in_dialog("old.html")), None) or next((n for a in app.all(("Files",)) for w in children(a) for n in everything(w) if n.get_name().startswith("old.html")), None)
+file = next((n for n in app.in_dialog("old.html")), None) or next((n for a in app.all(("Files", "Home")) for w in children(a) for n in everything(w) if n.get_name().startswith("old.html")), None)
 check("the file is there", file is not None)
 if file: file.do_action(0); pump(0.3); key(e.KEY_ENTER); pump(0.8)
 KEPT = CONFIG + "/larkspur/bookmarks.json"

@@ -49,7 +49,7 @@ class App:
         n.clear_cache_single(); r, top = n.get_extents(Atspi.CoordType.WINDOW), n
         while role(top) not in ("frame", "dialog", "window"): top = top.get_parent()
         size = top.get_extents(Atspi.CoordType.WINDOW); at = [w for w in self.frames() if near(w[2:4], (size.width, size.height), 1)][-1]; return at[0] + r.x, at[1] + r.y, r.width, r.height
-    def in_dialog(self, name): return [n for a in self.all(("Files",)) for w in children(a) for n in everything(w) if n.get_name() == name]
+    def in_dialog(self, name): return [n for a in self.all(("Files", "Home")) for w in children(a) for n in everything(w) if n.get_name() == name]
     def answer_dialog(self, path):
         """Goes to a folder in the dialog that the desktop shows, and saves with a name there. The ending is there already."""
         folder, name = os.path.split(path)

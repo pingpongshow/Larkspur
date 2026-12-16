@@ -166,7 +166,7 @@ final class TerminalWindow {
             edit(tr("Select All"), Shortcut("a"), .selectAll),
             MenuItem(tr("Clear to Start"), shortcut: Shortcut("k")) { [unowned self] in clear() }, .separator,
             MenuItem(tr("New Tab"), shortcut: Shortcut("t")) { [unowned self] in add(Job(folder: Self.nextFolder)) },
-            MenuItem(tr("Show Folder in Files"), isEnabled: session.folder != nil) { [unowned self] in if let folder = session.folder { FilesApp.open([folder]) } },
+            MenuItem(tr("Show Folder in Home"), isEnabled: session.folder != nil) { [unowned self] in if let folder = session.folder { FilesApp.open([folder]) } },
         ])
     }
     /// The line one is typing on goes to the top, and what was above is gone.
@@ -190,7 +190,7 @@ final class TerminalWindow {
         do {
             try session.engine.allText.write(toFile: file, atomically: true, encoding: .utf8)
             Alert(tr("The text was saved."), message: tr("It is in “\((file as NSString).lastPathComponent)” in \((folder as NSString).lastPathComponent)."))
-                .button(tr("OK")).button(tr("Show in Files")) { FilesApp.show([file]) }.show(on: window)
+                .button(tr("OK")).button(tr("Show in Home")) { FilesApp.show([file]) }.show(on: window)
         } catch { Alert(tr("The text can’t be saved."), message: error.localizedDescription, style: .warning).show(on: window) }
     }
 

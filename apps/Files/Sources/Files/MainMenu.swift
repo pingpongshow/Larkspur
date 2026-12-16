@@ -50,16 +50,21 @@ enum MainMenu {
         }
         let file = menu(MenuItem.file, [
             live(tr("New Window"), Shortcut("n")) { Browser.open(browser?.place ?? .folder(Place.home)) },
+            live(tr("New Tab"), Shortcut("t")) { if let browser, browser.chooser == nil { browser.newTab() } else { Browser.open(.folder(Place.home)) } },
             live(tr("New Folder"), Shortcut("n", shift), if: { pane?.canChangeFolder ?? false }) { pane?.newFolder() },
             live(tr("New Folder with Selection"), Shortcut("n", [.command, .control]), if: { has() && pane?.canChangeFolder == true }) { pane?.newFolder(with: files.map(\.path)) },
             separator,
             live(tr("Open"), Shortcut("o"), if: has) { pane?.open(files) },
+            live(tr("Open in New Tab"), Shortcut("o", [.command, .control]), if: { browser?.chooser == nil && Desktop.inUse == nil && has() && files.allSatisfy(\.isFolder) }) {
+                for folder in files { browser?.newTab(.folder(folder.path)) }
+            },
             submenu(tr("Open With"), if: { files.contains(where: \.hasSize) }) { openWith(files, in: pane) },
             live(tr("Quick Preview"), Shortcut("y"), if: has) { pane?.quickPreview() },
             separator,
             live(tr("Get Info"), Shortcut("i"), if: { has() || pane?.folder != nil }) { InfoWindow.show(has() ? files.map(\.path) : [pane?.folder].compactMap { $0 }) },
             live(tr("Show in Enclosing Folder"), Shortcut("r"), if: { has() && pane?.folder == nil && pane?.place != .trash }) { pane?.show(files.map(\.path)) },
             live(tr("Rename"), if: { one() && !files[0].isInstalled }) { pane?.activeView?.focus(); pane?.activeView?.beginRenaming() },
+            live(tr("Customize Folder…"), if: { has() && files.allSatisfy(\.isFolder) && pane?.isChoosing == false }) { if let view = pane?.activeView { CustomizeFolder.show(files, in: view) } },
             live(tr("Duplicate"), Shortcut("d"), if: has) { Operations.shared.duplicate(files.map(\.path), on: pane?.dialogWindow) },
             live(tr("Compress"), if: { has() && ArchiveWork.program != nil }, title: { compressTitle(files) }) { Operations.shared.compress(files.map(\.path), on: pane?.dialogWindow) },
             live(tr("Compress with Password…"), if: { has() && ArchiveWork.program != nil }) { Operations.shared.compressWithPassword(files.map(\.path), on: pane?.dialogWindow) },
@@ -84,7 +89,7 @@ enum MainMenu {
             live(tr("Copy as Pathname"), Shortcut("c", option), if: has) { Clipboard.shared.copy(files.map(\.path).joined(separator: "\n")) },
         ])
         let view = menu(MenuItem.view, [
-            layout(tr("as Icons"), "1", .icons), layout(tr("as List"), "2", .list), layout(tr("as Columns"), "3", .columns),
+            layout(tr("as Icons"), "1", .icons), layout(tr("as List"), "2", .list), layout(tr("as Columns"), "3", .columns), layout(tr("as Gallery"), "4", .gallery),
             separator,
             submenu(tr("Sort By")) { pane?.sortItems() ?? sortItems() },
             live(tr("Clean Up"), if: { Desktop.inUse?.canCleanUp == true }) { Desktop.inUse?.cleanUp() },
@@ -97,6 +102,11 @@ enum MainMenu {
             separator,
             live(tr("Show Path Bar"), Shortcut("p", option), title: { FilesSettings.now.showsPathBar ? tr("Hide Path Bar") : tr("Show Path Bar") }) { FilesSettings.change { $0.showsPathBar.toggle() } },
             live(tr("Show Status Bar"), Shortcut("/"), title: { FilesSettings.now.showsStatusBar ? tr("Hide Status Bar") : tr("Show Status Bar") }) { FilesSettings.change { $0.showsStatusBar.toggle() } },
+            // With several tabs it stays.
+            live(tr("Show Tab Bar"), Shortcut("t", shift), if: { browser?.chooser == nil && Desktop.inUse == nil && (browser?.tabCount ?? 0) < 2 },
+                 title: { FilesSettings.now.showsTabBar ? tr("Hide Tab Bar") : tr("Show Tab Bar") }) { FilesSettings.change { $0.showsTabBar.toggle() } },
+            live(tr("Show Preview"), Shortcut("p", shift), if: { browser?.chooser == nil && Desktop.inUse == nil },
+                 title: { FilesSettings.now.showsPreview ? tr("Hide Preview") : tr("Show Preview") }) { FilesSettings.change { $0.showsPreview.toggle() } },
             live(tr("Show Sidebar"), Shortcut("s", option), if: { browser != nil }, title: { browser?.showsSidebar == false ? tr("Show Sidebar") : tr("Hide Sidebar") }) { browser?.toggleSidebar() },
             live(tr("Show Hidden Files"), Shortcut(".", shift), title: { FilesSettings.now.showsHidden ? tr("Hide Hidden Files") : tr("Show Hidden Files") }) { FilesSettings.change { $0.showsHidden.toggle() } },
             separator,
@@ -122,7 +132,14 @@ enum MainMenu {
             live(tr("Go to Folder…"), Shortcut("g", shift)) { GoToFolder.show() },
             live(tr("Connect to Server…"), Shortcut("k")) { connect() },
         ])
-        return Menu([file, edit, view, places])
+        func tabs() -> Bool { browser?.hasTabs == true }
+        let windows = menu(MenuItem.window, [
+            live(tr("Show Previous Tab"), Shortcut(.tab, [.control, .shift]), if: tabs) { browser?.stepTab(-1) },
+            live(tr("Show Next Tab"), Shortcut(.tab, .control), if: tabs) { browser?.stepTab(1) },
+            live(tr("Move Tab to New Window"), if: tabs) { if let browser { browser.moveTabToNewWindow(browser.current) } },
+            live(tr("Merge All Windows"), if: { browser?.chooser == nil && Browser.canMerge }) { browser?.mergeAllWindows() },
+        ])
+        return Menu([file, edit, view, places, windows])
     }
     static func connect() { ServerWindow.show { path in if let browser { browser.go(to: .folder(path)) } else { Browser.open(.folder(path)) } } }
     private static func disk() -> Disks.Disk? {
@@ -241,7 +258,7 @@ enum MainMenu {
         }
         let paths = files.map(\.path)
         return Menu((browser.folder == nil ? [MenuItem(tr("Show in Enclosing Folder")) { browser.show(paths) }, .separator] : [])
-            + [MenuItem(tr("Quick Preview")) { browser.quickPreview() }, MenuItem(tr("Get Info")) { InfoWindow.show(paths) }, .separator, MenuItem(tr("Show in Files")) { Browser.open(.folder(files[0].folder), selecting: Set(paths)) }])
+            + [MenuItem(tr("Quick Preview")) { browser.quickPreview() }, MenuItem(tr("Get Info")) { InfoWindow.show(paths) }, .separator, MenuItem(tr("Show in Home")) { Browser.open(.folder(files[0].folder), selecting: Set(paths)) }])
     }
 
     /// For files, or for the folder itself if there are none.
@@ -273,8 +290,12 @@ enum MainMenu {
         }
         var items = [MenuItem(tr("Open")) { browser.open(files) }]
         if files.contains(where: \.hasSize) { items.append(MenuItem(tr("Open With"), submenu: Menu(openWith(files, in: browser)))) }
-        if files.allSatisfy(\.isFolder) { items.append(MenuItem(tr("Open in New Window")) { for path in paths { Browser.open(.folder(path)) } }) }
+        if files.allSatisfy(\.isFolder) {
+            if let front = browser as? Browser, front.chooser == nil { items.append(MenuItem(tr("Open in New Tab")) { for path in paths { front.newTab(.folder(path)) } }) }
+            items.append(MenuItem(tr("Open in New Window")) { for path in paths { Browser.open(.folder(path)) } })
+        }
         if files.allSatisfy(\.isFolder) { items += terminalItems(paths).filter { !$0.isSeparator } }
+        if files.allSatisfy(\.isFolder), !files.contains(where: \.isDisk), let view = browser.activeView { items.append(MenuItem(tr("Customize Folder…")) { CustomizeFolder.show(files, in: view) }) }
         if files.count == 1, AppBundle.isBundle(first.path) { items.append(MenuItem(tr("Show App Contents")) { if let front = browser as? Browser { front.go(to: .folder(first.path)) } else { Browser.open(.folder(first.path)) } }) }
         if files.allSatisfy(\.isInstalled) {
             // It stays where it is, and as it is.

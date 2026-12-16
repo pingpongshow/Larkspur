@@ -149,6 +149,7 @@ run "Files with other apps" SHELL_BAR=1 FILES=1 ./test.sh files_system_test
 run "Files: disks and servers" SHELL_BAR=1 FILES=1 ./test.sh files_places_test
 run "Files: Go to Folder" SHELL_BAR=1 FILES=1 ./test.sh go_to_folder_test
 run "Files: previews" SHELL_BAR=1 FILES=1 ./test.sh files_previews_test
+run "Home: tabs, gallery, preview, Customize Folder" SHELL_BAR=1 FILES=1 ./test.sh home_test
 run "searching in Files" SHELL_BAR=1 FILES=1 ./test.sh files_search_test
 run "searching in Files, 4K at 2x, dark" SHELL_BAR=1 FILES=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 ./test.sh files_search_test files_search_dark
 run "search" SHELL_BAR=1 FILES=1 ./test.sh search_panel_test

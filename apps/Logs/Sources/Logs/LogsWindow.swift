@@ -45,7 +45,7 @@ final class LogsWindow {
             guard let first = rows.first, reports.indices.contains(first) else { return nil }
             let name = reports[first].name, program = reports[first].facts["COREDUMP_EXE"] ?? reports[first].facts["_EXE"]
             return Menu([MenuItem(tr("Copy")) { [unowned self] in table.onCopy?(rows) }, .separator, MenuItem(tr("Show Only “\(name)”")) { [unowned self] in only(name) },
-                         MenuItem(tr("Show Program in Files"), isEnabled: program != nil) { FilesApp.show([program!]) }])
+                         MenuItem(tr("Show Program in Home"), isEnabled: program != nil) { FilesApp.show([program!]) }])
         }
         search.onChange = { [unowned self] text in
             typing?.cancel()

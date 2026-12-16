@@ -14,7 +14,7 @@ enum MainMenu {
                 MenuItem(tr("Import Playlist…"), action: with { $0.importPlaylist() }),
                 MenuItem(tr("Export Playlist…"), isEnabled: w?.playlistInView != nil) { if let w, let id = w.playlistInView { w.exportPlaylist(id) } }, .separator,
                 MenuItem(tr("Edit Names…"), shortcut: Shortcut("i"), isEnabled: !known.isEmpty) { if let w { EditSheet.show(known, w) } },
-                MenuItem(tr("Show in Files"), shortcut: Shortcut("r", [.command, .shift]), isEnabled: !some.isEmpty) { FilesApp.show(some.map(\.path)) },
+                MenuItem(tr("Show in Home"), shortcut: Shortcut("r", [.command, .shift]), isEnabled: !some.isEmpty) { FilesApp.show(some.map(\.path)) },
                 MenuItem(tr("Look for New Music"), shortcut: Shortcut("r"), isEnabled: !Library.shared.isScanning) { Library.shared.look() }, .separator,
                 MenuItem(tr("Export Song List as PDF…"), isEnabled: w != nil) { if let w { PrintDialog.saveAsPDF(w.printPages, on: w.window) } },
                 MenuItem(tr("Print…"), shortcut: Shortcut("p"), isEnabled: w != nil) { if let w { PrintDialog.show(w.printPages, on: w.window) } },

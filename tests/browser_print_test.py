@@ -4,7 +4,7 @@ saves it as a PDF document with its text as text; Export as PDF does it at once.
 import http.server, threading
 from app_rig import *
 app = App("Browser", "Browser", "/tmp/browser-print-home"); shutil.rmtree(app.home, ignore_errors=True); H = app.home
-files = App("Files", "Files", H)
+files = App("Files", "Home", H)
 for d in ("/.config/larkspur", "/data", "/Documents", "/Downloads"): os.makedirs(H + d)
 app.env.update(LANG="en_US.UTF-8", XDG_DATA_HOME=H + "/data", XDG_CACHE_HOME=H + "/.cache", XDG_CONFIG_HOME=H + "/.config", LD_LIBRARY_PATH="/opt/larkspur/lib:/usr/lib/larkspur/webkit/lib")
 # A long page, with a dark background on screen that is not printed, and a part only for paper.

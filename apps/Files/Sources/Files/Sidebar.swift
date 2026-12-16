@@ -198,7 +198,10 @@ final class Sidebar: View {
         }
         override func menu(for event: MouseEvent) -> Menu? {
             var items: [MenuItem] = []
-            if let place = entry.place { items.append(MenuItem(tr("Open in New Window")) { Browser.open(place) }) }
+            if let place = entry.place {
+                if list.browser.chooser == nil { items.append(MenuItem(tr("Open in New Tab")) { [weak browser = list.browser] in browser?.newTab(place) }) }
+                items.append(MenuItem(tr("Open in New Window")) { Browser.open(place) })
+            }
             switch entry {
             case .heading: return nil
             case .disk(let disk):

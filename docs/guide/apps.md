@@ -4,7 +4,7 @@
 
 Larkspur comes with a full set of apps, all built on its own toolkit, so they share one look,
 one set of shortcuts, and the same open, save and print dialogs. They are in **Applications**
-(⇧⌘A in Files); the tools for looking after the computer are in **Applications › Utilities**.
+(⇧⌘A in Home); the tools for looking after the computer are in **Applications › Utilities**.
 
 - [Browser](#browser) · [Mail](#mail) · [Calendar](#calendar) · [Reminders](#reminders) ·
   [Contacts](#contacts)
@@ -259,7 +259,7 @@ Your files as they were at any hour, day or week. See [Snapshots](updates.md#sna
 - Find, 10,000 lines of history or more, links with ⌘-click, seven colour themes, any monospaced
   font, 24-bit colour and mouse support.
 - Closing a tab with something running asks first.
-- **New Terminal at Folder** is in Files' context menu.
+- **New Terminal at Folder** is in Home's context menu.
 
 ## Activity Monitor
 

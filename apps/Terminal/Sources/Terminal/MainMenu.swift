@@ -27,7 +27,7 @@ enum MainMenu {
             item(tr("New Tab"), Shortcut("t"), if: always) { if let window { window.add(Job(folder: TerminalWindow.nextFolder)) } else { TerminalWindow.open() } },
             .separator,
             item(tr("Export Text…"), Shortcut("s")) { window?.export() },
-            item(tr("Show Folder in Files"), Shortcut("r", shift), if: { window?.session.folder != nil }) { if let folder = window?.session.folder { FilesApp.open([folder]) } },
+            item(tr("Show Folder in Home"), Shortcut("r", shift), if: { window?.session.folder != nil }) { if let folder = window?.session.folder { FilesApp.open([folder]) } },
             .separator,
             item(tr("Export as PDF…")) { if let window { PrintDialog.saveAsPDF(window.printPages, on: window.window) } },
             item(tr("Print…"), Shortcut("p")) { if let window { PrintDialog.show(window.printPages, on: window.window) } },

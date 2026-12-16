@@ -223,7 +223,7 @@ private final class RestoreBar: View {
     private let time = Label("", font: Font(size: 13, weight: 600)), text = Label("", font: Font(size: 12), isSecondary: true)
     private lazy var button = Button(tr("Restore"), style: .prominent) { [unowned self] in onRestore() }
     private lazy var every = Button(tr("Show All Moments")) { [unowned self] in onAll() }
-    private lazy var reveal = Button(tr("Show in Files")) { [unowned self] in FilesApp.show(back) }
+    private lazy var reveal = Button(tr("Show in Home")) { [unowned self] in FilesApp.show(back) }
     private var canRestore = false, back: [String] = []
     init() { super.init(); for view in [time, text, button, every, reveal] as [View] { addSubview(view) }; (button.isEnabled, every.isHidden, reveal.isHidden) = (false, true, true) }
     func show(_ when: String, _ what: String, canRestore: Bool, only name: String?) {

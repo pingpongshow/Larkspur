@@ -74,7 +74,7 @@ key(CTRL, e.KEY_F3); time.sleep(0.2); type_text("fo"); key(e.KEY_ENTER); check("
 # --- Stacks and trash
 go("files"); click(*middle("files")); check("a folder opens as a fan", wait(lambda: len(popups()) == 1)); settle(); time.sleep(0.4); shot("11-fan")
 cells = [n.get_name() for n in everything(shell()) if n.get_role_name() in ("push button", "button")]
-check("with its files", {"Alpha.txt", "Papers", "Open in Files"} <= set(cells), cells); key(e.KEY_ESC); check("Escape closes it", wait(lambda: not popups()))
+check("with its files", {"Alpha.txt", "Papers", "Open in Home"} <= set(cells), cells); key(e.KEY_ESC); check("Escape closes it", wait(lambda: not popups()))
 right("files"); choose("Grid"); saved(lambda s: s["stacks"][0]["style"] == "grid"); go("files"); click(*middle("files")); wait(popups); time.sleep(0.5); shot("12-grid")
 key(e.KEY_ESC); wait(lambda: not popups()); right("files"); choose("List"); go("files"); click(*middle("files")); check("a list", wait(lambda: "Papers" in items(menus()[0]))); time.sleep(0.3); shot("13-list")
 key(e.KEY_ESC); wait(lambda: not popups())

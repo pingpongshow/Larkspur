@@ -29,7 +29,7 @@ enum MainMenu {
             item(tr("Export Page as Picture…"), if: isPDF) { window?.exportPage() },
             item(tr("Revert to Saved"), if: { window?.document.isEdited == true }) { window?.revert() },
             .separator,
-            item(tr("Show in Files"), Shortcut("r", shift)) { if let window { FilesApp.show([window.document.path]) } },
+            item(tr("Show in Home"), Shortcut("r", shift)) { if let window { FilesApp.show([window.document.path]) } },
             item(tr("Print…"), Shortcut("p")) { window?.print() },
         ])
         let edit = MenuItem.edit([

@@ -15,6 +15,8 @@ public final class SplitView: View {
     public private(set) var isCollapsed = false
     /// Only the main view for now, such as while it fills the screen.
     public var isBare = false { didSet { if isBare != oldValue { setNeedsLayout(); setNeedsDisplay() } } }
+    /// Without the line between them, for a side view that draws its own edge.
+    public var showsLine = true { didSet { divider.setNeedsDisplay() } }
     public var onChange: () -> Void = {}
     /// The size of the side view while it is open.
     public private(set) var length: Double
@@ -137,7 +139,7 @@ public final class SplitView: View {
         public override var ringRect: Rect { line }
         public override var ringRadius: Double { 1 }
         override func draw(_ canvas: Canvas) {
-            if split?.isCollapsed != true { canvas.fill(line, theme.separator) }
+            if split?.isCollapsed != true, split?.showsLine != false { canvas.fill(line, theme.separator) }
             drawFocusRing(canvas)
         }
     }

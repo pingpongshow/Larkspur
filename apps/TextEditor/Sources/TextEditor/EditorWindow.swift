@@ -115,7 +115,7 @@ final class EditorWindow {
                 review(others.filter(\.isEdited)) { [unowned self] in for other in others { if let i = index(of: other) { close(i) } } }
             }, .separator,
             MenuItem(tr("Move Tab to New Window"), isEnabled: tabs.count > 1) { [unowned self, unowned document] in if let i = index(of: document) { moveToWindow(i) } },
-            MenuItem(tr("Show in Files"), isEnabled: document.path != nil) { [unowned document] in if let path = document.path { FilesApp.show([path]) } },
+            MenuItem(tr("Show in Home"), isEnabled: document.path != nil) { [unowned document] in if let path = document.path { FilesApp.show([path]) } },
         ])
     }
 

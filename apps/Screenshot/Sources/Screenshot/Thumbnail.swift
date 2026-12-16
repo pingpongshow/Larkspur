@@ -59,7 +59,7 @@ final class FloatingThumbnail {
         return Menu([
             MenuItem(tr("Open"), shortcut: nil) { [unowned self] in open(markup: false) },
             MenuItem(tr("Markup"), isEnabled: !isFilm) { [unowned self] in open(markup: true) },
-            MenuItem(tr("Show in Files")) { [unowned self] in FilesApp.show([path]); leave() },
+            MenuItem(tr("Show in Home")) { [unowned self] in FilesApp.show([path]); leave() },
             .separator,
             MenuItem(tr("Delete")) { [unowned self] in
                 if Trash.move(path) == nil { Alert(tr("“\((path as NSString).lastPathComponent)” can’t be moved to the Trash."), style: .warning).show() } else { Sound.moveToTrash.play() }

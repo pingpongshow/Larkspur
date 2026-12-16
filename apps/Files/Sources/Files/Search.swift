@@ -100,7 +100,7 @@ final class SearchBar: View {
             }
             places?.accessibilityLabel = tr("Where")
             if let places { addSubview(places) }
-            label.text = titles.count < 2 ? tr("Search in Home") : tr("Search in:")
+            label.text = titles.count < 2 ? tr("Search in Home Folder") : tr("Search in:")
         }
         places?.select(search.isHere ? 1 : 0)
         setNeedsLayout()

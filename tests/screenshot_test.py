@@ -86,7 +86,7 @@ info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-o
 
 # --- What the small picture is for
 choices(subject="area"); key(CMD, SHIFT, e.KEY_3); check("the next one", wait(lambda: any("Screenshot" in (n.get_description() or "") for n in thumb()), 8)); settle(); pump(0.4); at = (WIDTH - 24 - 60, HEIGHT - 24 - 40); name = files()[-1]
-move(*at); time.sleep(6); check("it stays while the mouse is on it", thumb()); right_click(); check("its menu", wait(lambda: {"Show in Files", "Delete"} <= {i.get_name() for i in tool.menu_items()}), [i.get_name() for i in tool.menu_items()]); shot("13-menu"); tool.pick("Delete"); check("deletes it", wait(lambda: name not in files())); check("and it goes", wait(lambda: not thumb(), 4))
+move(*at); time.sleep(6); check("it stays while the mouse is on it", thumb()); right_click(); check("its menu", wait(lambda: {"Show in Home", "Delete"} <= {i.get_name() for i in tool.menu_items()}), [i.get_name() for i in tool.menu_items()]); shot("13-menu"); tool.pick("Delete"); check("deletes it", wait(lambda: name not in files())); check("and it goes", wait(lambda: not thumb(), 4))
 key(CMD, SHIFT, e.KEY_3); wait(thumb, 8); settle(); pump(0.4); name = files()[-1]; click(*at); check("a click opens it", wait(lambda: name in app.titles(), 12), app.titles()); check("to draw on it", wait(lambda: app.has("Arrow") or app.has("Draw"), 5), app.said()[:60]); check("in front", wait(lambda: app.title() == name, 4), app.title()); settle(); shot("14-markup")
 
 # --- It can be dragged, and found like an app

@@ -199,7 +199,7 @@ final class LibraryWindow {
         if case .collection(let id) = place { items.append(MenuItem(tr("Remove from Collection")) { Shelf.shared.editCollection(id) { c in c.books.removeAll { paths.contains($0) } } }) }
         let loose = paths.filter(shelf.mine.loose.contains)
         if loose.count == paths.count { items.append(MenuItem(tr("Remove from Library")) { loose.forEach(Shelf.shared.forget) }) }
-        return Menu(items + [.separator, MenuItem(tr("Show in Files")) { FilesApp.show(paths) }, MenuItem(tr("Move to Trash…")) { [unowned self] in trash(some) }])
+        return Menu(items + [.separator, MenuItem(tr("Show in Home")) { FilesApp.show(paths) }, MenuItem(tr("Move to Trash…")) { [unowned self] in trash(some) }])
     }
 }
 

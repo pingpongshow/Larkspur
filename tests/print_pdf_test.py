@@ -3,7 +3,7 @@
 and saves them through the dialog of Files. Expects SHELL_BAR=1 FILES=1."""
 from app_rig import *
 HOME = "/tmp/editor-home"; OUT = HOME + "/Documents/Letter.pdf"
-app = App("TextEditor", "Text Editor", HOME); files = App("Files", "Files", HOME)
+app = App("TextEditor", "Text Editor", HOME); files = App("Files", "Home", HOME)
 subprocess.run(["python3", os.path.expanduser("~/larkspur/tests/apps/editor_setup.py")], check=True)
 # Without a printer: one that another test left would be chosen.
 for old in ("Study_Printer", "localhost", "Larkdesk"): subprocess.run(["/usr/sbin/lpadmin", "-x", old], capture_output=True)

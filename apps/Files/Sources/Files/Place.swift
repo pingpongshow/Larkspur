@@ -112,7 +112,7 @@ extension Symbol {
 
 /// What the user chose, for all windows.
 struct FilesSettings: Codable, Equatable {
-    enum Layout: String, Codable, CaseIterable { case icons, list, columns }
+    enum Layout: String, Codable, CaseIterable { case icons, list, columns, gallery }
     var layout = Layout.icons
     var order = FileOrder()
     var iconSize = 64.0
@@ -120,6 +120,10 @@ struct FilesSettings: Codable, Equatable {
     var widths: [String: Double] = [:]
     var columnWidth = 220.0
     var showsHidden = false, showsPathBar = true, showsStatusBar = true
+    /// Also with one tab, so that the next one is a click away.
+    var showsTabBar = false
+    /// The file that is chosen, large, beside the files.
+    var showsPreview = false
     /// Whether a search looks only in the folder where it starts.
     var searchesFolder = false
     var sidebarWidth = 190.0, windowWidth = 920.0, windowHeight = 560.0
@@ -134,7 +138,7 @@ struct FilesSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         get(.layout, &layout); get(.order, &order); get(.iconSize, &iconSize); get(.columns, &columns); get(.widths, &widths); get(.columnWidth, &columnWidth)
-        get(.showsHidden, &showsHidden); get(.showsPathBar, &showsPathBar); get(.showsStatusBar, &showsStatusBar); get(.searchesFolder, &searchesFolder)
+        get(.showsHidden, &showsHidden); get(.showsPathBar, &showsPathBar); get(.showsStatusBar, &showsStatusBar); get(.showsTabBar, &showsTabBar); get(.showsPreview, &showsPreview); get(.searchesFolder, &searchesFolder)
         get(.sidebarWidth, &sidebarWidth); get(.windowWidth, &windowWidth); get(.windowHeight, &windowHeight)
         get(.dialogWidth, &dialogWidth); get(.dialogHeight, &dialogHeight)
         favorites = try? c.decode([Place].self, forKey: .favorites)

@@ -31,9 +31,9 @@ check("in a column at the right", at("Photo 1.png")[0] > WIDTH - 90 and at("Phot
 check("another app is in front", not is_front(), front())
 
 # --- The desktop as an app
-click(*EMPTY); check("a click on it turns to Files", wait(is_front), front())
+click(*EMPTY); check("a click on it turns to Home", wait(is_front), front())
 check("and the windows step aside", wait(lambda: overview().startswith("desktop open=true")), overview()); settle(); shot("02-aside")
-click(*EMPTY); check("another click brings them back", wait(lambda: overview().startswith("none")), overview()); check("with Files still in use", is_front(), front())
+click(*EMPTY); check("another click brings them back", wait(lambda: overview().startswith("none")), overview()); check("with Home still in use", is_front(), front())
 a = at("Plan.txt"); drag((a[0] - 80, a[1] - 30), (a[0] + 10, a[1] + 100), 0.4); check("a frame around files does not", wait(lambda: "Plan.txt" in chosen()) and overview().startswith("none"), overview())
 change(clickShowsDesktop=False); time.sleep(0.5); click(*EMPTY); time.sleep(0.6); check("nor a click, when it is turned off", overview().startswith("none"), overview()); settle(); shot("02-in-use")
 click(*at("Plan.txt")); check("a click selects", wait(lambda: chosen() == ["Plan.txt"]), chosen())

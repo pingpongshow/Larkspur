@@ -12,7 +12,7 @@ def steady(f):
                 if time.time() > end: raise
                 pump(0.05)
     return out
-def files(): return next(a for a in children(Atspi.get_desktop(0)) if a.get_name() == "Files")
+def files(): return next(a for a in children(Atspi.get_desktop(0)) if a.get_name() in ("Files", "Home"))
 def texts(): return steady(lambda: [n.get_name() for n in everything(files()) if n.get_name()] + [n.get_description() for n in everything(files()) if n.get_description()])()
 def role(n): return n.get_role_name()
 def window(title=None):

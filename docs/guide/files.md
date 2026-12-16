@@ -2,20 +2,44 @@
 
 [Help](README.md) › Files and folders
 
-**Files** shows your folders, disks, servers and the Trash. It also draws the desktop, and it is
+**Home** shows your folders, disks, servers and the Trash. It also draws the desktop, and it is
 the dialog every app uses to open and save.
 
-![Files](../images/files.png)
+![Home](../images/files.png)
 
 ## Views
 
 - **Icons** (⌘1) with a size slider, **List** (⌘2) with columns you can choose, resize and sort
-  by, and folders that unfold, and **Columns** (⌘3) with a preview of the selected file at the end.
+  by, and folders that unfold, **Columns** (⌘3) with a preview of the selected file at the end,
+  and **Gallery** (⌘4): one file large, with all of them in a strip below to choose from.
+- **The preview** (⇧⌘P) sits beside the files in every view and shows the selected file with its
+  kind, size, dates and tags. For a folder it works out the size of everything in it.
 - **View Options** (⌘J) sets the icon size, the sort order and what is shown.
 - **The sidebar** holds favourites (drag folders in, out and around), recent files, disks,
   servers, the Trash and tags. ⌥⌘S hides it.
 - **Show Path Bar** (⌥⌘P) and **Show Status Bar** (⌘/) are in the View menu.
 - Names sort as people count: "File 2" comes before "File 10".
+
+## Tabs
+
+A window holds several folders in tabs, each with its own Back and Forward.
+
+- **New Tab** (⌘T) opens the same folder again. **Open in New Tab** (⌃⌘O, or in a folder's
+  menu) opens the selected folders, as does a double click with ⌘ held.
+- ⌃Tab and ⌃⇧Tab go to the next and previous tab; ⌘W closes one.
+- Drag a tab to move it. **Window › Move Tab to New Window** takes one out, and **Merge All
+  Windows** puts every window into one.
+- The tab bar shows up with a second tab. **View › Show Tab Bar** (⇧⌘T) keeps it there.
+
+## Customize Folder
+
+**File › Customize Folder…**, also in a folder's menu, gives folders a colour, and a symbol or an
+emoji on the front. A symbol is pressed into the folder in a darker shade of its colour; an emoji
+keeps its own colours. What you choose holds at once, for every folder that was selected, and
+**Reset** takes it away. It is kept with the folder itself, so it goes along when the folder is
+copied or moved.
+
+A folder without a colour of its own takes that of its first colour tag.
 
 ## Selecting, copying and moving
 
@@ -24,7 +48,7 @@ the dialog every app uses to open and save.
 - **Drag** to move within a disk, or to copy to another disk. Hold ⌥ to copy instead, or ⌘ to
   move instead.
 - ⌘C then ⌘V copies; ⌘C then ⌥⌘V moves.
-- If a name is taken, Files asks whether to replace, keep both, merge folders, or stop. What is
+- If a name is taken, Home asks whether to replace, keep both, merge folders, or stop. What is
   replaced goes to the Trash.
 - Nothing is lost half way: a copy gets its name only when it is complete, and a file moved to
   another disk is removed only after the copy is safe.
@@ -48,18 +72,18 @@ and, for an app, who signed it.
 ## Tags
 
 Seven colour tags are in the sidebar and in each file's menu. Click a tag in the sidebar to see
-everything with it. Tags are kept with the file itself, where other Linux file managers find
+everything with it. A folder with a colour tag is drawn in that colour. Tags are kept with the file itself, where other Linux file managers find
 them too.
 
 ## Searching
 
-- ⌘F in a Files window searches your home folder, or only the folder you are in. Choose a kind
+- ⌘F in a Home window searches your home folder, or only the folder you are in. Choose a kind
   (document, picture, film and so on) to narrow it.
 - ⌘Space searches from anywhere. See [Search](desktop.md#search).
 
 ## The desktop
 
-Files shows the Desktop folder on the wallpaper, with connected disks and servers.
+Home shows the Desktop folder on the wallpaper, with connected disks and servers.
 
 - Icons stay where you put them, on every screen and after a restart. They can line up or sort
   themselves by name, kind, date, size or tags.
@@ -69,7 +93,7 @@ Files shows the Desktop folder on the wallpaper, with connected disks and server
   tags, undo and the menus.
 - **Click the wallpaper** where no file lies to move all windows aside, and click it again to
   bring them back. Settings › Desktop & Dock turns this off.
-- **Quitting Files** (⌘Q) closes its windows, and Files starts again at once, so the desktop
+- **Quitting Home** (⌘Q) closes its windows, and Home starts again at once, so the desktop
   stays.
 
 ![The desktop with stacks](../images/desktop-stacks.png)
@@ -105,7 +129,7 @@ packages appear there too. See [Installing apps](software.md).
 
 ## Opening and saving
 
-The open and save dialog is Files itself, with the same sidebar, views, search and tags, in
+The open and save dialog is Home itself, with the same sidebar, views, search and tags, in
 every app, including Linux apps.
 
 - When saving, click a file to borrow its name. Replacing a file asks first.

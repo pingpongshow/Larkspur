@@ -198,7 +198,7 @@ final class SearchModel {
     }
     private func inFiles() -> SearchHit {
         let text = text
-        return SearchHit(id: "", title: tr("Show All in Files"), picture: .subject(.app(id: FilesApp.id, icon: FilesApp.id, name: tr("Files"))), section: .more, open: { FilesApp.search(text) }, isAnswer: true)
+        return SearchHit(id: "", title: tr("Show All in Home"), picture: .subject(.app(id: FilesApp.id, icon: FilesApp.id, name: "Home")), section: .more, open: { FilesApp.search(text) }, isAnswer: true)
     }
     private func web() -> SearchHit {
         let text = text

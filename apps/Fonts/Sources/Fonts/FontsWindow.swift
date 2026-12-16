@@ -112,7 +112,7 @@ final class FontsWindow {
     }
     private func menu(of f: Family) -> Menu {
         Menu([MenuItem(tr("Open")) { [unowned self] in open(f) }, .separator, MenuItem(f.isOff ? tr("Turn On") : tr("Turn Off"), isEnabled: !f.isNeeded) { [unowned self] in toggle(f) },
-              MenuItem(tr("Remove…"), isEnabled: f.isOwn) { [unowned self] in remove(f) }, .separator, MenuItem(tr("Show in Files")) { FilesApp.show([f.main.path]) }])
+              MenuItem(tr("Remove…"), isEnabled: f.isOwn) { [unowned self] in remove(f) }, .separator, MenuItem(tr("Show in Home")) { FilesApp.show([f.main.path]) }])
     }
     func toggle(_ f: Family) {
         if let problem = Library.turn(f.name, off: !f.isOff) { Alert(f.isOff ? tr("“\(f.name)” can’t be turned on.") : tr("“\(f.name)” can’t be turned off."), message: problem, style: .warning).show(on: window) }

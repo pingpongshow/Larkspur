@@ -386,7 +386,7 @@ final class Dock: DockActions {
             let file = item.entry.map { $0.bundle.isEmpty ? $0.path : $0.bundle } ?? ""
             let opens = LoginItems.contains(id)
             let login = MenuItem(tr("Open at Login"), isEnabled: item.entry != nil, state: opens ? .on : .off) { if opens { LoginItems.remove(id) } else if let entry = item.entry { LoginItems.add(entry) } }
-            section([MenuItem(tr("Options"), submenu: Menu([keeps, login, MenuItem(tr("Show in Files"), isEnabled: !file.isEmpty) { FilesApp.show([file]) }]))])
+            section([MenuItem(tr("Options"), submenu: Menu([keeps, login, MenuItem(tr("Show in Home"), isEnabled: !file.isEmpty) { FilesApp.show([file]) }]))])
         }
         guard let app else {
             section([MenuItem(tr("Open"), isEnabled: item.entry != nil) { [unowned self] in press(item, []) }])

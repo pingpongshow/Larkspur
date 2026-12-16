@@ -7,7 +7,7 @@ enum MainMenu {
     static func refresh() {
         let window = DictionaryWindow.current, settings = DictionarySettings.store.settings
         let pages = window?.printPages
-        file.submenu!.items = [MenuItem(tr("Add Dictionary…")) { add() }, MenuItem(tr("Show Dictionaries in Files")) { try? FileManager.default.createDirectory(atPath: DictionaryFile.folder, withIntermediateDirectories: true); Launcher.openFiles([DictionaryFile.folder]) }, .separator,
+        file.submenu!.items = [MenuItem(tr("Add Dictionary…")) { add() }, MenuItem(tr("Show Dictionaries in Home")) { try? FileManager.default.createDirectory(atPath: DictionaryFile.folder, withIntermediateDirectories: true); Launcher.openFiles([DictionaryFile.folder]) }, .separator,
                                MenuItem(tr("Export as PDF…"), isEnabled: pages != nil) { if let window, let pages = window.printPages { PrintDialog.saveAsPDF(pages, on: window.window) } },
                                MenuItem(tr("Print…"), shortcut: Shortcut("p"), isEnabled: pages != nil) { if let window, let pages = window.printPages { PrintDialog.show(pages, on: window.window) } }]
         edit.submenu!.items = [MenuItem(tr("Find Word"), shortcut: Shortcut("f")) { DictionaryWindow.show(); DictionaryWindow.current?.edit() }]

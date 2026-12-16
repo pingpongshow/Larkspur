@@ -74,7 +74,7 @@ When picking a window, hold Option to leave out its shadow.
 Add Shift to any movement to select. The Control keys work in Larkspur's apps and in Linux apps.
 In terminals and Emacs they go to the program instead, and Settings › Keyboard can turn them off.
 
-## Files
+## Home
 
 | Shortcut | What it does |
 |---|---|
@@ -84,7 +84,12 @@ In terminals and Emacs they go to the program instead, and Settings › Keyboard
 | ⌥⌘Delete | Delete immediately |
 | ⇧⌘Delete | Empty Trash |
 | ⌘D | Duplicate |
-| ⌘1 / ⌘2 / ⌘3 | Icons, list, columns |
+| ⌘1 / ⌘2 / ⌘3 / ⌘4 | Icons, list, columns, gallery |
+| ⇧⌘P | Show or hide the preview |
+| ⌘T | New tab |
+| ⌃⌘O | Open the selected folder in a new tab |
+| ⌃Tab / ⌃⇧Tab | Next / previous tab |
+| ⇧⌘T | Show or hide the tab bar |
 | ⌘J | View Options |
 | ⌘↑ / ⌘↓ | Go to the enclosing folder / open |
 | ⌘[ / ⌘] | Back / forward |

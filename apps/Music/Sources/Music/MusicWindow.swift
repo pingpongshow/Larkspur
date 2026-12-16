@@ -218,7 +218,7 @@ final class MusicWindow {
         items.append(.separator)
         if let one, pages.page !== albumPage { items.append(MenuItem(tr("Go to Album")) { [unowned self] in reveal(one) }) }
         if let one { items.append(MenuItem(tr("Go to Artist")) { [unowned self] in show(artist: one.owner) }) }
-        return Menu(items + [MenuItem(tr("Edit Names…"), isEnabled: !known.isEmpty) { [unowned self] in EditSheet.show(known, self) }, MenuItem(tr("Show in Files")) { FilesApp.show(songs.map(\.path)) }, .separator,
+        return Menu(items + [MenuItem(tr("Edit Names…"), isEnabled: !known.isEmpty) { [unowned self] in EditSheet.show(known, self) }, MenuItem(tr("Show in Home")) { FilesApp.show(songs.map(\.path)) }, .separator,
                              MenuItem(tr("Move to Trash"), isEnabled: !known.isEmpty) { [unowned self] in trash(known) }])
     }
     private func addMenu(_ songs: [Song]) -> Menu {
@@ -232,7 +232,7 @@ final class MusicWindow {
         return Menu([MenuItem(tr("Play"), symbol: .play) { p.play(songs, at: 0, shuffled: false) }, MenuItem(tr("Shuffle"), symbol: .shuffle) { p.play(songs, shuffled: true) },
                      MenuItem(tr("Play Next")) { p.playNext(songs) }, MenuItem(tr("Play Later")) { p.playLater(songs) }, .separator,
                      MenuItem(tr("Add to Playlist"), submenu: addMenu(songs)), MenuItem(tr("Edit Names…")) { [unowned self] in EditSheet.show(songs, self) },
-                     MenuItem(tr("Show in Files")) { FilesApp.show(songs.map(\.path)) }, .separator, MenuItem(tr("Move to Trash")) { [unowned self] in trash(songs) }])
+                     MenuItem(tr("Show in Home")) { FilesApp.show(songs.map(\.path)) }, .separator, MenuItem(tr("Move to Trash")) { [unowned self] in trash(songs) }])
     }
     func headMenu(_ list: SongList) -> Menu {
         if let id = list.playlist { return menu(of: .list(id)) ?? Menu([]) }

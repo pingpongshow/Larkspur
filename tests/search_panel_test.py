@@ -27,7 +27,7 @@ toggle(); wait(panel); type_text("budget"); check("a file by its name", wait(lam
 key(CMD, e.KEY_A); type_text("letter"); check("folders too", wait(lambda: "Letters" in names()), names())
 key(CMD, e.KEY_A); type_text("12*"[:2]); key(SHIFT, e.KEY_8); type_text("3"); check("a sum", wait(lambda: chosen() == "36"), results()); settle(); shot("4-sum"); key(e.KEY_ENTER); check("Return closes it", wait(lambda: panel() is None))
 toggle(); wait(panel); key(CMD, e.KEY_V); check("and the result is on the clipboard", wait(lambda: any("36" in n for n in names())), names()); key(CMD, e.KEY_A)
-type_text("budget"); wait(lambda: chosen() == "Budget 2026.csv"); key(CMD, e.KEY_ENTER); check("Command-Return shows it in Files", wait(lambda: panel() is None) and wait(lambda: selected() == ["Budget 2026.csv"]), selected())
+type_text("budget"); wait(lambda: chosen() == "Budget 2026.csv"); key(CMD, e.KEY_ENTER); check("Command-Return shows it in Home", wait(lambda: panel() is None) and wait(lambda: selected() == ["Budget 2026.csv"]), selected())
 toggle(); wait(panel); key(CMD, e.KEY_A); type_text("zeal"); check("what a word means", wait(lambda: "zeal — noun" in names()), names()); settle(); shot("4b-word")
 for _ in range(names().index("zeal — noun") if "zeal — noun" in names() else 0): key(e.KEY_DOWN)
 key(e.KEY_ENTER); check("Return opens the dictionary", wait(lambda: "Dictionary" in mdbg.send("windows"), 12), mdbg.send("windows")); settle(); shot("4c-dictionary"); key(CMD, e.KEY_W)

@@ -8,11 +8,11 @@ def start(*command, name):
 wait(lambda: len(shown()) == 9); settle()
 
 # --- From the Dock
-check("Files has its own name and icon", "Files" in names(), names())
-go("Trash"); click(*middle("Trash")); check("the Trash opens in Files", wait(lambda: "Trash" in titles()), titles()); away(); shot("1-trash")
+check("Home has its own name and icon", "Home" in names(), names())
+go("Trash"); click(*middle("Trash")); check("the Trash opens in Home", wait(lambda: "Trash" in titles()), titles()); away(); shot("1-trash")
 key(CMD, e.KEY_W); wait(lambda: "Trash" not in titles())
-go("Files"); click(*middle("Files")); away(); key(CMD, e.KEY_W); check("no window", wait(lambda: not titles()), titles()); check("but it still runs", "Files" in names())
-go("Files"); click(*middle("Files")); check("the Dock brings a new one", wait(lambda: titles() == ["files-home"]), titles()); away()
+go("Home"); click(*middle("Home")); away(); key(CMD, e.KEY_W); check("no window", wait(lambda: not titles()), titles()); check("but it still runs", "Home" in names())
+go("Home"); click(*middle("Home")); check("the Dock brings a new one", wait(lambda: titles() == ["files-home"]), titles()); away()
 
 # --- Other apps ask
 editor = start("foot", name="foot")
