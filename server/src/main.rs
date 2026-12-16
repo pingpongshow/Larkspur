@@ -25,6 +25,7 @@ mod handlers;
 mod helpers;
 mod input;
 mod keys;
+mod language;
 mod layers;
 mod lock;
 mod logind;

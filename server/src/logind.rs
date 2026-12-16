@@ -94,7 +94,9 @@ pub fn start(handle: &LoopHandle<'static, Larkspur>) -> Option<Logind> {
         });
         let mut held: Option<OwnedFd> = None;
         let hold = || {
-            let told: zbus::Result<OwnedFd> = manager.call("Inhibit", &("sleep", "Larkspur", "The screen is locked first", "delay"));
+            // Others show why sleep waits.
+            let why = crate::language::tr("The screen is locked first");
+            let told: zbus::Result<OwnedFd> = manager.call("Inhibit", &("sleep", "Larkspur", why.as_str(), "delay"));
             told.inspect_err(|err| tracing::warn!("the computer sleeps without waiting: {err}")).ok()
         };
         held = held.or_else(hold);
