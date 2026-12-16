@@ -17,11 +17,11 @@ final class TrimBar: FilmGlass {
     init(_ owner: PlayerWindow) {
         (self.owner, isOnFilm) = (owner, owner.isFilm)
         images = Array(repeating: nil, count: Self.count)
-        play = GlyphButton(.play, "Play", size: 22, isOnFilm: owner.isFilm) { [unowned owner] in owner.toggle() }
-        begin = Handle("Start", 0); end = Handle("End", owner.duration)
-        cancel = Button("Cancel") { [unowned owner] in owner.endTrimming() }
+        play = GlyphButton(.play, tr("Play"), size: 22, isOnFilm: owner.isFilm) { [unowned owner] in owner.toggle() }
+        begin = Handle(tr("Start", context: "trim"), 0); end = Handle(tr("End", context: "trim"), owner.duration)
+        cancel = Button(tr("Cancel")) { [unowned owner] in owner.endTrimming() }
         super.init()
-        let save = Button("Save…", style: .prominent) { [unowned self] in self.saveIt() }
+        let save = Button(tr("Save…"), style: .prominent) { [unowned self] in self.saveIt() }
         self.saveButton = save
         for v in [play, cancel, save, begin, end] as [View] { addSubview(v) }
         for handle in [begin, end] {
@@ -113,25 +113,25 @@ final class TrimBar: FilmGlass {
             canvas.shadow(Rect(at - 1.5, r.y - 2, 3, r.height + 4), radius: 1.5, blur: 3, Color(0, 0, 0, 0.6))
             canvas.fill(Rect(at - 1.5, r.y - 2, 3, r.height + 4), radius: 1.5, Color(1, 1, 1))
         }
-        let words = "\(Self.exact(begin.time)) – \(Self.exact(end.time))  ·  \(Self.exact(end.time - begin.time)) kept"
+        let words = tr("\(Self.exact(begin.time)) – \(Self.exact(end.time))  ·  \(Self.exact(end.time - begin.time)) kept")
         label.cache.draw(words, in: Rect(58, 73, max(0, cancel.frame.x - 66), 28), font: Font(size: 12, weight: 500), color: ink.opacity(0.85), on: canvas)
     }
     static func exact(_ time: Double) -> String { clockTime(time) + String(format: ".%d", Int((time * 10).rounded(.down)) % 10) }
-    override var accessibility: Accessibility? { Accessibility(.group, label: "Trim") }
+    override var accessibility: Accessibility? { Accessibility(.group, label: tr("Trim")) }
 
     private func saveIt() {
         let path = owner.file.path, from = begin.time, to = end.time, name = ((path as NSString).lastPathComponent as NSString), owner = owner
         owner.player.pause()
-        FileDialog.save("Save", name: name.deletingPathExtension + " (trimmed)." + name.pathExtension, in: (path as NSString).deletingLastPathComponent, on: owner.window) { [weak self] answer in
+        FileDialog.save(tr("Save"), name: name.deletingPathExtension + " (trimmed)." + name.pathExtension, in: (path as NSString).deletingLastPathComponent, on: owner.window) { [weak self] answer in
             guard let self, let out = answer?.files.first else { return }
             if FilmWriter.isSame(out, path) {
-                Alert("The film can’t replace itself.", message: "Choose another name.", style: .warning).show(on: owner.window)
+                Alert(tr("The film can’t replace itself."), message: tr("Choose another name."), style: .warning).show(on: owner.window)
                 return
             }
             saveButton.isEnabled = false
             FilmWriter().write(into: out, { Trimmer.arguments(path, from: from, to: to, into: $0) }) { [weak self] problem in
                 self?.saveButton.isEnabled = true
-                if let problem { Alert("“\((out as NSString).lastPathComponent)” could not be saved.", message: problem, style: .warning).show(on: owner.window); return }
+                if let problem { Alert(tr("“\((out as NSString).lastPathComponent)” could not be saved."), message: problem, style: .warning).show(on: owner.window); return }
                 owner.endTrimming()
                 PlayerWindow.open([out], plays: false)
             }
@@ -143,7 +143,7 @@ final class TrimBar: FilmGlass {
     private static var sheets: [(PlayerWindow, Window)] = []
     static func show(_ owner: PlayerWindow) {
         guard !sheets.contains(where: { $0.0 === owner }) else { return }
-        let bar = TrimBar(owner), sheet = Window(title: "Trim", size: Size(560, height), minimumSize: Size(560, height), kind: .sheet(on: owner.window))
+        let bar = TrimBar(owner), sheet = Window(title: tr("Trim"), size: Size(560, height), minimumSize: Size(560, height), kind: .sheet(on: owner.window))
         sheet.content.addSubview(Filling(bar))
         sheet.onClose = { sheets.removeAll { $0.1 === sheet } }
         sheets.append((owner, sheet))

@@ -7,7 +7,7 @@ import LarkspurSystem
 enum Exporter {
     enum Form: Equatable {
         case film(lines: Int), sound
-        var title: String { switch self { case .film(let lines): "\(lines)p…"; case .sound: "Sound Only…" } }
+        var title: String { switch self { case .film(let lines): "\(lines)p…"; case .sound: tr("Sound Only…") } }
         var ending: String { self == .sound ? "m4a" : "mp4" }
         func name(_ path: String) -> String {
             let bare = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
@@ -42,28 +42,28 @@ enum Exporter {
 
     static func ask(_ owner: PlayerWindow, _ form: Form) {
         let path = owner.file.path, length = owner.duration
-        FileDialog.save("Export", name: form.name(path), in: (path as NSString).deletingLastPathComponent, on: owner.window) { answer in
+        FileDialog.save(tr("Export"), name: form.name(path), in: (path as NSString).deletingLastPathComponent, on: owner.window) { answer in
             guard var out = answer?.files.first else { return }
             if (out as NSString).pathExtension.lowercased() != form.ending {
                 out += "." + form.ending
                 // The question whether to replace was asked for another name.
                 guard !FileManager.default.fileExists(atPath: out) else {
-                    Alert("“\((out as NSString).lastPathComponent)” exists already.", message: "Choose another name.", style: .warning).show(on: owner.window)
+                    Alert(tr("“\((out as NSString).lastPathComponent)” exists already."), message: tr("Choose another name."), style: .warning).show(on: owner.window)
                     return
                 }
             }
             guard !FilmWriter.isSame(out, path) else {
-                Alert("The film can’t replace itself.", message: "Choose another name.", style: .warning).show(on: owner.window)
+                Alert(tr("The film can’t replace itself."), message: tr("Choose another name."), style: .warning).show(on: owner.window)
                 return
             }
             owner.player.pause()
-            let writer = FilmWriter(), bar = ProgressBar(0), alert = Alert("Exporting “\((out as NSString).lastPathComponent)”…", message: "The film can be watched again when this is done.")
+            let writer = FilmWriter(), bar = ProgressBar(0), alert = Alert(tr("Exporting “\((out as NSString).lastPathComponent)”…"), message: tr("The film can be watched again when this is done."))
             alert.extra = bar
-            let sheet = alert.button("Cancel", role: .cancel) { writer.cancel() }.show(on: owner.window)
+            let sheet = alert.button(tr("Cancel"), role: .cancel) { writer.cancel() }.show(on: owner.window)
             writer.onTime = { if length > 0 { bar.value = min(1, $0 / length) } }
             writer.write(into: out, { arguments(path, form, into: $0) }) { problem in
                 sheet.close()
-                if let problem { Alert("“\((out as NSString).lastPathComponent)” could not be exported.", message: problem, style: .warning).show(on: owner.window) }
+                if let problem { Alert(tr("“\((out as NSString).lastPathComponent)” could not be exported."), message: problem, style: .warning).show(on: owner.window) }
                 else if !writer.isCancelled { FilesApp.show([out]) }
             }
         }
@@ -80,7 +80,7 @@ final class FilmWriter: @unchecked Sendable {
     func cancel() { isCancelled = true; if process.isRunning { process.terminate() } }
 
     func write(into out: String, _ arguments: (String) -> [String], _ done: @escaping (String?) -> Void) {
-        guard let program = Launcher.find("ffmpeg") else { return done("The program “ffmpeg” is missing, which writes films.") }
+        guard let program = Launcher.find("ffmpeg") else { return done(tr("The program “ffmpeg” is missing, which writes films.")) }
         let partial = (out as NSString).deletingLastPathComponent + "/.\(UUID().uuidString)." + (out as NSString).pathExtension
         let problems = Pipe(), news = Pipe(), loop = Application.shared.loop, said = Said()
         process.executableURL = URL(fileURLWithPath: program)
@@ -102,13 +102,13 @@ final class FilmWriter: @unchecked Sendable {
                 guard !self.isCancelled, status == 0, rename(partial, out) == 0 else {
                     unlink(partial)
                     let words = said.text
-                    return done(self.isCancelled ? nil : words.contains("No space left") ? "There is no space left for it."
-                        : words.contains("Permission denied") ? "You are not allowed to save it there." : "A file of this kind can’t be written.")
+                    return done(self.isCancelled ? nil : words.contains("No space left") ? tr("There is no space left for it.")
+                        : words.contains("Permission denied") ? tr("You are not allowed to save it there.") : tr("A file of this kind can’t be written."))
                 }
                 done(nil)
             }
         }
-        do { try process.run() } catch { done("The program “ffmpeg” can’t be started.") }
+        do { try process.run() } catch { done(tr("The program “ffmpeg” can’t be started.")) }
     }
 
     private final class Said: @unchecked Sendable {

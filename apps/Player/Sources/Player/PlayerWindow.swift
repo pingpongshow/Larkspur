@@ -10,14 +10,14 @@ final class PlayerWindow {
     /// The one that keys of the keyboard and Control Center are for: which began to play last.
     private static weak var heard: PlayerWindow?
     private static let playing: NowPlaying = {
-        let n = NowPlaying(app: "Player", id: "LarkspurPlayer", desktopFile: "org.larkspur.Player")
+        let n = NowPlaying(app: tr("Player"), id: "LarkspurPlayer", desktopFile: "org.larkspur.Player")
         n.onPlay = { heard?.play() }; n.onPause = { heard?.player.pause() }; n.onStop = { heard?.player.pause() }
         n.onSeek = { heard?.seek($0) }; n.onVolume = { heard?.setVolume($0) }; n.onRaise = { heard?.window.activate() }
         n.position = { heard?.player.position ?? 0 }
         return n
     }()
 
-    let window: Window, player = MediaPlayer("Player"), file: MediaFile, title: String, artist: String
+    let window: Window, player = MediaPlayer(tr("Player")), file: MediaFile, title: String, artist: String
     private(set) var stage: Stage?
     private var pane: SoundPane?, coverPath: String?, isMuted = false
     var loops = false
@@ -27,15 +27,15 @@ final class PlayerWindow {
     // MARK: Opening
 
     static func askToOpen() {
-        FileDialog.open("Open", [.init("Films and Music", (MediaFile.films.union(MediaFile.sounds)).sorted()), .init("All Files")], in: front.map { ($0.file.path as NSString).deletingLastPathComponent }, on: front?.window) {
+        FileDialog.open(tr("Open"), [.init(tr("Films and Music"), (MediaFile.films.union(MediaFile.sounds)).sorted()), .init(tr("All Files"))], in: front.map { ($0.file.path as NSString).deletingLastPathComponent }, on: front?.window) {
             if let files = $0?.files { open(files) }
         }
     }
     static func askForAddress() {
-        let field = TextField(placeholder: "https://"), alert = Alert("Open an address", message: "The address of a film, a piece of music or a broadcast.")
+        let field = TextField(placeholder: "https://"), alert = Alert(tr("Open an address"), message: tr("The address of a film, a piece of music or a broadcast."))
         alert.extra = field
         field.onChange = { _ in alert.setReady(address(field.text) != nil) }
-        alert.button("Open") { if let a = address(field.text) { open([a]) } }.button("Cancel", role: .cancel)
+        alert.button(tr("Open")) { if let a = address(field.text) { open([a]) } }.button(tr("Cancel"), role: .cancel)
         let shown = alert.show(on: front?.window)
         alert.setReady(false)
         shown.focus(field)
@@ -66,7 +66,7 @@ final class PlayerWindow {
                     new.begin(plays)
                 case .failure(let problem):
                     if !isRemote, access(path, F_OK) != 0 { PlayerSettings.change { $0.recent.removeAll { $0 == path } } }
-                    Alert("“\(isRemote ? path : (path as NSString).lastPathComponent)” can’t be opened.", message: problem.message, style: .warning).show()
+                    Alert(tr("“\(isRemote ? path : (path as NSString).lastPathComponent)” can’t be opened."), message: problem.message, style: .warning).show()
                 }
             }
         }
@@ -170,7 +170,7 @@ final class PlayerWindow {
         if state.hasEnded, loops { return seek(0, andPlay: true) }
         if state.isPlaying { Self.heard = self }
         window.keepsScreenOn = state.isPlaying && isFilm
-        let glyph = state.isPlaying ? GlyphButton.Glyph.pause : .play, label = state.isPlaying ? "Pause" : "Play"
+        let glyph = state.isPlaying ? GlyphButton.Glyph.pause : .play, label = state.isPlaying ? tr("Pause") : tr("Play")
         for b in [stage?.bar.play, pane?.play, stage?.trim?.play].compactMap({ $0 }) { (b.glyph, b.label) = (glyph, label) }
         stage?.show()
         pane?.setNeedsDisplay()
@@ -217,7 +217,7 @@ final class PlayerWindow {
         if isMuted, v != (stage?.bar.volume.value ?? v) { isMuted = false }
         player.volume = isMuted ? 0 : v
         stage?.bar.volume.value = v; pane?.volume.value = v
-        if let mute = stage?.bar.mute { mute.glyph = .symbol(isMuted || v == 0 ? .speakerMuted : v < 0.5 ? .speakerSoft : .speaker); mute.label = isMuted ? "Unmute" : "Mute" }
+        if let mute = stage?.bar.mute { mute.glyph = .symbol(isMuted || v == 0 ? .speakerMuted : v < 0.5 ? .speakerSoft : .speaker); mute.label = isMuted ? tr("Unmute") : tr("Mute") }
         tell()
     }
     func key(_ event: KeyEvent) -> Bool {
@@ -263,11 +263,12 @@ final class PlayerWindow {
     private func name(_ track: MediaFile.Track, _ number: Int) -> String {
         let language = track.language.isEmpty ? "" : RegionSettings.store.settings.locale.localizedString(forLanguageCode: track.language) ?? track.language
         let words = [language, track.title].filter { !$0.isEmpty }.joined(separator: " — ")
-        return (words.isEmpty ? "Track \(number)" : words) + (track.isForced ? " (Forced)" : "")
+        let name = words.isEmpty ? tr("Track \(number)") : words
+        return track.isForced ? tr("\(name) (Forced)") : name
     }
     func addTexts(_ path: String) {
         guard let track = player.addTexts(path, language: Self.language(of: path)) else {
-            Alert("“\((path as NSString).lastPathComponent)” has no subtitles that can be shown.", style: .warning).show(on: window)
+            Alert(tr("“\((path as NSString).lastPathComponent)” has no subtitles that can be shown."), style: .warning).show(on: window)
             return
         }
         player.choose(.text, track.index)
@@ -276,15 +277,15 @@ final class PlayerWindow {
     }
     func textItems() -> [MenuItem] {
         let texts = player.tracks.filter { $0.kind == .text }, chosen = player.chosen(.text)
-        var items = [MenuItem("Off", state: chosen == nil ? .on : .off) { [unowned self] in player.choose(.text, nil); PlayerSettings.change { $0.showsTexts = false } }]
+        var items = [MenuItem(tr("Off"), state: chosen == nil ? .on : .off) { [unowned self] in player.choose(.text, nil); PlayerSettings.change { $0.showsTexts = false } }]
         for (i, t) in texts.enumerated() {
             items.append(MenuItem(name(t, i + 1), state: chosen == t.index ? .on : .off) { [unowned self] in
                 player.choose(.text, t.index)
                 PlayerSettings.change { ($0.showsTexts, $0.textLanguage) = (true, t.language) }
             })
         }
-        return items + [.separator, MenuItem("Add from File…") { [unowned self] in
-            FileDialog.open("Add Subtitles", kinds: "Subtitles", endings: ["srt", "ass", "ssa", "vtt", "sub"], several: false, on: window) { $0.forEach(self.addTexts) }
+        return items + [.separator, MenuItem(tr("Add from File…")) { [unowned self] in
+            FileDialog.open(tr("Add Subtitles"), kinds: tr("Subtitles"), endings: ["srt", "ass", "ssa", "vtt", "sub"], several: false, on: window) { $0.forEach(self.addTexts) }
         }]
     }
     func exportItems() -> [MenuItem] {
@@ -292,7 +293,7 @@ final class PlayerWindow {
         let forms = Exporter.forms(width: file.hasPictures ? file.width : 0, height: file.hasPictures ? file.height : 0, hasSound: player.tracks.contains { $0.kind == .sound })
         return forms.map { form in MenuItem(form.title) { [unowned self] in Exporter.ask(self, form) } }
     }
-    func textsMenu() -> Menu { Menu([.heading("Subtitles")] + textItems()) }
+    func textsMenu() -> Menu { Menu([.heading(tr("Subtitles"))] + textItems()) }
     func soundItems() -> [MenuItem] {
         let chosen = player.chosen(.sound)
         return player.tracks.filter { $0.kind == .sound }.enumerated().map { i, t in
@@ -304,20 +305,20 @@ final class PlayerWindow {
     }
     static let rates = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
     func rateItems() -> [MenuItem] {
-        Self.rates.map { rate in MenuItem(rate == 1 ? "Normal" : rate.formatted() + "×", state: player.rate == rate ? .on : .off) { [unowned self] in setRate(rate) } }
+        Self.rates.map { rate in MenuItem(rate == 1 ? tr("Normal", context: "speed") : tr("\(rate.formatted())×"), state: player.rate == rate ? .on : .off) { [unowned self] in setRate(rate) } }
     }
     func chapterItems() -> [MenuItem] {
         let now = player.position
         return file.chapters.enumerated().map { i, c in
-            MenuItem((c.title.isEmpty ? "Chapter \(i + 1)" : c.title) + "  " + clockTime(c.start, like: duration), state: now >= c.start && now < c.end ? .on : .off) { [unowned self] in seek(c.start) }
+            MenuItem((c.title.isEmpty ? tr("Chapter \(i + 1)") : c.title) + "  " + clockTime(c.start, like: duration), state: now >= c.start && now < c.end ? .on : .off) { [unowned self] in seek(c.start) }
         }
     }
     func moreMenu() -> Menu {
-        var items = [MenuItem("Speed", submenu: Menu(rateItems())), MenuItem("Repeat", state: loops ? .on : .off) { [unowned self] in loops.toggle() }]
-        if soundItems().count > 1 { items.append(MenuItem("Sound", submenu: Menu(soundItems()))) }
-        if isFilm { items.append(MenuItem("Subtitles", submenu: Menu(textItems()))) }
-        if !file.chapters.isEmpty { items.append(MenuItem("Chapters", submenu: Menu(chapterItems()))) }
-        items += [.separator, MenuItem("Trim…", isEnabled: canTrim) { [unowned self] in beginTrimming() }, MenuItem("Export As", submenu: Menu(canTrim ? exportItems() : [MenuItem("Nothing to Export", isEnabled: false) {}])), MenuItem("Show Info") { [unowned self] in InfoWindow.show(self) }]
+        var items = [MenuItem(tr("Speed"), submenu: Menu(rateItems())), MenuItem(tr("Repeat"), state: loops ? .on : .off) { [unowned self] in loops.toggle() }]
+        if soundItems().count > 1 { items.append(MenuItem(tr("Sound"), submenu: Menu(soundItems()))) }
+        if isFilm { items.append(MenuItem(tr("Subtitles"), submenu: Menu(textItems()))) }
+        if !file.chapters.isEmpty { items.append(MenuItem(tr("Chapters"), submenu: Menu(chapterItems()))) }
+        items += [.separator, MenuItem(tr("Trim…"), isEnabled: canTrim) { [unowned self] in beginTrimming() }, MenuItem(tr("Export As"), submenu: Menu(canTrim ? exportItems() : [MenuItem(tr("Nothing to Export"), isEnabled: false) {}])), MenuItem(tr("Show Info")) { [unowned self] in InfoWindow.show(self) }]
         return Menu(items)
     }
 

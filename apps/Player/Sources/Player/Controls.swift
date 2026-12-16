@@ -10,14 +10,14 @@ final class ControlBar: FilmGlass {
     static let size = Size(480, 78)
 
     init(_ window: PlayerWindow) {
-        mute = GlyphButton(.symbol(.speaker), "Mute", size: 18, isOnFilm: true) { [unowned window] in window.toggleMute() }
+        mute = GlyphButton(.symbol(.speaker), tr("Mute"), size: 18, isOnFilm: true) { [unowned window] in window.toggleMute() }
         volume = VolumeLine(PlayerSettings.now.volume, isOnFilm: true) { [unowned window] in window.setVolume($0) }
-        back = GlyphButton(.symbol(.back10), "Back 10 Seconds", size: 24, isOnFilm: true) { [unowned window] in window.skip(-10) }
-        play = GlyphButton(.play, "Play", size: 28, isOnFilm: true) { [unowned window] in window.toggle() }
-        forward = GlyphButton(.symbol(.forward10), "Forward 10 Seconds", size: 24, isOnFilm: true) { [unowned window] in window.skip(10) }
-        texts = GlyphButton(.symbol(.captions), "Subtitles", size: 20, isOnFilm: true)
-        more = GlyphButton(.symbol(.more), "More", size: 20, isOnFilm: true)
-        large = GlyphButton(.symbol(.enlarge), "Full Screen", size: 18, isOnFilm: true) { [unowned window] in window.window.toggleFullscreen() }
+        back = GlyphButton(.symbol(.back10), tr("Back 10 Seconds"), size: 24, isOnFilm: true) { [unowned window] in window.skip(-10) }
+        play = GlyphButton(.play, tr("Play"), size: 28, isOnFilm: true) { [unowned window] in window.toggle() }
+        forward = GlyphButton(.symbol(.forward10), tr("Forward 10 Seconds"), size: 24, isOnFilm: true) { [unowned window] in window.skip(10) }
+        texts = GlyphButton(.symbol(.captions), tr("Subtitles"), size: 20, isOnFilm: true)
+        more = GlyphButton(.symbol(.more), tr("More"), size: 20, isOnFilm: true)
+        large = GlyphButton(.symbol(.enlarge), tr("Full Screen"), size: 18, isOnFilm: true) { [unowned window] in window.window.toggleFullscreen() }
         super.init()
         texts.menu = { [unowned window] in window.textsMenu() }
         more.menu = { [unowned window] in window.moreMenu() }
@@ -168,7 +168,7 @@ final class Stage: View {
     override func keyDown(_ event: KeyEvent) -> Bool { owner.key(event) }
     override func dropMoved(_ drop: Drop) -> Drop.Operation { drop.hasFiles ? .copy : .none }
     override func dropped(_ files: [String], _ drop: Drop) { owner.dropped(files) }
-    override var accessibility: Accessibility? { Accessibility(.group, label: "Film") }
+    override var accessibility: Accessibility? { Accessibility(.group, label: tr("Film")) }
 
     override func animate(by dt: Double) -> Bool {
         // While nobody sees them, only the film is drawn, as often as it has pictures.
@@ -199,10 +199,10 @@ final class SoundPane: View {
         (self.owner, self.title, self.artist, self.cover) = (owner, title, artist, cover)
         label = Label(title, font: Font(size: 15, weight: 600))
         second = Label(artist, isSecondary: true)
-        play = GlyphButton(.play, "Play", size: 26) { [unowned owner] in owner.toggle() }
-        back = GlyphButton(.symbol(.back10), "Back 10 Seconds", size: 21) { [unowned owner] in owner.skip(-10) }
-        forward = GlyphButton(.symbol(.forward10), "Forward 10 Seconds", size: 21) { [unowned owner] in owner.skip(10) }
-        more = GlyphButton(.symbol(.more), "More", size: 18)
+        play = GlyphButton(.play, tr("Play"), size: 26) { [unowned owner] in owner.toggle() }
+        back = GlyphButton(.symbol(.back10), tr("Back 10 Seconds"), size: 21) { [unowned owner] in owner.skip(-10) }
+        forward = GlyphButton(.symbol(.forward10), tr("Forward 10 Seconds"), size: 21) { [unowned owner] in owner.skip(10) }
+        more = GlyphButton(.symbol(.more), tr("More"), size: 18)
         volume = VolumeLine(PlayerSettings.now.volume) { [unowned owner] in owner.setVolume($0) }
         super.init()
         more.menu = { [unowned owner] in owner.moreMenu() }

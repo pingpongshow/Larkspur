@@ -8,7 +8,7 @@ enum Welcome {
     private(set) static var window: Window?
     static func show(token: String? = nil) {
         if let window { return window.activate(token: token) }
-        let new = Window(title: "Player", size: Size(560, 330), minimumSize: Size(560, 330))
+        let new = Window(title: tr("Player"), size: Size(560, 330), minimumSize: Size(560, 330))
         new.content.addSubview(Filling(Pane()))
         new.onClose = { window = nil }
         window = new
@@ -17,10 +17,10 @@ enum Welcome {
     static func close() { window?.close() }
 
     private final class Pane: View {
-        private let open = Button("Open…", style: .prominent) { PlayerWindow.askToOpen() }
+        private let open = Button(tr("Open…"), style: .prominent) { PlayerWindow.askToOpen() }
         // On a line of its own: with both in one statement Swift 6.4 gives both the first closure.
-        private let address = Button("Open Address…") { PlayerWindow.askForAddress() }
-        private let heading = Label("Opened Lately", font: Font(size: 12, weight: 600), isSecondary: true), table: TableView, none = Label("Nothing yet", isSecondary: true)
+        private let address = Button(tr("Open Address…")) { PlayerWindow.askForAddress() }
+        private let heading = Label(tr("Opened Lately"), font: Font(size: 12, weight: 600), isSecondary: true), table: TableView, none = Label(tr("Nothing yet"), isSecondary: true)
         private let files: [String]
         private var title = CachedText(), note = CachedText(), icon: Image?
         private var isTarget = false { didSet { setNeedsDisplay() } }
@@ -45,9 +45,9 @@ enum Welcome {
             canvas.fill(Rect(0, 0, side, bounds.height), theme.sidebar)
             canvas.fill(Rect(side, 0, 1, bounds.height), theme.separator)
             let r = Rect((side - 112) / 2, 34, 112, 112)
-            if let icon = icon ?? Icons.shared.image(.app(id: "org.larkspur.Player", icon: "org.larkspur.Player", name: "Player"), pixels: Int(112 * pixelScale), ready: { [weak self] in self?.icon = $0; self?.setNeedsDisplay() }) { canvas.draw(icon, in: r) }
-            title.draw("Player", in: Rect(0, 150, side, 26), font: Font(size: 19, weight: 700), color: theme.text, alignment: .center, on: canvas)
-            note.draw("Drop a film or music here", in: Rect(0, 178, side, 20), font: Font(size: 12), color: theme.secondaryText, alignment: .center, on: canvas)
+            if let icon = icon ?? Icons.shared.image(.app(id: "org.larkspur.Player", icon: "org.larkspur.Player", name: tr("Player")), pixels: Int(112 * pixelScale), ready: { [weak self] in self?.icon = $0; self?.setNeedsDisplay() }) { canvas.draw(icon, in: r) }
+            title.draw(tr("Player"), in: Rect(0, 150, side, 26), font: Font(size: 19, weight: 700), color: theme.text, alignment: .center, on: canvas)
+            note.draw(tr("Drop a film or music here"), in: Rect(0, 178, side, 20), font: Font(size: 12), color: theme.secondaryText, alignment: .center, on: canvas)
             if isTarget { canvas.stroke(bounds.insetBy(3), radius: 8, width: 3, theme.accent) }
         }
         override func dropMoved(_ drop: Drop) -> Drop.Operation { isTarget = drop.hasFiles; return drop.hasFiles ? .copy : .none }
@@ -61,8 +61,8 @@ enum SettingsWindow {
     static func show() {
         if let window { return window.activate() }
         let resumes = Switch(isOn: PlayerSettings.now.resumes) { on in PlayerSettings.change { $0.resumes = on; if !on { $0.places = [] } } }
-        let stack = Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [Card([Row("Go on where you stopped", note: "In films and music of five minutes or more.", resumes)])])
-        let size = Size(440, stack.naturalSize(forWidth: 440).height.rounded(.up)), new = Window(title: "Player Settings", size: size, minimumSize: size, kind: .settings)
+        let stack = Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [Card([Row(tr("Go on where you stopped"), note: tr("In films and music of five minutes or more."), resumes)])])
+        let size = Size(440, stack.naturalSize(forWidth: 440).height.rounded(.up)), new = Window(title: tr("Player Settings"), size: size, minimumSize: size, kind: .settings)
         new.content.addSubview(Filling(stack))
         new.onClose = { window = nil }
         window = new
