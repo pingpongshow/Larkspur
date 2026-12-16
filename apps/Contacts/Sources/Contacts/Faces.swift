@@ -111,13 +111,13 @@ final class FaceView: PressControl {
         Faces.shared.draw(face, in: bounds, on: canvas)
         guard menuOfPicture != nil else { return }
         canvas.clipped(to: bounds, radius: ringRadius) { canvas.fill(Rect(0, bounds.height - 24, bounds.width, 24), Color(0, 0, 0, isPressed ? 0.65 : 0.5)) }
-        let text = TextLayout("Edit", font: Font(size: 12, weight: 600), color: Color(1, 1, 1))
+        let text = TextLayout(tr("Edit"), font: Font(size: 12, weight: 600), color: Color(1, 1, 1))
         canvas.draw(text, at: Point((bounds.width - text.width) / 2, bounds.height - 22))
         drawFocusRing(canvas)
     }
     override var accessibility: Accessibility? {
         guard menuOfPicture != nil else { return nil }
-        var out = Accessibility(.button, label: "Picture")
+        var out = Accessibility(.button, label: tr("Picture"))
         out.actions = [.press]
         return out
     }

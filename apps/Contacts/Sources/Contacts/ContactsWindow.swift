@@ -11,7 +11,7 @@ final class ContactsWindow {
     }
     let window: Window, people = People.shared
     private(set) var place = Place.all, shown: [Contact] = [], selection: [String] = []
-    private let side = SourceList<Place>(), table: TableView, search = SearchField("Search Contacts"), split: SplitView, inner: SplitView, add: ToolbarButton, pane = CardPane()
+    private let side = SourceList<Place>(), table: TableView, search = SearchField(tr("Search Contacts")), split: SplitView, inner: SplitView, add: ToolbarButton, pane = CardPane()
     private var observation: Observation?, typing: EventLoop.Timer?, editor: CardEditor?, editing: String?
     var isEditing: Bool { editor != nil }
 
@@ -22,15 +22,15 @@ final class ContactsWindow {
         column.pictureSize = 26
         table = TableView([column], style: .inset, rowHeight: 36, showsHeader: false)
         table.allowsMultipleSelection = true
-        table.accessibilityLabel = "Contacts"
+        table.accessibilityLabel = tr("Contacts")
         inner = SplitView(side: BelowToolbar(table), main: BelowToolbar(pane), length: 230, limits: 180...360, canCollapse: false)
         inner.minimumMain = 380
         split = SplitView(side: SidebarBackground(side), main: inner, length: 180, limits: 150...280)
         split.minimumMain = 570
-        side.accessibilityLabel = "Address Books"
-        let toggle = ToolbarButton(.sidebar, "Address Books") {}
-        add = ToolbarButton(.plus, "New Contact") {}
-        window = Window(title: "Contacts", size: Size(920, 600), minimumSize: Size(600, 380), toolbar: Toolbar(leading: [toggle, add], search: search), isFullHeight: true)
+        side.accessibilityLabel = tr("Address Books")
+        let toggle = ToolbarButton(.sidebar, tr("Address Books")) {}
+        add = ToolbarButton(.plus, tr("New Contact")) {}
+        window = Window(title: tr("Contacts"), size: Size(920, 600), minimumSize: Size(600, 380), toolbar: Toolbar(leading: [toggle, add], search: search), isFullHeight: true)
         let commands = Commands(split)
         window.content.addSubview(Filling(commands))
         split.setCollapsed(!ContactsSettings.now.showsSidebar, animated: false)
@@ -43,7 +43,7 @@ final class ContactsWindow {
         side.menuOf = { [unowned self] in menu(of: $0) }
         table.onSelect = { [unowned self] rows in select(rows.compactMap { one($0)?.key }) }
         table.onOpen = { [unowned self] _ in edit() }
-        table.rowMenu = { [unowned self] rows in rows.isEmpty ? Menu([MenuItem("New Contact", isEnabled: people.bookForNew != nil) { [unowned self] in create() }]) : menu(of: rows.compactMap(one)) }
+        table.rowMenu = { [unowned self] rows in rows.isEmpty ? Menu([MenuItem(tr("New Contact"), isEnabled: people.bookForNew != nil) { [unowned self] in create() }]) : menu(of: rows.compactMap(one)) }
         search.onChange = { [unowned self] _ in
             typing?.cancel()
             typing = Application.shared.loop.schedule(after: 0.15) { [unowned self] in finish(); refresh(picksFirst: true) }
@@ -73,13 +73,13 @@ final class ContactsWindow {
         case .team(let key) where Books.shared.hasLoaded && !teams.contains { $0.key == key }: place = .all
         default: break
         }
-        side.groups = [("", [.init(.all, "All Contacts", .people)]), ("Address Books", books.map { .init(.book($0.id), $0.info.name, .person) }), ("Groups", teams.map { .init(.team($0.key), $0.name, .folder) })]
+        side.groups = [("", [.init(.all, tr("All Contacts"), .people)]), (tr("Address Books"), books.map { .init(.book($0.id), $0.info.name, .person) }), (tr("Groups"), teams.map { .init(.team($0.key), $0.name, .folder) })]
         side.selected = place
         shown = people.find(place, search.text)
         let keys = Set(shown.map(\.key))
         selection = selection.filter(keys.contains)
         if selection.isEmpty && editor == nil || picksFirst && !search.text.isEmpty, let first = shown.first { selection = [first.key] }
-        table.emptyMessage = !Books.shared.hasLoaded ? "" : search.text.allSatisfy(\.isWhitespace) ? "No Contacts" : "Nobody has “\(search.text)” in their card."
+        table.emptyMessage = !Books.shared.hasLoaded ? "" : search.text.allSatisfy(\.isWhitespace) ? tr("No Contacts") : tr("Nobody has “\(search.text)” in their card.")
         table.refresh(count: shown.count, selected: IndexSet(shown.indices.filter { selection.contains(shown[$0].key) }))
         add.isEnabled = people.bookForNew != nil
         showCard()
@@ -88,7 +88,7 @@ final class ContactsWindow {
     private func showCard() {
         guard editor == nil else { return }
         let some = selected
-        if some.count > 1 { pane.show(words: "\(some.count) Contacts") } else if let one = some.first { pane.show(one, self) } else { pane.show(words: "") }
+        if some.count > 1 { pane.show(words: tr("\(some.count) Contacts", one: "\(some.count) Contact", count: some.count)) } else if let one = some.first { pane.show(one, self) } else { pane.show(words: "") }
     }
     var selected: [Contact] { selection.compactMap { people[$0] } }
 
@@ -96,11 +96,11 @@ final class ContactsWindow {
     func printPages() -> PrintPages? {
         let some = selected.filter { !$0.person.isGroup }
         guard !some.isEmpty else { return nil }
-        let pages = PrintPages(title: some.count == 1 ? some[0].name : "\(some.count) Contacts")
+        let pages = PrintPages(title: some.count == 1 ? some[0].name : tr("\(some.count) Contacts", one: "\(some.count) Contact", count: some.count))
         for (i, one) in some.enumerated() {
             if i > 0 { pages.space(12); pages.line(); pages.space(8) }
             let p = one.person
-            pages.heading(one.name.isEmpty ? "No Name" : one.name, size: 15)
+            pages.heading(one.name.isEmpty ? tr("No Name") : one.name, size: 15)
             let job = p.isCompany ? p.title : [p.title, p.company].filter { !$0.isEmpty }.joined(separator: ", ")
             if !job.isEmpty { pages.text(job, font: Font(size: 10.5), color: Color(hex: 0x555A62)); pages.space(6) }
             for way in p.phones + p.emails { pages.field(way.label, way.value) }
@@ -192,37 +192,37 @@ final class ContactsWindow {
     func delete() {
         let some = selected.filter { !people.isFixed($0.book) }
         guard !some.isEmpty, !isEditing else { return }
-        Alert(some.count == 1 ? "Delete “\(some[0].name)”?" : "Delete \(some.count) contacts?", message: Books.shared[some[0].book]?.info.account != nil ? "They go away on the server and on your other devices, too." : "", style: .warning)
-            .button("Delete", role: .destructive) { [unowned self] in
+        Alert(some.count == 1 ? tr("Delete “\(some[0].name)”?") : tr("Delete \(some.count) contacts?", one: "Delete \(some.count) contact?", count: some.count), message: Books.shared[some[0].book]?.info.account != nil ? tr("They go away on the server and on your other devices, too.") : "", style: .warning)
+            .button(tr("Delete"), role: .destructive) { [unowned self] in
                 let rows = shown.indices.filter { selection.contains(shown[$0].key) }, gone = Set(some.map(\.key))
                 let next = rows.last.flatMap { i in shown[i...].first { !gone.contains($0.key) } ?? shown[..<i].last { !gone.contains($0.key) } }
                 selection = next.map { [$0.key] } ?? []
                 people.delete(some)
-            }.button("Cancel", role: .cancel).show(on: window)
+            }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
     func showMap(_ place: Person.Address) {
-        Alert("Show this address on a map?", message: "It is sent to openstreetmap.org, which opens in your browser.").button("Show") {
+        Alert(tr("Show this address on a map?"), message: tr("It is sent to openstreetmap.org, which opens in your browser.")).button(tr("Show")) {
             var url = URLComponents(string: "https://www.openstreetmap.org/search")!
             url.queryItems = [URLQueryItem(name: "query", value: place.lines.joined(separator: ", "))]
             _ = Launcher.run(["xdg-open", url.string!])
-        }.button("Cancel", role: .cancel).show(on: window)
+        }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
 
     // MARK: Menus
 
     func menu(of some: [Contact]) -> Menu? {
         let can = some.contains { !people.isFixed($0.book) }, book = some.first?.book ?? "", teams = people.teams.filter { $0.book == book && !people.isFixed($0.book) }
-        var items = [MenuItem("Edit", isEnabled: can && some.count == 1) { [unowned self] in edit() }, .separator]
-        items.append(MenuItem("Groups", submenu: Menu(teams.map { team in
+        var items = [MenuItem(tr("Edit"), isEnabled: can && some.count == 1) { [unowned self] in edit() }, .separator]
+        items.append(MenuItem(tr("Groups"), submenu: Menu(teams.map { team in
             let isIn = some.allSatisfy { team.members.contains($0.person.uid) }
             return MenuItem(team.name, state: isIn ? .on : .off) { [unowned self] in people.set(some, in: team, !isIn) }
-        } + (teams.isEmpty ? [] : [.separator]) + [MenuItem("New Group…", isEnabled: can) { [unowned self] in newTeam(with: some) }])))
+        } + (teams.isEmpty ? [] : [.separator]) + [MenuItem(tr("New Group…"), isEnabled: can) { [unowned self] in newTeam(with: some) }])))
         if people.books.count > 1 {
-            items.append(MenuItem("Move to", submenu: Menu(people.books.filter { !people.isFixed($0.id) }.map { one in
+            items.append(MenuItem(tr("Move to"), submenu: Menu(people.books.filter { !people.isFixed($0.id) }.map { one in
                 MenuItem(one.info.name, isEnabled: can, state: some.allSatisfy { $0.book == one.id } ? .on : .off) { [unowned self] in people.move(some, to: one.id) }
             })))
         }
-        items += [.separator, MenuItem("Copy") { [unowned self] in copy(some) }, MenuItem("Export…") { [unowned self] in Sheets.export(some, self) }, .separator, MenuItem("Delete…", isEnabled: can) { [unowned self] in delete() }]
+        items += [.separator, MenuItem(tr("Copy")) { [unowned self] in copy(some) }, MenuItem(tr("Export…")) { [unowned self] in Sheets.export(some, self) }, .separator, MenuItem(tr("Delete…"), isEnabled: can) { [unowned self] in delete() }]
         return Menu(items)
     }
     func copy(_ some: [Contact]) {
@@ -233,18 +233,18 @@ final class ContactsWindow {
     }
     private func menu(of place: Place) -> Menu? {
         switch place {
-        case .all: return Menu([MenuItem("New Address Book…") { [unowned self] in newBook() }, MenuItem("New Group…", isEnabled: people.bookForNew != nil) { [unowned self] in newTeam() }])
+        case .all: return Menu([MenuItem(tr("New Address Book…")) { [unowned self] in newBook() }, MenuItem("New Group…", isEnabled: people.bookForNew != nil) { [unowned self] in newTeam() }])
         case .book(let id):
             guard let info = Books.shared[id]?.info else { return nil }
-            return Menu([MenuItem("Change Name…") { [unowned self] in BookSheet.show(.people, info, on: window) }, MenuItem("Export…") { [unowned self] in Sheets.export(people.find(place, ""), self, name: info.name) }, .separator,
-                         MenuItem("New Group…", isEnabled: !info.isReadOnly) { [unowned self] in newTeam(in: id) }, .separator,
-                         MenuItem("Delete…", isEnabled: !info.isReadOnly) { [unowned self] in BookSheet.delete(info, .people, on: window) }])
+            return Menu([MenuItem(tr("Change Name…")) { [unowned self] in BookSheet.show(.people, info, on: window) }, MenuItem(tr("Export…")) { [unowned self] in Sheets.export(people.find(place, ""), self, name: info.name) }, .separator,
+                         MenuItem(tr("New Group…"), isEnabled: !info.isReadOnly) { [unowned self] in newTeam(in: id) }, .separator,
+                         MenuItem(tr("Delete…"), isEnabled: !info.isReadOnly) { [unowned self] in BookSheet.delete(info, .people, on: window) }])
         case .team(let key):
             guard let team = people.teams.first(where: { $0.key == key }) else { return nil }
             let can = !people.isFixed(team.book)
-            return Menu([MenuItem("Rename…", isEnabled: can) { [unowned self] in ask("Rename “\(team.name)”", team.name, "Rename") { People.shared.rename(team, $0) } },
-                         MenuItem("Export…") { [unowned self] in Sheets.export(people.find(place, ""), self, name: team.name) }, .separator,
-                         MenuItem("Delete Group", isEnabled: can) { [unowned self] in people.delete(team) }])
+            return Menu([MenuItem(tr("Rename…"), isEnabled: can) { [unowned self] in ask(tr("Rename “\(team.name)”"), team.name, tr("Rename")) { People.shared.rename(team, $0) } },
+                         MenuItem(tr("Export…")) { [unowned self] in Sheets.export(people.find(place, ""), self, name: team.name) }, .separator,
+                         MenuItem(tr("Delete Group"), isEnabled: can) { [unowned self] in people.delete(team) }])
         }
     }
     func newBook() { BookSheet.show(.people, on: window) { [weak self] in self?.show(.book($0.id)) } }
@@ -252,7 +252,7 @@ final class ContactsWindow {
         var book = book ?? some.first?.book
         if book == nil, case .book(let id) = place, !people.isFixed(id) { book = id }
         guard let book = book ?? people.bookForNew else { return }
-        ask("New Group", "", "Create") { [weak self] name in
+        ask(tr("New Group"), "", tr("Create")) { [weak self] name in
             guard let self else { return }
             let key = people.newTeam(name, in: book, with: some)
             people.reload()
@@ -260,10 +260,10 @@ final class ContactsWindow {
         }
     }
     private func ask(_ title: String, _ text: String, _ button: String, _ done: @escaping (String) -> Void) {
-        let field = TextField(text, placeholder: "Name"), alert = Alert(title)
-        field.accessibilityLabel = "Name"
+        let field = TextField(text, placeholder: tr("Name")), alert = Alert(title)
+        field.accessibilityLabel = tr("Name")
         alert.extra = field
-        alert.button(button) { let name = field.text.trimmingCharacters(in: .whitespaces); if !name.isEmpty { done(String(name.prefix(200))) } }.button("Cancel", role: .cancel)
+        alert.button(button) { let name = field.text.trimmingCharacters(in: .whitespaces); if !name.isEmpty { done(String(name.prefix(200))) } }.button(tr("Cancel"), role: .cancel)
         field.onChange = { [weak alert] in alert?.setReady(!$0.allSatisfy(\.isWhitespace)) }
         alert.show(on: window)
         alert.setReady(!text.isEmpty)
@@ -296,7 +296,7 @@ private final class Commands: View {
         }
     }
     override func title(of command: EditCommand) -> String? {
-        switch command { case .undo: Books.shared.undoTitle.map { "Undo " + $0 }; case .redo: Books.shared.redoTitle.map { "Redo " + $0 }; default: nil }
+        switch command { case .undo: Books.shared.undoTitle.map { tr("Undo \($0)") }; case .redo: Books.shared.redoTitle.map { tr("Redo \($0)") }; default: nil }
     }
 }
 
@@ -305,7 +305,7 @@ final class CardPane: View {
     weak var controller: ContactsWindow?
     private var scroller: ScrollView?, key = ""
     private let words = Label("", font: Font(size: 17), isSecondary: true)
-    private let edit = Button("Edit") {}, done = Button("Done", style: .prominent) {}, cancel = Button("Cancel") {}
+    private let edit = Button(tr("Edit")) {}, done = Button(tr("Done"), style: .prominent) {}, cancel = Button(tr("Cancel")) {}
     private(set) var isEmpty = true
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         super.init(frame: frame)

@@ -18,14 +18,14 @@ final class CardEditor: View {
         let start = person.map(Draft.init) ?? Draft()
         (draft, old, controller) = (start, start, c)
         face = FaceView(Face(start))
-        first = TextField(start.given, placeholder: "First name")
+        first = TextField(start.given, placeholder: tr("First name"))
         notes = TextView.scrolling(start.note)
         // A day whose year nobody knows is shown in this one.
         let calendar = Calendar(identifier: .gregorian), this = calendar.component(.year, from: Date())
         let date = start.birthday.flatMap { calendar.date(from: DateComponents(year: $0.year ?? this, month: $0.month, day: $0.day)) } ?? calendar.date(from: DateComponents(year: this - 30, month: 1, day: 1))!
         let day = DateField(date), hasDay = Switch(isOn: start.birthday != nil), hasYear = Switch(isOn: start.birthday == nil || start.birthday!.year != nil)
-        (day.accessibilityLabel, hasDay.accessibilityLabel, hasYear.accessibilityLabel) = ("Day of birth", "Birthday", "With its year")
-        let dayRow = Row("Birthday", day, hasDay), yearRow = Row("With its year", hasYear)
+        (day.accessibilityLabel, hasDay.accessibilityLabel, hasYear.accessibilityLabel) = (tr("Day of birth"), tr("Birthday"), tr("With its year"))
+        let dayRow = Row(tr("Birthday"), day, hasDay), yearRow = Row(tr("With its year"), hasYear)
         birthday = Card([])
         stack = Stack(.vertical, spacing: 14, insets: Insets(top: 16, left: 24, bottom: 24, right: 24), alignment: .fill)
         super.init()
@@ -37,10 +37,10 @@ final class CardEditor: View {
             field.onChange = { [unowned self] in self.draft[keyPath: path] = $0.trimmingCharacters(in: .whitespaces); self.face.face = Face(self.draft) }
             return field
         }
-        let known: [TextField] = [field(start.given, "First name", \.given, first), field(start.family, "Last name", \.family), field(start.company, "Company", \.company), field(start.title, "Job title", \.title)]
-        let rare: [(String, WritableKeyPath<Draft, String>)] = [("Prefix", \.prefix), ("Middle name", \.middle), ("Suffix", \.suffix), ("Nickname", \.nickname)]
+        let known: [TextField] = [field(start.given, tr("First name"), \.given, first), field(start.family, tr("Last name"), \.family), field(start.company, tr("Company"), \.company), field(start.title, tr("Job title"), \.title)]
+        let rare: [(String, WritableKeyPath<Draft, String>)] = [(tr("Prefix"), \.prefix), (tr("Middle name"), \.middle), (tr("Suffix"), \.suffix), (tr("Nickname"), \.nickname)]
         var shown = known + rare.filter { !start[keyPath: $0.1].isEmpty }.map { field(start[keyPath: $0.1], $0.0, $0.1) }, missing = rare.filter { start[keyPath: $0.1].isEmpty }
-        let more = PlainButton("More Names…"), company = Checkbox("This is a company", state: start.isCompany ? .on : .off)
+        let more = PlainButton(tr("More Names…")), company = Checkbox(tr("This is a company"), state: start.isCompany ? .on : .off)
         company.onChange = { [unowned self] in self.draft.isCompany = $0; self.face.face = Face(self.draft) }
         more.isHidden = missing.isEmpty
         more.menu = { [unowned self] in
@@ -81,7 +81,7 @@ final class CardEditor: View {
         showDay()
         stack.addSubview(birthday)
 
-        (notes.text.tabMovesOn, notes.text.placeholder, notes.text.textInset, notes.text.accessibilityLabel) = (true, "Note", Size(8, 8), "Note")
+        (notes.text.tabMovesOn, notes.text.placeholder, notes.text.textInset, notes.text.accessibilityLabel) = (true, tr("Note"), Size(8, 8), tr("Note"))
         notes.text.onChange = { [unowned self] in self.draft.note = $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         stack.addSubview(Boxed(notes.view, height: 90))
         face.menuOfPicture = { [unowned self] in self.pictureMenu() }
@@ -114,15 +114,15 @@ final class CardEditor: View {
 
     private func pictureMenu() -> Menu {
         Menu([
-            MenuItem("Choose Picture…") { [unowned self] in FileDialog.open("Choose a Picture", kinds: "Pictures", endings: PictureFile.endings.sorted(), several: false, on: controller.window) { [weak self] in if let path = $0.first { self?.take { Faces.read(path) } } } },
-            MenuItem("Paste Picture", isEnabled: Clipboard.shared.hasPicture) { [unowned self] in Clipboard.shared.readPicture { [weak self] data in if let data { self?.take { Faces.read(data) } } } },
-            .separator, MenuItem("Remove Picture", isEnabled: draft.photo != nil) { [unowned self] in draft.photo = nil; face.face = Face(draft) },
+            MenuItem(tr("Choose Picture…")) { [unowned self] in FileDialog.open(tr("Choose a Picture"), kinds: tr("Pictures"), endings: PictureFile.endings.sorted(), several: false, on: controller.window) { [weak self] in if let path = $0.first { self?.take { Faces.read(path) } } } },
+            MenuItem(tr("Paste Picture"), isEnabled: Clipboard.shared.hasPicture) { [unowned self] in Clipboard.shared.readPicture { [weak self] data in if let data { self?.take { Faces.read(data) } } } },
+            .separator, MenuItem(tr("Remove Picture"), isEnabled: draft.photo != nil) { [unowned self] in draft.photo = nil; face.face = Face(draft) },
         ])
     }
     private func take(_ read: @escaping @Sendable () -> Raster?) {
         Application.shared.loop.inBackground({ read().flatMap(Faces.packed) }) { [weak self] data in
             guard let self else { return }
-            guard let data else { Alert("This picture can’t be used.", message: "It may be damaged, or of a kind that can’t be read.", style: .warning).show(on: controller.window); return }
+            guard let data else { Alert(tr("This picture can’t be used."), message: tr("It may be damaged, or of a kind that can’t be read."), style: .warning).show(on: controller.window); return }
             draft.photo = data
             face.face = Face(draft)
         }
@@ -171,20 +171,20 @@ private final class LabelButton: View {
         update()
     }
     private var choices: [String] { usual + (usual.contains(label) ? [] : [label]) }
-    private func update() { button.choices = choices + ["Custom…"]; button.selected = choices.firstIndex(of: label)! }
+    private func update() { button.choices = choices.map(Labels.text) + [tr("Custom…")]; button.selected = choices.firstIndex(of: label)! }
     private func ask() {
         update()
         guard let controller else { return }
-        let field = TextField(usual.contains(label) ? "" : label, placeholder: "Label"), alert = Alert("Custom Label")
-        field.accessibilityLabel = "Label"
+        let field = TextField(usual.contains(label) ? "" : label, placeholder: tr("Label")), alert = Alert(tr("Custom Label"))
+        field.accessibilityLabel = tr("Label")
         alert.extra = field
-        alert.button("OK") { [weak self] in
+        alert.button(tr("OK")) { [weak self] in
             let text = field.text.trimmingCharacters(in: .whitespaces)
             guard let self, !text.isEmpty else { return }
             label = text
             update()
             onChange()
-        }.button("Cancel", role: .cancel)
+        }.button(tr("Cancel"), role: .cancel)
         field.onChange = { [weak alert] in alert?.setReady(!$0.allSatisfy(\.isWhitespace)) }
         alert.show(on: controller.window)
         alert.setReady(!field.text.isEmpty)
@@ -198,14 +198,14 @@ private final class WayLine: View {
     let label: LabelButton, field: TextField, source: Person.Way?
     private let remove = RemoveButton()
     var onRemove: () -> Void = {}
-    init(_ way: Person.Way?, _ label: String, _ usual: [String], _ hint: String) {
+    init(_ way: Person.Way?, _ label: String, _ usual: [String], _ hint: String, _ names: (label: String, remove: String)) {
         source = way
-        self.label = LabelButton(way?.label ?? label, usual, "Label of \(hint.lowercased())")
+        self.label = LabelButton(way?.label ?? label, usual, names.label)
         field = TextField(way?.value ?? "", placeholder: hint)
         field.accessibilityLabel = hint
         super.init()
         for view in [self.label, field, remove] as [View] { addSubview(view) }
-        remove.name = "Remove \(hint.lowercased())"
+        remove.name = names.remove
         remove.action = { [unowned self] in onRemove() }
         update()
     }
@@ -226,12 +226,12 @@ private final class WayLines {
     private(set) var lines: [WayLine] = []
     var onLines: () -> Void = {}
     weak var controller: ContactsWindow? { didSet { lines.forEach { $0.label.controller = controller } } }
-    private let usual: [String], hint: String, onChange: ([Person.Way]) -> Void
+    private let usual: [String], hint: String, names: (label: String, remove: String), onChange: ([Person.Way]) -> Void
     init(_ kind: Kind, _ ways: [Person.Way], _ onChange: @escaping ([Person.Way]) -> Void) {
         switch kind {
-        case .phone: (usual, hint) = (["mobile", "home", "work", "main", "home fax", "work fax", "pager", "other"], "Phone")
-        case .email: (usual, hint) = (["home", "work", "school", "other"], "Email")
-        case .page: (usual, hint) = (["home", "work", "other"], "Web page")
+        case .phone: (usual, hint, names) = (["mobile", "home", "work", "main", "home fax", "work fax", "pager", "other"], tr("Phone"), (tr("Label of phone"), tr("Remove phone")))
+        case .email: (usual, hint, names) = (["home", "work", "school", "other"], tr("Email"), (tr("Label of email"), tr("Remove email")))
+        case .page: (usual, hint, names) = (["home", "work", "other"], tr("Web page"), (tr("Label of web page"), tr("Remove web page")))
         }
         self.onChange = onChange
         ways.forEach { add($0) }
@@ -239,7 +239,7 @@ private final class WayLines {
     }
     private func add(_ way: Person.Way?) {
         // The next one is for something else than those there are.
-        let used = lines.map(\.label.label), line = WayLine(way, usual.first { !used.contains($0) } ?? "other", usual, hint)
+        let used = lines.map(\.label.label), line = WayLine(way, usual.first { !used.contains($0) } ?? "other", usual, hint, names)
         line.label.controller = controller
         line.label.onChange = { [unowned self] in changed() }
         line.field.onChange = { [unowned self, unowned line] _ in
@@ -265,14 +265,14 @@ private final class AddressLines: View {
     private let label: LabelButton, remove = RemoveButton(), fields: [TextField]
     init(_ place: Draft.Place) {
         self.place = place
-        label = LabelButton(place.label, ["home", "work", "school", "other"], "Label of address")
+        label = LabelButton(place.label, ["home", "work", "school", "other"], tr("Label of address"))
         let v = place.value
-        fields = [("Street", v.street.replacingOccurrences(of: "\n", with: ", ")), ("Postal code", v.code), ("City", v.city), ("State", v.region), ("Country", v.country)].map { let f = TextField($0.1, placeholder: $0.0); f.accessibilityLabel = $0.0; return f }
+        fields = [(tr("Street"), v.street.replacingOccurrences(of: "\n", with: ", ")), (tr("Postal code"), v.code), (tr("City"), v.city), (tr("State"), v.region), (tr("Country"), v.country)].map { let f = TextField($0.1, placeholder: $0.0); f.accessibilityLabel = $0.0; return f }
         super.init()
         addSubview(label)
         fields.forEach(addSubview)
         addSubview(remove)
-        remove.name = "Remove address"
+        remove.name = tr("Remove address")
         remove.action = { [unowned self] in onRemove() }
         let street = fields[0].text
         for field in fields {

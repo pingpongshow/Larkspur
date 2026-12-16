@@ -154,6 +154,13 @@
 "Wellington"
 "{0}, {1}, {2}"
 
+[Contacts]
+""
+"birthday"
+"note"
+"page"
+"{0}, {1}"
+
 [DiskUtility]
 ""
 "1 GB"

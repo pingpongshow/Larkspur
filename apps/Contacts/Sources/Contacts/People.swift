@@ -101,12 +101,12 @@ final class People {
     func save(_ draft: Draft, since old: Draft, _ key: String) {
         guard draft != old, let one = known[key]?.contact, var person = person(key) else { return }
         draft.apply(to: &person, since: old)
-        Books.shared.step("Change Contact") { Books.shared.save(person, as: one.item, in: one.book) }
+        Books.shared.step(tr("Change Contact", context: "undo")) { Books.shared.save(person, as: one.item, in: one.book) }
     }
     func add(_ draft: Draft, to book: String, team: String?) -> String {
         var person = Person(), item = ""
         draft.apply(to: &person, since: Draft())
-        Books.shared.step("Add Contact") {
+        Books.shared.step(tr("Add Contact", context: "undo")) {
             Books.shared.together {
                 item = Books.shared.save(person, in: book)
                 if let team = teams.first(where: { $0.key == team && $0.book == book }) { change(team) { $0.members.append(person.uid) } }
@@ -121,7 +121,7 @@ final class People {
     }
     func delete(_ some: [Contact]) {
         let some = some.filter { !isFixed($0.book) }, gone = Set(some.map(\.person.uid))
-        Books.shared.step(some.count == 1 ? "Delete Contact" : "Delete \(some.count) Contacts") {
+        Books.shared.step(some.count == 1 ? tr("Delete Contact", context: "undo") : tr("Delete \(some.count) Contacts", one: "Delete \(some.count) Contact", count: some.count, context: "undo")) {
             Books.shared.together {
                 for team in teams where !team.members.isDisjoint(with: gone) && !isFixed(team.book) { change(team) { $0.members.removeAll(where: gone.contains) } }
                 for one in some { Books.shared.remove(one.item, in: one.book) }
@@ -130,19 +130,19 @@ final class People {
     }
     func move(_ some: [Contact], to book: String) {
         let some = some.filter { $0.book != book && !isFixed($0.book) }
-        Books.shared.step("Move to Address Book") { Books.shared.together { for one in some { Books.shared.move(one.item, from: one.book, to: book) } } }
+        Books.shared.step(tr("Move to Address Book", context: "undo")) { Books.shared.together { for one in some { Books.shared.move(one.item, from: one.book, to: book) } } }
     }
     func newTeam(_ name: String, in book: String, with some: [Contact] = []) -> String {
         var group = Person.group(name), item = ""
         group.members = some.filter { $0.book == book }.map(\.person.uid)
-        Books.shared.step("New Group") { item = Books.shared.save(group, in: book) }
+        Books.shared.step(tr("New Group")) { item = Books.shared.save(group, in: book) }
         return book + "/" + item
     }
-    func rename(_ team: Team, _ name: String) { Books.shared.step("Rename Group") { change(team) { $0.rename(name) } } }
-    func delete(_ team: Team) { Books.shared.step("Delete Group") { Books.shared.remove(team.item, in: team.book) } }
+    func rename(_ team: Team, _ name: String) { Books.shared.step(tr("Rename Group", context: "undo")) { change(team) { $0.rename(name) } } }
+    func delete(_ team: Team) { Books.shared.step(tr("Delete Group")) { Books.shared.remove(team.item, in: team.book) } }
     func set(_ some: [Contact], in team: Team, _ isIn: Bool) {
         let uids = some.filter { $0.book == team.book }.map(\.person.uid)
-        Books.shared.step(isIn ? "Add to Group" : "Remove from Group") {
+        Books.shared.step(isIn ? tr("Add to Group", context: "undo") : tr("Remove from Group", context: "undo")) {
             change(team) { group in
                 if isIn { group.members += uids.filter { !team.members.contains($0) } } else { group.members.removeAll(where: uids.contains) }
             }
