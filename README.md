@@ -70,7 +70,8 @@ More in the [help pages](docs/guide/apps.md).
 Larkspur runs on 64-bit PCs with UEFI (Intel or AMD) and on 64-bit ARM computers. It needs 4 GB of
 memory and 32 GB of disk space; 8 GB and 64 GB are better.
 
-1. [Build an image](docs/development.md#building-an-image). There are no public downloads yet.
+1. Download the image from [the releases](https://github.com/pingpongshow/Larkspur/releases), or
+   [build one](docs/development.md#building-an-image).
 2. Write it to a USB stick.
 3. Start the computer from the stick and choose **Try Larkspur** or **Install Larkspur**.
 
@@ -112,7 +113,7 @@ Not yet done:
 
 - Tested only lightly on real hardware: laptops with battery and trackpad, several screens, Wi-Fi
   networks, and NVIDIA graphics.
-- No public downloads or update server yet.
+- No update server yet: a new version is installed from a new image.
 - Outside reviews of security and accessibility, and a public test.
 
 See [the audit](docs/audit.md) for an honest list of known limits.

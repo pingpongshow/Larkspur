@@ -25,10 +25,19 @@ computer, and install it when you are ready. The installer copies exactly the sy
 
 ## Getting Larkspur
 
-There are no public downloads yet. Until there are, build the image yourself as described in
-[the developer guide](../development.md#building-an-image). The result is one file:
-`larkspur-x86-64.img` for PCs with Intel or AMD processors, or `larkspur-arm64.img` for ARM
-computers.
+Download the image for your computer from [the releases](https://github.com/pingpongshow/Larkspur/releases):
+`larkspur-VERSION-x86-64.img.xz` for PCs and Macs with Intel or AMD processors, or
+`larkspur-VERSION-arm64.img.xz` for ARM computers. Each release lists their checksums in
+`SHA256SUMS`. To check a download, compare the release's line with the output of:
+
+```bash
+shasum -a 256 larkspur-VERSION-x86-64.img.xz
+```
+
+The image is compressed. Unpack it with `xz -d larkspur-VERSION-x86-64.img.xz` to get the
+`.img` file below. Some tools, such as GNOME Disks, also read the `.xz` file as it is. You can
+also build the image yourself, as described in
+[the developer guide](../development.md#building-an-image).
 
 ## Making a USB stick
 
@@ -39,7 +48,7 @@ You need a USB stick of 16 GB or more. **Everything on the stick is erased.**
 - **On another Linux system:** use its disk tool ("Restore Disk Image"), or in a terminal:
 
   ```bash
-  sudo dd if=larkspur-x86-64.img of=/dev/sdX bs=4M status=progress conv=fsync
+  xz -dc larkspur-VERSION-x86-64.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
   ```
 
   Replace `/dev/sdX` with the stick. `lsblk` lists the drives; picking the wrong one erases it.
