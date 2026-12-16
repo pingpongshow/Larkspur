@@ -174,7 +174,7 @@ final class Strip: View {
         if command == .delete { onDelete?(selected) }
     }
     override var accessibility: Accessibility? {
-        var element = Accessibility(.list, label: accessibilityLabel ?? "Pages")
+        var element = Accessibility(.list, label: accessibilityLabel ?? tr("Pages"))
         element.allowsMultipleSelection = true
         return element
     }
@@ -202,7 +202,7 @@ final class PlaceList: View {
     private func showFaces() {
         let area = (superview?.superview as? ScrollView)?.visibleRect ?? bounds, first = max(0, min(lines.count, Int((area.y - 6) / Self.row))), last = min(lines.count, Int((area.y + area.height - 6) / Self.row) + 1)
         faces.show(first..<max(first, last), in: self, place: { [unowned self] i in Rect(8, Double(i) * Self.row + 6, bounds.width - 16, Self.row) }, row: { [unowned self] i in
-            lines.indices.contains(i) ? (.init(label: lines[i].text, note: lines[i].note.isEmpty ? nil : "Page " + lines[i].note, isSelected: i == lead), lines.count) : nil
+            lines.indices.contains(i) ? (.init(label: lines[i].text, note: lines[i].note.isEmpty ? nil : tr("Page \(lines[i].note)"), isSelected: i == lead), lines.count) : nil
         }, press: { [unowned self] i in show(i); onOpen(i) })
     }
     override var accessibilityFocus: UInt64 { faces.focus(lead) ?? accessibilityID }

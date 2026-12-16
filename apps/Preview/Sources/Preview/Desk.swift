@@ -305,7 +305,7 @@ final class Desk: View {
                 for (key, image) in layer.parts { let to = place(of: key, in: r, layer, i); if to.intersects(visible) { canvas.draw(image, in: to) } }
             }
             if document.cannotShow(i) {
-                let text = TextLayout("This page can’t be shown.", font: Font(size: 13), color: Color(0.4, 0.4, 0.4))
+                let text = TextLayout(tr("This page can’t be shown."), font: Font(size: 13), color: Color(0.4, 0.4, 0.4))
                 canvas.draw(text, at: Point(r.x + (r.width - text.width) / 2, r.y + r.height / 2 - 8))
             }
             drawMarks(canvas, i, r)
@@ -542,11 +542,11 @@ final class Desk: View {
             var all = picture.drawn
             all[i] = moved
             (grip, drawing) = (nil, nil)
-            picture.setDrawn("Move", all)
+            picture.setDrawn(tr("Move", context: "undo"), all)
         } else if let new = drawing {
             drawing = nil
             let r = new.bounds
-            if new.kind == .pen || max(r.width, r.height) * pointsPerUnit > 4 { picture.setDrawn("Drawing", picture.drawn + [new]) }
+            if new.kind == .pen || max(r.width, r.height) * pointsPerUnit > 4 { picture.setDrawn(tr("Drawing", context: "undo"), picture.drawn + [new]) }
         }
         grip = nil
         setNeedsDisplay()
@@ -557,7 +557,7 @@ final class Desk: View {
         var all = picture.drawn
         all[chosen].color = ink
         all[chosen].width = width / pointsPerUnit
-        picture.setDrawn("Change Drawing", all)
+        picture.setDrawn(tr("Change Drawing", context: "undo"), all)
     }
     func crop() {
         guard let picture, let area else { return }
@@ -572,7 +572,7 @@ final class Desk: View {
         let size = text.width * 6 * pointsPerUnit, field = TextField(text.text, font: Font(size: max(9, size), weight: 600), isPlain: true)
         let at = onScreen(Rect(text.points[0].x, text.points[0].y, 1, 1))
         field.frame = Rect(at.x, at.y, max(160, (place ?? bounds).x + (place ?? bounds).width - at.x), max(20, size * 1.4))
-        field.accessibilityLabel = "Text on the picture"
+        field.accessibilityLabel = tr("Text on the picture")
         field.onSubmit = { [weak self] _ in self?.endText(); return true }
         field.onCancel = { [weak self] in self?.endText(); return true }
         field.onLeave = { [weak self] in self?.endText() }
@@ -591,7 +591,7 @@ final class Desk: View {
         var all = picture?.drawn ?? [], new = text
         new.text = field.text.trimmingCharacters(in: .whitespaces)
         if let index, all.indices.contains(index) { if new.text.isEmpty { all.remove(at: index) } else { all[index] = new } } else if !new.text.isEmpty { all.append(new) }
-        picture?.setDrawn("Text", all)
+        picture?.setDrawn(tr("Text"), all)
         setNeedsDisplay()
     }
 
@@ -647,20 +647,20 @@ final class Desk: View {
                 selection = (Spot(id: pdf.id(page), at: word.lowerBound), Spot(id: pdf.id(page), at: word.upperBound))
             }
             var items = (hasText ? LookUp.item(for: selectedText).map { [$0, .separator] } : nil) ?? []
-            items.append(MenuItem("Copy", isEnabled: hasText) { [unowned self] in perform(.copy) })
-            if let link = link(at: event.location), let uri = link.uri { items += [MenuItem("Open Link") { [unowned self] in openLink(link) }, MenuItem("Copy Link") { Clipboard.shared.copy(uri) }] }
-            items += [.separator, MenuItem("Highlight", isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("highlight", PreviewSettings.now.highlight) },
-                      MenuItem("Underline", isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("underline", "e5484d") }, MenuItem("Strikethrough", isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("strike", "e5484d") }]
-            if pdf.marks(page).contains(where: { $0.contains(at) }) { items.append(MenuItem("Remove Mark", isEnabled: pdf.canEdit) { pdf.unmark(page, at: at) }) }
+            items.append(MenuItem(tr("Copy"), isEnabled: hasText) { [unowned self] in perform(.copy) })
+            if let link = link(at: event.location), let uri = link.uri { items += [MenuItem(tr("Open Link")) { [unowned self] in openLink(link) }, MenuItem(tr("Copy Link")) { Clipboard.shared.copy(uri) }] }
+            items += [.separator, MenuItem(tr("Highlight"), isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("highlight", PreviewSettings.now.highlight) },
+                      MenuItem(tr("Underline"), isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("underline", "e5484d") }, MenuItem(tr("Strikethrough"), isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("strike", "e5484d") }]
+            if pdf.marks(page).contains(where: { $0.contains(at) }) { items.append(MenuItem(tr("Remove Mark"), isEnabled: pdf.canEdit) { pdf.unmark(page, at: at) }) }
             return Menu(items)
         }
         guard let picture else { return nil }
         let p = pixel(event.location)
         if tool == .select, let hit = picture.drawn.lastIndex(where: { $0.isHit(p, reach: 6 / pointsPerUnit) }) { chosen = hit }
         return Menu([
-            MenuItem("Copy") { [unowned self] in perform(.copy) }, MenuItem("Crop", isEnabled: area != nil && picture.canEdit) { [unowned self] in crop() },
-            MenuItem("Delete", isEnabled: chosen != nil) { [unowned self] in perform(.delete) }, .separator,
-            MenuItem("Rotate Left", isEnabled: picture.canEdit) { picture.turn(.left) }, MenuItem("Rotate Right", isEnabled: picture.canEdit) { picture.turn(.right) },
+            MenuItem(tr("Copy")) { [unowned self] in perform(.copy) }, MenuItem(tr("Crop"), isEnabled: area != nil && picture.canEdit) { [unowned self] in crop() },
+            MenuItem(tr("Delete"), isEnabled: chosen != nil) { [unowned self] in perform(.delete) }, .separator,
+            MenuItem(tr("Rotate Left"), isEnabled: picture.canEdit) { picture.turn(.left) }, MenuItem(tr("Rotate Right"), isEnabled: picture.canEdit) { picture.turn(.right) },
         ])
     }
 
@@ -685,7 +685,7 @@ final class Desk: View {
             var all = picture.drawn
             all.remove(at: chosen)
             self.chosen = nil
-            picture.setDrawn("Delete", all)
+            picture.setDrawn(tr("Delete"), all)
         default: break
         }
     }
@@ -701,7 +701,7 @@ final class Desk: View {
             if let picture, let chosen, picture.drawn.indices.contains(chosen) {
                 var all = picture.drawn
                 all[chosen] = all[chosen].moved(dx, dy)
-                picture.setDrawn("Move", all)
+                picture.setDrawn(tr("Move", context: "undo"), all)
                 return true
             }
             guard dx != 0, zoomedOut || !document.isPaper && fit == .whole else { return false }
@@ -735,9 +735,9 @@ final class Desk: View {
             guard let i = document.index(id: id) else { return nil }
             guard let pdf = document as? PDFDocument else {
                 let size = document.extent(i)
-                return Accessibility(.image, label: document.name, value: "\(Int(size.width)) by \(Int(size.height)) pixels")
+                return Accessibility(.image, label: document.name, value: tr("\(Int(size.width)) by \(Int(size.height)) pixels"))
             }
-            var element = Accessibility(.textArea, label: "Page \(pdf.label(i))")
+            var element = Accessibility(.textArea, label: tr("Page \(pdf.label(i))"))
             guard let text = pdf.text(i), !text.lines.isEmpty else { return element }
             let f = frame.width / pdf.extent(i).width, size = pdf.sizeInFile(i), quarters = pdf.pages[i].quarters
             element.text = .init(lines: text.lines.enumerated().map { n, line in

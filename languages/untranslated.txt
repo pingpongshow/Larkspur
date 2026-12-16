@@ -666,6 +666,16 @@
 "The quick brown fox jumps over the lazy dog. 0123456789"
 "Type here"
 
+[Preview]
+""
+"/proc/{0}/fd/{1}"
+"format"
+"larkspur-preview-{0}-{1}"
+"larkspur-{0}-{1}"
+"picture"
+"quality"
+"{0}"
+
 [Settings]
 ""
 " "

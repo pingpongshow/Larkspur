@@ -23,7 +23,7 @@ final class PreviewWindow {
     // MARK: Opening
 
     static func askToOpen() {
-        FileDialog.open("Open", [.init("Pictures and PDF Documents", PictureFile.endings.sorted() + ["pdf"]), .init("All Files")], in: front.map { ($0.document.path as NSString).deletingLastPathComponent }, on: front?.window) {
+        FileDialog.open(tr("Open"), [.init(tr("Pictures and PDF Documents"), PictureFile.endings.sorted() + ["pdf"]), .init(tr("All Files"))], in: front.map { ($0.document.path as NSString).deletingLastPathComponent }, on: front?.window) {
             if let files = $0?.files { open(files) }
         }
     }
@@ -52,7 +52,7 @@ final class PreviewWindow {
                 for document in found.reversed() { PreviewSettings.opened(document.path) }
                 if let (path, why) = failed.first {
                     let name = (path as NSString).lastPathComponent
-                    fail(failed.count == 1 ? "“\(name)” can’t be opened." : "\(failed.count) files can’t be opened.", path, why == .unreadable)
+                    fail(failed.count == 1 ? tr("“\(name)” can’t be opened.") : tr("\(failed.count) files can’t be opened.", one: "\(failed.count) file can’t be opened.", count: failed.count), path, why == .unreadable)
                 }
             }
         }
@@ -64,7 +64,7 @@ final class PreviewWindow {
     private static func fail(_ title: String, _ path: String, _ unreadable: Bool) {
         let exists = access(path, F_OK) == 0
         if !exists { PreviewSettings.change { $0.recent.removeAll { $0 == path } } }
-        Alert(title, message: !exists ? "It can’t be found." : unreadable ? "You don’t have permission to read it." : "It may be damaged, or have a format that Preview doesn’t know.", style: .warning).show()
+        Alert(title, message: !exists ? tr("It can’t be found.") : unreadable ? tr("You don’t have permission to read it.") : tr("It may be damaged, or have a format that Preview doesn’t know."), style: .warning).show()
     }
     private static func openPDF(_ path: String, password: String = "", token: String?, _ refused: (() -> Void)? = nil, _ opened: @escaping () -> Void = {}) {
         let name = (path as NSString).lastPathComponent
@@ -74,20 +74,20 @@ final class PreviewWindow {
                 place([document], token)
                 return PreviewSettings.opened(path)
             }
-            guard trouble == .password else { opened(); return fail("“\(name)” can’t be opened.", path, trouble == .unreadable) }
+            guard trouble == .password else { opened(); return fail(tr("“\(name)” can’t be opened."), path, trouble == .unreadable) }
             if let refused { return refused() }
-            let field = TextField(placeholder: "Password", isSecure: true), alert = Alert("“\(name)” is protected.", message: "Type the password of the document to open it.", style: .locked)
+            let field = TextField(placeholder: tr("Password"), isSecure: true), alert = Alert(tr("“\(name)” is protected."), message: tr("Type the password of the document to open it."), style: .locked)
             var shown: Window?
             alert.extra = field
-            alert.button("Open", staysOpen: true) {
+            alert.button(tr("Open"), staysOpen: true) {
                 alert.setReady(false)
                 openPDF(path, password: field.text, token: nil, {
-                    alert.setMessage("This is not the right password.")
+                    alert.setMessage(tr("This is not the right password."))
                     alert.setReady(true)
                     shown?.focus(field)
                     field.selectAll()
                 }) { shown?.close() }
-            }.button("Cancel", role: .cancel)
+            }.button(tr("Cancel"), role: .cancel)
             shown = alert.show()
             shown?.focus(field)
         }
@@ -114,10 +114,10 @@ final class PreviewWindow {
         markup.isHidden = true
         (stripScroller, contentsScroller, resultsScroller) = (ScrollView(strip), ScrollView(contents), ScrollView(results))
         search = isPDF ? SearchField() : nil
-        sideButton = ToolbarButton(.sidebar, "Sidebar") {}
-        markerButton = ToolbarButton(.marker, "Highlight") {}
-        markupButton = ToolbarButton(.pen, "Markup") {}
-        let smaller = ToolbarButton(.zoomOut, "Zoom Out") {}, larger = ToolbarButton(.zoomIn, "Zoom In") {}, turn = ToolbarButton(.rotateLeft, "Rotate Left") {}
+        sideButton = ToolbarButton(.sidebar, tr("Sidebar")) {}
+        markerButton = ToolbarButton(.marker, tr("Highlight")) {}
+        markupButton = ToolbarButton(.pen, tr("Markup")) {}
+        let smaller = ToolbarButton(.zoomOut, tr("Zoom Out")) {}, larger = ToolbarButton(.zoomIn, tr("Zoom In")) {}, turn = ToolbarButton(.rotateLeft, tr("Rotate Left")) {}
         let toolbar = Toolbar(leading: [sideButton], trailing: (isPDF ? [pageButton] : []) + [smaller, larger, isPDF ? markerButton : markupButton, turn], search: search)
         split = SplitView(side: SidebarBackground(side), main: holder, length: PreviewSettings.now.sidebarWidth, limits: 120...400)
         let showsSide = isPDF ? first.count > 1 : documents.count > 1, sideWidth = showsSide ? PreviewSettings.now.sidebarWidth : 0
@@ -152,7 +152,7 @@ final class PreviewWindow {
         desk.onSelect = { [unowned self] in markup.refresh(); titleChanged() }
         desk.onStep = { [unowned self] in step($0) }
         desk.openLink = { [unowned self] in follow($0) }
-        strip.accessibilityLabel = isPDF ? "Pages" : "Pictures"
+        strip.accessibilityLabel = isPDF ? tr("Pages") : tr("Pictures")
         strip.count = { [unowned self] in isPDF ? document.count : self.documents.count }
         strip.item = { [unowned self] i in
             if isPDF { return .init(id: document.id(i), label: document.label(i), size: document.extent(i)) { [unowned self] in document.small(i) } }
@@ -165,10 +165,10 @@ final class PreviewWindow {
             strip.onMove = { [unowned self] in self.pdf?.move($0, to: $1) }
             strip.onDelete = { [unowned self] in self.pdf?.delete($0) }
         }
-        contents.accessibilityLabel = "Table of Contents"
-        contents.empty = "This document has no table of contents."
+        contents.accessibilityLabel = tr("Table of Contents")
+        contents.empty = tr("This document has no table of contents.")
         contents.onOpen = { [unowned self] in openEntry($0) }
-        results.accessibilityLabel = "Search Results"
+        results.accessibilityLabel = tr("Search Results")
         results.onOpen = { [unowned self] in showResult($0) }
         search?.onChange = { [unowned self] in find($0) }
         search?.onEnter = { [unowned self] in findNext(1) }
@@ -257,7 +257,7 @@ final class PreviewWindow {
     private func pageChanged() {
         guard let pdf else { return }
         let i = max(0, min(pdf.count - 1, desk.current)), label = pdf.label(i)
-        pageButton.text = label == "\(i + 1)" ? "\(i + 1) of \(pdf.count)" : "\(label) (\(i + 1) of \(pdf.count))"
+        pageButton.text = label == "\(i + 1)" ? tr("\(i + 1) of \(pdf.count)") : tr("\(label) (\(i + 1) of \(pdf.count))")
         strip.show(i)
         if showing == .contents { followContents() }
     }
@@ -297,7 +297,7 @@ final class PreviewWindow {
         if let page = link.page.flatMap({ pdf?.index(origin: $0) }) { return desk.go(to: page, y: pdf?.pages[page].quarters == 0 ? link.y ?? 0 : 0) }
         guard let uri = link.uri, let url = URL(string: uri), let scheme = url.scheme?.lowercased() else { return Sound.alert() }
         // A document must not start programs or open files by itself.
-        guard ["http", "https", "mailto"].contains(scheme) else { return Alert("This link can’t be opened.", message: uri, style: .warning).show(on: window).activate() }
+        guard ["http", "https", "mailto"].contains(scheme) else { return Alert(tr("This link can’t be opened."), message: uri, style: .warning).show(on: window).activate() }
         _ = Launcher.run(["xdg-open", uri])
     }
 
@@ -310,7 +310,7 @@ final class PreviewWindow {
         (hits, hit) = ([], nil)
         (desk.found, desk.currentFound) = ([:], nil)
         results.lines = []
-        results.empty = pattern.isEmpty ? "" : "Searching…"
+        results.empty = pattern.isEmpty ? "" : tr("Searching…")
         sideChanged()
         guard let pdf, !pattern.isEmpty else { return }
         if split.isCollapsed { split.setCollapsed(false) }
@@ -320,7 +320,7 @@ final class PreviewWindow {
             guard turn == searchTurn, pdf === self.pdf else { return }
             guard i < pdf.count else {
                 if lines.count != results.lines.count { results.lines = lines }
-                results.empty = "Nothing was found."
+                results.empty = tr("Nothing was found.")
                 results.setNeedsDisplay()
                 return
             }
@@ -363,11 +363,11 @@ final class PreviewWindow {
 
     private func stripMenu(_ chosen: IndexSet) -> Menu? {
         guard let pdf else {
-            return Menu([MenuItem("Show in Files") { [unowned self] in FilesApp.show(chosen.map { documents[$0].path }) }, .separator,
-                         MenuItem("Remove from Window", isEnabled: chosen.count < documents.count) { [unowned self] in remove(chosen) }])
+            return Menu([MenuItem(tr("Show in Files")) { [unowned self] in FilesApp.show(chosen.map { documents[$0].path }) }, .separator,
+                         MenuItem(tr("Remove from Window"), isEnabled: chosen.count < documents.count) { [unowned self] in remove(chosen) }])
         }
-        return Menu([MenuItem("Rotate Left", isEnabled: pdf.canArrange) { pdf.turn(chosen, by: -1) }, MenuItem("Rotate Right", isEnabled: pdf.canArrange) { pdf.turn(chosen, by: 1) }, .separator,
-                     MenuItem(chosen.count == 1 ? "Delete Page" : "Delete \(chosen.count) Pages", isEnabled: pdf.canArrange && chosen.count < pdf.count) { pdf.delete(chosen) }])
+        return Menu([MenuItem(tr("Rotate Left"), isEnabled: pdf.canArrange) { pdf.turn(chosen, by: -1) }, MenuItem(tr("Rotate Right"), isEnabled: pdf.canArrange) { pdf.turn(chosen, by: 1) }, .separator,
+                     MenuItem(chosen.count == 1 ? tr("Delete Page") : tr("Delete \(chosen.count) Pages", one: "Delete \(chosen.count) Page", count: chosen.count), isEnabled: pdf.canArrange && chosen.count < pdf.count) { pdf.delete(chosen) }])
     }
     private func remove(_ chosen: IndexSet) {
         review(chosen.map { documents[$0] }.filter(\.isEdited)) { [weak self] in
@@ -390,11 +390,11 @@ final class PreviewWindow {
     var canRotate: Bool { picture?.canEdit ?? (pdf?.canArrange == true) }
     var highlightItems: [MenuItem] {
         Inks.menu(Inks.marks, PreviewSettings.now.highlight) { [unowned self] hex in PreviewSettings.change { $0.highlight = hex }; if desk.hasText { mark("highlight") } }
-            + [.separator, MenuItem("Underline", isEnabled: desk.hasText) { [unowned self] in mark("underline") }, MenuItem("Strikethrough", isEnabled: desk.hasText) { [unowned self] in mark("strike") }]
+            + [.separator, MenuItem(tr("Underline"), isEnabled: desk.hasText) { [unowned self] in mark("underline") }, MenuItem(tr("Strikethrough"), isEnabled: desk.hasText) { [unowned self] in mark("strike") }]
     }
     func mark(_ kind: String) {
         guard pdf?.canEdit == true else { return Sound.alert() }
-        guard desk.hasText else { return Alert("Select some text first.", message: "Then this button marks it. Its other colors are in its menu, with the right mouse button or two fingers.").show(on: window).activate() }
+        guard desk.hasText else { return Alert(tr("Select some text first."), message: tr("Then this button marks it. Its other colors are in its menu, with the right mouse button or two fingers.")).show(on: window).activate() }
         desk.mark(kind, kind == "highlight" ? PreviewSettings.now.highlight : "e5484d")
     }
     func toggleMarkup() {
@@ -415,10 +415,10 @@ final class PreviewWindow {
         if let i = documents.firstIndex(where: { $0 === document }) { show(i) }
         window.activate()
         let next = { [weak self] in self?.review(Array(edited.dropFirst()), done) ?? () }
-        Alert("Do you want to save the changes you made to “\(document.name)”?", message: "Your changes will be lost if you don’t save them.", style: .warning)
-            .button("Save") { [weak self] in self?.save(document, then: next) }
-            .button("Don’t Save", role: .destructive) { next() }
-            .button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("Do you want to save the changes you made to “\(document.name)”?"), message: tr("Your changes will be lost if you don’t save them."), style: .warning)
+            .button(tr("Save")) { [weak self] in self?.save(document, then: next) }
+            .button(tr("Don’t Save"), role: .destructive) { next() }
+            .button(tr("Cancel"), role: .cancel).show(on: window)
     }
     /// `then` runs only if it was saved.
     func save(_ document: Document, then: @escaping () -> Void = {}) {
@@ -429,12 +429,12 @@ final class PreviewWindow {
             document.save { problem in
                 guard let problem else { return then() }
                 guard let self else { return }
-                Alert(problem.title, message: problem.message, style: .warning).button("OK", role: .cancel).button("Save a Copy…") { self.export(document, then: then) }.show(on: self.window)
+                Alert(problem.title, message: problem.message, style: .warning).button(tr("OK"), role: .cancel).button(tr("Save a Copy…")) { self.export(document, then: then) }.show(on: self.window)
             }
         }
         guard document.isStale else { return write() }
-        Alert("“\(document.name)” was changed by another app.", message: "Saving replaces what it contains now with your version.", style: .warning)
-            .button("Save Anyway", role: .destructive) { write() }.button("Cancel", role: .cancel).show(on: window)
+        Alert(tr("“\(document.name)” was changed by another app."), message: tr("Saving replaces what it contains now with your version."), style: .warning)
+            .button(tr("Save Anyway"), role: .destructive) { write() }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
 
     /// Places the bar for drawing, and the pages below it.
@@ -455,7 +455,7 @@ final class PreviewWindow {
         override func canPerform(_ command: EditCommand) -> Bool { command == .undo && owner.document.undoTitle != nil || command == .redo && owner.document.redoTitle != nil }
         override func perform(_ command: EditCommand) { owner.desk.endText(); if command == .undo { owner.document.undo() } else { owner.document.redo() } }
         override func title(of command: EditCommand) -> String? {
-            command == .undo ? owner.document.undoTitle.map { "Undo " + $0 } : command == .redo ? owner.document.redoTitle.map { "Redo " + $0 } : nil
+            command == .undo ? owner.document.undoTitle.map { tr("Undo \($0)") } : command == .redo ? owner.document.redoTitle.map { tr("Redo \($0)") } : nil
         }
         override func dropMoved(_ drop: Drop) -> Drop.Operation { drop.hasFiles ? .copy : .none }
         override func dropped(_ files: [String], _ drop: Drop) { PreviewWindow.open(files) }

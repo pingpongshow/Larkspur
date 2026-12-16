@@ -21,8 +21,8 @@ func dot(_ hex: String) -> Image? {
     Image(width: 32, height: 32, scale: 2) { $0.fill(Rect(2, 2, 12, 12), radius: 6, color(hex)); $0.stroke(Rect(2, 2, 12, 12), radius: 6, width: 0.5, Color(0, 0, 0, 0.25)) }
 }
 enum Inks {
-    static let marks = [("Yellow", "ffd54a"), ("Green", "9be36a"), ("Blue", "8ecbff"), ("Pink", "ffa3cb"), ("Purple", "cbb2ff")]
-    static let pens = [("Red", "ff3b30"), ("Orange", "ff9500"), ("Yellow", "ffcc00"), ("Green", "34c759"), ("Blue", "007aff"), ("Purple", "af52de"), ("Black", "000000"), ("White", "ffffff")]
+    static let marks = [(tr("Yellow"), "ffd54a"), (tr("Green"), "9be36a"), (tr("Blue"), "8ecbff"), (tr("Pink"), "ffa3cb"), (tr("Purple"), "cbb2ff")]
+    static let pens = [(tr("Red"), "ff3b30"), (tr("Orange"), "ff9500"), (tr("Yellow"), "ffcc00"), (tr("Green"), "34c759"), (tr("Blue"), "007aff"), (tr("Purple"), "af52de"), (tr("Black"), "000000"), (tr("White"), "ffffff")]
     static func menu(_ all: [(String, String)], _ now: String, _ choose: @escaping (String) -> Void) -> [MenuItem] {
         all.map { name, hex in let item = MenuItem(name, state: hex == now ? .on : .off) { choose(hex) }; item.image = dot(hex); return item }
     }
@@ -39,7 +39,7 @@ final class PageButton: PressControl {
     override func naturalSize(forWidth width: Double? = nil) -> Size { Size(text.isEmpty ? 0 : (layout.width + 18).rounded(.up), 28) }
     override func mouseEntered() { isHovered = true }
     override func mouseExited() { isHovered = false }
-    override var accessibility: Accessibility? { var element = Accessibility(.button, label: text.isEmpty ? nil : "Page " + text); element.actions = [.press]; return element }
+    override var accessibility: Accessibility? { var element = Accessibility(.button, label: text.isEmpty ? nil : tr("Page \(text)")); element.actions = [.press]; return element }
     override func draw(_ canvas: Canvas) {
         if isHovered || isPressed { canvas.fill(bounds, radius: 6, theme.text.opacity(isPressed ? 0.14 : 0.06)) }
         let layout = layout
@@ -54,25 +54,25 @@ final class MarkupBar: View {
     private let desk: Desk, tools: [(ToolbarButton, Desk.Tool)], ink: ToolbarButton, width: ToolbarButton, crop: ToolbarButton, row: Stack
     init(_ desk: Desk) {
         self.desk = desk
-        let all: [(Symbol, String, Desk.Tool)] = [(.select, "Select", .select), (.scribble, "Draw", .draw(.pen)), (.straight, "Line", .draw(.line)), (.arrow, "Arrow", .draw(.arrow)), (.box, "Rectangle", .draw(.box)), (.oval, "Oval", .draw(.oval)), (.letter, "Text", .draw(.text))]
+        let all: [(Symbol, String, Desk.Tool)] = [(.select, tr("Select"), .select), (.scribble, tr("Draw"), .draw(.pen)), (.straight, tr("Line"), .draw(.line)), (.arrow, tr("Arrow"), .draw(.arrow)), (.box, tr("Rectangle"), .draw(.box)), (.oval, tr("Oval"), .draw(.oval)), (.letter, tr("Text"), .draw(.text))]
         tools = all.map { symbol, name, tool in (ToolbarButton(symbol, name) {}, tool) }
-        ink = ToolbarButton(.letter, "Color") {}
+        ink = ToolbarButton(.letter, tr("Color")) {}
         ink.picture = { canvas, r, edge in
             let dot = Rect(r.x + r.width / 2 - 7.5, r.y + r.height / 2 - 7.5, 15, 15)
             canvas.fill(dot, radius: 7.5, color(PreviewSettings.now.ink))
             canvas.stroke(dot, radius: 7.5, width: 1, edge.opacity(0.35))
         }
-        width = ToolbarButton(.letter, "Thickness") {}
+        width = ToolbarButton(.letter, tr("Thickness")) {}
         width.picture = { canvas, r, color in
             for (y, height) in [(-6.5, 1.0), (-2.5, 2.0), (2.5, 4.0)] { canvas.fill(Rect(r.x + r.width / 2 - 7.5, r.y + r.height / 2 + y, 15, height), radius: height / 2, color) }
         }
-        crop = ToolbarButton(.cut, "Crop") {}
+        crop = ToolbarButton(.cut, tr("Crop")) {}
         row = Stack(.horizontal, spacing: 4, insets: Insets(top: 6, left: 10, bottom: 6, right: 10), tools.map(\.0) + [Spacer(), ink, width, crop])
         super.init()
         addSubview(row)
         for (button, tool) in tools { button.action = { [unowned self] in desk.tool = desk.tool == tool ? .select : tool; refresh() } }
         ink.menuOnPress = { [unowned self] in Menu(Inks.menu(Inks.pens, PreviewSettings.now.ink) { hex in PreviewSettings.change { $0.ink = hex }; self.refresh(); desk.inkChanged() }) }
-        width.menuOnPress = { [unowned self] in Menu([("Thin", 2.0), ("Medium", 4.0), ("Thick", 8.0), ("Very Thick", 14.0)].map { name, value in
+        width.menuOnPress = { [unowned self] in Menu([(tr("Thin"), 2.0), (tr("Medium"), 4.0), (tr("Thick"), 8.0), (tr("Very Thick"), 14.0)].map { name, value in
             MenuItem(name, state: PreviewSettings.now.width == value ? .on : .off) { PreviewSettings.change { $0.width = value }; self.refresh(); desk.inkChanged() }
         }) }
         crop.action = { desk.crop() }
@@ -93,5 +93,5 @@ final class MarkupBar: View {
         canvas.fill(bounds, theme.titleBar)
         canvas.fill(Rect(0, bounds.height - 1, bounds.width, 1), theme.separator)
     }
-    override var accessibility: Accessibility? { Accessibility(.toolbar, label: "Markup") }
+    override var accessibility: Accessibility? { Accessibility(.toolbar, label: tr("Markup")) }
 }

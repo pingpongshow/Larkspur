@@ -112,7 +112,7 @@ class Document {
         content { result in
             Application.shared.loop.inBackground({ () -> SafeFile.Problem? in
                 do { try SafeFile.write(try result.get(), to: path); return nil }
-                catch { return error as? SafeFile.Problem ?? .init(title: "“\((path as NSString).lastPathComponent)” can’t be saved.", message: error.localizedDescription) }
+                catch { return error as? SafeFile.Problem ?? .init(title: tr("“\((path as NSString).lastPathComponent)” can’t be saved."), message: error.localizedDescription) }
             }, then: done)
         }
     }

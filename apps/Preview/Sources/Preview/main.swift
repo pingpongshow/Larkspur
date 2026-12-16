@@ -24,10 +24,10 @@ app.shouldQuit = {
     }
     if edited.isEmpty { return true }
     if edited.count == 1 { review(edited[...]); return false }
-    Alert("You have \(edited.count) documents with unsaved changes. Do you want to review them before quitting?", message: "If you don’t, your changes will be lost.", style: .warning)
-        .button("Review Changes…") { review(edited[...]) }
-        .button("Discard Changes", role: .destructive) { app.quit() }
-        .button("Cancel", role: .cancel).show()
+    Alert(tr("You have \(edited.count) documents with unsaved changes. Do you want to review them before quitting?", one: "You have \(edited.count) document with unsaved changes. Do you want to review it before quitting?", count: edited.count), message: tr("If you don’t, your changes will be lost."), style: .warning)
+        .button(tr("Review Changes…")) { review(edited[...]) }
+        .button(tr("Discard Changes"), role: .destructive) { app.quit() }
+        .button(tr("Cancel"), role: .cancel).show()
     return false
 }
 

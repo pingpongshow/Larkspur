@@ -197,7 +197,7 @@ final class PictureDocument: Document {
         }
     }
     func turn(_ o: Orientation) {
-        let title = o.quarters == 1 ? "Rotate Right" : o.quarters == 3 ? "Rotate Left" : "Flip"
+        let title = o.quarters == 1 ? tr("Rotate Right", context: "undo") : o.quarters == 3 ? tr("Rotate Left", context: "undo") : tr("Flip", context: "undo")
         guard now.drawn.isEmpty else { return withPixels { [weak self] raster in if let self, let flat = Self.flat(raster, now.drawn) { replace(title, with: flat.turned(o)) } } }
         var new = now
         new.small = now.small.turned(o)
@@ -212,13 +212,13 @@ final class PictureDocument: Document {
     func crop(_ area: Rect) {
         withPixels { [weak self] raster in
             guard let self, let flat = Self.flat(raster, now.drawn), let cut = flat.cropped(x: Int(area.x), y: Int(area.y), width: Int(area.width), height: Int(area.height)) else { return Sound.alert() }
-            replace("Crop", with: cut)
+            replace(tr("Crop", context: "undo"), with: cut)
         }
     }
     func resize(to width: Int, _ height: Int) {
         withPixels { [weak self] raster in
             guard let self, let flat = Self.flat(raster, now.drawn), let new = flat.scaled(to: width, height) else { return Sound.alert() }
-            replace("Adjust Size", with: new)
+            replace(tr("Adjust Size", context: "undo"), with: new)
         }
     }
     func setDrawn(_ title: String, _ drawn: [Drawn]) {
@@ -248,18 +248,18 @@ final class PictureDocument: Document {
     var canSave: Bool { canEdit && Self.format(path) != nil }
     override func content(_ done: @escaping (Result<Data, SafeFile.Problem>) -> Void) { content(as: Self.format(path) ?? .png, quality: 92, done) }
     func content(as format: Image.Format, quality: Double, _ done: @escaping (Result<Data, SafeFile.Problem>) -> Void) {
-        let name = name, path = path, fail = { SafeFile.Problem(title: "“\(name)” can’t be saved.", message: $0) }
+        let name = name, path = path, fail = { SafeFile.Problem(title: tr("“\(name)” can’t be saved."), message: $0) }
         let old = FileManager.default.contents(atPath: path)
         // A photo that was only turned keeps every pixel as the camera wrote it.
         if format == .jpeg, Self.format(path) == .jpeg, !now.isPainted, now.drawn.isEmpty, canEdit, let old,
            let turned = PictureNotes.turning(old, to: PictureNotes.orientation(of: old).then(now.orientation)) { return done(.success(turned)) }
         pixels { raster in
-            guard let raster else { return done(.failure(fail("Its pixels can’t be read any more."))) }
+            guard let raster else { return done(.failure(fail(tr("Its pixels can’t be read any more.")))) }
             Application.shared.loop.inBackground({ () -> Result<Data, SafeFile.Problem> in
-                guard format != .webp || max(raster.width, raster.height) <= 16383 else { return .failure(fail("WebP pictures can be no larger than 16,383 pixels.")) }
+                guard format != .webp || max(raster.width, raster.height) <= 16383 else { return .failure(fail(tr("WebP pictures can be no larger than 16,383 pixels."))) }
                 let temporary = NSTemporaryDirectory() + "larkspur-\(getpid())-\(UInt32.random(in: 0 ... .max))"
                 defer { unlink(temporary) }
-                guard raster.write(to: temporary, as: format, quality: quality), let new = FileManager.default.contents(atPath: temporary) else { return .failure(fail("There is not enough room for it.")) }
+                guard raster.write(to: temporary, as: format, quality: quality), let new = FileManager.default.contents(atPath: temporary) else { return .failure(fail(tr("There is not enough room for it."))) }
                 guard let old else { return .success(new) }
                 return .success(format == .jpeg ? PictureNotes.copying(from: old, into: new) : format == .png ? PictureNotes.copying(fromPNG: old, into: new) : new)
             }, then: done)

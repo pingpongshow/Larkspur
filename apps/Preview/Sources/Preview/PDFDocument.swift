@@ -181,14 +181,14 @@ final class PDFDocument: Document {
         guard !all.isEmpty else { return }
         let redo = { [weak self] in for (origin, mark) in all { self?.put(mark, on: origin) } }
         redo()
-        did(kind == "highlight" ? "Highlight" : kind == "underline" ? "Underline" : "Strikethrough", undo: { [weak self] in for (origin, mark) in all { self?.take(at: Self.middle(mark), on: origin) } }, redo: redo)
+        did(kind == "highlight" ? tr("Highlight", context: "undo") : kind == "underline" ? tr("Underline", context: "undo") : tr("Strikethrough", context: "undo"), undo: { [weak self] in for (origin, mark) in all { self?.take(at: Self.middle(mark), on: origin) } }, redo: redo)
     }
     /// Removes the mark at a point of a page as it is in the file.
     func unmark(_ i: Int, at p: Point) {
         let origin = pages[i].origin
         take(at: p, on: origin) { [weak self] removed in
             guard let removed else { return }
-            self?.did("Remove Mark", undo: { self?.put(removed, on: origin) }, redo: { self?.take(at: p, on: origin) })
+            self?.did(tr("Remove Mark", context: "undo"), undo: { self?.put(removed, on: origin) }, redo: { self?.take(at: p, on: origin) })
         }
     }
 
@@ -202,25 +202,25 @@ final class PDFDocument: Document {
     func turn(_ indexes: IndexSet, by quarters: Int) {
         var new = pages
         for i in indexes where new.indices.contains(i) { new[i].quarters = (new[i].quarters + quarters + 4) % 4 }
-        arrange(indexes.count == 1 ? "Rotate Page" : "Rotate Pages", new)
+        arrange(indexes.count == 1 ? tr("Rotate Page", context: "undo") : tr("Rotate Pages", context: "undo"), new)
     }
     func delete(_ indexes: IndexSet) {
-        arrange(indexes.count == 1 ? "Delete Page" : "Delete Pages", pages.enumerated().filter { !indexes.contains($0.offset) }.map(\.element))
+        arrange(indexes.count == 1 ? tr("Delete Page", context: "undo") : tr("Delete Pages", context: "undo"), pages.enumerated().filter { !indexes.contains($0.offset) }.map(\.element))
     }
     /// Puts pages before another one, or at the end.
     func move(_ indexes: IndexSet, to place: Int) {
         let moved = indexes.map { pages[$0] }, before = pages[..<place].filter { !moved.contains($0) }, after = pages[place...].filter { !moved.contains($0) }
-        arrange(indexes.count == 1 ? "Move Page" : "Move Pages", before + moved + after)
+        arrange(indexes.count == 1 ? tr("Move Page", context: "undo") : tr("Move Pages", context: "undo"), before + moved + after)
     }
 
     // MARK: Saving
 
     override func content(_ done: @escaping (Result<Data, SafeFile.Problem>) -> Void) {
-        let name = name, fail = { (why: String) in done(.failure(.init(title: "“\(name)” can’t be saved.", message: why))) }
+        let name = name, fail = { (why: String) in done(.failure(.init(title: tr("“\(name)” can’t be saved."), message: why))) }
         let pages = pages, isArranged = pages != info.pages.indices.map { Page(origin: $0, quarters: 0, id: $0) }, password = password
         let arrange = { (data: Data) in
             guard isArranged else { return done(.success(data)) }
-            Application.shared.loop.inBackground({ Self.arranged(data, pages, password) }) { new in if let new { done(.success(new)) } else { fail("The pages could not be put into this order.") } }
+            Application.shared.loop.inBackground({ Self.arranged(data, pages, password) }) { new in if let new { done(.success(new)) } else { fail(tr("The pages could not be put into this order.")) } }
         }
         guard marked > 0 else {
             let file = file
@@ -230,9 +230,9 @@ final class PDFDocument: Document {
                 var data = Data(count: Int(info.st_size))
                 let read = data.withUnsafeMutableBytes { pread(file.fileDescriptor, $0.baseAddress, $0.count, 0) }
                 return read == data.count ? data : nil
-            }) { if let data = $0 { arrange(data) } else { fail("The file can’t be read any more.") } }
+            }) { if let data = $0 { arrange(data) } else { fail(tr("The file can’t be read any more.")) } }
         }
-        drawing.ask(["save"], urgency: 6, { $0.isEmpty ? nil : $0 }) { answer in if case .success(let data) = answer { arrange(data) } else { fail("The document is damaged.") } }
+        drawing.ask(["save"], urgency: 6, { $0.isEmpty ? nil : $0 }) { answer in if case .success(let data) = answer { arrange(data) } else { fail(tr("The document is damaged.")) } }
     }
     /// Without its password, which a printer could not know.
     func printable(_ done: @escaping (Data?) -> Void) {
