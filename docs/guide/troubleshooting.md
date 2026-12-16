@@ -51,6 +51,9 @@ longer recognizes the computer. Type the recovery key once, then choose a passwo
 - Check that Wi-Fi isn't turned off by a switch or key on the computer. Settings says so if it is.
 - Networks that need a sign-in page (hotels, trains) open it in Browser.
 - For company networks, ask for the user name, password and whether a certificate is needed.
+- If no Wi-Fi networks appear at all on a PC with a Broadcom chip, Secure Boot may be keeping
+  Broadcom's driver from starting. Turn Secure Boot off in the computer's firmware settings, or
+  use Ethernet or a USB Wi-Fi adapter. See [What a computer needs](install.md#what-a-computer-needs).
 
 ## The printer isn't found
 

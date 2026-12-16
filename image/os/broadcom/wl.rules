@@ -1,0 +1,6 @@
+# Broadcom's own Wi-Fi driver, for its chips that no open driver runs without firmware that
+# Debian can't ship: BCM4322, BCM4331, BCM4352, BCM4360 and BCM43142, as in MacBooks from 2009
+# to 2015 and some laptops of Dell, HP and Lenovo. Every other chip keeps its open driver.
+# The driver isn't signed, so it loads only where Secure Boot is off, as on every Mac.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x14e4", ATTR{device}=="0x432b|0x4331|0x43b1|0x43a0|0x4365", \
+  ATTR{driver_override}="wl", RUN+="/usr/sbin/modprobe -q wl"

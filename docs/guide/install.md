@@ -16,6 +16,10 @@ computer, and install it when you are ready. The installer copies exactly the sy
 | Network | Not needed to install | Wi-Fi or Ethernet for updates, mail and the browser |
 
 - Graphics chips from NVIDIA have not been tried yet.
+- Some Broadcom Wi-Fi chips have no open driver: BCM4322, BCM4331, BCM4352, BCM4360 and BCM43142,
+  found in Macs from 2009 to 2015 and in some laptops from Dell, HP and Lenovo. Larkspur for
+  x86-64 includes Broadcom's own driver for these chips. It isn't signed, so on a PC with one of
+  them, turn Secure Boot off to use Wi-Fi. Macs have no Secure Boot.
 - Secure Boot can stay on. Larkspur starts through Debian's signed boot programs and kernel.
 - A security chip (TPM 2.0) is used when there is one, but is not required.
 

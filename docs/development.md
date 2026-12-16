@@ -111,6 +111,12 @@ installable image with [mkosi](https://github.com/systemd/mkosi). The second cop
 
 - `image/os/test-update.sh` installs the image in an emulated PC with Secure Boot and tests
   updates, going back, snapshots, backups and recovery.
+- On x86-64 the image includes Broadcom's Wi-Fi driver for chips that have no open driver.
+  `image/os/broadcom/fetch.sh` gets its source from Debian and checks it, `mkosi.build.chroot`
+  compiles it for the image's kernel, and `broadcom/wl.rules` gives it only those chips. Its
+  license allows passing it on unchanged, for use with Broadcom chips, with Broadcom's terms
+  alongside. Every image carries them in `/usr/share/doc/broadcom-wl/copyright`. Read them
+  before you publish an image, because whoever passes the driver on agrees to them.
 - `image/usb/` makes a test system that starts from a stick and never touches the PC's drives,
   for trying hardware. See [usb.md](usb.md).
 - Updates are signed with an Ed25519 key named by `UPDATE_KEY`; their address is

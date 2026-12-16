@@ -1,0 +1,19 @@
+#!/bin/bash
+# Compiles Broadcom's Wi-Fi driver for the kernel of the image, on x86-64, the only kind of
+# computer it is made for. build.sh fetched its source with broadcom/fetch.sh, and
+# broadcom/wl.rules says which chips get it.
+set -euo pipefail
+[ "$ARCHITECTURE" = x86-64 ] || exit 0
+kernels=(/usr/lib/modules/*/)
+[ ${#kernels[@]} = 1 ] || { echo "One kernel was expected, not: ${kernels[*]}"; exit 1; }
+kver=$(basename "${kernels[0]}")
+[ -e "/usr/lib/modules/$kver/build/Makefile" ] || { echo "The headers of $kver are missing: they must come from the same release as the kernel."; exit 1; }
+work=$(mktemp -d); cp -r "$SRCDIR/broadcom-sta/." "$work/"
+KBUILD_NOPEDANTIC=1 make -s -C "/usr/lib/modules/$kver/build" M="$work" -j"$(nproc)" modules
+[ "$(modinfo -F vermagic "$work/wl.ko" | cut -d' ' -f1)" = "$kver" ] || { echo "wl.ko was not made for $kver."; exit 1; }
+install -Dm644 "$work/wl.ko" "$DESTDIR/usr/lib/modules/$kver/updates/broadcom/wl.ko"
+install -Dm644 "$SRCDIR/broadcom/wl.conf" "$DESTDIR/usr/lib/modprobe.d/larkspur-broadcom-wl.conf"
+install -Dm644 "$SRCDIR/broadcom/wl.rules" "$DESTDIR/usr/lib/udev/rules.d/70-larkspur-broadcom-wl.rules"
+# Broadcom's terms go along with every copy of the driver.
+install -Dm644 "$work/copyright" "$DESTDIR/usr/share/doc/broadcom-wl/copyright"
+rm -rf "$work"
