@@ -11,13 +11,20 @@ wait(lambda: "Wi-Fi" in parts(), 15)
 start_settings()
 click(20, 12); wait(menus); choose("Settings…"); check("it opens from the system's menu", wait(settings_window)); settle(); time.sleep(0.5); shot("01-first")
 check("with the network first", title() == "Wi-Fi", title())
-pages = listed(); check("all pages are there", len(pages) == 25, pages)
+pages = listed(); check("all pages are there, in the order of the Mac", len(pages) == 22 and pages[4:6] == ["General", "Accessibility"] and "About" not in pages, pages)
 key(CMD, e.KEY_W); check("closing ends it", wait(ended, 6)); start_settings("keyboard"); check("it starts at a page", title() == "Keyboard", title())
 
 # --- Getting around
 open_page("Sound"); key(CMD, e.KEY_LEFTBRACE); check("back", wait(lambda: title() == "Keyboard"), title()); key(CMD, e.KEY_RIGHTBRACE); check("forward", wait(lambda: title() == "Sound"), title())
 key(CMD, e.KEY_F); type_text("ethernet"); check("the search knows other words", wait(lambda: listed() == ["Network"]), listed()); key(e.KEY_ENTER); check("Return opens it", wait(lambda: title() == "Network")); shot("02-search")
-key(e.KEY_ESC); check("Escape shows all again", wait(lambda: len(listed()) == 25))
+key(e.KEY_ESC); check("Escape shows all again", wait(lambda: len(listed()) == 22))
+key(CMD, e.KEY_F); type_text("trash"); check("pages in General are found too", wait(lambda: listed() == ["Storage"]), listed()); key(e.KEY_ESC); wait(lambda: len(listed()) == 22)
+
+# --- General, as on the Mac, and Storage in it
+open_page("General"); check("General leads to the pages it holds", all(n in texts() for n in ("About", "Storage", "Login Items", "Language & Region", "Date & Time")), texts()); shot("02b-general")
+do("Storage"); check("Storage", wait(lambda: title() == "Storage")); check("General stays lit", next(n for n in all_nodes() if n.get_name() == "General" and n.get_role_name() == "list item").get_state_set().contains(Atspi.StateType.SELECTED))
+check("it measures what is there", wait(lambda: any(t.endswith(" used") for t in texts()) and "Calculating…" not in texts(), 20), texts()); check("by kind", all(k in texts() for k in ("Documents", "Pictures", "Trash", "System and Other"))); time.sleep(0.4); shot("02c-storage")
+key(CMD, e.KEY_LEFTBRACE); check("and Back to General", wait(lambda: title() == "General"), title())
 
 # --- Appearance
 open_page("Appearance"); do("Dark", "radio button"); check("dark", stored("appearance", lambda s: s["mode"] == "dark")); time.sleep(0.8); shot("03-dark")

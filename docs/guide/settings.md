@@ -8,6 +8,15 @@ Open **Settings** from the flower menu, the Dock, or ⌘Space. Every change take
 The search field at the top knows other words for things too ("ethernet" finds Network).
 Changes that affect the whole computer ask for an administrator's password.
 
+The sidebar is in the order of the Mac. **General** holds About, Software Update, Storage, Login
+Items, Language & Region and Date & Time; the search finds them too.
+
+## Storage
+
+How full the disk is, as a bar with a colour for apps, documents, pictures, music, videos,
+downloads, the Trash, and the system with everything else. **Recommendations** empties the Trash
+or opens Downloads to look through. Sizes are measured on your computer when the page opens.
+
 ## Wi-Fi, Bluetooth and Network
 
 - **Wi-Fi:** join networks, including hidden ones, and forget them. Company networks

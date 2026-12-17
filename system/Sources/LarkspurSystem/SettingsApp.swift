@@ -11,6 +11,7 @@ public enum SettingsApp {
         case notifications, sound
         case keyboard, mouse, trackpad
         case lock, privacy, users, accounts, printers, login, dateTime, language, search, battery, update, about
+        case general, storage
 
         public var title: String {
             switch self {
@@ -40,6 +41,8 @@ public enum SettingsApp {
             case .battery: tr("Battery")
             case .update: tr("Software Update")
             case .about: tr("About")
+            case .general: tr("General")
+            case .storage: tr("Storage")
             }
         }
         public var symbol: Symbol {
@@ -70,6 +73,8 @@ public enum SettingsApp {
             case .battery: .bolt
             case .update: .restart
             case .about: .computer
+            case .general: .gear
+            case .storage: .internalDisk
             }
         }
         /// What people may look for instead, here and in the search.
@@ -101,6 +106,8 @@ public enum SettingsApp {
             case .battery: ["Energy", "Sleep", "Low Power", tr("Charging")]
             case .update: ["Upgrade", "New Version", "Update Larkspur", "Go Back", tr("Version Before")]
             case .about: ["System Information", "Version", "Memory", "Processor", "Computer Name", tr("Rename")]
+            case .general: ["About", "Software Update", "Storage", "Login Items", "Language & Region", tr("Date & Time")]
+            case .storage: ["Disk", "Space", "Free Space", "Documents", "Trash", "Downloads", tr("Recommendations")]
             }
         }
     }
@@ -114,4 +121,9 @@ public enum SettingsApp {
             }
         }
     }
+}
+
+extension Symbol {
+    /// A disk inside the computer.
+    public static let internalDisk = Symbol(path: "M3.2 11 L5.2 4.6 H14.8 L16.8 11 V15.4 H3.2 Z M3.2 11 H16.8 M13.6 13.2 H13.7 M11.4 13.2 H11.5")
 }

@@ -151,10 +151,13 @@ final class PageList: Control {
     var chosen: SettingsApp.Page = .appearance { didSet { if chosen != oldValue { rows.forEach { $0.setNeedsDisplay() }; show(chosen); window?.accessibilityNeedsUpdate() } } }
     private var rows: [PageRow] = []
     private let none = Label(tr("No Results"), font: Font(size: 13), isSecondary: true, alignment: .center)
+    /// In the order of the Mac.
     private static let groups: [[SettingsApp.Page]] = [
-        [.wifi, .bluetooth, .network], [.appearance, .wallpaper, .dock, .displays, .menuBar, .accessibility],
-        [.notifications, .sound], [.keyboard, .mouse, .trackpad], [.lock, .privacy, .users, .accounts, .login, .printers, .dateTime, .language, .search], [.battery, .update, .about],
+        [.wifi, .bluetooth, .network, .battery], [.general, .accessibility, .appearance, .menuBar, .search, .dock, .displays, .wallpaper],
+        [.notifications, .sound], [.lock, .privacy, .users, .accounts], [.keyboard, .mouse, .trackpad, .printers],
     ]
+    /// The pages that General holds: they are found by searching, but listed only there.
+    static let inGeneral: [SettingsApp.Page] = [.about, .update, .storage, .login, .language, .dateTime]
     private var query = ""
 
     init() {
@@ -169,7 +172,7 @@ final class PageList: Control {
     var visible: [SettingsApp.Page] { rows.map(\.page) }
     func filter(_ text: String) { query = text.trimmingCharacters(in: .whitespaces); update() }
     private func update() {
-        let new = Self.groups.joined().filter { $0.exists && (query.isEmpty || $0.matches(query)) }
+        let new = (Self.groups.joined() + (query.isEmpty ? [] : Self.inGeneral)).filter { $0.exists && (query.isEmpty || $0.matches(query)) }
         if new != visible {
             rows.forEach { $0.removeFromSuperview() }
             rows = new.map { PageRow($0, self) }
@@ -183,7 +186,7 @@ final class PageList: Control {
     private func place(_ body: (PageRow, Rect) -> Void, _ width: Double) -> Double {
         var y = 4.0, group: Int?
         for row in rows {
-            let mine = Self.groups.firstIndex { $0.contains(row.page) }
+            let mine = Self.groups.firstIndex { $0.contains(row.page) } ?? Self.groups.firstIndex { $0.contains(.general) }
             if let group, group != mine, query.isEmpty { y += 14 }
             group = mine
             body(row, Rect(0, y, width, 30))
@@ -197,7 +200,9 @@ final class PageList: Control {
         none.frame = Rect(0, 24, bounds.width, 20)
     }
     func showChosen() { show(chosen) }
-    private func show(_ page: SettingsApp.Page) { if let row = rows.first(where: { $0.page == page }) { row.scrollToVisible(row.bounds.insetBy(0, -8)) } }
+    private func show(_ page: SettingsApp.Page) { if let row = rows.first(where: { $0.page == page }) ?? rows.first(where: { $0.page == .general }) { row.scrollToVisible(row.bounds.insetBy(0, -8)) } }
+    /// A page under General lights General, unless it is listed itself while searching.
+    func lights(_ page: SettingsApp.Page) -> Bool { chosen == page || page == .general && Self.inGeneral.contains(chosen) && !visible.contains(chosen) }
 
     // It looks in use by the colour of its row.
     override func draw(_ canvas: Canvas) {}
@@ -205,7 +210,7 @@ final class PageList: Control {
     override func windowActivityChanged() { super.windowActivityChanged(); rows.forEach { $0.setNeedsDisplay() } }
     override func keyDown(_ event: KeyEvent) -> Bool {
         guard event.modifiers.isEmpty, event.key == .up || event.key == .down else { return false }
-        let pages = visible, now = pages.firstIndex(of: chosen) ?? (event.key == .down ? -1 : pages.count)
+        let pages = visible, now = pages.firstIndex(of: chosen) ?? pages.firstIndex(of: .general).flatMap { Self.inGeneral.contains(chosen) ? $0 : nil } ?? (event.key == .down ? -1 : pages.count)
         let next = now + (event.key == .down ? 1 : -1)
         if pages.indices.contains(next) { onChoose(pages[next]) }
         return true
@@ -221,7 +226,7 @@ private final class PageRow: View {
     override var acceptsMouse: Bool { true }
     override func mouseDown(_ event: MouseEvent) { window?.focus(list); list.onChoose(page) }
     override func draw(_ canvas: Canvas) {
-        let rtl = Theme.isRightToLeft, isChosen = list.chosen == page, isStrong = isChosen && list.isFocused && window?.isActive == true
+        let rtl = Theme.isRightToLeft, isChosen = list.lights(page), isStrong = isChosen && list.isFocused && window?.isActive == true
         if isChosen { canvas.fill(Rect(8, 1, bounds.width - 16, bounds.height - 2), radius: 6, isStrong ? theme.accent : theme.text.opacity(0.10)) }
         let icon = Rect(rtl ? bounds.width - 36 : 16, (bounds.height - 20) / 2, 20, 20)
         PageIcon.draw(page, in: icon, on: canvas)
@@ -229,7 +234,7 @@ private final class PageRow: View {
     }
     override var accessibility: Accessibility? {
         var out = Accessibility(.listItem, label: page.title)
-        out.isSelected = list.chosen == page
+        out.isSelected = list.lights(page)
         out.actions = [.press]
         return out
     }
@@ -250,7 +255,7 @@ extension SettingsApp.Page {
         case .login, .dateTime, .language, .wifi, .bluetooth, .network, .accessibility, .displays, .privacy, .accounts, .update: Color(hex: 0x2F7BEA)
         case .appearance, .dock, .lock: Color(hex: 0x4E5260)
         case .wallpaper: Color(hex: 0x2AA5B8)
-        case .users, .printers, .search, .menuBar, .keyboard, .mouse, .trackpad, .about: Color(hex: 0x868B96)
+        case .users, .printers, .search, .menuBar, .keyboard, .mouse, .trackpad, .about, .general, .storage: Color(hex: 0x868B96)
         case .notifications: Color(hex: 0xE0483E)
         case .sound: Color(hex: 0xDB3F73)
         case .battery: Color(hex: 0x3BA55D)
@@ -303,6 +308,8 @@ extension SettingsApp.Page {
         case .login: LoginItemsPage()
         case .update: UpdatePage()
         case .about: AboutPage()
+        case .general: GeneralPage()
+        case .storage: StoragePage()
         }
     }
 }

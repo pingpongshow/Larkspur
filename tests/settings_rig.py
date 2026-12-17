@@ -27,7 +27,14 @@ def texts(): return [n.get_name() for n in all_nodes() if n.get_name()]
 PLAIN = ("label", "static", "text", "heading")
 def settings_node(name, role=None):
     return steady(lambda: next(n for n in all_nodes() if n.get_name() == name and (n.get_role_name() == role if role else n.get_role_name() not in PLAIN)))()
-def open_page(title): settings_node(title, "list item").get_action_iface().do_action(0); settle(); time.sleep(0.35); settle()
+IN_GENERAL = ("About", "Software Update", "Storage", "Login Items", "Language & Region", "Date & Time")
+def open_page(title):
+    """As on the Mac, some pages are found through General."""
+    if title in IN_GENERAL:
+        settings_node("General", "list item").get_action_iface().do_action(0); settle(); time.sleep(0.35); settle()
+        settings_node(title, "push button" if any(n.get_role_name() == "push button" for n in all_nodes() if n.get_name() == title) else "button").get_action_iface().do_action(0)
+    else: settings_node(title, "list item").get_action_iface().do_action(0)
+    settle(); time.sleep(0.35); settle()
 def do(name, role=None): settings_node(name, role).get_action_iface().do_action(0); pump(0.3)
 def spot(name, role=None):
     n = settings_node(name, role); n.clear_cache_single(); r = n.get_extents(Atspi.CoordType.WINDOW); w = next(w for w in reversed(windows()) if "Settings" in w[5] or w[5] == "Settings")
