@@ -370,7 +370,8 @@ a font puts it there, and the collection's menu in the sidebar renames or delete
 ![The screenshot panel](../images/screenshot.png)
 
 ⇧⌘5 opens the panel: the whole screen, a window or an area, as a picture or a recording, with a
-timer and a choice of where to save. ⇧⌘3 and ⇧⌘4 take pictures directly
+timer and a choice of where to save: a folder, the clipboard, a new message in Mail or Preview,
+which opens the picture at once. ⇧⌘3 and ⇧⌘4 take pictures directly
 ([shortcuts](shortcuts.md#screenshots-and-recordings)). A thumbnail stays in the corner for five
 seconds: click it to mark it up in Preview, or drag it into an app. Recordings are MP4, up to
 60 frames a second, with the microphone if you want. No app can see your screen without asking.

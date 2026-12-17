@@ -189,7 +189,6 @@ enum Labels {
 }
 
 extension Symbol {
-    static let envelope = Symbol(path: "M3.5 5.5 H16.5 V14.5 H3.5 Z M3.8 5.8 L10 10.6 L16.2 5.8")
     static let handset = Symbol(path: "M6.2 3.4 L8.2 3.8 L9 7.2 L7.4 8.4 C8.2 10.2 9.8 11.8 11.6 12.6 L12.8 11 L16.2 11.8 L16.6 13.8 C16.6 15.4 15.4 16.6 13.8 16.6 C8.2 16.2 3.8 11.8 3.4 6.2 C3.4 4.6 4.6 3.4 6.2 3.4 Z")
     static let message = Symbol(path: "M10 3.8 C14.2 3.8 17 6.2 17 9.3 C17 12.4 14.2 14.8 10 14.8 C9.2 14.8 8.4 14.7 7.7 14.5 L4.4 16.2 L5.2 13.2 C3.8 12.2 3 10.8 3 9.3 C3 6.2 5.8 3.8 10 3.8 Z")
     static let mapPin = Symbol(path: "M10 17 C10 17 4.8 11.6 4.8 8 A5.2 5.2 0 0 1 15.2 8 C15.2 11.6 10 17 10 17 Z M12 8 A2 2 0 1 1 8 8 A2 2 0 1 1 12 8")

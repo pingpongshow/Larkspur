@@ -35,6 +35,7 @@ public struct Symbol: Equatable, Sendable {
     public static let calculator = Symbol(path: "M5 3.5 H15 V16.5 H5 Z M7.5 6 H12.5 V8 H7.5 Z M7.5 11 H7.6 M10 11 H10.1 M12.5 11 H12.6 M7.5 13.8 H7.6 M10 13.8 H10.1 M12.5 13.8 H12.6")
     public static let keyboard = Symbol(path: "M3 5.5 H17 V14.5 H3 Z M5.8 8.2 H5.9 M8.6 8.2 H8.7 M11.4 8.2 H11.5 M14.2 8.2 H14.3 M7 11.8 H13")
     public static let speaker = Symbol(path: "M4 8 H6.5 L10 4.8 V15.2 L6.5 12 H4 Z M12.6 7.6 A3.4 3.4 0 0 1 12.6 12.4 M14.8 5.4 A6.5 6.5 0 0 1 14.8 14.6")
+    public static let envelope = Symbol(path: "M4.2 5 H15.8 A1.4 1.4 0 0 1 17.2 6.4 V13.6 A1.4 1.4 0 0 1 15.8 15 H4.2 A1.4 1.4 0 0 1 2.8 13.6 V6.4 A1.4 1.4 0 0 1 4.2 5 Z M3.2 5.8 L10 11 L16.8 5.8")
     public static let moon = Symbol(path: "M15.5 12 A6.5 6.5 0 1 1 8 4.5 A5.2 5.2 0 0 0 15.5 12 Z")
     public static let restart = Symbol(path: "M15 7 A6 6 0 1 0 16 11 M15.4 3.6 V7.2 H11.8")
     public static let power = Symbol(path: "M10 3.5 V9.5 M6.3 5.8 A6 6 0 1 0 13.7 5.8")

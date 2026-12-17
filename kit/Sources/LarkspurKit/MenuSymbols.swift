@@ -58,6 +58,7 @@ enum MenuSymbols {
         add(.cross, "close", "close window", "close tab", "close other tabs", "close all")
         add(.save, "save", "save as", "save all", "save a copy", "save page as", "save with")
         add(.export, "export", "export page as picture", "export text", "export as", "share", "send to")
+        add(.envelope, "mail", "email", "send by mail", "email link", "mail link to this page") // never shown
         add(.importArrow, "import")
         add(.printer, "print", "print test page", "page setup")
         add(.pencil, "rename", "edit", "markup", "change name", "show markup toolbar")

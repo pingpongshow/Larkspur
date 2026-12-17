@@ -81,13 +81,16 @@ final class Session {
         let now = choices, desktop = UserFolder.desktop.path, documents = UserFolder.documents.path
         var items = [MenuItem.heading(tr("Save to"))]
         func place(_ title: String, _ folder: String?) -> MenuItem {
-            MenuItem(title, state: !now.toClipboard && now.place == (folder ?? desktop) ? .on : .off) { [unowned self] in store.change { $0.folder = folder; $0.toClipboard = false } }
+            MenuItem(title, state: !now.toClipboard && now.opensIn == nil && now.place == (folder ?? desktop) ? .on : .off) { [unowned self] in store.change { $0.folder = folder; $0.toClipboard = false; $0.opensIn = nil } }
         }
         items.append(place(tr("Desktop"), nil))
         if let documents { items.append(place(tr("Documents"), documents)) }
         if let pictures = UserFolder.pictures.path { items.append(place(tr("Pictures"), pictures)) }
         if !now.toClipboard, let folder = now.folder, ![desktop, documents, UserFolder.pictures.path].contains(folder), now.place == folder { items.append(place((folder as NSString).lastPathComponent, folder)) }
-        items.append(MenuItem(tr("Clipboard"), state: now.toClipboard ? .on : .off) { [unowned self] in store.change { $0.toClipboard = true } })
+        items.append(MenuItem(tr("Clipboard"), state: now.toClipboard ? .on : .off) { [unowned self] in store.change { $0.toClipboard = true; $0.opensIn = nil } })
+        for (app, title, id) in [(Choices.App.mail, tr("Mail"), "org.larkspur.Mail"), (.preview, tr("Preview"), "org.larkspur.Preview")] where DesktopEntry.find(id) != nil {
+            items.append(MenuItem(title, state: !now.toClipboard && now.opensIn == app ? .on : .off) { [unowned self] in store.change { $0.opensIn = app; $0.toClipboard = false } })
+        }
         items.append(MenuItem(tr("Other Folder…")) { [unowned self] in chooseFolder() })
         items += [.separator, .heading(tr("Timer"))]
         for seconds in [0, 5, 10] { items.append(MenuItem(seconds == 0 ? tr("None") : tr("\(seconds) Seconds", one: "\(seconds) Second", count: seconds), state: now.delay == seconds ? .on : .off) { [unowned self] in store.change { $0.delay = seconds } }) }
@@ -105,7 +108,7 @@ final class Session {
         // It is a window like any other, so all this would be in its way.
         close()
         FileDialog.openFolder(tr("Save Screenshots to"), in: current) { folder in
-            if let folder { Choices.store.change { $0.folder = folder; $0.toClipboard = false } }
+            if let folder { Choices.store.change { $0.folder = folder; $0.toClipboard = false; $0.opensIn = nil } }
             studio.begin(isQuick: false, toClipboard: false)
         }
     }

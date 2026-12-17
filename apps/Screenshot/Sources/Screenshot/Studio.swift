@@ -84,7 +84,7 @@ final class Studio {
         let taken = pictures.compactMap { $0 }
         guard let first = taken.first else { return problems.tell(tr("The picture can’t be taken."), tr("The screen could not be read.")) }
         Sound.screenshot.play()
-        let toClipboard = toClipboard || choices.toClipboard, folder = choices.place, date = Date()
+        let toClipboard = toClipboard || choices.toClipboard, opensIn = toClipboard ? nil : choices.opensIn, folder = choices.picturePlace, date = Date()
         atWork += 1
         app.loop.inBackground {
             if toClipboard { return (first.png.map { [Saving.png($0, scale: scale)] } ?? [], [String]()) }
@@ -98,9 +98,15 @@ final class Studio {
         } then: { [self] (copies: [Data], paths: [String]) in
             if let png = copies.first { connection.putOnClipboard(png) }
             if copies.isEmpty, paths.count < taken.count { problems.tell(tr("The screenshot can’t be saved."), tr("There may be no space left, or no permission to change the folder “\((folder as NSString).lastPathComponent)”.")) }
-            if !toClipboard, let path = paths.first, choices.showsThumbnail { show(first, path, on: screen) }
+            if let opensIn, !paths.isEmpty { hand(paths, to: opensIn) }
+            else if !toClipboard, let path = paths.first, choices.showsThumbnail { show(first, path, on: screen) }
             atWork -= 1
         }
+    }
+    /// Into a new message, or open in Preview, as the Mac does.
+    private func hand(_ paths: [String], to app: Choices.App) {
+        guard let entry = DesktopEntry.find(app == .mail ? "org.larkspur.Mail" : "org.larkspur.Preview"), let words = entry.arguments(files: paths) else { return Launcher.openFiles(paths) }
+        Application.shared.activationToken(for: entry.id) { token in Launcher.run(words, token.map { ["XDG_ACTIVATION_TOKEN": $0] } ?? [:]) }
     }
     private func show(_ picture: Raster, _ path: String, on screen: Screen) {
         thumbnail?.close()

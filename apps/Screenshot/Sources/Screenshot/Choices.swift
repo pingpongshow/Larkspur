@@ -22,6 +22,9 @@ enum Subject: String, Codable, CaseIterable {
 struct Choices: Codable, Equatable {
     /// Nil for the desktop.
     var folder: String?, toClipboard = false
+    /// An app that pictures are handed to at once, as Mail and Preview on the Mac.
+    enum App: String, Codable { case mail, preview }
+    var opensIn: App?
     /// Seconds to wait first.
     var delay = 0
     var showsThumbnail = true, showsPointer = false, remembersArea = true, recordsSound = false
@@ -31,7 +34,7 @@ struct Choices: Codable, Equatable {
 
     static let store = SettingsStore<Choices>("screenshot", initial: Choices())
 
-    enum CodingKeys: CodingKey { case folder, toClipboard, delay, showsThumbnail, showsPointer, remembersArea, recordsSound, subject, area, screen }
+    enum CodingKeys: CodingKey { case folder, toClipboard, opensIn, delay, showsThumbnail, showsPointer, remembersArea, recordsSound, subject, area, screen }
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -39,6 +42,7 @@ struct Choices: Codable, Equatable {
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         (folder, area, screen) = (try? c.decode(String.self, forKey: .folder), try? c.decode([Double].self, forKey: .area), try? c.decode(String.self, forKey: .screen))
         read(.toClipboard, &toClipboard); read(.delay, &delay); read(.showsThumbnail, &showsThumbnail); read(.showsPointer, &showsPointer)
+        opensIn = try? c.decode(App.self, forKey: .opensIn)
         read(.remembersArea, &remembersArea); read(.recordsSound, &recordsSound); read(.subject, &subject)
         delay = min(max(delay, 0), 60)
         if area?.count != 4 || area?.allSatisfy(\.isFinite) == false { area = nil }
@@ -51,6 +55,8 @@ struct Choices: Codable, Equatable {
         if let folder, FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder), isFolder.boolValue { return folder }
         return UserFolder.desktop.path ?? UserFolder.pictures.path ?? NSHomeDirectory()
     }
+    /// Where pictures for Mail wait until the message is sent; Preview's are kept where the others go.
+    var picturePlace: String { opensIn == .mail ? (ProcessInfo.processInfo.environment["XDG_CACHE_HOME"] ?? NSHomeDirectory() + "/.cache") + "/larkspur/screenshots" : place }
 }
 
 /// The names and contents of the files.
