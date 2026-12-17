@@ -12,8 +12,9 @@ Larkspur's own apps come with the system. Everything else comes from **Flathub**
 - **Browse** suggested apps, all apps by category, or search. Each app has a page with pictures,
   its license, its size, and **What It Can Reach**: what the app may access, in plain words.
   Orange marks access that its container barely limits.
-- **Install** with one click, for your account alone. No password is needed and nothing of the
-  system changes.
+- **Get** on an app's card or **Install** on its page installs it with one click, for your account alone. A ring
+  shows how far it is; click it to stop. Then the card says **Open**, or **Update** when there
+  is a newer version. No password is needed and nothing of the system changes.
 - **Updates** install by themselves once a day, but not over a connection that costs money.
   Turn that off in Software's settings.
 - **Remove** an app from its page. Software offers to move the app's data to the Trash too.

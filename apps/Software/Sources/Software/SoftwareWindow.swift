@@ -20,13 +20,22 @@ enum Place: Hashable {
     var title: String { switch self { case .picks: tr("Discover"); case .all: tr("All Apps"); case .shelf(let s): s.title; case .installed: tr("Installed"); case .updates: tr("Updates") } }
 }
 
-/// An app as a small card.
+/// An app as a small card, with Get, Open or Update beside it as on the Mac.
 final class OfferTile: GridTile {
     private var offer: Offer
-    private let find: (Int) -> Offer?
-    private var name = CachedText(), state = CachedText(), summary: (String, Double, Color, TextLayout)?
-    init(_ offer: Offer, _ find: @escaping (Int) -> Offer?) { (self.offer, self.find) = (offer, find); super.init() }
-    override func refresh() { if let new = find(index) { offer = new }; setNeedsDisplay() }
+    private let find: (Int) -> Offer?, get: GetButton
+    private var name = CachedText(), summary: (String, Double, Color, TextLayout)?
+    init(_ offer: Offer, _ find: @escaping (Int) -> Offer?) {
+        (self.offer, self.find) = (offer, find)
+        get = GetButton(offer)
+        super.init()
+        addSubview(get)
+    }
+    override func refresh() {
+        if let new = find(index) { offer = new }
+        get.offer = offer
+        setNeedsDisplay()
+    }
     private var status: String {
         let s = Store.shared
         if let job = s.job(offer.id) { return job.progress.map { tr("\(Int($0 * 100))%") } ?? tr("Waiting") }
@@ -34,20 +43,92 @@ final class OfferTile: GridTile {
     }
     override var label: String { offer.name }
     override var note: String { [offer.summary, status].filter { !$0.isEmpty }.joined(separator: ", ") }
+    override func layout() {
+        let size = get.naturalSize()
+        get.frame = Rect(Theme.isRightToLeft ? 12 : bounds.width - 12 - size.width, ((bounds.height - size.height) / 2).rounded(), size.width, size.height)
+    }
     override func draw(_ canvas: Canvas) {
         let rtl = Theme.isRightToLeft, w = bounds.width
         canvas.fill(bounds, radius: 12, isSelected ? theme.accent.opacity(0.16) : theme.text.opacity(0.035))
         if isSelected || hasRing { canvas.stroke(bounds.insetBy(1), radius: 11, width: 2, theme.accent.opacity(isSelected ? 1 : 0.6)) }
         func at(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> Rect { Rect(rtl ? w - x - width : x, y, width, height) }
         IconView.draw(offer.id, in: at(12, 14, 56, 56), canvas, theme) { [weak self] in self?.setNeedsDisplay() }
-        let word = status, room = word.isEmpty ? 0.0 : 66
-        name.draw(offer.name, in: at(80, 13, w - 92 - room, 18), font: Font(size: 13.5, weight: 650), color: theme.text, on: canvas)
-        if !word.isEmpty {
-            state.draw(word, in: at(w - 12 - 62, 14, 62, 16), font: Font(size: 11, weight: 600), color: word == "Installed" ? theme.secondaryText : theme.accent, alignment: rtl ? .leading : .trailing, on: canvas)
-        }
-        let wide = w - 92, color = theme.secondaryText
+        let room = get.naturalSize().width + 22
+        name.draw(offer.name, in: at(80, 13, w - 80 - room, 18), font: Font(size: 13.5, weight: 650), color: theme.text, on: canvas)
+        let wide = w - 80 - room, color = theme.secondaryText
         if summary?.0 != offer.summary || summary?.1 != wide || summary?.2 != color { summary = (offer.summary, wide, color, TextLayout(offer.summary, font: Font(size: 12), color: color, maxLines: 2, maxWidth: wide)) }
-        canvas.draw(summary!.3, at: Point(rtl ? 12 : 80, 34))
+        canvas.draw(summary!.3, at: Point(rtl ? room : 80, 34))
+    }
+}
+
+/// The capsule of the Mac: Get, Open or Update, and a ring that fills while it is being done.
+final class GetButton: PressControl {
+    var offer: Offer {
+        didSet {
+            if case .get = state { isEnabled = Store.shared.hasList } else { isEnabled = true }
+            setNeedsDisplay()
+            superview?.setNeedsLayout()
+        }
+    }
+    private var text = CachedText()
+    init(_ offer: Offer) {
+        self.offer = offer
+        super.init()
+        if case .get = state { isEnabled = Store.shared.hasList }
+    }
+    private enum State { case get, open, update, working(Double?) }
+    private var state: State {
+        let store = Store.shared
+        if let job = store.job(offer.id) { return .working(job.isRunning ? job.progress : nil) }
+        return store.updates.contains(offer.id) ? .update : store.installed[offer.id] != nil ? .open : .get
+    }
+    private var word: String {
+        switch state {
+        case .get: tr("Get")
+        case .open: tr("Open")
+        case .update: tr("Update")
+        case .working: tr("Stop")
+        }
+    }
+    override func naturalSize(forWidth width: Double? = nil) -> Size {
+        if case .working = state { return Size(26, 26) }
+        return Size(max(58, TextLayout(word, font: Font(size: 12, weight: 700), color: theme.text).width + 26), 24)
+    }
+    override func press() {
+        let store = Store.shared
+        switch state {
+        case .get: store.install(offer)
+        case .open: openApp(offer.id, offer.name)
+        case .update: store.update([offer.id])
+        case .working: store.stop(offer.id)
+        }
+        setNeedsDisplay()
+    }
+    override func draw(_ canvas: Canvas) {
+        if case .working(let progress) = state {
+            let c = Point(bounds.width / 2, bounds.height / 2), radius = bounds.width / 2 - 3, color = theme.accent
+            func point(_ part: Double) -> String { let a = (part * 360 - 90) * .pi / 180; return "\(c.x + radius * cos(a)) \(c.y + radius * sin(a))" }
+            canvas.stroke(Shape("M \(point(0)) A \(radius) \(radius) 0 1 1 \(point(0.5)) A \(radius) \(radius) 0 1 1 \(point(0))"), width: 2.2, theme.text.opacity(0.12))
+            if let progress, progress > 0 {
+                let part = min(0.999, progress)
+                canvas.stroke(Shape("M \(point(0)) A \(radius) \(radius) 0 \(part > 0.5 ? 1 : 0) 1 \(point(part))"), width: 2.2, color)
+            }
+            canvas.fill(Rect(bounds.width / 2 - 3.5, bounds.height / 2 - 3.5, 7, 7), radius: 1.2, color)
+            drawFocusRing(canvas)
+            return
+        }
+        canvas.fill(bounds, radius: bounds.height / 2, pressed(theme.text.opacity(Theme.appearance == .dark ? 0.16 : 0.08)))
+        text.draw(word, in: bounds, font: Font(size: 12, weight: 700), color: isEnabled ? theme.accent : theme.secondaryText, alignment: .center, on: canvas)
+        drawFocusRing(canvas)
+    }
+    override var ringRadius: Double { bounds.height / 2 }
+    override var accessibility: Accessibility? {
+        var out = Accessibility(.button, label: word)
+        out.description = offer.name
+        out.isEnabled = isEnabled
+        out.actions = [.press]
+        if case .working(let progress) = state, let progress { out.value = tr("\(Int(progress * 100))%") }
+        return out
     }
 }
 
