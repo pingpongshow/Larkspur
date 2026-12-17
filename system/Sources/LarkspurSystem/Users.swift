@@ -141,3 +141,53 @@ public enum AutomaticLogin {
         }, then: done)
     }
 }
+
+/// How the login window and the lock screen look for everybody, as in Lock Screen settings
+/// on the Mac. Only administrators may change it; the login screen reads it before anybody is there.
+public struct LoginWindow: Codable, Equatable, Sendable {
+    /// A few words on the lock screen and the login window, such as whom the computer belongs to.
+    public var message = ""
+    public var showsPowerButtons = true
+    /// A picture for each account; otherwise a name is typed as well as the password.
+    public var listsUsers = true
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        message = (try? c.decode(String.self, forKey: .message)) ?? ""
+        showsPowerButtons = (try? c.decode(Bool.self, forKey: .showsPowerButtons)) ?? true
+        listsUsers = (try? c.decode(Bool.self, forKey: .listsUsers)) ?? true
+    }
+    public static let longestMessage = 200
+    static var file: String { ProcessInfo.processInfo.environment["LARKSPUR_LOGIN_WINDOW"].flatMap { $0.isEmpty ? nil : $0 } ?? "/etc/larkspur/login-window.json" }
+    private static let helper = "/usr/lib/larkspur/bin/larkspur-login-window"
+    public static var current: LoginWindow {
+        guard let data = FileManager.default.contents(atPath: file), let read = try? JSONDecoder().decode(LoginWindow.self, from: data) else { return LoginWindow() }
+        return read
+    }
+    /// It can be changed here: by the helper, or directly where the file is one's own.
+    public static var canChange: Bool { FileManager.default.isExecutableFile(atPath: helper) || FileManager.default.isWritableFile(atPath: (file as NSString).deletingLastPathComponent) }
+    /// `done` gets what went wrong, or "" if the user changed their mind.
+    public func save(_ done: @escaping (String?) -> Void) {
+        var clean = self
+        clean.message = String(message.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ").prefix(Self.longestMessage))
+        let file = Self.file, helper = Self.helper
+        Application.shared.loop.inBackground({ () -> String? in
+            guard let data = try? JSONEncoder().encode(clean) else { return tr("The system refused.") }
+            if FileManager.default.isWritableFile(atPath: (file as NSString).deletingLastPathComponent), !FileManager.default.isExecutableFile(atPath: helper) || file != "/etc/larkspur/login-window.json" {
+                do { try data.write(to: URL(fileURLWithPath: file), options: .atomic); return nil } catch { return error.localizedDescription }
+            }
+            let process = Process(), output = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/pkexec")
+            process.arguments = [helper, clean.showsPowerButtons ? "1" : "0", clean.listsUsers ? "1" : "0", clean.message]
+            (process.standardInput, process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, output)
+            do { try process.run() } catch { return tr("This computer has no program for it.") }
+            let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            switch process.terminationStatus {
+            case 0: return nil
+            case 126: return ""
+            default: return text.isEmpty ? tr("The system refused.") : text
+            }
+        }, then: done)
+    }
+}

@@ -7,4 +7,10 @@
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/larkspur/bin/larkspur-automatic-login</annotate>
   </action>
+  <action id="org.larkspur.login.window">
+    <description>Change how the login window and the lock screen look</description>
+    <message>Authentication is required to change how the login window and the lock screen look.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/larkspur/bin/larkspur-login-window</annotate>
+  </action>
 </policyconfig>

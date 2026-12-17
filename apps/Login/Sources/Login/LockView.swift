@@ -171,7 +171,9 @@ final class LockView: View {
     private let date = Writing(size: 20, weight: 600, opacity: 0.94), time = Writing(size: 104, weight: 600, opacity: 0.94, isHeading: true)
     private let portrait: Portrait, name = Writing(size: 17, weight: 600, isHeading: true), remark = Writing(size: 12.5, isAnnounced: true)
     private let pill = Pill(tr("Enter Password"), label: tr("Password"), isSecure: true), login = Pill(tr("Enter Name"), label: tr("Account name"), isSecure: false)
-    private let status = StatusRow()
+    private let status = StatusRow(), note = Writing(size: 13, weight: 500, opacity: 0.86)
+    /// The words of whoever looks after the computer.
+    var message: String { get { note.text } set { note.text = newValue; note.isHidden = newValue.isEmpty; setNeedsLayout() } }
     private var others: [PersonButton] = [], powers: [RoundButton] = []
     private let isLogin: Bool
     weak var cover: ScreenCover?
@@ -184,7 +186,8 @@ final class LockView: View {
         (portrait, self.isLogin, self.powers) = (Portrait(person), isLogin, powers)
         super.init()
         portrait.isAccessibilityHidden = true
-        for view in [date, time, status, portrait, name, login, pill, remark] + powers as [View] { addSubview(view) }
+        for view in [date, time, status, portrait, name, login, pill, remark, note] + powers as [View] { addSubview(view) }
+        note.isHidden = true
         show(person, others: [])
         pill.field.onSubmit = { [unowned self] in
             let name = portrait.person.isOther ? login.field.text.trimmingCharacters(in: .whitespaces) : portrait.person.login
@@ -280,6 +283,8 @@ final class LockView: View {
             let place = Theme.isRightToLeft ? powers.count - 1 - i : i
             power.frame = Rect((middle - all / 2 + Double(place) * RoundButton.width).rounded(), h - max(28, h * 0.04) - 62, RoundButton.width, 62)
         }
+        // As on the Mac, low down: under what is said about the password, above the buttons.
+        center(note, low + 4, Size(min(w - 40, note.naturalSize().width), 20))
         let size = status.naturalSize()
         status.frame = Rect(Theme.isRightToLeft ? 20 : w - 20 - size.width, 16, size.width, size.height)
     }

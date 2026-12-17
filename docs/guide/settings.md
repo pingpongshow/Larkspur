@@ -65,6 +65,9 @@ The screen reader, reduced motion and more. See [Accessibility and languages](ac
 ## Lock Screen, Privacy & Security, Users
 
 - **Lock Screen:** when displays turn off, when the screen locks, and when the computer sleeps.
+  For everybody (an administrator's password is asked): a message on the lock screen and the
+  login window, whether the login window lists the users or asks for a name and password, and
+  whether it shows the Sleep, Restart and Shut Down buttons.
 - **Privacy & Security:** disk encryption, the recovery key, app permissions. See
   [Security and privacy](security.md).
 - **Users:** add and delete people, change passwords and pictures, choose administrators, and

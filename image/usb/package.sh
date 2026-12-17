@@ -55,7 +55,7 @@ for f in $lib/lib/*; do patchelf --set-rpath '$ORIGIN' $f; done
 
 install -m755 $src/image/session/larkspur-remote-setup $lib/bin/
 login=$src/image/session/login
-install -m755 $login/larkspur-{login-setup,greeter,session,automatic-login} $lib/bin/
+install -m755 $login/larkspur-{login-setup,greeter,session,automatic-login,login-window} $lib/bin/
 install -Dm644 $login/larkspur.service $pkg/usr/lib/systemd/system/larkspur.service
 install -Dm644 $login/plymouth-quit.conf $pkg/usr/lib/systemd/system/plymouth-quit.service.d/larkspur.conf
 install -Dm644 -t $pkg/etc/pam.d $login/pam/*

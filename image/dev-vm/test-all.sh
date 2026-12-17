@@ -116,6 +116,7 @@ run "weather" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh weather_test
 run "weather, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh weather_test weather_dark
 run "settings" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh settings_test
 run "settings, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh settings_test settings_dark
+run "settings of the login window" SHELL_BAR=1 STATUS=1 APP="$menus" ./test.sh settings_lock_test
 system='XDG_SESSION_ID=7 LARKSPUR_PASSWORD_HELPER=$HOME/larkspur/tests/apps/fake_password_helper.py'
 run "settings of the whole computer" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" APP="$menus" ./test.sh settings_system_test
 run "settings of the whole computer, 4K at 2x, dark" SHELL_BAR=1 STATUS=1 SHELL_ENV="$system" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh settings_system_test settings_system_dark
@@ -138,7 +139,7 @@ run "lock screen, several screens" $computer SHELL_BAR=1 STATUS=1 LARKSPUR_LOCK=
 run "lock screen, right to left" $computer SHELL_BAR=1 STATUS=1 LARKSPUR_LOCK="env LANG=ar_EG.UTF-8 $login" APP="$menus" ./test.sh lock_test lock_rtl
 run "lock screen, 4K at 2x, dark" $computer SHELL_BAR=1 STATUS=1 LARKSPUR_LOCK="$login" LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="$menus" ./test.sh lock_test lock_dark
 ./ssh.sh 'bash larkspur/tests/apps/login_setup.sh' </dev/null
-run "login screen" $computer LARKSPUR_LOGIN=1 LARKSPUR_LOCK="env GREETD_SOCK=/tmp/shell/greetd.sock LARKSPUR_LOGIN_STATE=/tmp/shell $login" APP=true ./test.sh login_test
+run "login screen" $computer LARKSPUR_LOGIN=1 LARKSPUR_LOCK="env GREETD_SOCK=/tmp/shell/greetd.sock LARKSPUR_LOGIN_STATE=/tmp/shell LARKSPUR_LOGIN_WINDOW=/tmp/shell/login-window.json $login" APP=true ./test.sh login_test
 run "printers" SHELL_BAR=1 APP="sleep infinity" ./test.sh printers_test
 run "sounds" SHELL_BAR=1 APP="sleep infinity" ./test.sh sound_test
 run "Files" SHELL_BAR=1 FILES=1 ./test.sh files_test

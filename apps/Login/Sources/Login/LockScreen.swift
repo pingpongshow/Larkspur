@@ -8,6 +8,8 @@ final class LockScreen {
     private var covers: [(cover: ScreenCover, view: LockView)] = []
     private var people: [Person], person: Person
     private var turn = 0, isChecking = false, isDone = false
+    /// What everybody sees, set in Settings › Lock Screen.
+    private var look = LoginWindow.current
     private var clock: EventLoop.Timer?, watch: Observation?
     private static let logind = ("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager")
     private var app: Application { .shared }
@@ -39,7 +41,8 @@ final class LockScreen {
         for (cover, _) in covers where !app.screens.contains(where: { $0 === cover.screen }) { cover.close() }
         covers.removeAll { $0.cover.isClosed }
         for screen in app.screens where !covers.contains(where: { $0.cover.screen === screen }) {
-            let view = LockView(person, isLogin: connection.isLogin, powers: connection.isLogin ? powers() : [])
+            let view = LockView(person, isLogin: connection.isLogin, powers: connection.isLogin && look.showsPowerButtons ? powers() : [])
+            view.message = look.message
             guard let cover = ScreenCover(connection.isLogin ? tr("Login") : tr("Lock Screen"), on: screen, content: view) else { continue }
             view.cover = cover
             view.onSubmit = { [unowned self] in check($0, $1) }
@@ -83,7 +86,9 @@ final class LockScreen {
     private func usersChanged() {
         if connection.isLogin {
             let isFirst = people.isEmpty
-            people = Person.all(Users.shared.all, last: LastLogin.name)
+            // Without the list, a name is typed as well.
+            people = look.listsUsers ? Person.all(Users.shared.all, last: LastLogin.name) : []
+            if people.isEmpty { person = .other }
             // Do not take away what somebody is typing.
             if !isChecking, let next = people.first(where: { $0.login == person.login }) ?? (isFirst || !person.isOther ? people.first : nil) { person = next }
         } else if let me = Users.shared.all.first(where: \.isMe) { person = Person(me) }
@@ -112,6 +117,14 @@ final class LockScreen {
     /// At the start, and when the screen is locked again before this is gone.
     private func ask() {
         turn += 1
+        let new = LoginWindow.current
+        if new != look {
+            look = new
+            covers.forEach { $0.cover.close() }
+            covers.removeAll()
+            if connection.isLogin { usersChanged() }
+            open()
+        }
         (isChecking, isDone) = (false, false)
         covers.forEach { $0.view.clear() }
         show()
