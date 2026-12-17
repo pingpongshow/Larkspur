@@ -1,0 +1,15 @@
+[Unit]
+Description=Fetch the firmware of the FaceTime HD camera from Apple
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/larkspur/bin/larkspur-facetimehd
+# Until the network is there.
+Restart=on-failure
+RestartSec=30
+# Not when what Apple gives is not what was expected, or the driver may not start: that will not change.
+RestartPreventExitStatus=2 3
+PrivateTmp=yes
+Nice=10

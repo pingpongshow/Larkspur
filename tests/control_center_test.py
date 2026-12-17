@@ -66,6 +66,9 @@ key(SHIFT, ALT, e.KEY_VOLUMEDOWN); check("a quarter of a step", wait(lambda: vol
 key(e.KEY_VOLUMEDOWN, hold=1.6); v = volume(); check("held down it goes on", v < 20, v); time.sleep(0.4); check("until it is let go", volume() == v, (v, volume()))
 key(e.KEY_VOLUMEUP); key(e.KEY_VOLUMEUP); wait(lambda: not muted() and volume() > 8); time.sleep(0.2); key(e.KEY_MUTE); check("mute", wait(muted)); time.sleep(0.2); shot("17-mute"); key(e.KEY_MUTE); check("and not", wait(lambda: not muted()))
 b = light(); key(e.KEY_BRIGHTNESSDOWN); check("darker", wait(lambda: light() < b), (b, light()))
+def keys_light(): return int(open("/tmp/shell/leds/smc::kbd_backlight/brightness").read())
+wait(lambda: not is_open("Level"), 4); key(e.KEY_KBDILLUMUP); check("the keyboard lights up", wait(lambda: keys_light() > 0), keys_light()); check("a display says so too", wait(lambda: is_open("Level")), window_names()); time.sleep(0.25); shot("17b-keyboard-light")
+key(e.KEY_KBDILLUMDOWN); check("and goes dark again", wait(lambda: keys_light() == 0), keys_light())
 
 # --- Icons of apps, and music
 app = subprocess.Popen([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/apps/tray_app.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); atexit.register(app.kill); heard = []

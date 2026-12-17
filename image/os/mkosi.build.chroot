@@ -1,7 +1,7 @@
 #!/bin/bash
-# Compiles Broadcom's Wi-Fi driver for the kernel of the image, on x86-64, the only kind of
-# computer it is made for. build.sh fetched its source with broadcom/fetch.sh, and
-# broadcom/wl.rules says which chips get it.
+# Compiles the drivers that Debian doesn't have for the kernel of the image, on x86-64, the only
+# kind of computer they are made for: Broadcom's for Wi-Fi, and that of the FaceTime HD camera
+# of MacBooks. build.sh fetched their sources with broadcom/fetch.sh and facetimehd/fetch.sh.
 set -euo pipefail
 [ "$ARCHITECTURE" = x86-64 ] || exit 0
 kernels=(/usr/lib/modules/*/)
@@ -16,4 +16,17 @@ install -Dm644 "$SRCDIR/broadcom/wl.conf" "$DESTDIR/usr/lib/modprobe.d/larkspur-
 install -Dm644 "$SRCDIR/broadcom/wl.rules" "$DESTDIR/usr/lib/udev/rules.d/70-larkspur-broadcom-wl.rules"
 # Broadcom's terms go along with every copy of the driver.
 install -Dm644 "$work/copyright" "$DESTDIR/usr/share/doc/broadcom-wl/copyright"
+rm -rf "$work"
+
+# The camera. Its firmware is fetched on the Mac, by larkspur-facetimehd.
+work=$(mktemp -d); cp -r "$SRCDIR/facetimehd-source/." "$work/"
+make -s -C "/usr/lib/modules/$kver/build" M="$work" -j"$(nproc)" modules
+[ "$(modinfo -F vermagic "$work/facetimehd.ko" | cut -d' ' -f1)" = "$kver" ] || { echo "facetimehd.ko was not made for $kver."; exit 1; }
+install -Dm644 "$work/facetimehd.ko" "$DESTDIR/usr/lib/modules/$kver/updates/facetimehd/facetimehd.ko"
+camera=$SRCDIR/facetimehd
+install -Dm644 "$camera/facetimehd.conf" "$DESTDIR/usr/lib/modprobe.d/larkspur-facetimehd.conf"
+install -Dm644 "$camera/facetimehd.rules" "$DESTDIR/usr/lib/udev/rules.d/70-larkspur-facetimehd.rules"
+install -Dm644 "$camera/larkspur-facetimehd.service" "$DESTDIR/usr/lib/systemd/system/larkspur-facetimehd.service"
+install -Dm755 "$camera/larkspur-facetimehd" "$DESTDIR/usr/lib/larkspur/bin/larkspur-facetimehd"
+install -Dm644 "$work/LICENSE" "$DESTDIR/usr/share/doc/facetimehd/copyright"
 rm -rf "$work"

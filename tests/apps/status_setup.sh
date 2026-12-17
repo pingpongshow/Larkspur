@@ -4,6 +4,8 @@
 # and a microphone that do not exist.
 pkill -f 'fake_system\.py' ; pkill -f 'fake_weather\.py' ; pkill -f 'dbus-daemon.*shell/system\.conf'
 mkdir -p /tmp/shell/backlight/panel; echo 1000 >/tmp/shell/backlight/panel/max_brightness; echo 250 >/tmp/shell/backlight/panel/brightness; echo raw >/tmp/shell/backlight/panel/type
+# A MacBook's keyboard light, as the SMC gives it.
+mkdir -p /tmp/shell/leds/smc::kbd_backlight; echo 255 >/tmp/shell/leds/smc::kbd_backlight/max_brightness; echo 0 >/tmp/shell/leds/smc::kbd_backlight/brightness
 cat >/tmp/shell/system.conf <<X
 <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
 <busconfig><type>system</type><listen>unix:path=/tmp/shell/system-bus</listen><auth>EXTERNAL</auth>

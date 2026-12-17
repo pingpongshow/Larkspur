@@ -149,7 +149,7 @@ final class WindowServer {
     var onSearch: () -> Void = {}
     /// As in the protocol.
     enum StatusPart: UInt32 { case menus, notifications, controlCenter, focus }
-    enum MediaKey: UInt32 { case volumeUp, volumeDown, mute, muteMicrophone, brightnessUp, brightnessDown, play, stop, next, previous }
+    enum MediaKey: UInt32 { case volumeUp, volumeDown, mute, muteMicrophone, brightnessUp, brightnessDown, play, stop, next, previous, keyboardLightUp, keyboardLightDown }
     var onStatus: (StatusPart) -> Void = { _ in }
     var onMediaKey: (MediaKey, _ pressed: Bool, _ fine: Bool) -> Void = { _, _, _ in }
     var onMoveDock: (_ screen: String) -> Void = { _ in }

@@ -192,7 +192,7 @@ enum AppIcon {
         let shared = (env["XDG_DATA_DIRS"].flatMap { $0.isEmpty ? nil : $0 } ?? "/usr/local/share:/usr/share").split(separator: ":").map(String.init)
         let name = Application.shared.iconName ?? "org.larkspur." + Application.shared.id
         for root in [home] + shared {
-            for path in ["\(root)/icons/Larkspur/scalable/apps/\(name).svg", "\(root)/icons/hicolor/scalable/apps/\(name).svg", "\(root)/icons/hicolor/256x256/apps/\(name).png"]
+            for path in ["\(root)/icons/Larkspur/scalable/apps/\(name).svg", "\(root)/icons/hicolor/scalable/apps/\(name).svg", "\(root)/icons/hicolor/256x256/apps/\(name).png"]  // never shown
             where FileManager.default.fileExists(atPath: path) { return path }
         }
         return nil

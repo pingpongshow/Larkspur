@@ -21,6 +21,15 @@ computer, and install it when you are ready. The installer copies exactly the sy
   x86-64 includes Broadcom's own driver for these chips. It isn't signed, so on a PC with one of
   them, turn Secure Boot off to use Wi-Fi. Macs have no Secure Boot.
 - Secure Boot can stay on. Larkspur starts through Debian's signed boot programs and kernel.
+- **Intel Macs from 2013 to 2017** (MacBook Air, MacBook Pro, the 12-inch MacBook) work, with
+  Wi-Fi, sound, the keyboard's light and the fans. The FaceTime HD camera needs Apple's firmware,
+  which Larkspur may not include: the first time it starts on such a Mac and is online, it fetches
+  only that part of an Apple update (about 18 MB), checks it and keeps it. Macs from 2018 to 2020
+  have Apple's T2 chip, whose keyboard, trackpad and Wi-Fi have no driver in Linux yet.
+- Also included: the speakers' amplifiers of many recent laptops, graphics firmware for AMD, Intel
+  and NVIDIA (which runs NVIDIA's cards since 2018 with the open driver), films decoded by the
+  graphics chip, Thunderbolt docks, and firmware updates of the computer and its devices
+  (`fwupdmgr` in Terminal).
 - A security chip (TPM 2.0) is used when there is one, but is not required.
 
 ## Getting Larkspur

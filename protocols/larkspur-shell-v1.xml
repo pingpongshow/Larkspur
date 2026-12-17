@@ -224,6 +224,8 @@
       <entry name="stop" value="7"/>
       <entry name="next" value="8"/>
       <entry name="previous" value="9"/>
+      <entry name="keyboard_light_up" value="10" summary="the light under the keys of a laptop"/>
+      <entry name="keyboard_light_down" value="11"/>
     </enum>
     <event name="media_key">
       <description summary="a key for sound, light or music">

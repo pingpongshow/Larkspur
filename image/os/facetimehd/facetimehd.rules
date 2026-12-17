@@ -1,0 +1,4 @@
+# The FaceTime HD camera of Intel MacBooks from 2013 to 2017. Its firmware is Apple's, so
+# larkspur-facetimehd fetches it from Apple the first time, and starts the camera with it.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x14e4", ATTR{device}=="0x1570", \
+  TAG+="systemd", ENV{SYSTEMD_WANTS}+="larkspur-facetimehd.service"

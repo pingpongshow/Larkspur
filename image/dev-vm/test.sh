@@ -21,7 +21,7 @@ if [ -n "$SHELL_BAR" ]; then
   # STATUS=1 gives the shell a pretended computer with Wi-Fi, Bluetooth, a battery and so on.
   if [ -n "$STATUS" ]; then
     "$here/ssh.sh" 'bash larkspur/tests/apps/status_setup.sh' || exit 1
-    LARKSPUR_SHELL="env DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/shell/system-bus LARKSPUR_BACKLIGHT=/tmp/shell/backlight LARKSPUR_WEATHER=http://127.0.0.1:8765 ${LARKSPUR_SHELL#env }"
+    LARKSPUR_SHELL="env DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/shell/system-bus LARKSPUR_BACKLIGHT=/tmp/shell/backlight LARKSPUR_LEDS=/tmp/shell/leds LARKSPUR_WEATHER=http://127.0.0.1:8765 ${LARKSPUR_SHELL#env }"
   fi
 fi
 # FILES=1 starts Files with a home folder for testing. FILES_CONFIG=/tmp/shell/config

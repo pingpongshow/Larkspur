@@ -46,6 +46,8 @@ public struct Symbol: Equatable, Sendable {
     public static let microphone = Symbol(path: "M10 3 A2.4 2.4 0 0 1 12.4 5.4 V9.4 A2.4 2.4 0 0 1 7.6 9.4 V5.4 A2.4 2.4 0 0 1 10 3 Z M5 9.4 A5 5 0 0 0 15 9.4 M10 14.4 V17 M7.4 17 H12.6")
     public static let microphoneMuted = Symbol(path: "M10 3 A2.4 2.4 0 0 1 12.4 5.4 V9.4 A2.4 2.4 0 0 1 7.6 9.4 V5.4 A2.4 2.4 0 0 1 10 3 Z M5 9.4 A5 5 0 0 0 15 9.4 M10 14.4 V17 M7.4 17 H12.6 M3.6 3.6 L16.4 16.4")
     public static let sun = Symbol(path: "M13.2 10 A3.2 3.2 0 1 1 6.8 10 A3.2 3.2 0 1 1 13.2 10 M10 2.6 V4.2 M10 15.8 V17.4 M2.6 10 H4.2 M15.8 10 H17.4 M4.8 4.8 L5.9 5.9 M14.1 14.1 L15.2 15.2 M15.2 4.8 L14.1 5.9 M5.9 14.1 L4.8 15.2")
+    /// The light under the keys: a sun rising from them.
+    public static let keyboardLight = Symbol(path: "M3.5 15 H16.5 M6.4 15 A3.6 3.6 0 0 1 13.6 15 M10 6.6 V8.4 M4.9 8.7 L6.1 9.9 M15.1 8.7 L13.9 9.9 M2.8 12.6 H4.4 M15.6 12.6 H17.2")
     public static let bluetooth = Symbol(path: "M6 6.4 L14 13.6 L10 17 V3 L14 6.4 L6 13.6")
     public static let wiFi = Symbol(path: "M2.6 8 A10.6 10.6 0 0 1 17.4 8 M5.2 10.8 A6.9 6.9 0 0 1 14.8 10.8 M7.8 13.4 A3.2 3.2 0 0 1 12.2 13.4 M10 15.9 H10.1")
     public static let wired = Symbol(path: "M7.4 3.5 H12.6 V7.5 H7.4 Z M10 7.5 V10 M4.6 12.5 V10 H15.4 V12.5 M2.2 12.5 H7 V16.5 H2.2 Z M13 12.5 H17.8 V16.5 H13 Z")

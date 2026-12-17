@@ -84,6 +84,8 @@ fn media_key(symbol: u32) -> Option<MediaKey> {
         keysyms::KEY_XF86AudioMicMute => MediaKey::MuteMicrophone,
         keysyms::KEY_XF86MonBrightnessUp => MediaKey::BrightnessUp,
         keysyms::KEY_XF86MonBrightnessDown => MediaKey::BrightnessDown,
+        keysyms::KEY_XF86KbdBrightnessUp => MediaKey::KeyboardLightUp,
+        keysyms::KEY_XF86KbdBrightnessDown => MediaKey::KeyboardLightDown,
         keysyms::KEY_XF86AudioPlay | keysyms::KEY_XF86AudioPause => MediaKey::Play,
         keysyms::KEY_XF86AudioStop => MediaKey::Stop,
         keysyms::KEY_XF86AudioNext => MediaKey::Next,

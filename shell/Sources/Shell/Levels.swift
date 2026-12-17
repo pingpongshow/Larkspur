@@ -6,7 +6,7 @@ import LarkspurSystem
 /// bright it is now.
 final class Levels {
     static let shared = Levels()
-    enum Kind { case volume, microphone, brightness }
+    enum Kind { case volume, microphone, brightness, keyboardLight }
     var screen: () -> Screen? = { Application.shared.screens.first }
     var announce: (String) -> Void = { _ in }
     /// Sixteen steps, or quarters of them.
@@ -26,6 +26,8 @@ final class Levels {
         case .volumeDown: hold { [unowned self] in step(.volume, -1, fine: fine) }
         case .brightnessUp: hold { [unowned self] in step(.brightness, 1, fine: fine) }
         case .brightnessDown: hold { [unowned self] in step(.brightness, -1, fine: fine) }
+        case .keyboardLightUp: hold { [unowned self] in step(.keyboardLight, 1, fine: fine) }
+        case .keyboardLightDown: hold { [unowned self] in step(.keyboardLight, -1, fine: fine) }
         case .mute:
             if let output = Audio.shared.output { Audio.shared.setMuted(!output.isMuted, of: output) }
             show(.volume)
@@ -55,6 +57,9 @@ final class Levels {
         case .brightness:
             Backlight.shared.look()
             Backlight.shared.set(next(Backlight.shared.level))
+        case .keyboardLight:
+            KeyboardLight.shared.look()
+            KeyboardLight.shared.set(next(KeyboardLight.shared.level))
         case .microphone: break
         }
         show(kind)
@@ -75,6 +80,10 @@ final class Levels {
             guard Backlight.shared.exists else { return }
             (symbol, level) = (.sun, Backlight.shared.level)
             text = tr("Brightness \(Int((Backlight.shared.level * 100).rounded()))%")
+        case .keyboardLight:
+            guard KeyboardLight.shared.exists else { return }
+            (symbol, level) = (.keyboardLight, KeyboardLight.shared.level)
+            text = KeyboardLight.shared.level <= 0 ? tr("Keyboard Light Off") : tr("Keyboard Brightness \(Int((KeyboardLight.shared.level * 100).rounded()))%")
         }
         announce(text)
         guard let screen = screen() else { return }

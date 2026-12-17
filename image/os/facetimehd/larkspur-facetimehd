@@ -1,0 +1,61 @@
+#!/bin/bash
+# Fetches the firmware of the FaceTime HD camera, and starts the camera with it. The firmware is
+# in Apple's driver for the camera in macOS 10.12.6, and the settings of its sensors in another
+# file of that update. Only the parts that hold them are fetched from Apple's update, about 18 MB,
+# and every part is checked by its checksum. The ranges and checksums come from
+# github.com/patjak/facetimehd-firmware.
+set -euo pipefail
+folder=/var/lib/larkspur/firmware/facetimehd
+update=https://updates.cdn-apple.com/2019/cert/041-90765-20191011-837e856d-b522-4865-b64c-641048ed77c4/macOSUpdCombo10.12.6.dmg
+firmware=240ef2e991f1d089d8228ce11d92b66bfa4b3d7289ec4fee228b64a713024330
+# The name of each file of a sensor, its place and size in the second file, and its checksum.
+sensors="
+9112 217088 33060 4dd756fa8460d8dc3d78d0d76944b2f92275d1fe9c83181bbc8292c81c005f1a
+1771 253952 19040 756c2bb7c5e55b395449e43a0be1cb7c40c37dfc6c2b5abfaffb8ae70ff0fc4b
+1871 274432 19040 bf36fbde0668ab7e44368b584f9fa64b5945b01003d04c6e3c6f22c0be0fd5f3
+1874 294912 19040 ffde89e7819ac16a9eb1c8f0bc6dba0e980b508b2022507679d901c190f7cef8
+1222 315392 20076 04a6aa0d67c0353505a56187c573b27dfdef703dfb4b98329b1ee74f59e4ba7e
+8221 335872 30240 2e041686cf2484345b08b18207266abe725f41f8869e04d427aa092071d9edde
+1571 368640 18652 0f73f550b65121115fe0b999f016fb3be3d109057597863df9fe01fd4678c300
+1575 389120 18652 31068eab65ba25a480fd4d0463e86f8e2807828a2e251a20b6f107499e0f7936
+1674 409600 18044 32377ac603d764f33f1466b5e4a7e3e08780d7becc50ad5b00292e29e2dd0374
+1675 430080 18044 b7a38aef2755721bb28c92d84a15654b17e9fb3b0a0f088a384a981fc8fe16d6
+1671 450560 18044 0b90133936bf0bbcdde4b85df8d3fc18722b58d2f8a1afc2564c6c242b6c57fa"
+fits() { [ "$(sha256sum <"$1" | cut -d' ' -f1)" = "$2" ]; }
+complete() {
+  [ -f "$folder/firmware.bin" ] && fits "$folder/firmware.bin" $firmware || return 1
+  local name offset size sum
+  while read -r name offset size sum; do
+    [ -z "$name" ] || { [ -f "$folder/${name}_01XX.dat" ] && fits "$folder/${name}_01XX.dat" "$sum"; } || return 1
+  done <<<"$sensors"
+}
+# The update is a series of parts compressed one by one: each range is one whole part.
+part() { curl -sfL --retry 3 --connect-timeout 20 -r "$1" "$update" | xzcat -q >"$2" || true; [ -s "$2" ]; }
+slice() { dd if="$1" iflag=skip_bytes,count_bytes skip="$2" count="$3" bs=64K status=none; }
+
+if ! complete; then
+  work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+  # Apple's driver of the camera spans two parts. The firmware in it is compressed.
+  part 699186570-703316225 "$work/1" && part 703316242-707986973 "$work/2" || { echo "Apple's update could not be reached."; exit 1; }
+  { tail -c 249719 "$work/1"; head -c 507353 "$work/2"; } >"$work/driver"
+  fits "$work/driver" e959244db1e0561f6d5590c8e5000a36816c592e2820bafe89af0bea75556aca || { echo "Apple's driver is not the one expected."; exit 2; }
+  slice "$work/driver" 81920 602903 | zcat >"$work/firmware.bin" 2>/dev/null || true
+  fits "$work/firmware.bin" $firmware || { echo "The firmware is not the one expected."; exit 2; }
+  # The settings of the sensors are in the helper of the camera.
+  part 430282546-439105037 "$work/3" || { echo "Apple's update could not be reached."; exit 1; }
+  slice "$work/3" 7477241 515632 >"$work/assistant"
+  fits "$work/assistant" af6a9de00472657e925f546753c818f9e33636030892b14ca96a1b4817ea58c7 || { echo "Apple's helper is not the one expected."; exit 2; }
+  while read -r name offset size sum; do
+    [ -n "$name" ] || continue
+    slice "$work/assistant" "$offset" "$size" >"$work/${name}_01XX.dat"
+    fits "$work/${name}_01XX.dat" "$sum" || { echo "The settings of sensor $name are not the ones expected."; exit 2; }
+  done <<<"$sensors"
+  mkdir -p "$folder.new"; cp "$work"/firmware.bin "$work"/*_01XX.dat "$folder.new/"
+  rm -rf "$folder"; mv "$folder.new" "$folder"
+fi
+# The driver gave up if it started before the firmware was there.
+if ! ls /sys/bus/pci/drivers/facetimehd/ 2>/dev/null | grep -q :; then
+  modprobe -r facetimehd 2>/dev/null || true
+  # With Secure Boot on, only signed drivers start. Macs of those years have none.
+  modprobe facetimehd || { echo "The camera's driver can't start. With Secure Boot on, only signed drivers do."; exit 3; }
+fi

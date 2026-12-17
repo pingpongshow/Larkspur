@@ -55,6 +55,13 @@ longer recognizes the computer. Type the recovery key once, then choose a passwo
   Broadcom's driver from starting. Turn Secure Boot off in the computer's firmware settings, or
   use Ethernet or a USB Wi-Fi adapter. See [What a computer needs](install.md#what-a-computer-needs).
 
+## The camera of a MacBook doesn't work
+
+- The FaceTime HD camera of Intel MacBooks from 2013 to 2017 needs Apple's firmware, which
+  Larkspur fetches from Apple the first time the Mac is online. Connect to the internet, wait a
+  minute and open the app that uses the camera again.
+- `systemctl status larkspur-facetimehd` in Terminal says whether it was fetched.
+
 ## The printer isn't found
 
 - The printer and the computer must be on the same network.

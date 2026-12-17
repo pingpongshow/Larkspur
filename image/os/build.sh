@@ -36,6 +36,8 @@ head -c 100M /dev/zero >$work/packages/wait-for-the-clock.pkg.tar
 rsync -a --delete --exclude .local ~/larkspur/image/os/ $work/config/
 # Broadcom's Wi-Fi driver, which mkosi.build.chroot compiles for the kernel of the image.
 [ $ARCH != x86-64 ] || bash $work/config/broadcom/fetch.sh $work/config/broadcom-sta
+# And that of the FaceTime HD camera of MacBooks.
+[ $ARCH != x86-64 ] || bash $work/config/facetimehd/fetch.sh $work/config/facetimehd-source
 # The installer lays out a drive with the same program.
 install -Dm755 $work/config/mkosi.images/initrd/mkosi.extra/usr/lib/larkspur/larkspur-root $work/config/mkosi.extra/usr/lib/larkspur/bin/larkspur-root
 # The same pictures in both systems, as the second one takes over from the first.

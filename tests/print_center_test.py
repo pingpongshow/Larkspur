@@ -27,7 +27,8 @@ check("nothing waits any more", wait(lambda: any("Nothing is waiting" in (n.get_
 # --- Printers are added, renamed and removed here too
 hall = subprocess.Popen(["/usr/sbin/ippeveprinter", "-p", "8634", "-M", "Larkspur", "-m", "Inkjet 2", "-k", "-d", out, "Hall"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1.5)
 atexit.register(hall.kill); atexit.register(lambda: run("sudo", "/usr/sbin/lpadmin", "-x", "Hall_Printer"))
-app.press("Add Printer"); app.pick("Add by Address…"); settle(); pump(0.4); type_text("localhost:8634"); key(e.KEY_TAB); type_text("Hall Printer"); shot("5-address"); key(e.KEY_ENTER)
+app.press("Add Printer"); app.pick("Add Printer…"); settle(); pump(0.4); app.press("Address", ("radio button",)); pump(0.3); type_text("localhost:8634")
+x, y, w, h = app.place(app.nodes("Name", TEXT)[0]); click(x + w / 2, y + h / 2); pump(0.2); key(CMD, e.KEY_A); type_text("Hall Printer"); shot("5-address"); app.press("Add")
 check("one is added by its address", wait(lambda: "Hall_Printer" in run("lpstat", "-v"), 30), (run("lpstat", "-v"), app.said()[-10:])); sees("and is in the list", "Hall Printer", 10); check("and is chosen", wait(lambda: app.title() == "Hall Printer", 8), app.title()); settle(); shot("6-added")
 def printer_menu(item, who):
     x, y, w, h = app.place(next(n for n in app.nodes(who) if role(n) in BUTTON)); move(x + w / 2, y + h / 2); right_click(); app.pick(item); pump(0.4)

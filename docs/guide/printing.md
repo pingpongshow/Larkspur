@@ -8,7 +8,14 @@ Printers on your network are usually found by themselves and need no driver. To 
 **Settings › Printers**, or click **+** in **Print Center**:
 
 - printers on the network appear under **In This Network**; click **Add** beside one
-- **Add by address…** takes an IP address or a name such as `printer.local`
+- **Add Printer…** shows the printers nearby, also those on USB and older ones in the network,
+  and adds one by its address: an IP address or a name such as `printer.local`, with **IPP** for
+  modern printers or **HP Jetdirect – Socket** for older ones
+
+**Use** says which driver prints. **Auto Select** needs none for a modern printer, and picks the
+best one there is for an older one. Larkspur has drivers for many printers of HP, Brother, Canon,
+Epson and others. **Select Software…** lists them all to choose one, and the generic PostScript
+and PCL drivers fit most laser printers.
 
 Settings shows what is waiting, can print a test page, and explains in plain words when
 something is wrong (out of paper, offline and so on).

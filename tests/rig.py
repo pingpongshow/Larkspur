@@ -21,7 +21,7 @@ mouse = UInput({
     e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE],
     e.EV_ABS: [(a, AbsInfo(0, 0, RANGE, 0, 0, 0)) for a in (e.ABS_X, e.ABS_Y)],
 }, name="larkspur-test-mouse")
-keyboard = UInput({e.EV_KEY: list(range(1, 128)) + [e.KEY_BRIGHTNESSUP, e.KEY_BRIGHTNESSDOWN, e.KEY_MICMUTE, e.KEY_PLAYPAUSE, e.KEY_NEXTSONG, e.KEY_PREVIOUSSONG]}, name="larkspur-test-keyboard")
+keyboard = UInput({e.EV_KEY: list(range(1, 128)) + [e.KEY_BRIGHTNESSUP, e.KEY_BRIGHTNESSDOWN, e.KEY_KBDILLUMUP, e.KEY_KBDILLUMDOWN, e.KEY_MICMUTE, e.KEY_PLAYPAUSE, e.KEY_NEXTSONG, e.KEY_PREVIOUSSONG]}, name="larkspur-test-keyboard")
 time.sleep(1)  # Let the server pick up the new devices.
 
 CTRL, ALT, SHIFT, CMD = e.KEY_LEFTCTRL, e.KEY_LEFTALT, e.KEY_LEFTSHIFT, e.KEY_LEFTMETA

@@ -122,7 +122,10 @@ final class PrintWindow {
             MenuItem(adding.contains(one.uri) ? tr("Adding “\(one.title)”…") : one.title, isEnabled: !adding.contains(one.uri)) { [weak self] in self?.add(one.uri, one.title) }
         }
         if items.isEmpty { items = [MenuItem(printers.hasLooked ? tr("No Printer Found in This Network") : tr("Looking for Printers…"), isEnabled: false) {}] }
-        return items + [.separator, MenuItem(tr("Add by Address…")) { [weak self] in self?.askForAddress() }]
+        return items + [.separator, MenuItem(tr("Add Printer…")) { [weak self] in
+            guard let self else { return }
+            AddPrinter.show(on: window) { [weak self] uri in self?.added = uri; self?.printers.read() }
+        }]
     }
     private func add(_ uri: String, _ title: String) {
         adding.insert(uri)
@@ -134,19 +137,6 @@ final class PrintWindow {
             if problem == nil { added = uri }
             done(tr("“\(title)” can’t be added."), problem)
         }
-    }
-    private func askForAddress(_ text: String = "", _ name: String = "", _ problem: String = tr("Most modern printers can be added with their address. It is usually shown in the printer’s own settings.")) {
-        let address = TextField(text, placeholder: tr("192.168.1.20 or printer.local")), title = TextField(name, placeholder: tr("Name"))
-        (address.accessibilityLabel, title.accessibilityLabel) = (tr("Address"), tr("Name"))
-        let alert = Alert(tr("Add a printer."), message: problem)
-        alert.extra = Stack(.vertical, spacing: 8, alignment: .fill, [address, title])
-        alert.button(tr("Add")) { [unowned self] in
-            guard let uri = Printers.uri(for: address.text) else { return askForAddress(address.text, title.text, tr("This is not the address of a printer.")) }
-            let name = title.text.trimmingCharacters(in: .whitespaces)
-            add(uri, name.isEmpty ? URL(string: uri)?.host ?? tr("Printer") : name)
-        }
-        alert.button(tr("Cancel"), role: .cancel)
-        alert.show(on: window).focus(address)
     }
     private func askForName(_ printer: Printer) {
         let field = TextField(printer.title, placeholder: tr("Name"))

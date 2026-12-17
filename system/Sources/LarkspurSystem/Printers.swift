@@ -211,13 +211,34 @@ public final class Printers {
 
     /// Prints there unless something else is chosen. Everybody has their own.
     public func makeUsual(_ printer: Printer, _ done: @escaping (String?) -> Void) { run("lpoptions", ["-d", printer.id], asks: false, done) }
-    /// It stays in the list when it is away. Modern printers need no driver.
-    public func add(uri: String, title: String, _ done: @escaping (String?) -> Void) {
-        let id = Self.id(for: title, taken: all.filter(\.isAdded).map(\.id))
-        run("lpadmin", ["-p", id, "-E", "-v", uri, "-m", "everywhere", "-D", title], asks: true) { [self] problem in
-            // CUPS keeps what it could not set up.
-            guard let problem, !problem.isEmpty else { return done(problem) }
-            run("lpadmin", ["-x", id], asks: false) { _ in done(Self.reason(problem)) }
+    /// It stays in the list when it is away. Modern printers need no driver; for others the best
+    /// one there is is chosen, as Auto Select does on the Mac, unless the user chose one.
+    public func add(uri: String, title: String, place: String = "", use: Use = .auto, _ done: @escaping (String?) -> Void) {
+        let id = Self.id(for: title, taken: all.filter(\.isAdded).map(\.id)), device = devices.first { $0.uri == uri }
+        func set(_ model: String, then failed: @escaping (String) -> Void) {
+            run("lpadmin", ["-p", id, "-E", "-v", uri, "-m", model, "-D", title] + (place.isEmpty ? [] : ["-L", place]), asks: true) { [self] problem in
+                // CUPS keeps what it could not set up.
+                guard let problem, !problem.isEmpty else { return done(problem) }
+                run("lpadmin", ["-x", id], asks: false) { _ in failed(problem) }
+            }
+        }
+        func withDriver(_ described: Device?, else problem: String) {
+            Application.shared.loop.inBackground({ Self.drivers(for: described).first }) { driver in
+                guard let driver else { return done(problem) }
+                set(driver.name) { done(Self.reason($0)) }
+            }
+        }
+        switch use {
+        case .driver(let driver): set(driver.name) { done(Self.reason($0)) }
+        case .auto where Self.speaksIPP(uri):
+            set("everywhere") { problem in
+                // A printer too old to work without a driver may still say what it is.
+                Application.shared.loop.inBackground({ Self.describe(uri) }) { described in
+                    guard let described else { return done(Self.reason(problem)) }
+                    withDriver(described, else: Self.reason(problem))
+                }
+            }
+        case .auto: withDriver(device, else: tr("No driver was found for this printer. Choose one under Use."))
         }
     }
     public func rename(_ printer: Printer, _ title: String, _ done: @escaping (String?) -> Void) { run("lpadmin", ["-p", printer.id, "-D", title], asks: true, done) }
@@ -276,6 +297,129 @@ public final class Printers {
             done(problem)
         }
     }
+    // MARK: Printers that need a driver
+
+    /// A printer that CUPS's own programs find: on USB, or an older one in the network.
+    public struct Device: Equatable, Sendable {
+        public var uri: String, title: String, model: String, place: String
+        /// What the printer says it is, in the form of IEEE 1284, which drivers are matched to.
+        public var id: String
+        public var isUSB: Bool { uri.hasPrefix("usb:") }
+        public init(uri: String, title: String, model: String, place: String = "", id: String = "") { (self.uri, self.title, self.model, self.place, self.id) = (uri, title, model, place, id) }
+    }
+    /// The program that turns what is printed into what a printer understands.
+    public struct Driver: Equatable, Sendable {
+        /// What CUPS calls it, and what people do.
+        public var name: String, title: String
+        public init(name: String, title: String) { (self.name, self.title) = (name, title) }
+        public static let postScript = Driver(name: "drv:///sample.drv/generic.ppd", title: tr("Generic PostScript Printer"))
+        public static let pcl = Driver(name: "drv:///sample.drv/generpcl.ppd", title: tr("Generic PCL Laser Printer"))
+    }
+    public enum Use: Equatable, Sendable { case auto, driver(Driver) }
+    public private(set) var devices: [Device] = []
+    private var isLookingForDevices = false
+    /// Looks for printers that need a driver, which takes a few seconds. Those that speak IPP are in `all`.
+    public func lookForDevices() {
+        guard !isLookingForDevices else { return }
+        isLookingForDevices = true
+        Application.shared.loop.inBackground({ Self.findDevices() }) { [self] found in
+            isLookingForDevices = false
+            if found != devices { devices = found; observers.tell() }
+        }
+    }
+    /// Only administrators of printers may ask; for others it stays empty.
+    static func findDevices() -> [Device] {
+        guard let request = ippNewRequest(IPP_OP_CUPS_GET_DEVICES) else { return [] }
+        ippAddInteger(request, IPP_TAG_OPERATION, IPP_TAG_INTEGER, "timeout", 3)
+        strings(request, IPP_TAG_NAME, "include-schemes", ["usb", "dnssd", "snmp"])
+        guard let answer = cupsDoRequest(nil, request, "/") else { return [] }
+        defer { ippDelete(answer) }
+        return devices(records(answer))
+    }
+    static func devices(_ records: [[String: [String]]]) -> [Device] {
+        var out: [Device] = []
+        for fields in records {
+            func text(_ key: String) -> String { fields[key]?.first?.trimmingCharacters(in: .whitespaces) ?? "" }
+            let uri = text("device-uri"), model = text("device-make-and-model")
+            // Backends also name what they could reach, without a printer; and those that speak
+            // IPP in the network are found as printers already.
+            guard uri.contains("://"), !uri.contains("._ipp"), model != "Unknown" else { continue }
+            let title = text("device-info").isEmpty ? model : text("device-info")
+            // The same printer can be found in more than one way.
+            guard !out.contains(where: { $0.title == title && $0.model == model }) else { continue }
+            out.append(Device(uri: uri, title: title, model: model, place: text("device-location"), id: text("device-id")))
+        }
+        return out
+    }
+    static func speaksIPP(_ uri: String) -> Bool {
+        let scheme = URL(string: uri)?.scheme ?? ""
+        return ["ipp", "ipps"].contains(scheme) || (scheme == "dnssd" && uri.contains("._ipp"))
+    }
+    /// Those that fit the printer, the best first. CUPS ranks them by what the printer says it is.
+    public static func drivers(for device: Device?) -> [Driver] {
+        guard let device, !(device.id.isEmpty && device.model.isEmpty) else { return [] }
+        return ppds { request in
+            if !device.id.isEmpty { ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_TEXT, "ppd-device-id", nil, device.id) }
+            if !device.model.isEmpty { ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_TEXT, "ppd-make-and-model", nil, device.model) }
+            ippAddInteger(request, IPP_TAG_OPERATION, IPP_TAG_INTEGER, "limit", 25)
+        }
+    }
+    /// Every driver there is, by name, each once.
+    public static func allDrivers() -> [Driver] {
+        var seen: Set<String> = []
+        return ppds { _ in }.filter { seen.insert($0.title).inserted }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+    private static func ppds(_ ask: (OpaquePointer) -> Void) -> [Driver] {
+        guard let request = ippNewRequest(IPP_OP_CUPS_GET_PPDS) else { return [] }
+        ask(request)
+        strings(request, IPP_TAG_KEYWORD, "requested-attributes", ["ppd-name", "ppd-make-and-model"])
+        guard let answer = cupsDoRequest(nil, request, "/") else { return [] }
+        defer { ippDelete(answer) }
+        return records(answer).compactMap { fields in
+            guard let name = fields["ppd-name"]?.first, let title = fields["ppd-make-and-model"]?.first, !name.isEmpty else { return nil }
+            // Drivers that need a printer's own driver make no sense here.
+            return name == "everywhere" ? nil : Driver(name: name, title: title)
+        }
+    }
+    /// What an IPP printer says it is.
+    static func describe(_ uri: String) -> Device? {
+        guard let url = URLComponents(string: uri), let scheme = url.scheme, ["ipp", "ipps"].contains(scheme), let host = url.host,
+              let http = httpConnect2(host, Int32(url.port ?? 631), nil, AF_UNSPEC, scheme == "ipps" ? HTTP_ENCRYPTION_ALWAYS : HTTP_ENCRYPTION_IF_REQUESTED, 1, 4000, nil) else { return nil }
+        defer { httpClose(http) }
+        guard let request = ippNewRequest(IPP_OP_GET_PRINTER_ATTRIBUTES) else { return nil }
+        ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_URI, "printer-uri", nil, uri)
+        strings(request, IPP_TAG_KEYWORD, "requested-attributes", ["printer-make-and-model", "printer-device-id"])
+        guard let answer = cupsDoRequest(http, request, url.path.isEmpty ? "/" : url.path) else { return nil }
+        defer { ippDelete(answer) }
+        let fields = records(answer).first ?? [:], model = fields["printer-make-and-model"]?.first ?? "", id = fields["printer-device-id"]?.first ?? ""
+        return model.isEmpty && id.isEmpty ? nil : Device(uri: uri, title: model, model: model, id: id)
+    }
+    private static func strings(_ request: OpaquePointer, _ tag: ipp_tag_t, _ name: String, _ values: [String]) {
+        let copies = values.map { strdup($0) }
+        defer { copies.forEach { free($0) } }
+        copies.map { UnsafePointer($0) }.withUnsafeBufferPointer { ippAddStrings(request, IPP_TAG_OPERATION, tag, name, Int32(values.count), nil, $0.baseAddress) }
+    }
+    /// What CUPS answered, one record for each thing it describes, in the order given.
+    private static func records(_ answer: OpaquePointer) -> [[String: [String]]] {
+        var out: [[String: [String]]] = [], fields: [String: [String]] = [:]
+        var next = ippFirstAttribute(answer)
+        while let attribute = next {
+            next = ippNextAttribute(answer)
+            // An attribute without a name is between two records.
+            guard ippGetGroupTag(attribute) == IPP_TAG_PRINTER, let name = ippGetName(attribute) else {
+                if !fields.isEmpty { out.append(fields); fields = [:] }
+                continue
+            }
+            let tag = ippGetValueTag(attribute)
+            fields[String(cString: name)] = (0..<ippGetCount(attribute)).compactMap { i in
+                if tag == IPP_TAG_INTEGER || tag == IPP_TAG_ENUM { return String(ippGetInteger(attribute, i)) }
+                return ippGetString(attribute, i, nil).map { String(cString: $0) }
+            }
+        }
+        if !fields.isEmpty { out.append(fields) }
+        return out
+    }
+
     /// What CUPS says is for people who know printers from the inside.
     static func reason(_ problem: String) -> String {
         if problem.contains("required IPP attributes") { return tr("What answers there is not a printer, or it is too old to work without a driver.") }

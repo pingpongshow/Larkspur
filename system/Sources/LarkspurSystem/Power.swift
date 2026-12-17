@@ -102,6 +102,55 @@ public final class Backlight {
     }
 }
 
+/// The light under the keys of a laptop, such as a MacBook's. It can be turned off.
+public final class KeyboardLight {
+    public static let shared = KeyboardLight()
+    private let observers = Observers()
+    public func observe(_ change: @escaping () -> Void) -> Observation { observers.add(change) }
+    private static let folder = ProcessInfo.processInfo.environment["LARKSPUR_LEDS"] ?? "/sys/class/leds"
+    private static let isPretended = ProcessInfo.processInfo.environment["LARKSPUR_LEDS"] != nil
+    private var name = "", most = 0.0
+    private var wanted: Int?, isSending = false
+    public private(set) var level = 0.0
+
+    private init() { look() }
+    public var exists: Bool { most > 0 }
+
+    /// The computer may change it by itself, as some do in the dark.
+    public func look() {
+        func read(_ name: String, _ file: String) -> String? {
+            FileManager.default.contents(atPath: "\(Self.folder)/\(name)/\(file)").map { String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) }
+        }
+        if name.isEmpty || read(name, "max_brightness") == nil {
+            // Such as smc::kbd_backlight on a Mac, or dell::kbd_backlight.
+            name = ((try? FileManager.default.contentsOfDirectory(atPath: Self.folder)) ?? []).sorted().first { $0.hasSuffix("::kbd_backlight") } ?? ""
+            most = name.isEmpty ? 0 : read(name, "max_brightness").flatMap(Double.init) ?? 0
+        }
+        guard exists, wanted == nil, let now = read(name, "brightness").flatMap(Double.init) else { return }
+        let new = now / most
+        if abs(new - level) > 0.002 { level = new; observers.tell() }
+    }
+
+    public func set(_ new: Double) {
+        guard exists else { return }
+        level = min(1, max(0, new))
+        wanted = Int((level * most).rounded())
+        observers.tell()
+        send()
+    }
+    private func send() {
+        guard !isSending, let value = wanted else { return }
+        wanted = nil
+        if Self.isPretended { try? "\(value)\n".write(toFile: "\(Self.folder)/\(name)/brightness", atomically: false, encoding: .utf8); return }
+        isSending = true
+        Bus.system.call("org.freedesktop.login1", "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session", "SetBrightness",
+                        [.string("leds"), .string(name), .uint32(UInt32(value))]) { [self] _ in
+            isSending = false
+            send()
+        }
+    }
+}
+
 /// Whether to be fast or to make the battery last, where the computer can choose.
 public final class PowerModes {
     public static let shared = PowerModes()
