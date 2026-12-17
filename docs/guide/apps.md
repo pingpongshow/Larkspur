@@ -317,6 +317,8 @@ Basic, Scientific, Programmer and Convert (⌘1 to ⌘4).
 - **Convert:** 14 kinds of units and about 30 currencies, with rates from the European Central
   Bank, fetched only while currencies are shown.
 - **History** (⌘Y) keeps the last 200 results.
+- **View › Decimal Places** shows every result with as many digits after the point, or all
+  there are. Edit has Copy and Paste.
 
 ## Clock
 

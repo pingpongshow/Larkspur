@@ -11,7 +11,7 @@ app.version = "0.1"
 app.mainMenu = MainMenu.make()
 app.onReopen = { CalculatorWindow.show() }
 func settingsChanged() {
-    (Writing.locale, Writing.groups) = (RegionSettings.store.settings.locale, CalculatorSettings.now.groupsDigits)
+    (Writing.locale, Writing.groups, Writing.places) = (RegionSettings.store.settings.locale, CalculatorSettings.now.groupsDigits, CalculatorSettings.now.places < 0 ? nil : CalculatorSettings.now.places)
     CalculatorWindow.current?.settingsChanged()
 }
 CalculatorSettings.store.onChange = settingsChanged

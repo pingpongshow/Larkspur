@@ -104,6 +104,8 @@ enum Writing {
     static var locale = Language.locale
     /// Whether people want to see thousands apart.
     static var groups = true
+    /// So many digits after the point, always; nil for as many as there are.
+    static var places: Int?
     static var point: String { locale.decimalSeparator ?? "." }
     /// Whole numbers show all digits that they have; others fifteen at most.
     static func text(_ value: Value, digits: Int = 15, isGrouped: Bool = true) -> String {
@@ -118,6 +120,16 @@ enum Writing {
         }
         let magnitude = Int(log10(abs(d)).rounded(.down)) + 1
         var rounded = Decimal()
+        if let places, digits >= 15 {
+            NSDecimalRound(&rounded, &decimal, max(0, min(places, 30)), .plain)
+            var text = NSDecimalNumber(decimal: rounded).description(withLocale: Locale(identifier: "en_US_POSIX"))
+            // Zeros at the end are shown, so that all results have as many places.
+            if places > 0 {
+                let have = text.split(separator: ".", omittingEmptySubsequences: false).dropFirst().first?.count
+                text += (have == nil ? "." : "") + String(repeating: "0", count: max(0, places - (have ?? 0)))
+            }
+            return typed(text, isGrouped: isGrouped)
+        }
         NSDecimalRound(&rounded, &decimal, max(0, min(digits - magnitude, 30)), .plain)
         return plain(rounded, isGrouped: isGrouped)
     }

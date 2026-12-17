@@ -55,4 +55,6 @@ popup("Measure", "Temperature"); typed("0"); expect("a hundred degrees", "212", 
 popup("To", "Japanese Yen (JPY)"); expect("into another one", "12,800", 1); key(CMD, e.KEY_C); check("the result is copied", wait(lambda: copied(app) == b"12800"), copied(app))
 
 # --- It remembers
-key(CMD, e.KEY_W); check("the window closes", wait(lambda: not app.frames())); app.launch(); check("the mode stays", wait(lambda: len(results()) == 2, 12), app.said()); key(CMD, e.KEY_1); check("back to the small one", wait(lambda: size() == basic), size()); check("nothing crashed", not app.crashed(), app.crashed()); finish()
+key(CMD, e.KEY_W); check("the window closes", wait(lambda: not app.frames())); app.launch(); check("the mode stays", wait(lambda: len(results()) == 2, 12), app.said()); key(CMD, e.KEY_1); check("back to the small one", wait(lambda: size() == basic), size())
+conf = app.home + "/.config/larkspur/calculator.json"; c = json.load(open(conf)); c["places"] = 2; json.dump(c, open(conf, "w")); pump(0.6); key(e.KEY_ESC); typed("2/3="); expect("Decimal Places shows as many digits", "0.67")
+pump(1.5); c = json.load(open(conf)); c["places"] = -1; json.dump(c, open(conf, "w")); pump(0.6); expect("and Automatic all there are", "0.666666666666667"); check("nothing crashed", not app.crashed(), app.crashed()); finish()

@@ -201,5 +201,11 @@ private func result(_ text: String, _ mode: Mode = .scientific) -> String { engi
         Writing.locale = Locale(identifier: "en_US")
         #expect(e.paste("$5") == false)
         #expect(e.paste("-1,000") && e.main == "−1,000")
+        // A number of decimal places, as the View menu sets it.
+        Writing.places = 2
+        #expect(Writing.text(Value(1234)) == "1,234.00" && Writing.text(Value(1)) == "1.00" && engine("2/3=").main == "0.67")
+        Writing.places = 0
+        #expect(engine("2/3=").main == "1")
+        Writing.places = nil
     }
 }
