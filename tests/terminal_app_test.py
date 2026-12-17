@@ -71,6 +71,18 @@ run("clear; seq 1 400"); wait(lambda: "400" in lines()); key(CMD, e.KEY_F); wait
 key(e.KEY_ENTER); check("Return to the one before", wait(lambda: "277" in lines()), lines()[:3]); type_text("77"); check("and says if there is none", wait(lambda: nodes("label", "Not found") or nodes("static", "Not found")), [n.get_name() for n in nodes("label")]); key(e.KEY_ESC); key(e.KEY_ESC); time.sleep(0.3)
 check("Escape puts it away", wait(lambda: not nodes("button", "Done") and not nodes("push button", "Done"))); run("clear"); wait(lambda: lines()[0] == "$")
 
+# --- Marks, as on the Mac: every command is marked, Command-Up and Down go from one to the next
+run("echo marked-one"); run("seq 1 60"); run("echo marked-two"); check("commands run", shows("\nmarked-two"), lines()[-4:]); time.sleep(0.3)
+key(CMD, e.KEY_UP); time.sleep(0.5); key(CMD, e.KEY_UP); check("Command-Up goes back command by command", wait(lambda: lines()[0].endswith("seq 1 60")), lines()[:2]); time.sleep(0.2); shot("07b-mark")
+key(CMD, SHIFT, e.KEY_A); time.sleep(0.2); key(CMD, e.KEY_C); time.sleep(0.3); c = copied()
+check("Select Between Marks takes a command and what it wrote", c.splitlines()[0].endswith("seq 1 60") and c.rstrip().endswith("60") and "marked-two" not in c, c[-80:])
+key(CMD, e.KEY_DOWN); time.sleep(0.4); key(CMD, e.KEY_DOWN); check("Command-Down comes back to the end", wait(lambda: lines()[-1].startswith("$") or lines()[-2].endswith("marked-two") or "$" in lines()[-1]), lines()[-3:]); run("clear"); wait(lambda: lines()[0] == "$")
+
+# --- Shell › New Command, in a window of its own
+count0 = len(frames()); key(CMD, SHIFT, e.KEY_N); check("New Command asks for one", wait(lambda: button("Run"))); time.sleep(0.3); put("echo ran-by-itself | tr a-z A-Z; sleep 30"); key(CMD, e.KEY_V); time.sleep(0.2); key(e.KEY_ENTER)
+check("it runs in a new window, in the shell", wait(lambda: len(frames()) == count0 + 1 and shows("RAN-BY-ITSELF"), 8), lines()[:3]); time.sleep(0.3); shot("07c-command"); key(CMD, e.KEY_W); check("closing asks, as it runs", wait(lambda: nodes("button", "Cancel") or nodes("push button", "Cancel"), 4)); time.sleep(0.3); key(e.KEY_ENTER)
+check("and closes", wait(lambda: len(frames()) == count0), frames())
+
 # --- Tabs
 run("cd Work/My*"); check("the title says where", wait(lambda: title().startswith("My Project — bash")), title()); key(CMD, e.KEY_T); check("a new tab in the same folder", wait(lambda: len(tabs()) == 2 and title().startswith("My Project")), (tabs(), title())); time.sleep(0.5)
 run("sleep 60"); check("named after what runs", wait(lambda: tabs()[1] == "sleep"), tabs()); time.sleep(0.4); shot("08-tabs"); key(CTRL, TAB); check("Control-Tab to the next", wait(lambda: "cd Work" in screen() or "My Project" in title() and "sleep" not in title()), title())

@@ -21,6 +21,23 @@ final class TerminalWindow {
         all.append(new)
         return new
     }
+    /// Shell › New Command on the Mac: one command in a window of its own, in the shell, so that pipes and names work.
+    static func askForCommand() {
+        let field = TextField(TerminalSettings.now.lastCommand), alert = Alert(tr("New Command"), message: tr("It runs in a new window, in the folder of the one in front."))
+        field.placeholder = tr("Command")
+        field.accessibilityLabel = tr("Command")
+        alert.extra = field
+        alert.button(tr("Run")) {
+            let text = field.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return }
+            TerminalSettings.change { $0.lastCommand = text }
+            _ = open(Job(command: [Session.shell, "-c", text], folder: nextFolder))
+        }.button(tr("Cancel"), role: .cancel)
+        field.onChange = { [weak alert] in alert?.setReady(!$0.allSatisfy(\.isWhitespace)) }
+        alert.setReady(!field.text.isEmpty)
+        alert.show(on: front?.window)
+        Application.shared.loop.schedule(after: 0) { field.select(0..<field.text.utf16.count) }
+    }
     /// Where a new one starts: beside the one in front, or at home.
     static var nextFolder: String {
         guard TerminalSettings.now.keepsFolder, let folder = front?.session.folder, access(folder, X_OK) == 0 else { return NSHomeDirectory() }

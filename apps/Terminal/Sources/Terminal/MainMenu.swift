@@ -26,6 +26,8 @@ enum MainMenu {
             item(tr("New Window"), Shortcut("n"), if: always) { TerminalWindow.open(Job(folder: TerminalWindow.nextFolder)) },
             item(tr("New Tab"), Shortcut("t"), if: always) { if let window { window.add(Job(folder: TerminalWindow.nextFolder)) } else { TerminalWindow.open() } },
             .separator,
+            item(tr("New Command…"), Shortcut("n", shift), if: always) { TerminalWindow.askForCommand() },
+            .separator,
             item(tr("Export Text…"), Shortcut("s")) { window?.export() },
             item(tr("Show Folder in Home"), Shortcut("r", shift), if: { window?.session.folder != nil }) { if let folder = window?.session.folder { FilesApp.open([folder]) } },
             .separator,
@@ -34,6 +36,10 @@ enum MainMenu {
         ] }
         let edit = menu(MenuItem.edit) { [
             item(tr("Clear to Start"), Shortcut("k")) { window?.clear() },
+            .separator,
+            item(tr("Jump to Previous Mark"), Shortcut(.up, .command), if: { window?.session.view.hasMarks ?? false }) { window?.session.view.jump(up: true) },
+            item(tr("Jump to Next Mark"), Shortcut(.down, .command), if: { window?.session.view.hasMarks ?? false }) { window?.session.view.jump(up: false) },
+            item(tr("Select Between Marks"), Shortcut("a", shift), if: { window?.session.view.hasMarks ?? false }) { window?.session.view.selectBetweenMarks() },
             .separator,
             item(tr("Find…"), Shortcut("f")) { window?.beginFinding() },
             item(tr("Find Next"), Shortcut("g")) { window?.findNext(up: false) },

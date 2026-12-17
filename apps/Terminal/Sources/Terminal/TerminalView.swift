@@ -142,6 +142,11 @@ final class TerminalView: View, TextInputClient {
         // The window went to a screen with other pixels.
         if font.scale != pixelScale { Application.shared.loop.post { [weak self] in self?.fit() } }
         for line in visibleLines { draw(line, canvas) }
+        if let shownMark, visibleLines.contains(line(of: shownMark)) {
+            let r = rect(line(of: shownMark), 0..<engine.columns).insetBy(-4, -1)
+            canvas.fill(r, radius: 4, theme.accent.opacity(0.16))
+            canvas.stroke(r, radius: 4, width: 1.5, theme.accent.opacity(0.7))
+        }
         drawCursor(canvas)
         if !marked.text.isEmpty { drawMarked(canvas) }
     }
@@ -277,6 +282,8 @@ final class TerminalView: View, TextInputClient {
         if scrolls(event) { return true }
         guard isRunning else { return false }
         guard let code = Keys.code(event, modes: Int(engine.state.modes)) else { return false }
+        // Each command that is given is marked, as on the Mac.
+        if event.key == .returnKey, event.modifiers.isEmpty, !engine.isFullScreen { mark() }
         send(code)
         return true
     }
@@ -289,8 +296,10 @@ final class TerminalView: View, TextInputClient {
     private func scrolls(_ event: KeyEvent) -> Bool {
         let step: Double
         switch (event.key, event.modifiers) {
-        case (.up, .command), (.home, .command): step = -.greatestFiniteMagnitude
-        case (.down, .command), (.end, .command): step = .greatestFiniteMagnitude
+        case (.up, .command): jump(up: true); return true
+        case (.down, .command): jump(up: false); return true
+        case (.home, .command): step = -.greatestFiniteMagnitude
+        case (.end, .command): step = .greatestFiniteMagnitude
         case (.pageUp, []), (.pageUp, .shift), (.pageDown, []), (.pageDown, .shift), (.home, .shift), (.end, .shift), (.home, []), (.end, []):
             // Home and End go to the ends of the line, as everywhere else here.
             if event.key == .home || event.key == .end { guard event.modifiers == .shift, !engine.isFullScreen else { return false } }
@@ -301,6 +310,47 @@ final class TerminalView: View, TextInputClient {
         scroller.scroll(to: Point(0, step.magnitude > 1e9 ? (step < 0 ? 0 : Double(history) * cell.height) : scroller.offset.y + step))
         return true
     }
+    // MARK: Marks
+
+    /// The lines where commands were given, counted from the first line there ever was.
+    private var marks: [Int] = []
+    private var shownMark: Int? { didSet { if shownMark != oldValue { setNeedsDisplay() } } }
+    private var unshow: EventLoop.Timer?
+    private func absolute(_ line: Int) -> Int { Int(engine.state.dropped) + engine.history + line }
+    private func line(of mark: Int) -> Int { mark - Int(engine.state.dropped) - engine.history }
+    private func mark() {
+        let at = absolute(Int(engine.state.cursor_line))
+        // Those that went out of the history, or were cleared, are forgotten.
+        marks.removeAll { line(of: $0) < -engine.history || $0 >= at }
+        marks.append(at)
+    }
+    var hasMarks: Bool { marks.contains { line(of: $0) >= -engine.history } }
+    /// Brings the command before (or after) the one shown, or the place one is at, to the top.
+    func jump(up: Bool) {
+        marks.removeAll { line(of: $0) < -engine.history }
+        let from = shownMark.map(line(of:)) ?? (isAtEnd ? Int(engine.state.cursor_line) : visibleLines.lowerBound)
+        guard let found = up ? marks.last(where: { line(of: $0) < from }) : marks.first(where: { line(of: $0) > from }) else {
+            if !up { shownMark = nil; scrollToEnd(animated: true) } else { Sound.alert() }
+            return
+        }
+        shownMark = found
+        // Flush with the top, but for the outline around it.
+        let y = top(line(of: found)) - 2
+        scroller.scroll(to: Point(0, min(max(0, y), Double(engine.history) * cell.height)), animated: true)
+        unshow?.cancel()
+        unshow = Application.shared.loop.schedule(after: 1.6) { [weak self] in self?.shownMark = nil }
+    }
+    /// From the command shown (or the last one) to the line before the next, to copy what it wrote.
+    func selectBetweenMarks() {
+        let from = shownMark.map(line(of:)) ?? marks.last.map(line(of:)) ?? Int(engine.state.cursor_line)
+        guard from >= -engine.history else { return Sound.alert() }
+        let next = marks.map(line(of:)).first { $0 > from }.map { $0 - 1 } ?? max(from, Int(engine.state.cursor_line) - 1)
+        engine.select(LT_SELECT_LINES, from: .init(line: from, column: 0, after: false))
+        engine.select(to: .init(line: max(from, next), column: engine.columns - 1, after: true))
+        update()
+        setNeedsDisplay()
+    }
+
     /// Typing shows the place where it appears.
     private func send(_ text: String) {
         engine.write(text)

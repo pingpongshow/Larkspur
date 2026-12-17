@@ -63,6 +63,8 @@ struct TerminalSettings: Codable, Equatable {
     var rings = true
     /// New windows and tabs start where the one in front is.
     var keepsFolder = true
+    /// What was last run with New Command.
+    var lastCommand = ""
 
     static let sizes = 8.0...40.0, histories = [1_000, 10_000, 100_000]
 
@@ -71,7 +73,7 @@ struct TerminalSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         get(.theme, &theme); get(.font, &font); get(.size, &size); get(.cursor, &cursor); get(.blinks, &blinks)
-        get(.columns, &columns); get(.lines, &lines); get(.history, &history); get(.atEnd, &atEnd); get(.rings, &rings); get(.keepsFolder, &keepsFolder)
+        get(.columns, &columns); get(.lines, &lines); get(.history, &history); get(.atEnd, &atEnd); get(.rings, &rings); get(.keepsFolder, &keepsFolder); get(.lastCommand, &lastCommand)
         size = max(Self.sizes.lowerBound, min(Self.sizes.upperBound, size))
         (columns, lines, history) = (max(20, min(400, columns)), max(4, min(200, lines)), max(0, min(1_000_000, history)))
     }

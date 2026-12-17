@@ -397,6 +397,10 @@ Your files as they were at any hour, day or week. See [Snapshots](updates.md#sna
   the line.
 - Find, 10,000 lines of history or more, links with ⌘-click, seven colour themes, any monospaced
   font, 24-bit colour and mouse support.
+- Each command is marked as you press Return, as on the Mac: ⌘↑ and ⌘↓ go from one to the next,
+  and **Select Between Marks** (⇧⌘A) takes one command with what it wrote. ⌘Home and ⌘End go to
+  the top and the end.
+- **File › New Command…** (⇧⌘N) runs one command in a window of its own.
 - Closing a tab with something running asks first.
 - **New Terminal at Folder** is in Home's context menu.
 
