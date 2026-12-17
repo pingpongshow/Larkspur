@@ -139,7 +139,9 @@ public final class Alert {
     private final class AlertSymbol: View {
         private let style: Style
         init(_ style: Style) { self.style = style; super.init() }
-        override func naturalSize(forWidth width: Double? = nil) -> Size { Size(48, 48) }
+        override func naturalSize(forWidth width: Double? = nil) -> Size { Size(64, 64) }
+        /// As on the Mac, an alert shows the icon of the app it comes from.
+        private var icon: Image? { style == .locked ? nil : AppIcon.image(pixels: Int((64 * pixelScale).rounded())) }
         // The same signs as in the icon theme.
         private static let circle = Shape("M50 10 A40 40 0 1 1 49.99 10 Z"), dot = Shape("M50 27.5 A5 5 0 1 1 49.99 27.5 Z"), stem = Shape("M50 47 V68")
         private static let triangle = Shape("M43.5 15.5 A7.5 7.5 0 0 1 56.5 15.5 L91 76 A7.5 7.5 0 0 1 84.5 87 H15.5 A7.5 7.5 0 0 1 9 76 Z")
@@ -147,7 +149,22 @@ public final class Alert {
         private static let hole = Shape("M50 56 A6.5 6.5 0 0 1 53.6 67.9 L55 77 H45 L46.4 67.9 A6.5 6.5 0 0 1 50 56 Z")
         private static let bar = Shape("M50 37 V58"), point = Shape("M50 67.4 A4.6 4.6 0 1 1 49.99 67.4 Z")
         override func draw(_ canvas: Canvas) {
-            canvas.mapped(to: Rect((bounds.width - 52) / 2, -2, 52, 52), units: 100) {
+            if let icon {
+                let r = Rect(((bounds.width - 64) / 2).rounded(), 0, 64, 64)
+                canvas.draw(icon, in: r)
+                // A warning has the sign of caution on the icon's corner.
+                if style == .warning {
+                    canvas.mapped(to: Rect(r.x + r.width - 30, r.y + r.height - 30, 32, 32), units: 100) {
+                        // A white edge keeps it apart from the icon.
+                        canvas.stroke(Self.triangle, width: 12, Color(1, 1, 1))
+                        canvas.fill(Self.triangle, from: Color(hex: 0xFFD566), to: Color(hex: 0xF5A623))
+                        canvas.stroke(Self.bar, width: 9, Color(hex: 0x5A3A05))
+                        canvas.fill(Self.point, Color(hex: 0x5A3A05))
+                    }
+                }
+                return
+            }
+            canvas.mapped(to: Rect((bounds.width - 60) / 2, 2, 60, 60), units: 100) {
                 if style == .warning {
                     canvas.fill(Self.triangle, from: Color(hex: 0xFFD566), to: Color(hex: 0xF5A623))
                     canvas.stroke(Self.bar, width: 7.5, Color(hex: 0x5A3A05))
@@ -163,5 +180,27 @@ public final class Alert {
                 }
             }
         }
+    }
+}
+
+/// The icon of the running app, from the same files the Dock shows.
+enum AppIcon {
+    private static var known: [Int: Image] = [:]
+    private static var file: String? = {
+        let env = ProcessInfo.processInfo.environment
+        let home = env["XDG_DATA_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.local/share"
+        let shared = (env["XDG_DATA_DIRS"].flatMap { $0.isEmpty ? nil : $0 } ?? "/usr/local/share:/usr/share").split(separator: ":").map(String.init)
+        let name = Application.shared.iconName ?? "org.larkspur." + Application.shared.id
+        for root in [home] + shared {
+            for path in ["\(root)/icons/Larkspur/scalable/apps/\(name).svg", "\(root)/icons/hicolor/scalable/apps/\(name).svg", "\(root)/icons/hicolor/256x256/apps/\(name).png"]
+            where FileManager.default.fileExists(atPath: path) { return path }
+        }
+        return nil
+    }()
+    static func image(pixels: Int) -> Image? {
+        if let image = known[pixels] { return image }
+        guard let file, let image = Image(path: file, fitting: pixels, pixels) else { return nil }
+        known[pixels] = image
+        return image
     }
 }

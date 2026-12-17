@@ -47,6 +47,8 @@ public final class Application {
     /// unless it runs as another one, such as a site that is an app of its own.
     /// Set it before the first window opens.
     public var id = ProcessInfo.processInfo.processName
+    /// The name of its icon, as the Dock finds it: ours are org.larkspur and the program's name.
+    public var iconName: String?
     /// Shown in the window about the app.
     public var version = "", copyright = ""
     /// Opens the app's settings. Adds an item for it to the app's menu.
