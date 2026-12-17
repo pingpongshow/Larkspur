@@ -132,4 +132,20 @@ struct PersonTests {
         firm.photo = Data([0x89, 1, 2, 3, 4, 5, 6, 7, 8, 9])
         #expect(Person.all(in: firm.written).first?.photo == firm.photo)
     }
+    /// Relations, days, profiles and chats as the Mac writes them, and back.
+    @Test func moreFields() throws {
+        let mac = "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Doe;Jane;;;\r\nFN:Jane Doe\r\nitem1.X-ABRELATEDNAMES:Ann Doe\r\nitem1.X-ABLABEL:_$!<Mother>!$_\r\nitem2.X-ABDATE;type=pref:2015-06-20\r\nitem2.X-ABLABEL:_$!<Anniversary>!$_\r\nX-SOCIALPROFILE;type=mastodon:https://social.example/@jane\r\nIMPP;X-SERVICE-TYPE=Signal:x-signal:+15550100\r\nPRONOUNS:she/her\r\nEND:VCARD\r\n"
+        var jane = try #require(Person.all(in: mac).first)
+        #expect(jane.related == [Person.Way("mother", "Ann Doe")] && jane.pronouns == "she/her")
+        #expect(jane.dates.map(\.label) == ["anniversary"] && jane.dates.first?.day == Person.Day(year: 2015, month: 6, day: 20))
+        #expect(jane.profiles.first?.label == "mastodon" && jane.chats.first?.label == "signal")
+        #expect(jane.matches("Ann"))
+        #expect(jane.matches("she/her"))
+        jane.related.append(Person.Way("friend", "Sam Lee"))
+        jane.dates = [("other", Person.Day(month: 1, day: 2))]
+        let again = try #require(Person.all(in: jane.written).first)
+        #expect(again.related.map(\.label) == ["mother", "friend"] && again.related[1].value == "Sam Lee")
+        #expect(again.dates.count == 1 && again.dates[0].day == Person.Day(month: 1, day: 2) && again.profiles == jane.profiles && again.chats == jane.chats)
+        #expect(Person.Day("--0102") == Person.Day(month: 1, day: 2) && Person.Day(year: 2015, month: 6, day: 20).text == "2015-06-20")
+    }
 }

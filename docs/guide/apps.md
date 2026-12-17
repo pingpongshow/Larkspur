@@ -155,6 +155,19 @@ People and companies in address books and groups, kept on this computer or synce
 Cards open and save as `.vcf`. Mail completes addresses from Contacts, and Calendar shows
 birthdays.
 
+- The list has a letter above each part of the alphabet and says below how many cards it holds.
+- Below a name are buttons to write, call, send a message, show the address on a map or share
+  the card, by Mail or as a `.vcf` file.
+- **Add Field** in the editor adds pronouns, other names, related names (mother, partner…),
+  dates such as anniversaries, social profiles and instant messaging.
+- **Card › Make This My Card** marks your own card; **Go to My Card** (⇧⌘M) finds it again.
+- **Card › Look for Duplicates…** finds cards of the same person by name, address or number and
+  makes each one card; **Merge Selected Cards** does it for those chosen.
+- **File › New Smart Group…** (⌥⌘N) gathers everybody whose card matches rules, such as all
+  with a birthday this month or a company that contains some words.
+- Settings choose whether the first name is shown before or after the last name, the sort
+  order, and whether exported cards carry photos and notes.
+
 ## Photos
 
 ![Photos](../images/photos.png)

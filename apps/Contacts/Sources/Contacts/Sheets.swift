@@ -10,10 +10,19 @@ enum Sheets {
         let title = name ?? (some.count == 1 ? some[0].name : tr("Contacts"))
         FileDialog.save(tr("Export Contacts"), name: title.replacingOccurrences(of: "/", with: "-") + ".vcf", [.init(tr("Contacts"), ["vcf"])], on: c.window) { answer in
             guard let path = answer?.files.first else { return }
-            do { try Data(some.map(\.person.written).joined().utf8).write(to: URL(fileURLWithPath: path), options: .atomic) } catch {
+            do { try Data(some.map { written($0.person) }.joined().utf8).write(to: URL(fileURLWithPath: path), options: .atomic) } catch {
                 Alert(tr("“\(title)” can’t be exported."), message: error.localizedDescription, style: .warning).show(on: c.window)
             }
         }
+    }
+    /// As the settings say: with or without the picture and the note.
+    static func written(_ p: Person) -> String {
+        let now = ContactsSettings.now
+        guard !now.exportsPhotos || !now.exportsNotes else { return p.written }
+        var out = p
+        if !now.exportsPhotos { out.photo = nil }
+        if !now.exportsNotes { out.note = "" }
+        return out.written
     }
     static func importFiles(_ c: ContactsWindow) { FileDialog.open(tr("Import Contacts"), kinds: tr("Contacts"), endings: ["vcf", "vcard"], on: c.window) { add($0, c) } }
 
@@ -73,9 +82,15 @@ enum SettingsWindow {
         if let window { return window.activate() }
         let books = People.shared.books.filter { !People.shared.isFixed($0.id) }, now = ContactsSettings.now
         let order = PopUpButton([tr("Last Name"), tr("First Name")], selected: now.familyFirst ? 0 : 1) { i in ContactsSettings.store.change { $0.familyFirst = i == 0 } }
+        let shown = PopUpButton([tr("Before last name"), tr("Following last name")], selected: now.showsFamilyFirst ? 1 : 0) { i in ContactsSettings.store.change { $0.showsFamilyFirst = i == 1 } }
+        let photos = Switch(isOn: now.exportsPhotos) { on in ContactsSettings.store.change { $0.exportsPhotos = on } }
+        let notes = Switch(isOn: now.exportsNotes) { on in ContactsSettings.store.change { $0.exportsNotes = on } }
         let book = PopUpButton(books.map(\.info.name), selected: books.firstIndex { $0.id == People.shared.bookForNew } ?? 0) { i in ContactsSettings.store.change { $0.book = books[i].id } }
         let accounts = LinkRow(tr("Accounts"), value: "\(AccountSettings.store.settings.accounts.count)") { SettingsApp.open(.accounts) }
-        let stack = Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [Card([Row(tr("Sort by"), order), Row(tr("Address book for new contacts"), book)]), Card([accounts])])
+        let stack = Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [
+            Card([Row(tr("Show first name"), shown), Row(tr("Sort by"), order), Row(tr("Address book for new contacts"), book)]),
+            Heading(tr("vCard")), Card([Row(tr("Export photos"), photos), Row(tr("Export notes"), notes)]), Card([accounts]),
+        ])
         let size = Size(460, stack.naturalSize(forWidth: 460).height.rounded(.up)), new = Window(title: tr("Contacts Settings"), size: size, minimumSize: Size(460, 160), kind: .settings)
         new.content.addSubview(Filling(ScrollView(stack)))
         new.onClose = { window = nil }

@@ -89,6 +89,14 @@ public struct Person: Equatable, Sendable {
     }
     /// Some address books write labels of one's own into a line beside it: "item1.X-ABLabel:_$!<Anniversary>!$_".
     private func label(_ p: Property) -> String {
+        if p.name == "X-SOCIALPROFILE" || p.name == "IMPP" && p.group.isEmpty {
+            // The service: "x-twitter", "TYPE=twitter" or the scheme of the address.
+            let service = p.kinds().first { !["pref", "home", "work", "other", "internet"].contains($0) }
+                ?? p.parameter("X-SERVICE-TYPE")?.lowercased()
+                ?? (p.name == "IMPP" ? Property.unescape(p.value).split(separator: ":").first.map { String($0).lowercased() } : nil)
+            if let service, !service.isEmpty { return service.hasPrefix("x-") ? String(service.dropFirst(2)) : service }
+            return "other"
+        }
         if !p.group.isEmpty, let own = card.properties.first(where: { $0.group == p.group && $0.name == "X-ABLABEL" })?.text {
             return own.hasPrefix("_$!<") ? own.dropFirst(4).replacingOccurrences(of: ">!$_", with: "").lowercased() : own
         }
@@ -114,6 +122,11 @@ public struct Person: Equatable, Sendable {
         for way in ways where !way.value.trimmingCharacters(in: .whitespaces).isEmpty {
             if var same = way.source, old.contains(same), label(same) == way.label { same.value = value(way); lines.append(same); continue }
             var new = Property(name, value(way))
+            if name == "X-SOCIALPROFILE" || name == "IMPP" {
+                if way.label != "other" { new.parameters = [("TYPE", [way.label])] }
+                lines.append(new)
+                continue
+            }
             switch way.label {
             case "mobile": new.parameters = [("TYPE", ["CELL"])]
             case "home", "work", "main", "pager", "school": new.parameters = [("TYPE", [way.label.uppercased()])]
@@ -125,7 +138,9 @@ public struct Person: Equatable, Sendable {
                 new.group = "item\(n)"
                 used.insert(new.group)
                 lines.append(new)
-                lines.append(Property("X-ABLABEL", Property.escape(way.label), group: new.group))
+                // Apple's own labels are written as Apple writes them, so that its apps show them in their language.
+                let apple = ["anniversary", "mother", "father", "parent", "brother", "sister", "child", "friend", "spouse", "partner", "assistant", "manager"]
+                lines.append(Property("X-ABLABEL", apple.contains(way.label) ? "_$!<\(way.label.capitalized)>!$_" : Property.escape(way.label), group: new.group))
                 continue
             }
             lines.append(new)
@@ -136,6 +151,21 @@ public struct Person: Equatable, Sendable {
     public var phones: [Way] { get { ways("TEL") } set { set("TEL", newValue) { Property.escape($0.value) } } }
     public var emails: [Way] { get { ways("EMAIL") } set { set("EMAIL", newValue) { Property.escape($0.value) } } }
     public var pages: [Way] { get { ways("URL") } set { set("URL", newValue) { $0.value } } }
+    /// "mother: Ann Park", as Apple's address books write them.
+    public var related: [Way] { get { ways("X-ABRELATEDNAMES") } set { set("X-ABRELATEDNAMES", newValue) { Property.escape($0.value) } } }
+    /// "twitter: https://x.com/ada"; the label is the service.
+    public var profiles: [Way] { get { ways("X-SOCIALPROFILE") } set { set("X-SOCIALPROFILE", newValue) { $0.value } } }
+    /// "xmpp:ada@example.org"; the label is the service.
+    public var chats: [Way] { get { ways("IMPP") } set { set("IMPP", newValue) { $0.value } } }
+    /// "she/her", as RFC 9554 has it.
+    public var pronouns: String { get { card.text("PRONOUNS") } set { card.setText("PRONOUNS", newValue) } }
+    /// Days other than the birthday, such as an anniversary.
+    public var dates: [(label: String, day: Day)] {
+        get { card.all("X-ABDATE").compactMap { p in Day(p).map { (label(p), $0) } } }
+        set {
+            set("X-ABDATE", newValue.map { Way($0.label, $0.day.text) }) { $0.value }
+        }
+    }
 
     public struct Address: Equatable, Sendable {
         public var street = "", city = "", region = "", code = "", country = ""
@@ -174,6 +204,10 @@ public struct Person: Equatable, Sendable {
     public struct Day: Equatable, Sendable {
         public var year: Int?, month: Int, day: Int
         public init(year: Int? = nil, month: Int, day: Int) { (self.year, self.month, self.day) = (year, month, day) }
+        /// As it is written in a card: "2026-04-12", or "--0412" without a year.
+        public var text: String { year.map { String(format: "%04d-%02d-%02d", $0, month, day) } ?? String(format: "--%02d%02d", month, day) }
+        /// From what `text` writes.
+        public init?(_ text: String) { self.init(Property("X-ABDATE", text)) }
         init?(_ p: Property) {
             let text = p.value.prefix { $0 != "T" }, digits = text.filter(\.isNumber)
             if text.hasPrefix("--"), digits.count == 4, let n = Int(digits) { self.init(month: n / 100, day: n % 100) }
@@ -235,7 +269,7 @@ public struct Person: Equatable, Sendable {
 
     /// Whether all the words are somewhere in it.
     public func matches(_ words: String) -> Bool {
-        let all = ([name, nickname, company, title, note] + (phones + emails + pages).map(\.value) + addresses.flatMap(\.value.lines)).joined(separator: "\n")
+        let all = ([name, nickname, company, title, note, pronouns] + (phones + emails + pages + related + profiles + chats).map(\.value) + addresses.flatMap(\.value.lines)).joined(separator: "\n")
         let digits = phones.map { $0.value.filter(\.isNumber) }
         return words.split(separator: " ").allSatisfy { word in
             all.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil || word.allSatisfy { $0.isNumber || "+-()/".contains($0) } && { let n = word.filter(\.isNumber); return n.count > 2 && digits.contains { $0.contains(n) } }()

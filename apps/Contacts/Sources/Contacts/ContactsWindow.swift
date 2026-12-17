@@ -13,17 +13,23 @@ final class ContactsWindow {
     private(set) var place = Place.all, shown: [Contact] = [], selection: [String] = []
     private let side = SourceList<Place>(), table: TableView, search = SearchField(tr("Search Contacts")), split: SplitView, inner: SplitView, add: ToolbarButton, pane = CardPane()
     private var observation: Observation?, typing: EventLoop.Timer?, editor: CardEditor?, editing: String?
+    /// The rows of the list: a letter, or the one at that place in `shown`.
+    private enum Line { case letter(String), one(Int) }
+    private var lines: [Line] = []
+    private let count = Label("", font: Font(size: 11), isSecondary: true)
     var isEditing: Bool { editor != nil }
 
     private init() {
         var one: (Int) -> Contact? = { _ in nil }
-        let column = TableColumn("", isFlexible: true) { one($0)?.name ?? "" }
+        var letter: (Int) -> String? = { _ in nil }
+        let column = TableColumn("", isFlexible: true) { letter($0) ?? one($0)?.name ?? "" }
         column.picture = { row, pixels in one(row).flatMap { Faces.shared.image(of: $0.face, pixels: pixels) } }
         column.pictureSize = 26
         table = TableView([column], style: .inset, rowHeight: 36, showsHeader: false)
         table.allowsMultipleSelection = true
         table.accessibilityLabel = tr("Contacts")
-        inner = SplitView(side: BelowToolbar(table), main: BelowToolbar(pane), length: 230, limits: 180...360, canCollapse: false)
+        count.alignment = .center
+        inner = SplitView(side: BelowToolbar(ListWithCount(table, count)), main: BelowToolbar(pane), length: 230, limits: 180...360, canCollapse: false)
         inner.minimumMain = 380
         split = SplitView(side: SidebarBackground(side), main: inner, length: 180, limits: 150...280)
         split.minimumMain = 570
@@ -34,7 +40,9 @@ final class ContactsWindow {
         let commands = Commands(split)
         window.content.addSubview(Filling(commands))
         split.setCollapsed(!ContactsSettings.now.showsSidebar, animated: false)
-        one = { [unowned self] in shown.indices.contains($0) ? shown[$0] : nil }
+        one = { [unowned self] in if lines.indices.contains($0), case .one(let i) = lines[$0] { shown[i] } else { nil } }
+        letter = { [unowned self] in if lines.indices.contains($0), case .letter(let l) = lines[$0] { l } else { nil } }
+        table.isHeading = { letter($0) != nil }
         pane.controller = self
         commands.controller = self
         toggle.action = { [unowned self] in toggleSidebar() }
@@ -73,14 +81,19 @@ final class ContactsWindow {
         case .team(let key) where Books.shared.hasLoaded && !teams.contains { $0.key == key }: place = .all
         default: break
         }
-        side.groups = [("", [.init(.all, tr("All Contacts"), .people)]), (tr("Address Books"), books.map { .init(.book($0.id), $0.info.name, .person) }), (tr("Groups"), teams.map { .init(.team($0.key), $0.name, .folder) })]
+        let smart = ContactsSettings.now.smart
+        if case .smart(let id) = place, !smart.contains(where: { $0.id == id }) { place = .all }
+        side.groups = [("", [.init(.all, tr("All Contacts"), .people)]), (tr("Address Books"), books.map { .init(.book($0.id), $0.info.name, .person) }), (tr("Groups"), teams.map { .init(.team($0.key), $0.name, .folder) }),
+                       (tr("Smart Groups"), smart.map { .init(.smart($0.id), $0.name, .smartGroup) })]
         side.selected = place
         shown = people.find(place, search.text)
         let keys = Set(shown.map(\.key))
         selection = selection.filter(keys.contains)
         if selection.isEmpty && editor == nil || picksFirst && !search.text.isEmpty, let first = shown.first { selection = [first.key] }
         table.emptyMessage = !Books.shared.hasLoaded ? "" : search.text.allSatisfy(\.isWhitespace) ? tr("No Contacts") : tr("Nobody has “\(search.text)” in their card.")
-        table.refresh(count: shown.count, selected: IndexSet(shown.indices.filter { selection.contains(shown[$0].key) }))
+        fillLines()
+        table.refresh(count: lines.count, selected: selectedRows)
+        count.text = shown.isEmpty ? "" : tr("\(shown.count) cards", one: "\(shown.count) card", count: shown.count)
         add.isEnabled = people.bookForNew != nil
         showCard()
         MainMenu.refresh()
@@ -91,6 +104,17 @@ final class ContactsWindow {
         if some.count > 1 { pane.show(words: tr("\(some.count) Contacts", one: "\(some.count) Contact", count: some.count)) } else if let one = some.first { pane.show(one, self) } else { pane.show(words: "") }
     }
     var selected: [Contact] { selection.compactMap { people[$0] } }
+    /// A letter above the first of those that begin with it, while the list is in the order of names.
+    private func fillLines() {
+        lines = []
+        var last: String?
+        for (i, one) in shown.enumerated() {
+            if one.letter != last { lines.append(.letter(one.letter)); last = one.letter }
+            lines.append(.one(i))
+        }
+    }
+    private var selectedRows: IndexSet { IndexSet(lines.indices.filter { if case .one(let i) = lines[$0] { selection.contains(shown[i].key) } else { false } }) }
+    private func row(of key: String) -> Int? { lines.firstIndex { if case .one(let i) = $0 { shown[i].key == key } else { false } } }
 
     /// The chosen contacts on paper, one below the other, as on their cards.
     func printPages() -> PrintPages? {
@@ -122,7 +146,7 @@ final class ContactsWindow {
     private func pick(_ key: String) {
         selection = [key]
         refresh()
-        if let row = shown.firstIndex(where: { $0.key == key }) { Application.shared.loop.schedule(after: 0.05) { [weak self] in self?.table.scrollToRow(row) } }
+        if let row = row(of: key) { Application.shared.loop.schedule(after: 0.05) { [weak self] in self?.table.scrollToRow(row) } }
     }
     func show(_ new: Place) {
         finish()
@@ -155,7 +179,7 @@ final class ContactsWindow {
         refreshEmpty()
         begin(nil)
     }
-    private func refreshEmpty() { shown = people.find(place, ""); table.refresh(count: shown.count, selected: []) }
+    private func refreshEmpty() { shown = people.find(place, ""); fillLines(); table.refresh(count: lines.count, selected: []) }
     func edit() {
         guard !isEditing, selection.count == 1, let one = selected.first, !people.isFixed(one.book) else { return }
         editing = one.key
@@ -222,7 +246,9 @@ final class ContactsWindow {
                 MenuItem(one.info.name, isEnabled: can, state: some.allSatisfy { $0.book == one.id } ? .on : .off) { [unowned self] in people.move(some, to: one.id) }
             })))
         }
-        items += [.separator, MenuItem(tr("Copy")) { [unowned self] in copy(some) }, MenuItem(tr("Export…")) { [unowned self] in Sheets.export(some, self) }, .separator, MenuItem(tr("Delete…"), isEnabled: can) { [unowned self] in delete() }]
+        items += [.separator, MenuItem(tr("Make This My Card"), isEnabled: some.count == 1 && ContactsSettings.now.me != some[0].person.uid) { [unowned self] in makeMine(some[0]) },
+                  MenuItem(tr("Merge Selected Cards"), isEnabled: canMerge(some)) { [unowned self] in merge(some) }, .separator,
+                  MenuItem(tr("Copy")) { [unowned self] in copy(some) }, MenuItem(tr("Share"), submenu: Menu(shareItems(some))), MenuItem(tr("Export…")) { [unowned self] in Sheets.export(some, self) }, .separator, MenuItem(tr("Delete…"), isEnabled: can) { [unowned self] in delete() }]
         return Menu(items)
     }
     func copy(_ some: [Contact]) {
@@ -233,7 +259,12 @@ final class ContactsWindow {
     }
     private func menu(of place: Place) -> Menu? {
         switch place {
-        case .all: return Menu([MenuItem(tr("New Address Book…")) { [unowned self] in newBook() }, MenuItem("New Group…", isEnabled: people.bookForNew != nil) { [unowned self] in newTeam() }])
+        case .all: return Menu([MenuItem(tr("New Address Book…")) { [unowned self] in newBook() }, MenuItem(tr("New Group…"), isEnabled: people.bookForNew != nil) { [unowned self] in newTeam() },
+                                MenuItem(tr("New Smart Group…")) { [unowned self] in newSmartGroup() }])
+        case .smart(let id):
+            guard let group = ContactsSettings.now.smart.first(where: { $0.id == id }) else { return nil }
+            return Menu([MenuItem(tr("Edit Smart Group…")) { [unowned self] in editSmartGroup(group) }, MenuItem(tr("Export…")) { [unowned self] in Sheets.export(people.find(place, ""), self, name: group.name) }, .separator,
+                         MenuItem(tr("Delete Smart Group")) { ContactsSettings.store.change { $0.smart.removeAll { $0.id == id } } }])
         case .book(let id):
             guard let info = Books.shared[id]?.info else { return nil }
             return Menu([MenuItem(tr("Change Name…")) { [unowned self] in BookSheet.show(.people, info, on: window) }, MenuItem(tr("Export…")) { [unowned self] in Sheets.export(people.find(place, ""), self, name: info.name) }, .separator,
@@ -247,6 +278,46 @@ final class ContactsWindow {
                          MenuItem(tr("Delete Group"), isEnabled: can) { [unowned self] in people.delete(team) }])
         }
     }
+    // MARK: My Card, smart groups, duplicates and sharing
+
+    func makeMine(_ one: Contact) { ContactsSettings.store.change { $0.me = one.person.uid }; pane.forget(); refresh() }
+    var mine: Contact? { ContactsSettings.now.me.flatMap { me in people.all.first { $0.person.uid == me } } }
+    func goToMine() { guard let mine else { return }; reveal(book: mine.book, item: mine.item) }
+    func newSmartGroup() {
+        SmartGroupSheet.show(nil, on: window) { [weak self] group in
+            ContactsSettings.store.change { $0.smart.append(group) }
+            self?.show(.smart(group.id))
+        }
+    }
+    func editSmartGroup(_ old: SmartGroup) {
+        SmartGroupSheet.show(old, on: window) { [weak self] group in
+            ContactsSettings.store.change { s in if let i = s.smart.firstIndex(where: { $0.id == group.id }) { s.smart[i] = group } }
+            self?.refresh()
+        }
+    }
+    /// Two or more cards in one address book that can be changed.
+    func canMerge(_ some: [Contact]) -> Bool { some.count > 1 && Set(some.map(\.book)).count == 1 && !people.isFixed(some[0].book) }
+    func merge(_ some: [Contact]) {
+        guard canMerge(some) else { return }
+        let keep = some[0]
+        Duplicates.merge([some], title: tr("Merge Cards", context: "undo"))
+        people.reload()
+        pick(keep.key)
+    }
+    func lookForDuplicates() {
+        let groups = Duplicates.find(people.all).filter { !people.isFixed($0[0].book) }
+        guard !groups.isEmpty else { Alert(tr("No duplicates were found.")).show(on: window); return }
+        let cards = groups.reduce(0) { $0 + $1.count - 1 }
+        let names = groups.prefix(5).map { $0[0].name }.joined(separator: ", ") + (groups.count > 5 ? ", …" : "")
+        Alert(tr("\(cards) cards are duplicates of others. Merge them?", one: "\(cards) card is a duplicate of another. Merge it?", count: cards), message: names)
+            .button(tr("Merge")) { [unowned self] in Duplicates.merge(groups, title: tr("Merge Cards", context: "undo")); reload() }
+            .button(tr("Cancel"), role: .cancel).show(on: window)
+    }
+    func shareItems(_ some: [Contact]) -> [MenuItem] {
+        [MenuItem(tr("Mail")) { [unowned self] in Sharing.mail(some, on: window) }, MenuItem(tr("Save as vCard…")) { [unowned self] in Sheets.export(some, self) }]
+    }
+    func share(_ some: [Contact], from view: View) { Menu(shareItems(some)).open(below: view) }
+
     func newBook() { BookSheet.show(.people, on: window) { [weak self] in self?.show(.book($0.id)) } }
     func newTeam(with some: [Contact] = [], in book: String? = nil) {
         var book = book ?? some.first?.book
@@ -306,11 +377,13 @@ final class CardPane: View {
     private var scroller: ScrollView?, key = ""
     private let words = Label("", font: Font(size: 17), isSecondary: true)
     private let edit = Button(tr("Edit")) {}, done = Button(tr("Done"), style: .prominent) {}, cancel = Button(tr("Cancel")) {}
+    private let shareButton = ToolbarButton(.share, tr("Share")) {}
     private(set) var isEmpty = true
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         super.init(frame: frame)
         words.alignment = .center
-        for view in [words, edit, done, cancel] as [View] { addSubview(view); view.isHidden = true }
+        for view in [words, edit, done, cancel, shareButton] as [View] { addSubview(view); view.isHidden = true }
+        shareButton.action = { [unowned self] in if let controller, let last { controller.share([last], from: shareButton) } }
         edit.action = { [unowned self] in controller?.edit() }
         done.action = { [unowned self] in controller?.finish() }
         cancel.action = { [unowned self] in controller?.finish(keeps: false) }
@@ -326,32 +399,35 @@ final class CardPane: View {
     private var last: Contact?, about = ""
     func show(_ one: Contact, _ c: ContactsWindow) {
         // Read again only if something in it is another one, so that it stays where it was scrolled to.
-        let about = "\(Books.shared[one.book]?.info.name ?? "")|\(People.shared.teams.filter { $0.members.contains(one.person.uid) }.map(\.name))|\(People.shared.isFixed(one.book))"
+        let about = "\(Books.shared[one.book]?.info.name ?? "")|\(People.shared.teams.filter { $0.members.contains(one.person.uid) }.map(\.name))|\(People.shared.isFixed(one.book))|\(ContactsSettings.now.me == one.person.uid)"
         guard one != last || about != self.about || scroller == nil else { return }
         (last, self.about, isEmpty) = (one, about, false)
         words.isHidden = true
-        (edit.isHidden, done.isHidden, cancel.isHidden) = (People.shared.isFixed(one.book), true, true)
+        (edit.isHidden, done.isHidden, cancel.isHidden, shareButton.isHidden) = (People.shared.isFixed(one.book), true, true, false)
         fill(CardView.make(one, c))
     }
     func show(words text: String) {
         (last, isEmpty) = (nil, true)
         (words.text, words.isHidden) = (text, text.isEmpty)
-        (edit.isHidden, done.isHidden, cancel.isHidden) = (true, true, true)
+        (edit.isHidden, done.isHidden, cancel.isHidden, shareButton.isHidden) = (true, true, true, true)
         fill(nil)
     }
     func show(_ editor: CardEditor) {
         (last, isEmpty) = (nil, false)
         words.isHidden = true
-        (edit.isHidden, done.isHidden, cancel.isHidden) = (true, false, false)
+        (edit.isHidden, done.isHidden, cancel.isHidden, shareButton.isHidden) = (true, false, false, true)
         fill(editor)
     }
     func resized() { setNeedsLayout(); scroller?.setNeedsLayout() }
+    /// What is shown is made again next time, such as after My Card changed.
+    func forget() { last = nil }
     func redraw() { if let scroller { Self.faces(in: scroller.document).forEach { $0.setNeedsDisplay() } } }
     private static func faces(in view: View) -> [View] { view is FaceView ? [view] : view.subviews.flatMap(faces) }
     override func layout() {
         let w = bounds.width, rtl = Theme.isRightToLeft, bar = 48.0
         scroller?.frame = Rect(0, 0, w, max(0, bounds.height - bar))
         words.frame = Rect(20, max(0, bounds.height / 2 - 24), w - 40, 24)
+        shareButton.frame = Rect(rtl ? w - 24 - 28 : 20, bounds.height - bar + 10, 28, 28)
         var x = w - 24
         for button in [done.isHidden ? edit : done, cancel] {
             let size = button.naturalSize()
@@ -374,6 +450,19 @@ final class CardPane: View {
         return true
     }
 }
+/// The list, and below it how many cards it has.
+private final class ListWithCount: View {
+    private let list: View, count: Label
+    init(_ list: View, _ count: Label) { (self.list, self.count) = (list, count); super.init(); addSubview(list); addSubview(count) }
+    override func layout() {
+        list.frame = Rect(0, 0, bounds.width, max(0, bounds.height - 28))
+        count.frame = Rect(8, bounds.height - 24, bounds.width - 16, 18)
+    }
+}
+extension Symbol {
+    static let smartGroup = Symbol(path: "M3 6 A1.5 1.5 0 0 1 4.5 4.5 H8 L9.8 6.5 H15.5 A1.5 1.5 0 0 1 17 8 V14 A1.5 1.5 0 0 1 15.5 15.5 H4.5 A1.5 1.5 0 0 1 3 14 Z M7.5 10.2 L9.2 11.8 M10.8 11.8 L12.5 10.2 M10 9 V9.1")
+}
+
 /// Lines that are too long are hard to read.
 private final class Narrow: View {
     private let inner: View

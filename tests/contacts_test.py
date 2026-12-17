@@ -53,10 +53,34 @@ key(CMD, e.KEY_F); type_text("muller"); check("found without its dots", wait(lam
 # --- Deleting
 key(CMD, e.KEY_1); settle(); pick("Maya Torres"); key(e.KEY_DELETE) if False else key(CMD, e.KEY_BACKSPACE); check("it asks first", wait(lambda: app.has("Delete “Maya Torres”?")), app.said()); picture("8-delete"); app.press("Delete"); check("deleted", wait(lambda: not holding("Maya Torres"))); key(CMD, e.KEY_Z); check("and back", wait(lambda: holding("Maya Torres")))
 
+# --- As on the Mac now: letters, buttons below the name, more fields, My Card, smart groups, duplicates, sharing
+SETTINGS = app.home + "/.config/larkspur/contacts.json"
+def saved(): return json.load(open(SETTINGS)) if os.path.exists(SETTINGS) else {}
+def menu(*path):
+    bar = next(n for n in everything(shell()) if role(n) == "menu bar"); next(n for n in children(bar) if n.get_name() == path[0]).do_action(0)
+    for item in path[1:]:
+        found = lambda: [n for m in everything(shell()) if role(m) == "menu" for n in children(m) if n.get_name() == item]
+        if not wait(found): key(e.KEY_ESC); return check(f"the menu has {item}", False, [n.get_name() for m in everything(shell()) if role(m) == "menu" for n in children(m)])
+        settle(); found()[-1].do_action(0); pump(0.4)
+key(CMD, e.KEY_1); settle()
+check("letters above the names", wait(lambda: app.has("A", ("heading",)) and app.has("P", ("heading",)) and app.has("M", ("heading",))), app.said()); check("and how many cards there are", any(t.endswith(" cards") for t in app.said()), app.said())
+pick("Ada Park"); check("buttons below the name", wait(lambda: app.nodes("mail", BUTTON) and app.nodes("map", BUTTON) and app.nodes("share", BUTTON)), app.said()); picture("11-buttons")
+key(CMD, e.KEY_L); wait(lambda: app.nodes("Last name", TEXT)); app.press("Add Field"); app.pick("Pronouns"); fill("Pronouns", "she/her")
+app.press("Add Field"); app.pick("Related Name"); fill("Name", "Ann Park"); app.press("Add Field"); app.pick("Date"); picture("12-more-fields"); app.press("Done")
+t = lambda: read("mine", "ada.vcf"); check("pronouns, a related name and a day are kept", wait(lambda: all(x in t() for x in ("PRONOUNS:she/her", "X-ABRELATEDNAMES:Ann Park", "X-ABLABEL:_$!<Mother>!$_", "X-ABDATE"))), t()[:900])
+check("and shown", wait(lambda: info("mother, Ann Park") and app.has("she/her") and any(n.get_name().startswith("anniversary, ") for n in app.nodes(None, BUTTON))), app.said())
+menu("Card", "Make This My Card"); check("it is my card", wait(lambda: saved().get("me") == "ada" and app.has("My Card")), saved()); picture("13-my-card")
+menu("File", "New Smart Group…"); check("a sheet for a smart group", wait(lambda: app.has("Contacts that match")), app.said()); fill("Name", "With mail"); app.press("Field", None); app.pick("Email"); app.press("Test", None); app.pick("is set"); picture("14-smart-group"); app.press("OK")
+check("a smart group", wait(lambda: [g["name"] for g in saved().get("smart", [])] == ["With mail"]), saved()); check("it gathers those with mail", wait(lambda: row("Zoë Müller") and row("Ada Park") and not row("Bo Adams")), names()); key(CMD, e.KEY_1); settle()
+put("mine", "ada2", "Ada Park", "Ada", "Park", "EMAIL;TYPE=WORK:ada.work@example.org"); check("a second card for her", wait(lambda: len(row("Ada Park")) == 2), names())
+menu("Card", "Look for Duplicates…"); check("it finds it", wait(lambda: any("duplicate of another" in t for t in app.said())), app.said()); picture("15-duplicates"); app.press("Merge")
+check("merged into one", wait(lambda: not os.path.exists(f"{BOOKS}/mine/ada2.vcf") and "ada.work@example.org" in read("mine", "ada.vcf")), files("mine")); check("with all it had", "PRONOUNS:she/her" in read("mine", "ada.vcf") and "ada@example.org" in read("mine", "ada.vcf"), read("mine", "ada.vcf")[:600])
+pick("Ada Park"); app.press("share"); check("sharing by mail or as a file", wait(lambda: app.has("Mail") and app.has("Save as vCard…")), app.said()); key(e.KEY_ESC); pump(0.3)
+
 # --- Files, news, settings
 os.makedirs(app.home + "/Files", exist_ok=True); open(app.home + "/Files/sam.vcf", "w").write("BEGIN:VCARD\r\nVERSION:2.1\r\nN:Lee;Sam\r\nFN:Sam Lee\r\nTEL;CELL:+1 555 0500\r\nEND:VCARD\r\n")
 app.launch(app.home + "/Files/sam.vcf"); check("a file is asked about", wait(lambda: any("Add “Sam Lee”?" in t for t in app.said()), 10), app.said()); picture("9-import"); app.press("Add"); check("added", wait(lambda: holding("Sam Lee")), files("mine")); check("and shown", wait(lambda: info("mobile, +1 555 0500")), app.said())
 open(app.home + "/Files/bad.vcf", "w").write("nothing"); app.launch(app.home + "/Files/bad.vcf"); check("one with nobody in it says so", wait(lambda: any("no contacts in “bad.vcf”" in t for t in app.said()), 10), app.said()); key(e.KEY_ENTER); pump(0.4)
 put("mine", "late", "Ivy Late", "Ivy", "Late"); check("news from elsewhere come in", wait(lambda: row("Ivy Late")), names()); os.remove(f"{BOOKS}/mine/late.vcf"); check("and go", wait(lambda: not row("Ivy Late")), names())
-key(CMD, e.KEY_COMMA); check("the settings", wait(lambda: "Contacts Settings" in app.titles()), app.titles()); picture("10-settings"); key(CMD, e.KEY_W); pump(0.4)
+key(CMD, e.KEY_COMMA); check("the settings", wait(lambda: "Contacts Settings" in app.titles()), app.titles()); check("names said with the last name first can be chosen", wait(lambda: app.has("Show first name")), app.said()); picture("10-settings"); key(CMD, e.KEY_W); pump(0.4)
 key(CMD, e.KEY_Q); check("it ends", wait(lambda: run.poll() is not None, 8), run.poll()); check("well", run.poll() == 0, run.poll()); check("nothing crashed", not app.crashed(), app.crashed()); finish()

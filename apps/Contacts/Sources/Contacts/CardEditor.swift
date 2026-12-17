@@ -10,7 +10,8 @@ final class CardEditor: View {
     let old: Draft
     private let stack: Stack, face: FaceView, first: TextField
     private unowned let controller: ContactsWindow
-    private let names = LineCard(), ways = LineCard(), places = LineCard(), birthday: Card
+    private let names = LineCard(), ways = LineCard(), places = LineCard(), birthday: Card, days = LineCard()
+    private var dayLines: [DateLine] = []
     private var parts: [WayLines] = [], addresses: [AddressLines] = []
     private let notes: (view: ScrollView, text: TextView)
 
@@ -38,21 +39,19 @@ final class CardEditor: View {
             return field
         }
         let known: [TextField] = [field(start.given, tr("First name"), \.given, first), field(start.family, tr("Last name"), \.family), field(start.company, tr("Company"), \.company), field(start.title, tr("Job title"), \.title)]
-        let rare: [(String, WritableKeyPath<Draft, String>)] = [(tr("Prefix"), \.prefix), (tr("Middle name"), \.middle), (tr("Suffix"), \.suffix), (tr("Nickname"), \.nickname)]
+        let rare: [(String, WritableKeyPath<Draft, String>)] = [(tr("Prefix"), \.prefix), (tr("Middle name"), \.middle), (tr("Suffix"), \.suffix), (tr("Nickname"), \.nickname), (tr("Pronouns"), \.pronouns)]
         var shown = known + rare.filter { !start[keyPath: $0.1].isEmpty }.map { field(start[keyPath: $0.1], $0.0, $0.1) }, missing = rare.filter { start[keyPath: $0.1].isEmpty }
-        let more = PlainButton(tr("More Names…")), company = Checkbox(tr("This is a company"), state: start.isCompany ? .on : .off)
+        let more = PlainButton(tr("Add Field")), company = Checkbox(tr("This is a company"), state: start.isCompany ? .on : .off)
         company.onChange = { [unowned self] in self.draft.isCompany = $0; self.face.face = Face(self.draft) }
-        more.isHidden = missing.isEmpty
         more.menu = { [unowned self] in
             Menu(missing.map { one in MenuItem(one.0) {
                 let new = field("", one.0, one.1)
                 shown.append(new)
                 missing.removeAll { $0.0 == one.0 }
-                more.isHidden = missing.isEmpty
                 self.names.show(shown)
                 self.resized()
                 self.window?.focus(new)
-            } })
+            } } + [.separator] + extraFields())
         }
         names.show(shown)
         let side = Stack(.vertical, spacing: 8, alignment: .fill, [names, Stack(.horizontal, [company, Spacer(), more])])
@@ -63,6 +62,10 @@ final class CardEditor: View {
             WayLines(.email, start.emails) { [unowned self] in self.draft.emails = $0 },
             WayLines(.page, start.pages) { [unowned self] in self.draft.pages = $0 },
         ]
+        // The rarer kinds only once there is one, or one is asked for.
+        if !start.related.isEmpty { parts.append(WayLines(.related, start.related) { [unowned self] in self.draft.related = $0 }) }
+        if !start.profiles.isEmpty { parts.append(WayLines(.profile, start.profiles) { [unowned self] in self.draft.profiles = $0 }) }
+        if !start.chats.isEmpty { parts.append(WayLines(.chat, start.chats) { [unowned self] in self.draft.chats = $0 }) }
         for part in parts { part.onLines = { [unowned self] in self.showWays() }; part.controller = c }
         showWays()
         stack.addSubview(ways)
@@ -80,6 +83,9 @@ final class CardEditor: View {
         day.onChange = { _ in changed() }
         showDay()
         stack.addSubview(birthday)
+        for way in start.dates { addDate(way) }
+        days.isHidden = dayLines.isEmpty
+        stack.addSubview(days)
 
         (notes.text.tabMovesOn, notes.text.placeholder, notes.text.textInset, notes.text.accessibilityLabel) = (true, tr("Note"), Size(8, 8), tr("Note"))
         notes.text.onChange = { [unowned self] in self.draft.note = $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -87,6 +93,39 @@ final class CardEditor: View {
         face.menuOfPicture = { [unowned self] in self.pictureMenu() }
     }
     func start() { window?.focus(first); first.selectAll() }
+    /// What the card can have besides names: a kind of line, or a day.
+    private func extraFields() -> [MenuItem] {
+        func lines(_ kind: WayLines.Kind, _ title: String, _ path: WritableKeyPath<Draft, [Person.Way]>) -> MenuItem {
+            MenuItem(title) { [unowned self] in
+                if let there = parts.first(where: { $0.kind == kind }) { window?.focus(there.lines.last!.field); return }
+                let new = WayLines(kind, []) { [unowned self] in self.draft[keyPath: path] = $0 }
+                new.onLines = { [unowned self] in self.showWays() }
+                new.controller = controller
+                parts.append(new)
+                showWays()
+                window?.focus(new.lines.last!.field)
+            }
+        }
+        return [lines(.related, tr("Related Name"), \.related), MenuItem(tr("Date")) { [unowned self] in addDate(nil); window?.focus(dayLines.last!.label) },
+                lines(.profile, tr("Social Profile"), \.profiles), lines(.chat, tr("Instant Message"), \.chats)]
+    }
+    private func addDate(_ way: Person.Way?) {
+        let line = DateLine(way ?? Person.Way(dayLines.contains { $0.way.label == "anniversary" } ? "other" : "anniversary", Person.Day(month: Calendar.current.component(.month, from: Date()), day: Calendar.current.component(.day, from: Date())).text))
+        line.label.controller = controller
+        line.onChange = { [unowned self] in draft.dates = dayLines.map(\.way) }
+        line.onRemove = { [unowned self, unowned line] in
+            dayLines.removeAll { $0 === line }
+            draft.dates = dayLines.map(\.way)
+            days.show(dayLines)
+            days.isHidden = dayLines.isEmpty
+            resized()
+        }
+        dayLines.append(line)
+        draft.dates = dayLines.map(\.way)
+        days.show(dayLines)
+        days.isHidden = false
+        resized()
+    }
     private func resized() { setNeedsLayout(); controller.cardResized() }
     private func showWays() { ways.show(parts.flatMap(\.lines)); resized() }
     private func showPlaces() {
@@ -220,18 +259,60 @@ private final class WayLine: View {
         place(remove, w - 22, 22)
     }
 }
+/// A day such as an anniversary: its label, the day, with or without its year.
+private final class DateLine: View {
+    let label: LabelButton
+    private let day: DateField, hasYear: Checkbox, remove = RemoveButton()
+    var onChange: () -> Void = {}, onRemove: () -> Void = {}
+    private(set) var way: Person.Way
+    init(_ way: Person.Way) {
+        self.way = way
+        let known = Person.Day(way.value) ?? Person.Day(month: 1, day: 1), calendar = Calendar(identifier: .gregorian), this = calendar.component(.year, from: Date())
+        label = LabelButton(way.label, ["anniversary", "other"], tr("Label of date"))
+        day = DateField(calendar.date(from: DateComponents(year: known.year ?? this, month: known.month, day: known.day, hour: 12)) ?? Date())
+        day.accessibilityLabel = tr("Date")
+        hasYear = Checkbox(tr("Year"), state: known.year == nil ? .off : .on)
+        super.init()
+        for view in [label, day, hasYear, remove] as [View] { addSubview(view) }
+        remove.name = tr("Remove date")
+        remove.action = { [unowned self] in onRemove() }
+        let changed = { [unowned self] in
+            let parts = calendar.dateComponents([.year, .month, .day], from: day.date)
+            self.way = Person.Way(label.label, Person.Day(year: hasYear.state == .on ? parts.year : nil, month: parts.month!, day: parts.day!).text)
+            onChange()
+        }
+        label.onChange = changed
+        day.onChange = { _ in changed() }
+        hasYear.onChange = { _ in changed() }
+    }
+    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 400, 26) }
+    override func layout() {
+        let w = bounds.width, rtl = Theme.isRightToLeft, size = day.naturalSize(), box = hasYear.naturalSize()
+        func place(_ view: View, _ x: Double, _ width: Double, _ height: Double = 26) { view.frame = Rect(rtl ? w - x - width : x, ((26 - height) / 2).rounded(), width, height) }
+        place(label, 0, 112)
+        place(day, 120, size.width, size.height)
+        place(hasYear, 128 + size.width, box.width, box.height)
+        place(remove, w - 22, 22)
+    }
+}
+
 /// All numbers, or all mail addresses.
 private final class WayLines {
-    enum Kind { case phone, email, page }
+    enum Kind { case phone, email, page, related, profile, chat }
+    let kind: Kind
     private(set) var lines: [WayLine] = []
     var onLines: () -> Void = {}
     weak var controller: ContactsWindow? { didSet { lines.forEach { $0.label.controller = controller } } }
     private let usual: [String], hint: String, names: (label: String, remove: String), onChange: ([Person.Way]) -> Void
     init(_ kind: Kind, _ ways: [Person.Way], _ onChange: @escaping ([Person.Way]) -> Void) {
+        self.kind = kind
         switch kind {
         case .phone: (usual, hint, names) = (["mobile", "home", "work", "main", "home fax", "work fax", "pager", "other"], tr("Phone"), (tr("Label of phone"), tr("Remove phone")))
         case .email: (usual, hint, names) = (["home", "work", "school", "other"], tr("Email"), (tr("Label of email"), tr("Remove email")))
         case .page: (usual, hint, names) = (["home", "work", "other"], tr("Web page"), (tr("Label of web page"), tr("Remove web page")))
+        case .related: (usual, hint, names) = (["mother", "father", "parent", "brother", "sister", "child", "friend", "spouse", "partner", "assistant", "manager", "other"], tr("Name"), (tr("Label of related name"), tr("Remove related name")))
+        case .profile: (usual, hint, names) = (["mastodon", "bluesky", "x", "linkedin", "facebook", "instagram", "github", "other"], tr("User name or address"), (tr("Service of profile"), tr("Remove profile")))
+        case .chat: (usual, hint, names) = (["xmpp", "matrix", "signal", "telegram", "skype", "other"], tr("Address"), (tr("Service of instant message"), tr("Remove instant message")))
         }
         self.onChange = onChange
         ways.forEach { add($0) }

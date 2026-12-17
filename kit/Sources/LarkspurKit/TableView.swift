@@ -79,6 +79,10 @@ public final class TableView: View {
     public var onSort: (_ column: Int, _ ascending: Bool) -> Void = { _, _ in }
     public var outline: TableOutline? { didSet { reload() } }
     public var rowMenu: (IndexSet) -> Menu? = { _ in nil }
+    /// Rows that only name those below them, such as the letters of a list of
+    /// people: they are drawn small and are never chosen.
+    public var isHeading: ((Int) -> Bool)?
+    fileprivate func heading(_ row: Int) -> Bool { isHeading?(row) ?? false }
     /// For the column titles, such as to choose which columns are shown.
     public var headerMenu: () -> Menu? {
         get { header?.menu ?? { nil } }
@@ -298,6 +302,7 @@ public final class TableView: View {
         override var takesFocusOnClick: Bool { true }
         override func mouseDown(_ event: MouseEvent) {
             let hit = row(at: event.location.y)
+            if let hit, table.heading(hit) { return }
             guard let hit else { if !event.modifiers.contains(.command) { table.change { $0.select(nil) } }; return }
             if let outline = table.outline, let isExpanded = outline.isExpanded(hit), table.triangle(hit).contains(event.location.x) { return outline.toggle(hit, !isExpanded) }
             if event.clickCount == 2, event.modifiers.isEmpty { return table.onOpen(hit) }
@@ -346,13 +351,23 @@ public final class TableView: View {
         override func keyDown(_ event: KeyEvent) -> Bool {
             let shift = event.modifiers.contains(.shift), others = event.modifiers.subtracting(.shift)
             let page = max(1, Int(visible.height / table.rowHeight) - 1)
+            /// Headings are passed over; at the end, the way back is taken.
+            func skip(_ way: Int) {
+                guard let lead = table.selection.lead, table.heading(lead) else { return }
+                var to = lead + way
+                while to >= 0, to < table.rowCount, table.heading(to) { to += way }
+                if !(0..<table.rowCount).contains(to) { to = lead - way; while to >= 0, to < table.rowCount, table.heading(to) { to -= way } }
+                if (0..<table.rowCount).contains(to) { table.change { $0.move(by: to - lead, extending: shift) } }
+            }
             func move(_ by: Int) -> Bool {
                 table.change { $0.move(by: by, extending: shift) }
+                skip(by < 0 ? -1 : 1)
                 if let lead = table.selection.lead { table.scrollToRow(lead) }
                 return true
             }
             func jump(_ toEnd: Bool) -> Bool {
                 table.change { $0.jump(toEnd: toEnd, extending: shift) }
+                skip(toEnd ? -1 : 1)
                 if let lead = table.selection.lead { table.scrollToRow(lead) }
                 return true
             }
@@ -396,7 +411,7 @@ public final class TableView: View {
             typed = (now - typed.time < 1 ? typed.text + characters : characters, now)
             let column = table.columns.first { !$0.text(0).isEmpty } ?? table.columns[0]
             let match = (0..<min(table.rowCount, 100_000)).first {
-                column.text($0).range(of: typed.text, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
+                !table.heading($0) && column.text($0).range(of: typed.text, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
             }
             if let match { table.change { $0.select(match) }; table.scrollToRow(match) }
             return true
@@ -443,6 +458,13 @@ public final class TableView: View {
             }
         }
         override func draw(_ canvas: Canvas) {
+            if table.heading(index) {
+                look = now()
+                let margin = table.style != .plain ? 16.0 : 10
+                caches[0].draw(table.columns[0].text(index), in: Rect(margin, bounds.height - 22, bounds.width - 2 * margin, 18), font: Font(size: 12, weight: 700), color: theme.secondaryText, on: canvas)
+                canvas.fill(snapped(Rect(margin, bounds.height - 2, bounds.width - 2 * margin, 1)), theme.separator)
+                return
+            }
             let isSelected = table.selection.rows.contains(index), hasKeyboard = table.rows.isFocused && base?.isKey == true
             let isRounded = table.style != .plain
             look = now()
@@ -492,6 +514,7 @@ public final class TableView: View {
             }
         }
         override var accessibility: Accessibility? {
+            if table.heading(index) { return Accessibility(.heading, label: table.columns[0].text(index)) }
             let cells = table.columns.map { column -> String in
                 let text = column.text(index)
                 return column.title.isEmpty || column === table.columns[0] || text.isEmpty ? text : "\(column.title): \(text)"
