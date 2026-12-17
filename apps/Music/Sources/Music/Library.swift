@@ -12,13 +12,14 @@ final class Library {
             var plays = 0, last = 0.0, isLoved = false
             var isEmpty: Bool { self == Note() }
         }
-        var playlists: [Playlist] = [], notes: [String: Note] = [:], smart: [SmartPlaylist] = []
+        var playlists: [Playlist] = [], notes: [String: Note] = [:], smart: [SmartPlaylist] = [], folders: [PlaylistFolder] = []
         init() {}
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             playlists = try c.decodeIfPresent([Playlist].self, forKey: .playlists) ?? []
             notes = try c.decodeIfPresent([String: Note].self, forKey: .notes) ?? [:]
             smart = (try? c.decodeIfPresent([SmartPlaylist].self, forKey: .smart)) ?? []
+            folders = (try? c.decodeIfPresent([PlaylistFolder].self, forKey: .folders)) ?? []
         }
 
         /// Files that went elsewhere keep what is known of them.
@@ -134,9 +135,9 @@ final class Library {
     var loved: [Song] { songs.filter { note($0.path).isLoved }.sorted { Song.isBefore($0.title, $1.title) } }
 
     func playlist(_ id: String) -> Playlist? { mine.playlists.first { $0.id == id } }
-    @discardableResult func makePlaylist(_ name: String, _ songs: [String] = []) -> String {
+    @discardableResult func makePlaylist(_ name: String, _ songs: [String] = [], in folder: String? = nil) -> String {
         let id = UUID().uuidString
-        let new = Playlist(id: id, name: freeName(name), songs: songs)
+        let new = Playlist(id: id, name: freeName(name), songs: songs, folder: folder)
         change { $0.playlists.append(new) }
         return id
     }
@@ -153,6 +154,58 @@ final class Library {
         else { list.name = freeName(list.name); change { $0.smart.append(list) } }
     }
     func removeSmart(_ id: String) { change { $0.smart.removeAll { $0.id == id } } }
+
+    // MARK: Folders
+
+    func folder(_ id: String) -> PlaylistFolder? { mine.folders.first { $0.id == id } }
+    @discardableResult func makeFolder(_ name: String, in parent: String? = nil) -> String {
+        let all = Set(mine.folders.map(\.name))
+        let free = all.contains(name) ? (2...).lazy.map { "\(name) \($0)" }.first { !all.contains($0) }! : name
+        let new = PlaylistFolder(name: free, folder: parent)
+        change { $0.folders.append(new) }
+        return new.id
+    }
+    func renameFolder(_ id: String, _ name: String) { change { m in if let i = m.folders.firstIndex(where: { $0.id == id }) { m.folders[i].name = name } } }
+    /// The folders in it, and theirs, and so on.
+    func folders(within id: String) -> Set<String> {
+        var out: Set<String> = [id], grew = true
+        while grew {
+            grew = false
+            for f in mine.folders where f.folder.map(out.contains) == true && !out.contains(f.id) { out.insert(f.id); grew = true }
+        }
+        return out
+    }
+    /// A folder goes with all that is in it, as in Apple Music.
+    func removeFolder(_ id: String) {
+        let gone = folders(within: id)
+        change { m in
+            m.folders.removeAll { gone.contains($0.id) }
+            m.playlists.removeAll { $0.folder.map(gone.contains) == true }
+            m.smart.removeAll { $0.folder.map(gone.contains) == true }
+        }
+    }
+    /// Puts a playlist or folder into a folder, or at the top with nil. A folder can't go into itself.
+    func move(_ id: String, into folder: String?) {
+        if let folder, folders(within: id).contains(folder) { return }
+        change { m in
+            if let i = m.playlists.firstIndex(where: { $0.id == id }) { m.playlists[i].folder = folder }
+            if let i = m.smart.firstIndex(where: { $0.id == id }) { m.smart[i].folder = folder }
+            if let i = m.folders.firstIndex(where: { $0.id == id }) { m.folders[i].folder = folder }
+        }
+    }
+    /// The songs of all playlists in a folder, each once, as Apple Music plays a folder.
+    func songs(inFolder id: String) -> [Song] {
+        let all = folders(within: id)
+        var seen = Set<String>(), out: [Song] = []
+        func take(_ some: [Song]) { for s in some where seen.insert(s.path).inserted { out.append(s) } }
+        for list in mine.smart where list.folder.map(all.contains) == true { take(songs(of: list)) }
+        for list in mine.playlists where list.folder.map(all.contains) == true { take(find(list.songs)) }
+        return out
+    }
+    /// The number of things that a folder holds right in it.
+    func count(inFolder id: String) -> Int {
+        mine.folders.filter { $0.folder == id }.count + mine.playlists.filter { $0.folder == id }.count + mine.smart.filter { $0.folder == id }.count
+    }
     func songs(of smart: SmartPlaylist) -> [Song] { smart.songs(in: songs, notes: note) }
 
     /// Copies files into the music folder. Folders come with all that is in them.
@@ -264,7 +317,11 @@ struct MusicSettings: Codable, Equatable {
     /// Besides the one for music.
     var folders: [String] = []
     var volume = 1.0, evensLoudness = true, shuffles = false, repeats = Queue.Repeat.off
+    /// Songs fade into each other over so many seconds, as in Apple Music.
+    var crossfades = false, crossfadeSeconds = 6.0
     var showsSidebar = true, tile = 168.0, place = "recent"
+    /// Folders of playlists that are closed in the sidebar.
+    var closedFolders: [String] = []
     var songSort = 0, songAscending = true
     /// How albums are put in order: title, artist, year or added.
     var albumSort = "title"
@@ -278,7 +335,8 @@ struct MusicSettings: Codable, Equatable {
         func get<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         get(.folders, &folders); get(.volume, &volume); get(.evensLoudness, &evensLoudness); get(.shuffles, &shuffles); get(.repeats, &repeats); get(.showsSidebar, &showsSidebar)
         get(.tile, &tile); get(.place, &place); get(.songSort, &songSort); get(.songAscending, &songAscending); get(.queue, &queue); get(.position, &position); get(.time, &time)
-        get(.albumSort, &albumSort); get(.equalizer, &equalizer)
+        get(.albumSort, &albumSort); get(.equalizer, &equalizer); get(.crossfades, &crossfades); get(.crossfadeSeconds, &crossfadeSeconds); get(.closedFolders, &closedFolders)
+        crossfadeSeconds = crossfadeSeconds.isFinite ? min(max(crossfadeSeconds, 1), 12) : 6
         volume = volume.isFinite ? min(max(volume, 0), 1) : 1
         tile = tile.isFinite ? min(max(tile, 110), 280) : 168
         time = time.isFinite ? max(0, time) : 0

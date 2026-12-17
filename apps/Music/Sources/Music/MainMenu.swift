@@ -11,6 +11,7 @@ enum MainMenu {
                 MenuItem(tr("New Playlist…"), shortcut: Shortcut("n"), action: with { $0.newPlaylist([]) }),
                 MenuItem(tr("New Playlist from Selection…"), shortcut: Shortcut("n", [.command, .shift]), isEnabled: !known.isEmpty, action: with { $0.newPlaylist(known.map(\.path)) }),
                 MenuItem(tr("New Smart Playlist…"), shortcut: Shortcut("n", [.command, .option]), action: with { $0.newSmartPlaylist() }),
+                MenuItem(tr("New Playlist Folder"), action: with { $0.newFolder() }),
                 MenuItem(tr("Edit Smart Playlist…"), isEnabled: w?.smartInView != nil) { if let w, let id = w.smartInView { w.editSmart(id) } }, .separator,
                 MenuItem(tr("Add to Library…"), shortcut: Shortcut("o"), action: with { $0.askToAdd() }),
                 MenuItem(tr("Import Playlist…"), action: with { $0.importPlaylist() }),

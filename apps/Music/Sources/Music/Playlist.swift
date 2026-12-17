@@ -1,6 +1,16 @@
 import Foundation
 
-struct Playlist: Codable, Equatable { var id: String, name: String, songs: [String] }
+struct Playlist: Codable, Equatable {
+    var id: String, name: String, songs: [String]
+    /// The folder it is in, if any.
+    var folder: String? = nil
+}
+
+/// Holds playlists, and other folders, as in Apple Music.
+struct PlaylistFolder: Codable, Equatable {
+    var id = UUID().uuidString, name: String
+    var folder: String? = nil
+}
 
 /// Playlists as files, which other programs know too.
 enum M3U {

@@ -4,21 +4,22 @@ import LarkspurMedia
 import LarkspurSystem
 
 enum Place: Hashable {
-    case recent, artists, albums, songs, genres, loved, list(String), smart(String)
+    case recent, artists, albums, songs, genres, loved, list(String), smart(String), folder(String)
     var word: String {
         switch self {
         case .recent: "recent"; case .artists: "artists"; case .albums: "albums"; case .songs: "songs"; case .genres: "genres"; case .loved: "loved"
-        case .list(let id): "list " + id; case .smart(let id): "smart " + id
+        case .list(let id): "list " + id; case .smart(let id): "smart " + id; case .folder(let id): "folder " + id
         }
     }
     init(_ word: String) {
         switch word { case "artists": self = .artists; case "albums": self = .albums; case "songs": self = .songs; case "genres": self = .genres; case "loved": self = .loved
-        default: self = word.hasPrefix("list ") ? .list(String(word.dropFirst(5))) : word.hasPrefix("smart ") ? .smart(String(word.dropFirst(6))) : .recent }
+        default: self = word.hasPrefix("list ") ? .list(String(word.dropFirst(5))) : word.hasPrefix("smart ") ? .smart(String(word.dropFirst(6))) : word.hasPrefix("folder ") ? .folder(String(word.dropFirst(7))) : .recent }
     }
     var title: String {
         switch self {
         case .recent: tr("Recently Added"); case .artists: tr("Artists"); case .albums: tr("Albums"); case .songs: tr("Songs"); case .genres: tr("Genres"); case .loved: tr("Favorites")
         case .list(let id): Library.shared.playlist(id)?.name ?? tr("Playlist"); case .smart(let id): Library.shared.smart(id)?.name ?? tr("Smart Playlist")
+        case .folder(let id): Library.shared.folder(id)?.name ?? tr("Folder")
         }
     }
 }
@@ -76,6 +77,11 @@ final class MusicWindow {
         backButton.action = { [unowned self] in goBack() }
         side.onSelect = { [unowned self] in show($0) }
         side.menuOf = { [unowned self] in menu(of: $0) }
+        side.onExpand = { [unowned self] place, open in
+            guard case .folder(let id) = place else { return }
+            MusicSettings.change { s in s.closedFolders.removeAll { $0 == id }; if !open { s.closedFolders.append(id) } }
+            refresh()
+        }
         side.takesFiles = { if case .list = $0 { true } else { $0 == .loved } }
         side.onFiles = { [unowned self] place, files in
             switch place { case .list(let id): add(files, to: id, at: nil); case .loved: library.love(files.filter { self.library[$0] != nil }, true); default: break }
@@ -110,10 +116,11 @@ final class MusicWindow {
     func refresh() {
         if case .list(let id) = place, library.hasLoaded, library.playlist(id) == nil { (place, album) = (.recent, nil) }
         if case .smart(let id) = place, library.hasLoaded, library.smart(id) == nil { (place, album) = (.recent, nil) }
+        if case .folder(let id) = place, library.hasLoaded, library.folder(id) == nil { (place, album) = (.recent, nil) }
         if let key = album, library.hasLoaded, !library.albums.contains(where: { $0.key == key }) { album = nil }
         side.groups = [(tr("Library"), [.init(.recent, tr("Recently Added"), .clock), .init(.artists, tr("Artists"), .singer), .init(.albums, tr("Albums"), .record), .init(.songs, tr("Songs"), .note),
                                         .init(.genres, tr("Genres"), .guitar)]),
-                       (tr("Playlists"), [.init(.loved, tr("Favorites"), .heart)] + library.mine.smart.map { .init(.smart($0.id), $0.name, .smartList) } + library.mine.playlists.map { .init(.list($0.id), $0.name, .list) })]
+                       (tr("Playlists"), [.init(.loved, tr("Favorites"), .heart)] + playlistEntries())]
         side.selected = place
         backButton.isEnabled = album != nil
         var title = place.title
@@ -139,6 +146,12 @@ final class MusicWindow {
                 listPage.list.playlist = nil
                 listPage.show(title, note: about(some), cover: some.first { !$0.cover.isEmpty }?.cover ?? "", symbol: .smartList, songs: some, empty: words.isEmpty ? tr("No songs match the rules of this playlist.") : emptyWords)
                 pages.show(listPage)
+            case .folder(let id):
+                let some = filtered(library.songs(inFolder: id))
+                listPage.list.playlist = nil
+                listPage.show(title, note: about(some), cover: some.first { !$0.cover.isEmpty }?.cover ?? "", symbol: .folder, songs: some,
+                              empty: words.isEmpty ? tr("The songs of the playlists in this folder show here.") : emptyWords)
+                pages.show(listPage)
             case .songs: songTable.show(sorted(filtered(library.songs)), empty: emptyWords); pages.show(songTable)
             case .loved:
                 let some = filtered(library.loved)
@@ -155,6 +168,34 @@ final class MusicWindow {
         window.title = title
         bar.update()
         MainMenu.refresh()
+    }
+    /// Folders, then smart playlists, then the others, each folder with what it holds below it while it is open.
+    private func playlistEntries() -> [SourceList<Place>.Entry] {
+        let mine = library.mine, closed = Set(MusicSettings.now.closedFolders), known = Set(mine.folders.map(\.id))
+        // One in a folder that is gone is at the top.
+        func parent(_ f: String?) -> String? { f.flatMap { known.contains($0) ? $0 : nil } }
+        var out: [SourceList<Place>.Entry] = [], seen = Set<String>()
+        func add(_ folder: String?, _ level: Int) {
+            for f in mine.folders.filter({ parent($0.folder) == folder }).sorted(by: { Song.isBefore($0.name, $1.name) }) where seen.insert(f.id).inserted {
+                let open = !closed.contains(f.id)
+                out.append(.init(.folder(f.id), f.name, .folder, level: level, isExpanded: open))
+                if open { add(f.id, level + 1) }
+            }
+            out += mine.smart.filter { parent($0.folder) == folder }.map { .init(.smart($0.id), $0.name, .smartList, level: level) }
+            out += mine.playlists.filter { parent($0.folder) == folder }.map { .init(.list($0.id), $0.name, .list, level: level) }
+        }
+        add(nil, 0)
+        return out
+    }
+    /// The folder that new playlists go into: the one in view, or that of the playlist in view.
+    var folderInView: String? {
+        guard album == nil else { return nil }
+        switch place {
+        case .folder(let id): return id
+        case .list(let id): return library.playlist(id)?.folder
+        case .smart(let id): return library.smart(id)?.folder
+        default: return nil
+        }
     }
     /// Albums in the order the View menu asks for.
     static func sorted(_ albums: [Album], by: String) -> [Album] {
@@ -270,22 +311,34 @@ final class MusicWindow {
         return Menu([MenuItem(tr("Play Next"), isEnabled: !songs.isEmpty) { Playback.shared.playNext(songs) }, MenuItem(tr("Play Later"), isEnabled: !songs.isEmpty) { Playback.shared.playLater(songs) }])
     }
     private func menu(of place: Place) -> Menu? {
+        if case .folder(let id) = place, let folder = library.folder(id) {
+            let songs = library.songs(inFolder: id), p = Playback.shared
+            return Menu([MenuItem(tr("Play"), isEnabled: !songs.isEmpty) { p.play(songs, at: 0, shuffled: false) }, MenuItem(tr("Shuffle"), isEnabled: !songs.isEmpty) { p.play(songs, shuffled: true) },
+                         MenuItem(tr("Play Next"), isEnabled: !songs.isEmpty) { p.playNext(songs) }, .separator,
+                         MenuItem(tr("New Playlist…")) { [unowned self] in newPlaylist([], in: id) },
+                         MenuItem(tr("New Playlist Folder")) { [unowned self] in newFolder(in: id) }, .separator,
+                         MenuItem(tr("Rename…")) { [unowned self] in ask(tr("Rename “\(folder.name)”"), folder.name, tr("Rename")) { [unowned self] name in library.renameFolder(id, name) } },
+                         moveMenu(id), .separator,
+                         MenuItem(tr("Delete Folder…")) { [unowned self] in deleteFolder(id) }])
+        }
         if case .smart(let id) = place, let smart = library.smart(id) {
             let songs = library.songs(of: smart), p = Playback.shared
             return Menu([MenuItem(tr("Play"), isEnabled: !songs.isEmpty) { p.play(songs, at: 0, shuffled: false) }, MenuItem(tr("Shuffle"), isEnabled: !songs.isEmpty) { p.play(songs, shuffled: true) },
                          MenuItem(tr("Play Next"), isEnabled: !songs.isEmpty) { p.playNext(songs) }, .separator,
                          MenuItem(tr("Edit Smart Playlist…")) { [unowned self] in editSmart(id) },
                          MenuItem(tr("Duplicate")) { [unowned self] in var copy = smart; copy.id = UUID().uuidString; copy.name = tr("\(smart.name) copy"); library.saveSmart(copy); show(.smart(copy.id)) },
-                         MenuItem(tr("Export…"), isEnabled: !songs.isEmpty) { [unowned self] in exportPlaylist(id) }, .separator,
+                         MenuItem(tr("Export…"), isEnabled: !songs.isEmpty) { [unowned self] in exportPlaylist(id) }, moveMenu(id), .separator,
                          MenuItem(tr("Delete Playlist…")) { [unowned self] in delete(id) }])
         }
-        guard case .list(let id) = place, let list = library.playlist(id) else { return Menu([MenuItem(tr("New Playlist…")) { [unowned self] in newPlaylist([]) }]) }
+        guard case .list(let id) = place, let list = library.playlist(id) else {
+            return Menu([MenuItem(tr("New Playlist…")) { [unowned self] in newPlaylist([]) }, MenuItem(tr("New Playlist Folder")) { [unowned self] in newFolder() }])
+        }
         let songs = library.find(list.songs), p = Playback.shared
         return Menu([MenuItem(tr("Play"), isEnabled: !songs.isEmpty) { p.play(songs, at: 0, shuffled: false) }, MenuItem(tr("Shuffle"), isEnabled: !songs.isEmpty) { p.play(songs, shuffled: true) },
                      MenuItem(tr("Play Next"), isEnabled: !songs.isEmpty) { p.playNext(songs) }, .separator,
                      MenuItem(tr("Rename…")) { [unowned self] in ask(tr("Rename “\(list.name)”"), list.name, tr("Rename")) { [unowned self] name in library.edit(id) { $0.name = name } } },
-                     MenuItem(tr("Duplicate")) { [unowned self] in show(.list(library.makePlaylist(tr("\(list.name) copy"), list.songs))) },
-                     MenuItem(tr("Export…"), isEnabled: !songs.isEmpty) { [unowned self] in exportPlaylist(id) }, .separator,
+                     MenuItem(tr("Duplicate")) { [unowned self] in show(.list(library.makePlaylist(tr("\(list.name) copy"), list.songs, in: list.folder))) },
+                     MenuItem(tr("Export…"), isEnabled: !songs.isEmpty) { [unowned self] in exportPlaylist(id) }, moveMenu(id), .separator,
                      MenuItem(tr("Delete Playlist…")) { [unowned self] in delete(id) }])
     }
 
@@ -300,8 +353,38 @@ final class MusicWindow {
         alert.show(on: window)
         alert.setReady(!text.isEmpty)
     }
-    func newPlaylist(_ songs: [String]) { ask(tr("New Playlist"), "", tr("Create")) { [unowned self] name in show(.list(library.makePlaylist(name, songs))) } }
-    func newSmartPlaylist() { SmartPlaylistSheet.show(nil, on: window) { [unowned self] list in library.saveSmart(list); show(.smart(list.id)) } }
+    /// As in Apple Music, a new playlist goes into the folder that is chosen.
+    func newPlaylist(_ songs: [String], in folder: String? = nil) {
+        let folder = folder ?? folderInView
+        ask(tr("New Playlist"), "", tr("Create")) { [unowned self] name in show(.list(library.makePlaylist(name, songs, in: folder))) }
+    }
+    func newFolder(in parent: String? = nil) {
+        let parent = parent ?? folderInView
+        ask(tr("New Playlist Folder"), tr("untitled folder"), tr("Create")) { [unowned self] name in
+            let id = library.makeFolder(name, in: parent)
+            if let parent { MusicSettings.change { $0.closedFolders.removeAll { $0 == parent } } }
+            show(.folder(id))
+        }
+    }
+    /// Where a playlist or folder can go: the top, or any folder that is not in it.
+    private func moveMenu(_ id: String) -> MenuItem {
+        let inside = library.folders(within: id)
+        let now = library.playlist(id)?.folder ?? library.smart(id)?.folder ?? library.folder(id)?.folder
+        let folders = library.mine.folders.filter { !inside.contains($0.id) }.sorted { Song.isBefore($0.name, $1.name) }
+        let items = [MenuItem(tr("Playlists", context: "top level"), state: now == nil ? .on : .off) { [unowned self] in library.move(id, into: nil) }]
+            + (folders.isEmpty ? [] : [.separator]) + folders.map { f in MenuItem(f.name, state: now == f.id ? .on : .off) { [unowned self] in library.move(id, into: f.id) } }
+        return MenuItem(tr("Move to Folder"), submenu: Menu(items))
+    }
+    func deleteFolder(_ id: String) {
+        guard let folder = library.folder(id) else { return }
+        let n = library.count(inFolder: id)
+        Alert(tr("Delete the folder “\(folder.name)”?"), message: n == 0 ? tr("The folder is empty.") : tr("The playlists and folders in it are deleted too. The songs stay in the library."), style: .warning)
+            .button(tr("Delete"), role: .destructive) { [unowned self] in library.removeFolder(id) }.button(tr("Cancel"), role: .cancel).show(on: window)
+    }
+    func newSmartPlaylist() {
+        let folder = folderInView
+        SmartPlaylistSheet.show(nil, on: window) { [unowned self] list in var list = list; list.folder = folder; library.saveSmart(list); show(.smart(list.id)) }
+    }
     func editSmart(_ id: String) { if let old = library.smart(id) { SmartPlaylistSheet.show(old, on: window) { [unowned self] in library.saveSmart($0); refresh() } } }
     func delete(_ id: String) {
         if let smart = library.smart(id) {
@@ -365,6 +448,8 @@ final class MusicWindow {
         }
     }
     var playlistInView: String? { if album != nil { nil } else if case .list(let id) = place { id } else if case .smart(let id) = place { id } else { nil } }
+    /// The folder in view itself, for the menu bar.
+    var shownFolder: String? { if album == nil, case .folder(let id) = place { id } else { nil } }
     var smartInView: String? { if album == nil, case .smart(let id) = place { id } else { nil } }
     func showLyrics() { bar.showLyrics() }
 }

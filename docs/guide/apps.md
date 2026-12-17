@@ -216,12 +216,18 @@ Music plays the songs in your Music folder and other folders you add.
 - **Playlists** (saved as `.m3u8`) and favourites. **Smart playlists** (⌥⌘N) gather songs by
   rules (artist, genre, year, plays, when last played or added, length, favourite), all or any of
   them, perhaps only so many, and keep up by themselves.
+- **Playlist folders** (File › New Playlist Folder) hold playlists and other folders. A folder
+  shows and plays the songs of everything in it; its arrow in the sidebar opens and closes it, and
+  **Move to Folder** in a playlist's menu puts it somewhere else. A new playlist goes into the
+  folder in view.
 - **Lyrics** (⌥⌘L) shows the words of what plays: from a `.lrc` file beside the song, line by
   line as it is sung, or from the file's own tags.
 - **Window › Equalizer** (⌥⌘E) has ten bands, a preamp and the usual presets, from Acoustic to
   Vocal Booster. **Window › MiniPlayer** (⌥⌘M) is a small window with only what plays.
 - **Edit Names** (⌘I) writes titles, artists and covers into the files.
 - Songs are evened out in loudness where the files say how loud they are (ReplayGain).
+- **Crossfade songs** in Music Settings lets the end of a song fade into the next, over 1 to 12
+  seconds. Songs of an album that follow each other still run on without a fade.
 - The music keys on the keyboard and the Now Playing tile in Control Center control it.
 
 ## Player

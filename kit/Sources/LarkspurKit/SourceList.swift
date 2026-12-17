@@ -9,8 +9,12 @@ public final class SourceList<ID: Hashable>: View {
         public var note: String
         /// Belongs to the one above it.
         public var level: Int
-        public init(_ id: ID, _ title: String, _ symbol: Symbol? = nil, note: String = "", level: Int = 0) { (self.id, self.title, self.symbol, self.note, self.level) = (id, title, symbol, note, level) }
-        public static func == (a: Entry, b: Entry) -> Bool { a.id == b.id && a.title == b.title && a.note == b.note && a.level == b.level }
+        /// Whether what belongs to it shows, for one that holds others, such as a folder; nil for others.
+        public var isExpanded: Bool?
+        public init(_ id: ID, _ title: String, _ symbol: Symbol? = nil, note: String = "", level: Int = 0, isExpanded: Bool? = nil) {
+            (self.id, self.title, self.symbol, self.note, self.level, self.isExpanded) = (id, title, symbol, note, level, isExpanded)
+        }
+        public static func == (a: Entry, b: Entry) -> Bool { a.id == b.id && a.title == b.title && a.note == b.note && a.level == b.level && a.isExpanded == b.isExpanded }
     }
     public typealias Group = (title: String, entries: [Entry])
     /// Groups without entries are left out.
@@ -26,6 +30,8 @@ public final class SourceList<ID: Hashable>: View {
     /// Whether files can be dropped on one, and what is done with them.
     public var takesFiles: (ID) -> Bool = { _ in false }
     public var onFiles: (ID, [String]) -> Void = { _, _ in }
+    /// One that holds others was opened or closed.
+    public var onExpand: (ID, Bool) -> Void = { _, _ in }
     private var rows: [SourceRow<ID>] = []
     private let stack = Stack(.vertical, spacing: 1, insets: Insets(top: 4, left: 10, bottom: 12, right: 10), alignment: .fill)
     private let scroller: ScrollView
@@ -90,13 +96,26 @@ private final class SourceRow<ID: Hashable>: PressControl {
     private var isChosen: Bool { list?.selected == entry.id }
     func update() { setNeedsDisplay(); accessibilityChanged() }
     override func press() { list?.pick(entry.id) }
+    /// Where the arrow of one that opens is.
+    private var arrow: Rect { Rect(Theme.isRightToLeft ? 2 : bounds.width - 22, 0, 20, bounds.height) }
+    private func expand(_ on: Bool) { if let now = entry.isExpanded, now != on { list?.onExpand(entry.id, on) } }
     // It answers at once, as lists do.
-    override func mouseDown(_ event: MouseEvent) { base?.focus(self); press() }
+    override func mouseDown(_ event: MouseEvent) {
+        if let open = entry.isExpanded, arrow.contains(event.location) || event.clickCount == 2 { expand(!open); if event.clickCount == 2 { return } }
+        base?.focus(self)
+        press()
+    }
     override func mouseUp(_ event: MouseEvent) {}
     override func menu(for event: MouseEvent) -> Menu? { list?.menuOf(entry.id) }
     override func keyDown(_ event: KeyEvent) -> Bool {
         guard event.modifiers.isEmpty else { return super.keyDown(event) }
-        switch event.key { case .up: list?.step(-1); case .down: list?.step(1); default: return super.keyDown(event) }
+        switch event.key {
+        case .up: list?.step(-1)
+        case .down: list?.step(1)
+        case .right where entry.isExpanded != nil: expand(!Theme.isRightToLeft)
+        case .left where entry.isExpanded != nil: expand(Theme.isRightToLeft)
+        default: return super.keyDown(event)
+        }
         return true
     }
     override func focusChanged() { super.focusChanged(); setNeedsDisplay() }
@@ -115,13 +134,18 @@ private final class SourceRow<ID: Hashable>: PressControl {
             canvas.draw(symbol, in: Rect(rtl ? w - x - 20 : x, 0, 20, bounds.height), size: 17, weight: 1.5, isOn ? color : theme.accent)
             x += 26
         }
+        if let open = entry.isExpanded {
+            let r = arrow
+            canvas.draw(open ? .chevronDown : Theme.isRightToLeft ? .chevronLeft : .chevronRight, in: Rect(r.x + 4, (r.height - 12) / 2, 12, 12), size: 11, weight: 1.8, isOn ? color : theme.secondaryText)
+        }
+        let room = entry.isExpanded != nil ? 18.0 : 0
         let note = entry.note.isEmpty ? 0 : TextLayout(entry.note, font: Font(size: 11), color: color).width.rounded(.up) + 2
-        texts[0].draw(entry.title, in: Rect(rtl ? 8 + note : x, 0, w - x - 8 - note, bounds.height), font: Font(size: 13), color: color, on: canvas)
-        if note > 0 { texts[1].draw(entry.note, in: Rect(rtl ? 8 : w - 8 - note, 0, note, bounds.height), font: Font(size: 11), color: isOn ? color : theme.secondaryText, on: canvas) }
+        texts[0].draw(entry.title, in: Rect(rtl ? 8 + note + room : x, 0, w - x - 8 - note - room, bounds.height), font: Font(size: 13), color: color, on: canvas)
+        if note > 0 { texts[1].draw(entry.note, in: Rect(rtl ? 8 + room : w - 8 - note - room, 0, note, bounds.height), font: Font(size: 11), color: isOn ? color : theme.secondaryText, on: canvas) }
     }
     override var accessibility: Accessibility? {
         var out = Accessibility(.button, label: entry.title)
-        (out.description, out.actions, out.isSelected) = (entry.note, [.press], isChosen)
+        (out.description, out.actions, out.isSelected, out.isExpanded) = (entry.note, [.press], isChosen, entry.isExpanded)
         return out
     }
 }

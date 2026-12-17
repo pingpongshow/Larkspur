@@ -89,6 +89,29 @@ check("a preset sets the bands and turns it on", wait(lambda: conf()["equalizer"
 b = app.nodes("1K Hz", ("slider",))[0]; x, y, w, h = app.place(b); click(x + w / 2, y + 12); check("a band is slid by hand", wait(lambda: conf()["equalizer"]["bands"][5] > 10 and conf()["equalizer"]["preset"] == "", 4), conf().get("equalizer"))
 key(CMD, e.KEY_W); pump(0.4); key(CMD, e.KEY_LEFTALT, e.KEY_M); check("the MiniPlayer", wait(lambda: "MiniPlayer" in app.titles()), app.titles()); pump(0.8); picture("mini")
 app.press("Pause"); check("it pauses there", wait(lambda: status() == "Paused"), status()); key(CMD, e.KEY_W); pump(0.4)
-key(CMD, e.KEY_COMMA); check("settings", wait(lambda: "Music Settings" in app.titles()), app.titles()); picture("settings"); key(CMD, e.KEY_W)
+# Playlist folders, as in Apple Music.
+def sh(*c): return subprocess.run(c, capture_output=True, text=True, env=app.env).stdout.strip()
+def shown(name): return [n for n in steady(app.nodes)(name) if role(n) in ("list item", "radio button", "button", "tree item")]
+click(*at(side("Favorites"))); right_click(); app.pick("New Playlist Folder"); check("a folder is asked for", wait(lambda: app.has("New Playlist Folder")), app.said()); pump(0.4); key(CMD, e.KEY_A); type_text("Moods"); key(e.KEY_ENTER)
+check("a folder is made", wait(lambda: app.titles() == ["Moods"] and [f["name"] for f in saved().get("folders", [])] == ["Moods"]), (app.titles(), saved().get("folders")))
+check("which is empty yet", wait(lambda: app.has("No songs", None)), app.said())
+click(*at(side("Evening"))); right_click(); app.pick("Move to Folder", "Moods"); folder = lambda: saved()["folders"][0]["id"]
+check("a playlist goes into it", wait(lambda: saved()["playlists"][0].get("folder") == folder()), saved()["playlists"])
+go("Moods"); check("the folder shows the songs of its playlists", wait(lambda: rows("Fold") and rows("Polar Light")), titles()); picture("folder")
+x, y, w, h = app.place(side("Evening")); fx, fy, fw, fh = app.place(side("Moods")); check("the playlist is below the folder, moved in", y > fy, (y, fy))
+key(CMD, e.KEY_N); wait(lambda: app.has("New Playlist")); pump(0.4); type_text("Late"); key(e.KEY_ENTER)
+check("a new playlist goes into the folder in view", wait(lambda: any(p["name"] == "Late" and p.get("folder") == folder() for p in saved()["playlists"])), saved()["playlists"])
+conf = lambda: json.load(open(app.home + "/.config/larkspur/music.json"))
+click(fx + fw - 12, fy + fh / 2); check("a folder closes by its arrow", wait(lambda: not shown("Evening") and not shown("Late")), app.said()); check("and stays so", wait(lambda: conf().get("closedFolders") == [folder()]), conf().get("closedFolders")); picture("folder-closed")
+click(fx + fw - 12, fy + fh / 2); check("and opens again", wait(lambda: shown("Evening") and shown("Late")), app.said())
+# Crossfade: the next song begins while the last one fades.
+key(CMD, e.KEY_COMMA); check("settings", wait(lambda: "Music Settings" in app.titles()), app.titles()); app.press("Crossfade songs", ("toggle button", "check box", "switch"))
+check("crossfading is turned on", wait(lambda: conf().get("crossfades") is True), conf()); picture("settings"); key(CMD, e.KEY_W); pump(0.4)
+go("Evening"); app.press("Play"); check("the playlist plays", wait(lambda: '"Fold"' in about() and status() == "Playing", 6), about()); pump(1)
+sl = app.nodes("Position", ("slider",))[-1]; x, y, w, h = app.place(sl); began = time.time(); click(x + w * 0.5, y + h / 2)
+# Fold is 13 seconds, so it fades over 4.3 of them, from 2.2 seconds after the middle on, where it would end after 6.5.
+check("the next song comes before the end of the last", wait(lambda: '"Polar Light"' in about(), 10) and 1 < time.time() - began < 5, time.time() - began)
+check("while the last can still be heard", len([l for l in sh("pactl", "list", "short", "sink-inputs").splitlines() if l.strip()]) >= 2, sh("pactl", "list", "short", "sink-inputs"))
+pump(5); check("and then it plays by itself", status() == "Playing" and '"Polar Light"' in about(), (status(), about())); app.press("Pause")
 check("nothing crashed", not app.crashed(), app.crashed())
 finish()

@@ -109,8 +109,28 @@ enum SettingsWindow {
                 MusicSettings.change { $0.folders.append(path) }; Library.shared.look(); fill()
             }
         }
+        let now = MusicSettings.now
+        let seconds = Label(tr("\(Int(now.crossfadeSeconds)) s", context: "seconds"), font: Font(size: 13), isSecondary: true)
+        let length = Slider(now.crossfadeSeconds, in: 1...12, step: 1)
+        length.accessibilityLabel = tr("Crossfade length")
+        length.isEnabled = now.crossfades
+        length.onChange = { v in
+            MusicSettings.change { $0.crossfadeSeconds = v }
+            seconds.text = tr("\(Int(v)) s", context: "seconds")
+            seconds.superview?.setNeedsLayout()
+            Playback.shared.crossfadeChanged()
+        }
+        let cross = Switch(isOn: now.crossfades) { on in
+            MusicSettings.change { $0.crossfades = on }
+            length.isEnabled = on
+            Playback.shared.crossfadeChanged()
+        }
         let stack = Stack(.vertical, spacing: 14, insets: Insets(20), alignment: .fill, [
-            Card([Row(tr("Play everything equally loud"), note: tr("For songs whose file says how loud they are (ReplayGain)."), even)]), Heading(tr("Music Folders")), Card(rows), Stack(.horizontal, [Spacer(), add])])
+            Heading(tr("Playback")),
+            Card([Row(tr("Crossfade songs"), note: tr("The end of a song fades into the next one. Songs of an album that follow each other are not faded."), cross),
+                  Row(tr("Duration", context: "crossfade"), share: 0.5, seconds, length),
+                  Row(tr("Play everything equally loud"), note: tr("For songs whose file says how loud they are (ReplayGain)."), even)]),
+            Heading(tr("Music Folders")), Card(rows), Stack(.horizontal, [Spacer(), add])])
         window.content.subviews.forEach { $0.removeFromSuperview() }
         window.content.addSubview(Filling(stack))
         window.resizeContent(to: Size(480, stack.naturalSize(forWidth: 480).height.rounded(.up)))

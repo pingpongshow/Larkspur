@@ -48,6 +48,8 @@ struct SmartPlaylist: Codable, Equatable {
         }
     }
     var id = UUID().uuidString, name = "", rules = [Rule()], matchesAll = true
+    /// The folder it is in, if any.
+    var folder: String? = nil
     /// At most so many songs, chosen so; 0 for all.
     var limit = 0, limitBy = Limit.random
 
