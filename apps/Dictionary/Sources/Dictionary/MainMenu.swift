@@ -14,7 +14,7 @@ enum MainMenu {
         func source(_ title: String, _ i: Int, _ source: DictionaryWindow.Source) -> MenuItem {
             MenuItem(title, shortcut: Shortcut(Character("\(i)")), state: window?.source == source ? .on : .off) { DictionaryWindow.show(); DictionaryWindow.current?.look(up: DictionaryWindow.current?.word ?? "", in: source) }
         }
-        view.submenu!.items = [source(tr("Dictionary"), 1, .meanings), source(tr("Thesaurus"), 2, .thesaurus)] + (window?.files.prefix(3).enumerated().map { source($1.name, $0 + 3, .file($1.id)) } ?? [])
+        view.submenu!.items = [source(tr("All", context: "sources"), 1, .all), source(tr("Dictionary"), 2, .meanings), source(tr("Thesaurus"), 3, .thesaurus)] + (window?.files.prefix(3).enumerated().map { source($1.name, $0 + 4, .file($1.id)) } ?? [])
             + [.separator, MenuItem(tr("Bigger Text"), shortcut: Shortcut("="), isEnabled: settings.size < DictionarySettings.sizes.upperBound) { DictionaryWindow.current?.changeSize(1) },
                MenuItem(tr("Smaller Text"), shortcut: Shortcut("-"), isEnabled: settings.size > DictionarySettings.sizes.lowerBound) { DictionaryWindow.current?.changeSize(-1) },
                MenuItem(tr("Standard Size")) { DictionaryWindow.current?.changeSize(nil) }]

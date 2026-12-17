@@ -9,7 +9,7 @@ final class DictionaryWindow {
         current!.window.activate(token: token)
     }
     /// What is looked into.
-    enum Source: Equatable { case meanings, thesaurus, file(String) }
+    enum Source: Equatable { case all, meanings, thesaurus, file(String) }
     struct Place: Equatable { var word: String, source: Source }
 
     let window: Window
@@ -17,18 +17,18 @@ final class DictionaryWindow {
     private let sources: SegmentedControl, list: TableView, holder = Holder()
     private(set) var files = DictionaryFile.all()
     private var words: [String] = [], isRecent = true, areGuesses = false
-    private(set) var source = Source.meanings, word = ""
+    private(set) var source = Source.all, word = ""
     private var past: [Place] = [], future: [Place] = []
     private var preparing = Set<String>()
 
     private init() {
-        let choices: [Source] = [.meanings, .thesaurus] + files.prefix(3).map { .file($0.id) }
+        let choices: [Source] = [.all, .meanings, .thesaurus] + files.prefix(3).map { .file($0.id) }
         var choose: (Int) -> Void = { _ in }, text: (Int) -> String = { _ in "" }
-        sources = SegmentedControl([tr("Dictionary"), tr("Thesaurus")] + files.prefix(3).map(\.name)) { choose($0) }
+        sources = SegmentedControl([tr("All", context: "sources"), tr("Dictionary"), tr("Thesaurus")] + files.prefix(3).map(\.name)) { choose($0) }
         sources.accessibilityLabel = tr("Sources")
         list = TableView(list: 0, style: .sidebar) { text($0) }
         list.accessibilityLabel = tr("Words")
-        window = Window(title: tr("Dictionary"), size: Size(820, 580), minimumSize: Size(560, 360), toolbar: Toolbar(leading: [back, forward], center: sources, search: field))
+        window = Window(title: tr("Dictionary"), size: Size(940, 600), minimumSize: Size(560, 360), toolbar: Toolbar(leading: [back, forward], center: sources, search: field))
         window.content.addSubview(Filling(SplitView(side: SidebarBackground(list), main: holder, length: 200, limits: 150...320)))
         choose = { [unowned self] in look(up: word, in: choices[$0]) }
         text = { [unowned self] in words.indices.contains($0) ? words[$0] : "" }
@@ -50,7 +50,10 @@ final class DictionaryWindow {
     }
 
     private var file: DictionaryFile? { if case .file(let id) = source { files.first { $0.id == id } } else { nil } }
-    private func knows(_ word: String) -> Bool { if let file { !file.entries(word).isEmpty } else { !WordNet.shared.entries(word).isEmpty } }
+    private func knows(_ word: String) -> Bool {
+        if let file { return !file.entries(word).isEmpty }
+        return !WordNet.shared.entries(word).isEmpty || source == .all && files.contains { $0.prepared && !$0.entries(word).isEmpty }
+    }
 
     private func typed(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespaces)
@@ -59,7 +62,7 @@ final class DictionaryWindow {
         if isRecent { words = DictionarySettings.store.settings.recent } else {
             words = file?.words(startingWith: text) ?? WordNet.shared.words(startingWith: text)
             // "geese" is not in the list itself.
-            if source == .meanings || source == .thesaurus {
+            if file == nil {
                 if words.isEmpty { words = WordNet.shared.entries(text).map(\.word) }
                 if words.isEmpty { words = WordNet.shared.near(text); areGuesses = true }
             }
@@ -106,7 +109,7 @@ final class DictionaryWindow {
     func show() {
         let size = DictionarySettings.store.settings.size, onWord: (String) -> Void = { [unowned self] in look(up: $0) }
         (back.isEnabled, forward.isEnabled) = (canGoBack, canGoForward)
-        sources.select(source == .meanings ? 0 : source == .thesaurus ? 1 : 2 + (files.firstIndex { $0.id == file?.id } ?? 0))
+        sources.select(source == .all ? 0 : source == .meanings ? 1 : source == .thesaurus ? 2 : 3 + (files.firstIndex { $0.id == file?.id } ?? 0))
         window.title = word.isEmpty ? tr("Dictionary") : tr("Dictionary — \(word)")
         defer { MainMenu.refresh() }
         if let file, !file.prepared { prepare(file); return holder.show(Note(tr("Getting “\(file.name)” ready…"), tr("This is needed only once."))) }
@@ -114,7 +117,15 @@ final class DictionaryWindow {
         var article: Article?
         var isKnown = false
         printable = nil
-        if let file {
+        if source == .all {
+            let entries = WordNet.shared.entries(word), more = files.prefix(3).filter(\.prepared).map { (name: $0.name, texts: $0.entries(word)) }
+            for file in files.prefix(3) where !file.prepared { prepare(file) }
+            isKnown = !entries.isEmpty || more.contains { !$0.texts.isEmpty }
+            if isKnown {
+                article = Article(all: entries, files: more, size: size, onWord)
+                printable = { Article(all: entries, files: more, size: 11, { _ in }) }
+            }
+        } else if let file {
             let texts = file.entries(word)
             if !texts.isEmpty {
                 article = Article(word, texts: texts, from: file.name, size: size, onWord)
@@ -134,8 +145,8 @@ final class DictionaryWindow {
         if let article {
             holder.show(article)
             DictionarySettings.store.change { $0.saw(word) }
-        } else if isKnown { holder.show(Note(tr("No Other Words"), tr("The thesaurus has nothing that goes with “\(word)”."))) } else {
-            let near = file == nil ? WordNet.shared.near(word) : []
+        } else if isKnown, source == .thesaurus { holder.show(Note(tr("No Other Words"), tr("The thesaurus has nothing that goes with “\(word)”."))) } else {
+            let near = file == nil && !isKnown ? WordNet.shared.near(word) : []
             holder.show(Note(tr("“\(word)” Was Not Found"), near.isEmpty ? tr("There is nothing about it in this dictionary.") : tr("Did you mean one of these?"), near, size: size, onWord))
         }
     }
@@ -143,7 +154,7 @@ final class DictionaryWindow {
         guard preparing.insert(file.id).inserted else { return }
         Application.shared.loop.inBackground({ file.prepare() }) { [weak self] isReady in
             guard let self else { return }
-            if isReady { preparing.remove(file.id); if file === self.file { typed(field.text); show() } }
+            if isReady { preparing.remove(file.id); if file === self.file || source == .all { typed(field.text); show() } }
             else if file === self.file { holder.show(Note(tr("“\(file.name)” Cannot Be Read"), tr("Its files are damaged or incomplete."))) }
         }
     }

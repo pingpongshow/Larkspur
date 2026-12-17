@@ -16,8 +16,8 @@
   "Getting “{0}” ready…": "Preparando «{0}»…",
   "Go": "Ir",
   "Its files are damaged or incomplete.": "Sus archivos están dañados o incompletos.",
-  "Look up a word": "Buscar una palabra",
   "Look Up “{0}”": "Consultar «{0}»",
+  "Look up a word": "Buscar una palabra",
   "No Other Words": "No hay otras palabras",
   "No Recent Words": "No hay palabras recientes",
   "No Words": "No hay palabras",
@@ -34,6 +34,7 @@
   "This is needed only once.": "Solo hace falta una vez.",
   "Type a word, or click any word in a text to look it up.\nEverything is on this computer. Nothing is sent.": "Escribe una palabra o haz clic en cualquier palabra de un texto para buscarla.\nTodo está en este ordenador. No se envía nada.",
   "Words": "Palabras",
+  "[sources] All": "Todos",
   "“{0}” Cannot Be Read": "No se puede leer «{0}»",
   "“{0}” Was Not Found": "No se ha encontrado «{0}»"
 }

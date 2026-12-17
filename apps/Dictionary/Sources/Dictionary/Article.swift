@@ -117,13 +117,16 @@ final class Article: View {
     private func head(_ word: String, _ size: Double) {
         let label = Label(word, font: Font(size: (size * 2.1).rounded(), weight: 600, family: "Noto Serif"), maxLines: 3)
         label.isHeading = true
-        add(label, gap: parts.isEmpty ? 24 : size * 2.4)
+        add(label, gap: parts.isEmpty ? 24 : parts.last?.view is SectionBar ? size * 0.6 : size * 2.4)
     }
     private func title(_ text: String, _ size: Double, gap: Double) { let label = Label(text, font: Font(size: size, weight: 700)); label.color = Ink.link; label.isHeading = true; add(label, gap: gap) }
 
     /// What a word means.
     init(_ entries: [WordNet.Entry], size: Double, _ onWord: @escaping (String) -> Void) {
         super.init()
+        meanings(entries, size, onWord)
+    }
+    private func meanings(_ entries: [WordNet.Entry], _ size: Double, _ onWord: @escaping (String) -> Void) {
         var last: String?
         for entry in entries {
             if entry.word != last { head(entry.word, size); last = entry.word }
@@ -140,6 +143,10 @@ final class Article: View {
     /// Which words mean the same, the opposite, and so on.
     init(thesaurus entries: [WordNet.Entry], size: Double, _ onWord: @escaping (String) -> Void) {
         super.init()
+        thesaurus(entries, size, onWord)
+    }
+    private func thesaurus(_ entries: [WordNet.Entry], _ size: Double, _ onWord: @escaping (String) -> Void) {
+        let start = parts.count
         var last: String?
         for entry in entries {
             let senses = entry.senses.filter { !$0.synonyms.isEmpty || !$0.others.isEmpty }
@@ -152,12 +159,15 @@ final class Article: View {
                 for relation in WordNet.Relation.allCases { if let words = sense.others[relation] { add(WordsRow(relation.title, words, size: size, onWord), gap: 6) } }
             }
         }
-        if !parts.isEmpty { source("WordNet 3.0 © 2006 Princeton University", size) }
+        if parts.count > start { source("WordNet 3.0 © 2006 Princeton University", size) }
     }
     var isEmpty: Bool { parts.isEmpty }
     /// From a dictionary that only has text.
     init(_ word: String, texts: [String], from name: String, size: Double, _ onWord: @escaping (String) -> Void) {
         super.init()
+        text(texts, from: name, size, onWord)
+    }
+    private func text(_ texts: [String], from name: String, _ size: Double, _ onWord: @escaping (String) -> Void) {
         for text in texts {
             var lines = text.components(separatedBy: "\n")
             head(lines.removeFirst().replacingOccurrences(of: "{", with: "").replacingOccurrences(of: "}", with: ""), size * 0.72)
@@ -167,6 +177,22 @@ final class Article: View {
             }
         }
         source(name, size)
+    }
+    /// One source after another, as All on the Mac, each under its name.
+    init(all entries: [WordNet.Entry], files: [(name: String, texts: [String])], size: Double, _ onWord: @escaping (String) -> Void) {
+        super.init()
+        func section(_ name: String, _ fill: () -> Void) {
+            let start = parts.count
+            add(SectionBar(name, size: size), gap: parts.isEmpty ? 18 : size * 2.4)
+            fill()
+            // A source with nothing to say about the word is left out.
+            if parts.count == start + 1 { parts.removeLast().view.removeFromSuperview() }
+        }
+        if !entries.isEmpty {
+            section(tr("Dictionary")) { meanings(entries, size, onWord) }
+            section(tr("Thesaurus")) { thesaurus(entries, size, onWord) }
+        }
+        for file in files where !file.texts.isEmpty { section(file.name) { text(file.texts, from: file.name, size, onWord) } }
     }
     private func source(_ text: String, _ size: Double) { add(Label(text, font: Font(size: 11.5), isSecondary: true, maxLines: 2), gap: size * 2.4) }
 
@@ -184,6 +210,22 @@ final class Article: View {
     }
     override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 600, arrange(width ?? 600, false)) }
     override func layout() { arrange(bounds.width, true) }
+}
+
+/// The name of a source in All, over a line.
+private final class SectionBar: View {
+    private let title: String, size: Double
+    private var text = CachedText()
+    init(_ title: String, size: Double) {
+        (self.title, self.size) = (title, size)
+        super.init()
+    }
+    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 400, (size * 1.9).rounded()) }
+    override func draw(_ canvas: Canvas) {
+        canvas.fill(Rect(0, bounds.height - 1, bounds.width, 1), theme.separator)
+        text.draw(title.uppercased(), in: Rect(0, 0, bounds.width, bounds.height - 4), font: Font(size: (size * 0.78).rounded(), weight: 700), color: theme.secondaryText, alignment: Theme.isRightToLeft ? .trailing : .leading, on: canvas)
+    }
+    override var accessibility: Accessibility? { Accessibility(.heading, label: title) }
 }
 
 /// The number of a meaning.

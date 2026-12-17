@@ -354,6 +354,7 @@ menu bar.
 Some 147,000 English words with meanings, examples and a thesaurus, all on your computer.
 **Look Up** is in the context menu of any text in Larkspur's apps, and ⌘Space defines words too.
 **File › Add Dictionary** takes dictd dictionaries, such as FreeDict's translating dictionaries.
+**All** (⌘1) shows what every source says about a word on one page, each under its name.
 
 ## Fonts
 
