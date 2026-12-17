@@ -14,6 +14,10 @@ public struct RichText: Equatable, Sendable {
         public var link: String?
         /// What stands here, on U+FFFC.
         public var attachment: String?
+        /// A family of its own, and a size in points, instead of those of the paragraph.
+        public var font: String?, size: Double?
+        /// Colours of its own, as 0xRRGGBB: of the letters, and behind them.
+        public var color: UInt32?, background: UInt32?
         public init() {}
         public static let plain = Style()
         /// What typing after it goes on with.
@@ -27,6 +31,10 @@ public struct RichText: Equatable, Sendable {
             highlight = try? c.decodeIfPresent(Highlight.self, forKey: .highlight)
             link = try c.decodeIfPresent(String.self, forKey: .link)
             attachment = try c.decodeIfPresent(String.self, forKey: .attachment)
+            font = try c.decodeIfPresent(String.self, forKey: .font)
+            size = try c.decodeIfPresent(Double.self, forKey: .size).map { max(1, min(512, $0)) }
+            color = try c.decodeIfPresent(UInt32.self, forKey: .color)
+            background = try c.decodeIfPresent(UInt32.self, forKey: .background)
         }
         public func encode(to e: Encoder) throws {
             var c = e.container(keyedBy: CodingKeys.self)
@@ -37,8 +45,12 @@ public struct RichText: Equatable, Sendable {
             try c.encodeIfPresent(highlight, forKey: .highlight)
             try c.encodeIfPresent(link, forKey: .link)
             try c.encodeIfPresent(attachment, forKey: .attachment)
+            try c.encodeIfPresent(font, forKey: .font)
+            try c.encodeIfPresent(size, forKey: .size)
+            try c.encodeIfPresent(color, forKey: .color)
+            try c.encodeIfPresent(background, forKey: .background)
         }
-        private enum CodingKeys: String, CodingKey { case isBold = "b", isItalic = "i", isUnderlined = "u", isStruck = "s", highlight = "h", link = "a", attachment = "x" }
+        private enum CodingKeys: String, CodingKey { case isBold = "b", isItalic = "i", isUnderlined = "u", isStruck = "s", highlight = "h", link = "a", attachment = "x", font = "f", size = "z", color = "c", background = "bg" }
     }
     /// Colours that make words stand out, each with a light background.
     public enum Highlight: String, CaseIterable, Codable, Sendable {
@@ -66,7 +78,7 @@ public struct RichText: Equatable, Sendable {
             public var level: Int? { switch self { case .title: 1; case .heading: 2; case .subheading: 3; default: nil } }
             public var isList: Bool { self == .bullet || self == .dash || self == .number || self == .checklist }
         }
-        public enum Alignment: String, Codable, Sendable { case leading, center, trailing }
+        public enum Alignment: String, Codable, Sendable { case leading, center, trailing, justified }
         public var kind = Kind.body
         /// How far in, from 0.
         public var indent = 0
@@ -74,6 +86,8 @@ public struct RichText: Equatable, Sendable {
         /// A heading whose part is folded away.
         public var isCollapsed = false
         public var alignment = Alignment.leading
+        /// How far apart its lines are, from 1 for single spacing.
+        public var spacing = 1.0
         public init(_ kind: Kind = .body) { self.kind = kind }
         public init(from d: Decoder) throws {
             let c = try d.container(keyedBy: CodingKeys.self)
@@ -83,6 +97,7 @@ public struct RichText: Equatable, Sendable {
             isChecked = try c.decodeIfPresent(Bool.self, forKey: .isChecked) ?? false
             isCollapsed = try c.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
             alignment = (try? c.decodeIfPresent(Alignment.self, forKey: .alignment)) ?? .leading
+            spacing = max(0.5, min(4, try c.decodeIfPresent(Double.self, forKey: .spacing) ?? 1))
         }
         public func encode(to e: Encoder) throws {
             var c = e.container(keyedBy: CodingKeys.self)
@@ -92,8 +107,9 @@ public struct RichText: Equatable, Sendable {
             if isChecked { try c.encode(true, forKey: .isChecked) }
             if isCollapsed { try c.encode(true, forKey: .isCollapsed) }
             if alignment != .leading { try c.encode(alignment, forKey: .alignment) }
+            if spacing != 1 { try c.encode(spacing, forKey: .spacing) }
         }
-        private enum CodingKeys: String, CodingKey { case kind = "k", indent = "n", isQuote = "q", isChecked = "c", isCollapsed = "f", alignment = "al" }
+        private enum CodingKeys: String, CodingKey { case kind = "k", indent = "n", isQuote = "q", isChecked = "c", isCollapsed = "f", alignment = "al", spacing = "ls" }
         public static let deepest = 8
         /// What the paragraph after this one is, once Return is pressed at its end.
         public var next: Paragraph {

@@ -9,7 +9,7 @@ final class EditorWindow {
 
     let window: Window
     private(set) var tabs: [Document] = [], current = 0
-    private let bar = TabBar(), find = FindBar(), status = StatusBar(), holder = Holder()
+    private let bar = TabBar(), find = FindBar(), status = StatusBar(), holder = Holder(), format = FormatBar()
     var document: Document { tabs[current] }
 
     // MARK: Opening
@@ -77,7 +77,7 @@ final class EditorWindow {
         window = Window(title: document.name, size: Size(720, 560), minimumSize: Size(320, 160))
         holder.owner = self
         (bar.isHidden, find.isHidden) = (true, true)
-        for view in [bar, find, status] as [View] { holder.addSubview(view) }
+        for view in [bar, format, find, status] as [View] { holder.addSubview(view) }
         window.content.addSubview(Filling(holder))
         bar.onSelect = { [unowned self] in select($0) }
         bar.onClose = { [unowned self] in askToClose($0) }
@@ -125,6 +125,7 @@ final class EditorWindow {
         document.onChange = { [unowned self] in titlesChanged() }
         document.onText = { [unowned self, unowned document] in if document === self.document { textChanged() } }
         document.onSelect = { [unowned self, unowned document] in if document === self.document { selectionChanged() } }
+        document.rich.onRichChange = { [unowned self, unowned document] in if document === self.document { format.update() } }
     }
     func add(_ document: Document) {
         connect(document)
@@ -132,28 +133,34 @@ final class EditorWindow {
         tabs.insert(document, at: at)
         show(at)
     }
-    private func disconnect(_ document: Document) { (document.onChange, document.onText, document.onSelect) = ({}, {}, {}) }
+    private func disconnect(_ document: Document) { (document.onChange, document.onText, document.onSelect, document.rich.onRichChange) = ({}, {}, {}, {}) }
     private func replace(_ document: Document) {
         disconnect(self.document)
-        self.document.scroller.removeFromSuperview()
+        self.document.plainScroller.removeFromSuperview()
+        self.document.richScroller.removeFromSuperview()
         connect(document)
         tabs[current] = document
         show(current)
     }
     private func index(of document: Document) -> Int? { tabs.firstIndex { $0 === document } }
-    func select(_ i: Int) { if tabs.indices.contains(i), i != current { show(i) } else { window.focus(document.view) } }
+    func select(_ i: Int) { if tabs.indices.contains(i), i != current { show(i) } else { window.focus(document.field) } }
     func step(_ by: Int) { select((current + by + tabs.count) % tabs.count) }
     private func show(_ i: Int) {
         current = i
-        for (j, tab) in tabs.enumerated() where j != i && tab.scroller.superview != nil { tab.scroller.removeFromSuperview() }
+        for (j, tab) in tabs.enumerated() {
+            for scroller in [tab.plainScroller, tab.richScroller] where scroller.superview != nil && (j != i || scroller !== tab.scroller) { scroller.removeFromSuperview() }
+        }
         if document.scroller.superview == nil { holder.addSubview(document.scroller) }
+        format.text = document.rich
+        format.isHidden = !document.isRich
+        format.update()
         window.onCloseTab = tabs.count > 1 ? { [unowned self] in askToClose(current) } : nil
         bar.isHidden = tabs.count < 2
         holder.setNeedsLayout()
         titlesChanged()
         if !find.isHidden { search(moves: false) }
         selectionChanged()
-        window.focus(document.view)
+        window.focus(document.field)
     }
     func askToClose(_ i: Int) {
         let document = tabs[i]
@@ -169,7 +176,8 @@ final class EditorWindow {
     private func take(_ i: Int) -> Document {
         let document = tabs.remove(at: i)
         disconnect(document)
-        document.scroller.removeFromSuperview()
+        document.plainScroller.removeFromSuperview()
+        document.richScroller.removeFromSuperview()
         show(i < current ? current - 1 : min(current, tabs.count - 1))
         return document
     }
@@ -188,6 +196,7 @@ final class EditorWindow {
         window.title = document.name
         window.document = (document.path.map { URL(fileURLWithPath: $0) }, document.isEdited)
         if tabs.count > 1 { bar.show(tabs.map { .init(ObjectIdentifier($0), title($0), hasNews: $0.isEdited) }, selected: current) }
+        for choice in [status.encoding, status.ending, status.tabs] { choice.isHidden = document.isRich }
         status.encoding.text = document.encoding.title
         status.ending.text = document.ending.title
         status.tabs.text = document.tabs.usesSpaces ? tr("Spaces: \(document.tabs.width)") : tr("Tabs: \(document.tabs.width)")
@@ -215,7 +224,8 @@ final class EditorWindow {
     }
     /// `then` runs only if it was saved.
     func save(_ document: Document, then: @escaping () -> Void = {}) {
-        guard let path = document.path else { return saveAs(document, then: then) }
+        // Made plain or rich since, it needs a name of that kind.
+        guard let path = document.path, document.fitsItsFile else { return saveAs(document, then: then) }
         guard !document.isStale else {
             Alert(tr("“\(document.name)” was changed by another app."), message: tr("Saving replaces what it contains now with your version."), style: .warning)
                 .button(tr("Save Anyway"), role: .destructive) { [weak self] in self?.write(document, path, then) }
@@ -238,13 +248,50 @@ final class EditorWindow {
     }
     func saveAs(_ document: Document, then: @escaping () -> Void = {}) {
         let encodings = TextEncoding.all.map(\.encoding), chosen = encodings.firstIndex(of: document.encoding) ?? 0
-        let choice = FileDialog.Choice("encoding", tr("Text Encoding"), options: TextEncoding.all.enumerated().map { ("\($0)", $1.title) }, selected: "\(chosen)")
+        let kind = FileDialog.Choice("format", tr("File Format"), options: [("rich", tr("Rich Text Document")), ("plain", tr("Plain Text"))], selected: document.isRich ? "rich" : "plain")
+        let choice = FileDialog.Choice("encoding", tr("Plain Text Encoding"), options: TextEncoding.all.enumerated().map { ("\($0)", $1.title) }, selected: "\(chosen)")
         let folder = document.path.map { ($0 as NSString).deletingLastPathComponent }
-        FileDialog.save(tr("Save"), name: document.path == nil ? ((document.name as NSString).pathExtension.isEmpty ? document.name + ".txt" : document.name) : document.name, in: folder, choices: [choice], on: window) { [weak self] answer in
-            guard let self, let answer, let path = answer.files.first else { return }
+        FileDialog.save(tr("Save"), name: Self.name(document.name, rich: document.isRich, fresh: document.path == nil), in: folder, choices: [kind, choice], on: window) { [weak self] answer in
+            guard let self, let answer, var path = answer.files.first else { return }
             let encoding = answer.choices["encoding"].flatMap(Int.init).flatMap { encodings.indices.contains($0) ? encodings[$0] : nil }
-            write(document, path, as: encoding, then)
+            let rich = (answer.choices["format"] ?? (document.isRich ? "rich" : "plain")) == "rich"
+            path = (path as NSString).deletingLastPathComponent + "/" + Self.name((path as NSString).lastPathComponent, rich: rich, fresh: false)
+            let go = { [weak self] in self?.write(document, path, as: encoding, then) ?? () }
+            if rich, !document.isRich { document.makeRich(); show(current); return go() }
+            if !rich, document.isRich {
+                // As in TextEdit: plain text loses what makes it rich, so one is asked first.
+                Alert(tr("Convert this document to plain text?"), message: tr("Making a rich text document plain will lose all text styles (such as fonts and colors)."), style: .warning)
+                    .button(tr("OK")) { [weak self] in document.makePlain(); self?.show(self?.current ?? 0); go() }
+                    .button(tr("Cancel"), role: .cancel).show(on: window)
+                return
+            }
+            go()
         }
+    }
+    /// A name with the ending that its kind of file needs.
+    static func name(_ name: String, rich: Bool, fresh: Bool) -> String {
+        let ending = (name as NSString).pathExtension.lowercased(), bare = (name as NSString).deletingPathExtension
+        if rich { return Document.richEndings.contains(ending) ? name : (ending == "txt" ? bare : name) + ".rtf" }
+        if Document.richEndings.contains(ending) { return bare + ".txt" }
+        return fresh && ending.isEmpty ? name + ".txt" : name
+    }
+
+    // MARK: Plain and rich
+
+    /// Format › Make Plain Text, after asking if it would lose something.
+    func makePlain() {
+        let document = document
+        guard document.isRich else { return }
+        let plain = document.rich.richText == RichText(document.rich.text)
+        guard !plain else { document.makePlain(); return show(current) }
+        Alert(tr("Convert this document to plain text?"), message: tr("Making a rich text document plain will lose all text styles (such as fonts and colors)."), style: .warning)
+            .button(tr("OK")) { [weak self] in document.makePlain(); if let self, self.document === document { show(current) } }
+            .button(tr("Cancel"), role: .cancel).show(on: window)
+    }
+    func makeRich() {
+        guard !document.isRich else { return }
+        document.makeRich()
+        show(current)
     }
     func duplicate() {
         let used = Set(Self.all.flatMap(\.tabs).map(\.name)), source = document
@@ -314,7 +361,7 @@ final class EditorWindow {
         })
         reopen.isEnabled = document.path != nil
         return [reopen, MenuItem(tr("Save With"), submenu: list { [unowned self, unowned document] encoding in
-            if encoding.encode(document.view.text) == nil {
+            if encoding.encode(document.text) == nil {
                 return Alert(tr("This text can’t be saved as \(encoding.title)."), message: Document.cannotEncode, style: .warning).show(on: window).activate()
             }
             document.set(encoding)
@@ -336,38 +383,38 @@ final class EditorWindow {
     private func search(moves: Bool) {
         searching += 1
         delayed?.cancel()
-        let pattern = find.pattern, text = document.view.text, turn = searching, loop = Application.shared.loop
+        let pattern = find.pattern, text = document.text, turn = searching, loop = Application.shared.loop
         guard !pattern.text.isEmpty else { return found([], moves: false) }
         if pattern.isExpression, (try? pattern.compiled()) == nil {
-            document.view.marks = []
+            document.marks = []
             return find.show(tr("Not a valid expression"), found: 0)
         }
         if text.utf8.count < 300_000 { return found(pattern.matches(in: text), moves: moves) }
         // A long text is searched beside, so that one can go on typing.
-        document.view.marks = []
+        document.marks = []
         Self.queue.async {
             let ranges = pattern.matches(in: text)
             loop.post { [weak self] in if let self, searching == turn { found(ranges, moves: moves) } }
         }
     }
     private func found(_ ranges: [Range<Int>], moves: Bool) {
-        let view = document.view
+        let view = document
         view.marks = ranges
         if moves, !ranges.isEmpty { go(to: nearest(from: view.selectedRange.lowerBound)) } else { showCount() }
     }
     private func nearest(from offset: Int) -> Int {
-        let marks = document.view.marks
+        let marks = document.marks
         var (low, high) = (0, marks.count)
         while low < high { let middle = (low + high) / 2; if marks[middle].lowerBound < offset { low = middle + 1 } else { high = middle } }
         return low < marks.count ? low : 0
     }
     private func go(to i: Int) {
-        document.view.reveal(document.view.marks[i])
+        document.reveal(document.marks[i])
         showCount()
     }
     private func showCount() {
         guard !find.isHidden else { return }
-        let view = document.view, marks = view.marks, selection = view.selectedRange
+        let view = document, marks = view.marks, selection = view.selectedRange
         guard !find.pattern.text.isEmpty else { return find.show("", found: 0) }
         guard !marks.isEmpty else { return find.show(tr("Not found"), found: 0) }
         let here = nearest(from: selection.lowerBound)
@@ -376,21 +423,22 @@ final class EditorWindow {
     }
     private func textChanged() {
         guard !find.isHidden, !find.pattern.text.isEmpty else { return }
-        if document.view.text.utf8.count < 300_000 { return search(moves: false) }
+        if document.text.utf8.count < 300_000 { return search(moves: false) }
         // The old places are wrong now.
         searching += 1
-        document.view.marks = []
+        document.marks = []
         delayed?.cancel()
         delayed = Application.shared.loop.schedule(after: 0.3) { [weak self] in self?.search(moves: false) }
     }
     private func selectionChanged() {
-        let view = document.view, selection = view.selectedRange, (line, column) = view.position(of: selection.lowerBound)
+        let view = document, selection = view.selectedRange, (line, column) = view.position(of: selection.lowerBound)
         var text = tr("Line \(line), Column \(column)")
         if !selection.isEmpty {
             let count = selection.count < 1_000_000 ? view.selectedText.count : selection.count
             text = tr("Line \(line), Column \(column) — \(count.formatted()) characters selected", one: "Line \(line), Column \(column) — \(count.formatted()) character selected", count: count)
         }
         status.show(text)
+        if document.isRich { format.update() }
         if !find.isHidden, !view.marks.isEmpty { showCount() }
     }
 
@@ -399,14 +447,14 @@ final class EditorWindow {
         find.isHidden = false
         if replaces || wasHidden { find.replaces = replaces }
         // What is selected is often what one looks for.
-        let selected = document.view.selectedText
+        let selected = document.selectedText
         if wasHidden, !selected.isEmpty, selected.count < 200, !selected.contains("\n") { find.set(selected) }
         holder.setNeedsLayout()
         find.edit()
         search(moves: false)
     }
     func findNext(up: Bool) {
-        let view = document.view, marks = view.marks
+        let view = document, marks = view.marks
         if find.isHidden, !find.pattern.text.isEmpty {
             find.isHidden = false
             holder.setNeedsLayout()
@@ -422,7 +470,7 @@ final class EditorWindow {
         } else { go(to: marks[next] == selection ? (next + 1) % marks.count : next) }
     }
     func findSelection() {
-        let text = document.view.selectedText
+        let text = document.selectedText
         guard !text.isEmpty else { return }
         find.isHidden = false
         find.set(text)
@@ -432,12 +480,12 @@ final class EditorWindow {
     func endFinding() {
         find.isHidden = true
         searching += 1
-        (document.view.marks, document.view.currentMark) = ([], nil)
+        (document.marks, document.currentMark) = ([], nil)
         holder.setNeedsLayout()
-        window.focus(document.view)
+        window.focus(document.field)
     }
     private func replaceOne() {
-        let view = document.view
+        let view = document
         // First show what would be replaced.
         guard let here = view.currentMark else { return findNext(up: false) }
         let places = find.pattern.replacements(for: [view.marks[here]], in: view.text, with: find.replacement)
@@ -447,7 +495,7 @@ final class EditorWindow {
         if !view.marks.isEmpty { go(to: nearest(from: end)) }
     }
     private func replaceAll() {
-        let view = document.view, places = find.pattern.replacements(for: view.marks, in: view.text, with: find.replacement)
+        let view = document, places = find.pattern.replacements(for: view.marks, in: view.text, with: find.replacement)
         guard !places.isEmpty else { return Sound.alert() }
         let start = view.selectedRange.lowerBound
         // Where the caret was, by what changed before it.
@@ -459,7 +507,7 @@ final class EditorWindow {
     // MARK: Other commands
 
     func goToLine() {
-        let view = document.view, field = TextField("\(view.position(of: view.selectedRange.lowerBound).line)")
+        let view = document, field = TextField("\(view.position(of: view.selectedRange.lowerBound).line)")
         field.accessibilityLabel = tr("Line")
         let alert = Alert(tr("Go to Line"), message: tr("1 to \(view.lineCount.formatted())"))
         alert.extra = field
@@ -472,7 +520,7 @@ final class EditorWindow {
     }
     /// Changes the letters of what is selected, or of the word at the caret.
     func transform(_ change: (String) -> String) {
-        let view = document.view
+        let view = document
         if view.selectedRange.isEmpty { view.selectWord() }
         let range = view.selectedRange, new = change(view.selectedText)
         guard !range.isEmpty, new != view.selectedText else { return }
@@ -485,6 +533,7 @@ final class EditorWindow {
         override func layout() {
             var y = 0.0, bottom = bounds.height
             if !owner.bar.isHidden { owner.bar.frame = Rect(0, 0, bounds.width, TabBar.height); y = TabBar.height }
+            if !owner.format.isHidden { owner.format.frame = Rect(0, y, bounds.width, FormatBar.height); y += FormatBar.height }
             if !owner.find.isHidden { owner.find.frame = Rect(0, y, bounds.width, owner.find.height); y += owner.find.height }
             owner.status.isHidden = !EditorSettings.now.showsStatus
             if !owner.status.isHidden { bottom -= StatusBar.height; owner.status.frame = Rect(0, bottom, bounds.width, StatusBar.height) }
@@ -498,7 +547,18 @@ final class EditorWindow {
     private var printPages: PrintPages {
         let pages = PrintPages(title: document.name)
         let now = EditorSettings.now
-        pages.text(document.view.text, font: Font(size: min(now.size, 11), family: now.font))
+        if document.isRich {
+            let text = document.rich.richText
+            pages.view(forWidth: { width in
+                let v = RichTextView(text)
+                (v.textInset, v.allowsEditing, v.textSize) = (Size(0, 0), false, now.richSize)
+                v.textFamily = now.richFont.isEmpty ? nil : now.richFont
+                v.frame = Rect(0, 0, width, 10)
+                return v
+            })
+            return pages
+        }
+        pages.text(document.text, font: Font(size: min(now.size, 11), family: now.font))
         return pages
     }
     func print() { PrintDialog.show(printPages, on: window) }

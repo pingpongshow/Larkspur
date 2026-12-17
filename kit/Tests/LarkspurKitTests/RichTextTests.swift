@@ -118,3 +118,66 @@ private var bold: RichText.Style { var s = RichText.Style(); s.isBold = true; re
     v.moveCheckedToBottom()
     #expect(v.richText.string == "b\nc\na" && v.richText.paragraphs.map(\.isChecked) == [false, false, true])
 }
+
+// MARK: RTF
+
+@Test func rtfFromTextEditIsRead() throws {
+    let rtf = #"""
+    {\rtf1\ansi\ansicpg1252\cocoartf2822
+    \cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\fswiss\fcharset0 Helvetica-Bold;\f2\froman\fcharset0 Times-Roman;}
+    {\colortbl;\red255\green255\blue255;\red251\green2\blue7;}
+    {\*\expandedcolortbl;;\cssrgb\c100000\c14913\c0;}
+    \paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+    \pard\tx566\pardirnatural\qc\partightenfactor0
+
+    \f0\fs24 \cf0 Caf\'e9 
+    \f1\b bold
+    \f0\b0  and \cf2 red\cf0 \
+    \pard\qj\sl360\slmult1
+    \f2\i\fs36 Big \u8364 ? euro\
+    {\field{\*\fldinst{HYPERLINK "https://example.org/"}}{\fldrslt \ul link}}}
+    """#
+    let t = try #require(RichText(rtf: Data(rtf.utf8)))
+    #expect(t.string == "Café bold and red\nBig € euro\nlink")
+    #expect(t.paragraphs[0].alignment == .center)
+    #expect(t.paragraphs[1].alignment == .justified && t.paragraphs[1].spacing == 1.5)
+    #expect(t.style(at: 0).font == "Helvetica" && t.style(at: 0).size == 12)
+    #expect(t.style(at: 6).isBold && t.style(at: 6).font == "Helvetica")
+    #expect(!t.style(at: 11).isBold)
+    #expect(t.style(at: 14).color == 0xFB0207)
+    #expect(t.style(at: 18).isItalic && t.style(at: 18).size == 18 && t.style(at: 18).font == "Times")
+    #expect(t.style(at: 29).link == "https://example.org/" && t.style(at: 29).isUnderlined)
+}
+
+@Test func rtfListsAndWordEndingsAreRead() throws {
+    let rtf = #"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\pard\ls1\ilvl0{\listtext\'95\tab}one\par\pard\ls2\ilvl1{\listtext 2.\tab}two\par}"#
+    let t = try #require(RichText(rtf: Data(rtf.utf8)))
+    #expect(t.string == "one\ntwo")
+    #expect(t.paragraphs.map(\.kind) == [.bullet, .number])
+    #expect(t.paragraphs[1].indent == 1)
+}
+
+@Test func rtfWrittenIsReadTheSame() throws {
+    var t = RichText("Title\nPlain bold, in red on yellow\nItem ✓\nItem two\nNext")
+    t.setParagraphs(0...0) { $0.alignment = .center }
+    t.setStyle(0..<5) { $0.size = 24; $0.font = "DejaVu Serif" }
+    t.setStyle(12..<16) { $0.isBold = true }
+    t.setStyle(21..<24) { $0.color = 0xFF0000; $0.isUnderlined = true }
+    t.setStyle(28..<34) { $0.background = 0xFFFF00; $0.isStruck = true; $0.isItalic = true }
+    t.setParagraphs(2...3) { $0.kind = .number }
+    t.setParagraphs(4...4) { $0.spacing = 2; $0.alignment = .justified }
+    t.setStyle(42..<46) { $0.link = "https://larkspur.example/a b" }
+    let back = try #require(RichText(rtf: t.rtf(family: "Inter", size: 12)))
+    #expect(back.string == t.string)
+    #expect(back.paragraphs.map(\.kind) == t.paragraphs.map(\.kind))
+    #expect(back.paragraphs.map(\.alignment) == t.paragraphs.map(\.alignment))
+    #expect(back.paragraphs[4].spacing == 2)
+    for (i, u) in t.string.utf16.enumerated() where u != 10 {
+        let a = t.style(at: i), b = back.style(at: i)
+        #expect(a.isBold == b.isBold && a.isItalic == b.isItalic && a.isUnderlined == b.isUnderlined && a.isStruck == b.isStruck, "at \(i)")
+        #expect(a.color == b.color && a.background == b.background && a.link == b.link, "at \(i)")
+        #expect((a.font ?? "Inter") == b.font && (a.size ?? 12) == b.size, "at \(i)")
+    }
+}
+
+@Test func notRTFIsNotRead() { #expect(RichText(rtf: Data("hello".utf8)) == nil) }

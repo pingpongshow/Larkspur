@@ -20,6 +20,8 @@ public final class RichTextView: EditableText {
     public var textInset = Size(28, 18) { didSet { relayout() } }
     /// The size of ordinary text; the rest grows with it.
     public var textSize = 13.0 { didSet { if textSize != oldValue { cache.removeAll(); relayout() } } }
+    /// The family of ordinary text, or nil for that of the desktop.
+    public var textFamily: String? { didSet { if textFamily != oldValue { cache.removeAll(); relayout() } } }
     public var placeholder = "" { didSet { setNeedsDisplay() } }
     private var placeholderText = CachedText()
     /// Off for text that can only be read.
@@ -183,6 +185,72 @@ public final class RichTextView: EditableText {
         }
         restyle { $0.link = url?.isEmpty == true ? nil : url }
     }
+    /// Sets a family for the selection, or for typing; nil for that of the paragraph.
+    public func setFont(_ family: String?) { restyle { $0.font = family } }
+    /// Sets a size in points for the selection, or for typing.
+    public func setSize(_ size: Double?) { restyle { $0.size = size.map { max(1, min(512, $0)) } } }
+    /// Makes the letters of the selection larger or smaller, each from the size it has.
+    public func resize(by delta: Double) {
+        if editor.hasSelection {
+            let range = editor.selection, ranges = rich.paragraphRanges
+            change { r in
+                for (i, pr) in ranges.enumerated() {
+                    let part = max(range.lowerBound, pr.lowerBound)..<min(range.upperBound, pr.upperBound)
+                    guard !part.isEmpty else { continue }
+                    let p = r.paragraphs[i]
+                    for run in r.runs(in: part) {
+                        let now = pointSize(p, run.style)
+                        r.setStyle(run.range) { $0.size = max(1, min(512, now + delta)) }
+                    }
+                }
+            }
+        } else {
+            let now = pointSize(currentParagraph, currentStyle)
+            restyle { $0.size = max(1, min(512, now + delta)) }
+        }
+    }
+    /// The size of letters with a style, in a paragraph.
+    public func pointSize(_ p: RichText.Paragraph, _ s: RichText.Style) -> Double { font(p, s).size }
+    /// The family of letters with a style, in a paragraph.
+    public func family(_ p: RichText.Paragraph, _ s: RichText.Style) -> String { font(p, s).family }
+    public func setColor(_ color: UInt32?) { restyle { $0.color = color } }
+    public func setBackground(_ color: UInt32?) { restyle { $0.background = color } }
+    /// Changes the style of the selection, or what typing gets, in any way.
+    public func setStyle(_ body: @escaping (inout RichText.Style) -> Void) { restyle(body) }
+    /// The style of the selection or of typing, taken over: Paste Style.
+    public func apply(_ style: RichText.Style) {
+        restyle { s in
+            let (link, attachment) = (s.link, s.attachment)
+            s = style
+            (s.link, s.attachment) = (link, attachment)
+        }
+    }
+    public func setSpacing(_ spacing: Double) { let ps = selectedParagraphs; change { $0.setParagraphs(ps) { $0.spacing = max(0.5, min(4, spacing)) } } }
+    /// Sets the style of the selected paragraphs: Paste Ruler.
+    public func apply(_ paragraph: RichText.Paragraph) {
+        let ps = selectedParagraphs
+        change { $0.setParagraphs(ps) { p in (p.alignment, p.spacing, p.indent) = (paragraph.alignment, paragraph.spacing, paragraph.indent) } }
+    }
+    /// Puts other text in several places, keeping the style of each, as one step.
+    public func replace(_ places: [(range: Range<Int>, text: String)], selecting selection: Range<Int>? = nil) {
+        guard !places.isEmpty else { return }
+        var new = rich
+        for place in places.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
+            let style = new.style(at: place.range.isEmpty ? max(0, place.range.lowerBound - 1) : place.range.lowerBound).continued
+            new.replace(place.range, with: RichText(RichText.clean(place.text), style: style))
+        }
+        let end = places.map { $0.range.lowerBound + $0.text.utf16.count }.max() ?? 0
+        let s = selection ?? end..<end
+        replaceWhole(new, caret: min(new.length, s.upperBound), anchor: min(new.length, s.lowerBound))
+        revealCaret()
+    }
+    /// Which paragraph an offset is in, and how far into it, both from 1.
+    public func position(of offset: Int) -> (line: Int, column: Int) {
+        let i = rich.paragraphIndex(at: offset)
+        return (i + 1, offset - rich.paragraphRanges[i].lowerBound + 1)
+    }
+    public var lineCount: Int { rich.paragraphs.count }
+    public func range(ofLine line: Int) -> Range<Int>? { let r = rich.paragraphRanges; return r.indices.contains(line - 1) ? r[line - 1] : nil }
     private func restyle(_ body: @escaping (inout RichText.Style) -> Void) {
         if editor.hasSelection {
             let range = editor.selection
@@ -379,6 +447,8 @@ public final class RichTextView: EditableText {
         Self.copied = (editor.selectedText, part)
         var content: [(type: String, data: Data)] = [("text/plain;charset=utf-8", Data(editor.selectedText.utf8)), ("UTF8_STRING", Data(editor.selectedText.utf8))]
         if let h = html(part) { content.insert(("text/html", Data(h.utf8)), at: 0) }
+        // Word processors and TextEdit read this one best.
+        content.insert(("text/rtf", part.rtf(family: textFamily ?? Font().family, size: textSize)), at: 0)
         Clipboard.shared.copy(content)
         return true
     }
@@ -386,6 +456,10 @@ public final class RichTextView: EditableText {
     nonisolated(unsafe) private static var copied: (plain: String, rich: RichText)?
     public override func paste() {
         guard isEditable else { return }
+        let types = Clipboard.shared.contentTypes, foreign = !Clipboard.shared.isOwn || Self.copied == nil
+        if foreign, let type = ["text/rtf", "application/rtf", "text/richtext"].first(where: types.contains), let data = Clipboard.shared.wait(for: type), let made = RichText(rtf: data), !made.isEmpty {
+            return insert(made)
+        }
         if Clipboard.shared.contentTypes.contains("text/html"), !Clipboard.shared.isOwn || Self.copied == nil, let data = Clipboard.shared.wait(for: "text/html"), let made = fromHTML(String(decoding: data, as: UTF8.self)), !made.isEmpty {
             return insert(made)
         }
@@ -433,8 +507,10 @@ public final class RichTextView: EditableText {
         case .heading: Font(size: (base * 1.4).rounded(), weight: 700)
         case .subheading: Font(size: (base * 1.15).rounded(), weight: 650)
         case .mono: Font(size: base - 0.5, family: "JetBrains Mono")
-        default: Font(size: base)
+        default: textFamily.map { Font(size: base, family: $0) } ?? Font(size: base)
         }
+        if let family = s.font { f = Font(size: f.size, weight: f.weight, family: family) }
+        if let size = s.size { f.size = size }
         if s.isBold { f.weight = max(700, f.weight + 250) }
         return f
     }
@@ -512,8 +588,8 @@ public final class RichTextView: EditableText {
         let color = isEnabled ? theme.text : theme.disabledText
         guard !text.isEmpty else {
             // An empty paragraph is as tall as its font.
-            var run = TextLayout.Run(0..<1, font(p, .plain), color)
-            run.lineHeight = p.kind.level == nil ? 1.32 : 1.18
+            var run = TextLayout.Run(0..<1, font(p, rich.typingStyle(at: range.lowerBound)), color)
+            run.lineHeight = (p.kind.level == nil ? 1.32 : 1.18) * p.spacing
             return TextLayout([0x200B], [run], alignment: align(p.alignment), maxWidth: width)
         }
         var out: [TextLayout.Run] = []
@@ -526,14 +602,14 @@ public final class RichTextView: EditableText {
             let points = cuts.sorted()
             for (a, b) in zip(points, points.dropFirst()) where a < b {
                 let s = r.style
-                var run = TextLayout.Run(a..<b, font(p, s), s.link != nil ? theme.accent : s.highlight?.color ?? color)
+                var run = TextLayout.Run(a..<b, font(p, s), s.link != nil ? theme.accent : s.highlight?.color ?? s.color.map { Color(hex: $0) } ?? color)
                 if let w = words.first(where: { $0.range.contains(a) }), s.link == nil { run.color = w.color }
                 if p.kind == .checklist, p.isChecked { run.color = theme.secondaryText }
                 run.isItalic = s.isItalic
                 run.isUnderlined = s.isUnderlined || s.link != nil || marked.map { $0.contains(a) } == true
                 run.isStruck = s.isStruck
-                run.background = s.highlight?.background
-                run.lineHeight = p.kind.level == nil ? 1.32 : 1.18
+                run.background = s.highlight?.background ?? s.background.map { Color(hex: $0) }
+                run.lineHeight = (p.kind.level == nil ? 1.32 : 1.18) * p.spacing
                 if let id = s.attachment, b - a == 1 {
                     let size = attachmentSize(id, width)
                     run.box = (size, 4)
@@ -541,9 +617,9 @@ public final class RichTextView: EditableText {
                 out.append(run)
             }
         }
-        return TextLayout(text, out, alignment: align(p.alignment), maxWidth: width)
+        return TextLayout(text, out, alignment: align(p.alignment), isJustified: p.alignment == .justified, maxWidth: width)
     }
-    private func align(_ a: RichText.Paragraph.Alignment) -> TextAlignment { switch a { case .leading: .leading; case .center: .center; case .trailing: .trailing } }
+    private func align(_ a: RichText.Paragraph.Alignment) -> TextAlignment { switch a { case .leading, .justified: .leading; case .center: .center; case .trailing: .trailing } }
     /// Something in the text changed its size.
     public func attachmentChanged(_ id: String) {
         cache = cache.filter { k, _ in !k.runs.contains { $0.attachment == id } }

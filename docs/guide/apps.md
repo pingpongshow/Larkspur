@@ -292,8 +292,19 @@ Preview opens pictures and PDF documents.
 
 ![Text Editor](../images/text-editor.png)
 
-For plain text.
+For rich text, as TextEdit, and for plain text, as for programs.
 
+- **Rich text** is what a new document is (change it in Settings › New Document). The bar above
+  the text sets the paragraph style, the font, its typeface and size, the colour of the letters
+  and behind them, bold, italic, underline and strikethrough, the alignment (left, centre,
+  justified, right), the line spacing and lists (bullets, dashes, numbers, checklists). The same
+  is in **Format › Font**, **Text**, **Paragraph Style** and **List**, with **Copy Style** (⌥⌘C)
+  and **Copy Ruler** (⌃⌘C).
+- Rich text is saved as **RTF**, which TextEdit, Word, Pages and LibreOffice open, and RTF files
+  from them open here with their fonts, sizes, colours, alignment, lists and links. Copying and
+  pasting between apps keeps the formatting.
+- **Format › Make Plain Text** (⇧⌘T) turns a document into plain text, after asking if it would
+  lose its formatting; **Make Rich Text** goes the other way. **Save As…** offers both formats.
 - Files keep their encoding, line endings, permissions and links. Saving is all or nothing, so a
   full disk never leaves half a file.
 - **Unsaved work is kept** every two seconds and comes back after a crash or power cut.
