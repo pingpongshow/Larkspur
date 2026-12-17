@@ -83,7 +83,7 @@ final class LogsWindow {
             // What was selected stays so if it is still there.
             chosen.formIntersection(all.map(\.cursor))
             if chosen.isEmpty { foot.show(nil) }
-            table.emptyMessage = question.words.isEmpty ? question.source == .crashes ? tr("No program has crashed.") : tr("No Messages", context: "log") : tr("No message has “\(question.words)” in it.")
+            table.emptyMessage = question.words.isEmpty ? question.source == .crashes ? tr("No program has crashed.") : tr("No Messages", context: "log") : (Question.Terms(question.words).words.joined(separator: " ") == question.words.trimmingCharacters(in: .whitespaces) ? tr("No message has “\(question.words)” in it.") : tr("No message fits the search."))
             refresh(above: 0)
             table.scrollToEnd()
             if isLive { follow() }

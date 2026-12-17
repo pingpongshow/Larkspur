@@ -449,4 +449,6 @@ drivers. **File › Save Report** saves it all as text.
 
 The system journal: messages from apps, the system and the kernel, warnings and errors, crashes,
 and each start of the computer. Search all of it; **Show Only** keeps one program's messages.
+As in the Console of the Mac, the search takes `process:name` for one program, `type:error`
+(or `warning`, `notice`, `info`, `debug`) for one kind, and `-word` to leave out messages with a word.
 Administrators see everything, others their own messages.

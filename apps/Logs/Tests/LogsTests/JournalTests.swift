@@ -20,6 +20,11 @@ struct JournalTests {
         #expect(Question().filter == [])
         #expect(Question(source: .errors, name: "cupsd", words: " a.b é ").filter == ["--priority=warning", "--identifier=cupsd", "--grep=a\\.b\\ é", "--case-sensitive=false"])
         #expect(Question(source: .start("abc")).filter == ["--boot=abc"])
+        // Typed as in the Console of the Mac.
+        #expect(Question(words: "process:cupsd type:error paper").filter == ["--identifier=cupsd", "--priority=err", "--grep=paper", "--case-sensitive=false"])
+        #expect(Question(words: "-noise jam").filter == ["--grep=^(?!.*noise).*jam", "--case-sensitive=false"])
+        #expect(Question(words: "from:a from:b -x.y").filter == ["--identifier=a", "--identifier=b", "--grep=^(?!.*x\\.y).*", "--case-sensitive=false"])
+        #expect(Question(words: "type:purple").filter == ["--grep=type\\:purple", "--case-sensitive=false"])
     }
     @Test func plain() { #expect(Report.plain("\u{1B}[1;31mRed\u{1B}[0m\u{7} end\n") == "Red end") }
 }

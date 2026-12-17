@@ -60,11 +60,48 @@ struct Question: Equatable, Sendable {
         case .kernel: out.append("_TRANSPORT=kernel")
         case .start(let id): out.append("--boot=" + id)
         }
-        if let name { out.append("--identifier=" + name) }
-        let words = words.trimmingCharacters(in: .whitespaces)
-        // Every sign stands for itself.
-        if !words.isEmpty { out += ["--grep=" + words.unicodeScalars.map { $0.isASCII && !CharacterSet.alphanumerics.contains($0) ? "\\\($0)" : "\($0)" }.joined(), "--case-sensitive=false"] }
+        let terms = Terms(words)
+        // As in the Console of the Mac, “process:” and “type:” narrow it down too.
+        if let name { out.append("--identifier=" + name) } else { out += terms.programs.map { "--identifier=" + $0 } }
+        if let type = terms.type, source != .errors || type != "warning" { out.append("--priority=" + type) }
+        if let pattern = terms.pattern { out += ["--grep=" + pattern, "--case-sensitive=false"] }
         return out
+    }
+    /// What is typed into the search field: words, and words of the Mac such as “process:cupsd”, “type:error” or “-noise”.
+    struct Terms: Equatable {
+        var words: [String] = [], left: [String] = [], programs: [String] = []
+        var type: String?
+        init(_ text: String) {
+            for part in text.split(whereSeparator: \.isWhitespace).map(String.init) {
+                let lower = part.lowercased()
+                if let value = Self.value(lower, part, ["process:", "from:"]) { programs.append(value) }
+                else if let value = Self.value(lower, part, ["type:", "level:"]) {
+                    switch value.lowercased() {
+                    case "fault", "critical", "crit": type = "crit"
+                    case "error", "err", "errors": type = "err"
+                    case "warning", "warnings", "warn": type = "warning"
+                    case "notice", "default": type = "notice"
+                    case "info": type = "info"
+                    case "debug": type = "debug"
+                    default: words.append(part)
+                    }
+                }
+                else if let value = Self.value(lower, part, ["message:"]) { words.append(value) }
+                else if part.count > 1, part.hasPrefix("-") { left.append(String(part.dropFirst())) }
+                else { words.append(part) }
+            }
+        }
+        private static func value(_ lower: String, _ part: String, _ prefixes: [String]) -> String? {
+            guard let prefix = prefixes.first(where: { lower.hasPrefix($0) }), part.count > prefix.count else { return nil }
+            return String(part.dropFirst(prefix.count))
+        }
+        /// For journalctl, with every sign standing for itself.
+        var pattern: String? {
+            func plain(_ text: String) -> String { text.unicodeScalars.map { $0.isASCII && !CharacterSet.alphanumerics.contains($0) ? "\\\($0)" : "\($0)" }.joined() }
+            let phrase = plain(words.joined(separator: " "))
+            if left.isEmpty { return phrase.isEmpty ? nil : phrase }
+            return "^" + left.map { "(?!.*" + plain($0) + ")" }.joined() + ".*" + phrase
+        }
     }
 }
 

@@ -19,6 +19,8 @@ app.press("Pause"); log(f"{MARK} in the pause"); pump(1.2); check("not in the pa
 key(CMD, e.KEY_F); type_text(f"{MARK} broken"); check("searching finds one", wait(lambda: says(f"{MARK} broken (a.b)") and not says(f"{MARK} in the pause"), 15), app.said()[-30:]); settle(); shot("2-search")
 key(e.KEY_ENTER); key(e.KEY_HOME); sees("all of it below", "user.err" if False else "process "); settle(); pump(0.3); shot("3-detail")
 key(CMD, e.KEY_C); check("it is copied", wait(lambda: f"Error\tlarktest\t{MARK} broken (a.b)" in text_of(copied(app))), copied(app))
+key(CMD, e.KEY_F); key(CMD, e.KEY_A); type_text(f"process:larktest {MARK} -pause -broken"); check("words of the Mac: one program, and words left out", wait(lambda: says(f"{MARK} while open") and not says(f"{MARK} in the pause") and not says(f"{MARK} broken"), 15), app.said()[-30:]); settle(); shot("2b-terms")
+key(CMD, e.KEY_A); type_text(f"type:error {MARK}"); check("and one type", wait(lambda: says(f"{MARK} broken") and not says(f"{MARK} while open"), 15), app.said()[-30:])
 key(CMD, e.KEY_F); key(CMD, e.KEY_A); key(e.KEY_BACKSPACE); sees("all again", f"{MARK} while open"); settle()
 app.press("Warnings and Errors"); check("errors only", wait(lambda: says(f"{MARK} broken") and not says(f"{MARK} while open")), app.said()[-30:]); settle(); shot("4-errors")
 app.press("Crashes"); sees("crashes", "dumped core"); settle(); shot("5-crashes")

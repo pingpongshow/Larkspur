@@ -1,10 +1,5 @@
 {
   "(No text)": "(Aucun texte)",
-  "[log] All Messages": "Tous les messages",
-  "[log] Message": "Message",
-  "[log] Messages": "Messages",
-  "[log] No Messages": "Aucun message",
-  "[source] From": "Source",
   "Apps": "Apps",
   "Clear": "Effacer",
   "Copy": "Copier",
@@ -16,6 +11,7 @@
   "Kernel": "Noyau",
   "Logs": "Journaux",
   "New messages are shown here.": "Les nouveaux messages s’affichent ici.",
+  "No message fits the search.": "Aucun message ne correspond à la recherche.",
   "No message has “{0}” in it.": "Aucun message ne contient « {0} ».",
   "No program has crashed.": "Aucun programme n’a planté.",
   "Only what “{0}” reported": "Uniquement ce que « {0} » a signalé",
@@ -41,5 +37,10 @@
   "Unknown": "Inconnu",
   "Warning": "Avertissement",
   "Warnings and Errors": "Avertissements et erreurs",
-  "You see your own messages. Administrators see those of the system too.": "Vous voyez vos propres messages. Les administrateurs voient aussi ceux du système."
+  "You see your own messages. Administrators see those of the system too.": "Vous voyez vos propres messages. Les administrateurs voient aussi ceux du système.",
+  "[log] All Messages": "Tous les messages",
+  "[log] Message": "Message",
+  "[log] Messages": "Messages",
+  "[log] No Messages": "Aucun message",
+  "[source] From": "Source"
 }
