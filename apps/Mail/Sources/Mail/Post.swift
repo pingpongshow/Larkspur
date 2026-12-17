@@ -16,6 +16,13 @@ extension Symbol {
     static let clip = Symbol(path: "M14.5 9.5 L9.2 14.8 A3.2 3.2 0 0 1 4.7 10.3 L10.8 4.2 A2.1 2.1 0 0 1 13.8 7.2 L8 13 A1 1 0 0 1 6.6 11.6 L11.8 6.4")
     static let compose = Symbol(path: "M10.5 4 H5.5 A1.5 1.5 0 0 0 4 5.5 V14.5 A1.5 1.5 0 0 0 5.5 16 H14.5 A1.5 1.5 0 0 0 16 14.5 V9.5 M8 12 L8.6 9.4 L14.8 3.2 A1.2 1.2 0 0 1 16.8 5.2 L10.6 11.4 Z")
     static let funnel = Symbol(path: "M3.5 5.5 H16.5 M6 10 H14 M8.5 14.5 H11.5")
+    static let star = Symbol(path: "M10 3 L12.1 7.4 L16.9 7.9 L13.3 11.1 L14.3 15.9 L10 13.4 L5.7 15.9 L6.7 11.1 L3.1 7.9 L7.9 7.4 Z")
+    static let cart = Symbol(path: "M2.5 4 H4.6 L6.6 12.5 H15 L16.6 6.5 H5.4 M8.2 15.6 A0.9 0.9 0 1 1 6.4 15.6 A0.9 0.9 0 1 1 8.2 15.6 M15 15.6 A0.9 0.9 0 1 1 13.2 15.6 A0.9 0.9 0 1 1 15 15.6")
+    static let megaphone = Symbol(path: "M3.5 8.2 V11.8 H6 L13.5 15.5 V4.5 L6 8.2 Z M6 11.8 L7.2 16 H9.2 L8.4 12.9 M15.8 8 A2.6 2.6 0 0 1 15.8 12")
+    static let bellSlash = Symbol(path: "M5 13.8 V9 A5 5 0 0 1 13.4 5.4 M15 8.6 V13.8 L16.4 15 H6.4 M8.4 17.2 H11.6 M3.5 3.5 L16.5 16.5")
+    static let followUp = Symbol(path: "M8 5 L3.5 9.5 L8 14 M3.5 9.5 H11 A5.5 5.5 0 0 1 16.5 15 M14 3 V6 M12.5 4.5 H15.5")
+    static let smart = Symbol(path: "M4 5 H16 L11.6 10.6 V15.5 L8.4 14 V10.6 Z")
+    static let blocked = Symbol(path: "M16.5 10 A6.5 6.5 0 1 1 3.5 10 A6.5 6.5 0 1 1 16.5 10 M5.4 5.4 L14.6 14.6")
     static func of(_ r: Role) -> Symbol {
         switch r { case .inbox: .inboxes; case .drafts: .drafts; case .sent: .send; case .archive: .archive; case .junk: .junk; case .trash: .trash; case .outbox: .export; case .all: .tray; case .none: .folder }
     }
@@ -26,6 +33,13 @@ struct MailSettings: Codable, Equatable {
     /// Pictures from the net tell the sender that the message was read, so they are only loaded if wanted.
     var loadsPictures = false, trusted: [String] = [], notifies = true, undoSeconds = 10
     var side = 210.0, list = 320.0, showsSidebar = true, place = "", main = ""
+    /// The inbox sorted into categories, and the one shown.
+    var showsCategories = true, category = Category.primary.rawValue
+    /// A face or the first letters of each sender in the list.
+    var showsPhotos = true
+    /// Sent messages that got no answer come back after three days.
+    var followsUp = true, dismissed: [String] = []
+    var rules: [MailRule] = [], smart: [SmartBox] = []
     static let store = SettingsStore<MailSettings>("mail", initial: .init())
     init() {}
     init(from d: Decoder) throws {
@@ -33,16 +47,49 @@ struct MailSettings: Codable, Equatable {
         func read<T: Decodable>(_ k: CodingKeys, _ v: inout T) { if let x = try? c.decode(T.self, forKey: k) { v = x } }
         read(.accounts, &accounts); read(.loadsPictures, &loadsPictures); read(.trusted, &trusted); read(.notifies, &notifies); read(.undoSeconds, &undoSeconds)
         read(.side, &side); read(.list, &list); read(.showsSidebar, &showsSidebar); read(.place, &place); read(.main, &main)
+        read(.showsCategories, &showsCategories); read(.category, &category); read(.showsPhotos, &showsPhotos); read(.followsUp, &followsUp); read(.dismissed, &dismissed); read(.rules, &rules); read(.smart, &smart)
+        if Category(rawValue: category) == nil { category = Category.primary.rawValue }
+        dismissed = Array(dismissed.suffix(500))
         (side, list) = (min(max(side, 150), 400), min(max(list, 230), 600))
         undoSeconds = min(max(undoSeconds, 0), 60)
     }
 }
 
+/// A rule for messages that come: if one says something, something is done with it.
+struct MailRule: Codable, Equatable {
+    enum Field: String, Codable, CaseIterable { case from, to, subject, any }
+    enum Action: String, Codable, CaseIterable { case move, flag, read, trash, archive }
+    var id = UUID().uuidString, isOn = true, field = Field.from, words = "", action = Action.move
+    /// For moving: the account and the path of the folder.
+    var account = "", folder = ""
+    func matches(_ l: Letter) -> Bool {
+        let w = words.trimmingCharacters(in: .whitespaces).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        guard isOn, !w.isEmpty else { return false }
+        func has(_ s: String) -> Bool { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(w) }
+        switch field {
+        case .from: return has(l.from.name + " " + l.from.email)
+        case .to: return has(l.to)
+        case .subject: return has(l.subject)
+        case .any: return has(l.from.name + " " + l.from.email) || has(l.to) || has(l.subject) || has(l.preview)
+        }
+    }
+}
+/// A mailbox that is a search kept for later.
+struct SmartBox: Codable, Equatable {
+    var id = UUID().uuidString, name = "", words = "", show = 0
+    var filter: Store.Filter { [Store.Filter.all, .unread, .flagged, .files][min(3, max(0, show))] }
+}
+
 /// What is shown in the list.
 enum Place: Hashable {
-    case inboxes, flagged, drafts, sent, box(Int)
-    var word: String { switch self { case .inboxes: "inboxes"; case .flagged: "flagged"; case .drafts: "drafts"; case .sent: "sent"; case .box(let i): "box \(i)" } }
-    init(_ w: String) { switch w { case "flagged": self = .flagged; case "drafts": self = .drafts; case "sent": self = .sent; default: self = w.hasPrefix("box ") ? Int(w.dropFirst(4)).map(Place.box) ?? .inboxes : .inboxes } }
+    case inboxes, vip, flagged, reminders, drafts, sent, later, smart(String), box(Int)
+    var word: String { switch self { case .inboxes: "inboxes"; case .vip: "vip"; case .flagged: "flagged"; case .reminders: "reminders"; case .drafts: "drafts"; case .sent: "sent"; case .later: "later"; case .smart(let id): "smart " + id; case .box(let i): "box \(i)" } }
+    init(_ w: String) {
+        switch w {
+        case "vip": self = .vip; case "flagged": self = .flagged; case "reminders": self = .reminders; case "drafts": self = .drafts; case "sent": self = .sent; case "later": self = .later
+        default: self = w.hasPrefix("smart ") ? .smart(String(w.dropFirst(6))) : w.hasPrefix("box ") ? Int(w.dropFirst(4)).map(Place.box) ?? .inboxes : .inboxes
+        }
+    }
 }
 
 /// All the mail, and what can be done with it.
@@ -93,13 +140,17 @@ final class Post {
     func refresh() { engines.values.forEach { $0.refresh() } }
 
     private var soon: EventLoop.Timer?
+    var remindTimer: EventLoop.Timer?, toldReminders = Set<String>(), isReminding = false
     private func received(_ news: Engine.News, _ a: MailAccount) {
         guard accounts.contains(where: { $0.id == a.id }) else { return }
         switch news {
         case .status: observers.tell()
         case .changed, .sent: if soon == nil { soon = Application.shared.loop.schedule(after: 0.12) { [unowned self] in soon = nil; reload() } }
         case .body(let id): lastBody = id; bodies.tell()
-        case .arrived(let ids): notify(ids.compactMap(store.letter).filter { !$0.isRead }, a); reload()
+        case .arrived(let ids):
+            let left = sortArrived(ids.compactMap(store.letter))
+            notify(left.filter { !$0.isRead && role(of: $0) == .inbox && !store.isMuted($0.thread) }, a)
+            reload()
         case .sendProblem(let id):
             reload()
             if let s = store.sendings(a.id).first(where: { $0.id == id }) { let found = store.letter(s.letter)?.subject ?? "", subject = found.isEmpty ? tr("No Subject") : found; notice(tr("“\(subject)” could not be sent"), s.problem, id: nil) }
@@ -107,6 +158,8 @@ final class Post {
     }
     func reload() {
         boxes = store.boxes().filter { b in accounts.contains { $0.id == b.account } }
+        // Reminders may have come due, or been set elsewhere.
+        if !isReminding { isReminding = true; remindLater(); isReminding = false }
         tellDock()
         observers.tell()
     }
@@ -115,18 +168,21 @@ final class Post {
 
     func boxes(_ p: Place) -> [Box] {
         switch p {
-        case .inboxes: boxes.filter { $0.role == .inbox }
+        case .inboxes, .vip: boxes.filter { $0.role == .inbox }
         case .drafts: boxes.filter { $0.role == .drafts }
         case .sent: boxes.filter { $0.role == .sent }
-        case .flagged: boxes.filter { ![.trash, .junk, .outbox, .all].contains($0.role) }
+        case .later: boxes.filter { $0.role == .outbox }
+        case .flagged, .reminders, .smart: boxes.filter { ![.trash, .junk, .outbox, .all].contains($0.role) }
         case .box(let i): boxes.filter { $0.id == i }
         }
     }
+    /// Whether the list is that of an inbox, which can be sorted into categories.
+    func isInbox(_ p: Place) -> Bool { if case .box = p { boxes(p).first?.role == .inbox } else { p == .inboxes } }
     func title(_ b: Box) -> String {
         switch b.role { case .inbox: tr("Inbox"); case .drafts: tr("Drafts"); case .sent: tr("Sent"); case .archive: tr("Archive"); case .junk: tr("Junk"); case .trash: tr("Trash"); case .outbox: tr("Outbox"); case .all: tr("All Mail"); case .none: b.name }
     }
     func title(_ p: Place) -> String {
-        switch p { case .inboxes: tr("All Inboxes"); case .flagged: tr("Flagged"); case .drafts: tr("Drafts"); case .sent: tr("Sent"); case .box: boxes(p).first.map { b in title(b) + (accounts.count > 1 ? " – " + (accounts.first { $0.id == b.account }?.title ?? "") : "") } ?? tr("Mail") }
+        switch p { case .inboxes: accounts.count > 1 ? tr("All Inboxes") : tr("Inbox"); case .vip: tr("VIPs"); case .flagged: tr("Flagged"); case .reminders: tr("Remind Me"); case .drafts: tr("Drafts"); case .sent: tr("Sent"); case .later: tr("Send Later"); case .smart(let id): settings.smart.first { $0.id == id }?.name ?? tr("Smart Mailbox"); case .box: boxes(p).first.map { b in title(b) + (accounts.count > 1 ? " – " + (accounts.first { $0.id == b.account }?.title ?? "") : "") } ?? tr("Mail") }
     }
     /// Messages from files, which are in no folder. Their numbers are below zero.
     private var outsiders: [Int: Message] = [:]
@@ -143,7 +199,7 @@ final class Post {
     var redoTitle: String? { future.last?.title }
     func undo() { if let s = past.popLast() { s.undo(); future.append(s); changed() } }
     func redo() { if let s = future.popLast() { s.redo(); past.append(s); changed() } }
-    private func step(_ title: String, _ redo: @escaping () -> Void, undo: @escaping () -> Void) { redo(); past.append(Step(title: title, undo: undo, redo: redo)); if past.count > 50 { past.removeFirst() }; future = []; changed() }
+    func step(_ title: String, _ redo: @escaping () -> Void, undo: @escaping () -> Void) { redo(); past.append(Step(title: title, undo: undo, redo: redo)); if past.count > 50 { past.removeFirst() }; future = []; changed() }
     private func changed() { engines.values.forEach { $0.wake() }; reload() }
 
     func mark(_ some: [Letter], _ flag: Flags, _ isOn: Bool, quietly: Bool = false) {
@@ -179,12 +235,12 @@ final class Post {
     // MARK: Writing
 
     /// Sends after a moment, in which it can be taken back.
-    func send(_ d: Draft, _ a: MailAccount, replacing draft: Int?) -> Bool {
+    func send(_ d: Draft, _ a: MailAccount, replacing draft: Int?, at: Date? = nil) -> Bool {
         var d = d
         d.id = Draft.newID(a.email)
         let box = store.outbox(a.id)
         guard let b = store.box(box), let id = store.keep(d.data(showsHidden: true), in: b, flags: [.seen], tells: false) else { return false }
-        store.send(a.id, letter: id, from: d.from.email, to: d.recipients.map(\.email), answers: d.answers, after: Date().addingTimeInterval(Double(settings.undoSeconds)))
+        store.send(a.id, letter: id, from: d.from.email, to: d.recipients.map(\.email), answers: d.answers, after: at ?? Date().addingTimeInterval(Double(settings.undoSeconds)), isLater: at != nil)
         if let draft, let l = store.letter(draft) { store.erase([l]) }
         changed()
         return true
@@ -199,7 +255,10 @@ final class Post {
     }
     func sending(of l: Letter) -> Store.Sending? { account(of: l).flatMap { store.sendings($0.id).first { $0.letter == l.id } } }
     /// The last one that was sent, as long as it can be taken back.
-    var waiting: Letter? { accounts.flatMap { store.sendings($0.id) }.filter { $0.after > Date() }.max { $0.after < $1.after }.flatMap { store.letter($0.letter) } }
+    var waiting: Letter? { accounts.flatMap { store.sendings($0.id) }.filter { $0.after > Date() && !$0.isLater }.max { $0.after < $1.after }.flatMap { store.letter($0.letter) } }
+    /// Those that wait for the time they were given.
+    var later: [Store.Sending] { accounts.flatMap { store.sendings($0.id) }.filter { $0.isLater && !$0.isFinal } }
+    func sendNow(_ l: Letter) { if let s = sending(of: l) { store.sendNow(s.id); changed() } }
     /// Takes a message out of the outbox to go on writing it.
     func takeBack(_ l: Letter) -> Draft? {
         guard let a = account(of: l), let s = sending(of: l), let m = store.message(l.id), engines[a.id]?.takeBack(s.id) ?? store.endSending(s.id) else { return nil }
@@ -235,7 +294,7 @@ final class Post {
         for l in some.sorted(by: { $0.date < $1.date }).suffix(some.count > 4 ? 0 : 4) { notice(l.from.title, (l.subject.isEmpty ? tr("No Subject") : l.subject) + (l.preview.isEmpty ? "" : "\n" + l.preview), id: l.id) }
         if some.count > 4 { notice(tr("\(some.count) new messages"), a.title, id: some.max { $0.date < $1.date }!.id) }
     }
-    private func notice(_ title: String, _ text: String, id: Int?) {
+    func notice(_ title: String, _ text: String, id: Int?) {
         let hints: [BusValue] = [.entry(.string("desktop-entry"), .variant(.string("org.larkspur.Mail"))), .entry(.string("category"), .variant(.string("email.arrived")))]
         // The text is shown as it is, and not taken for markup.
         let safe = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
@@ -258,11 +317,28 @@ enum People {
     private static var byMail: [String: Person] = [:], watch: Observation?, all: [Address] = []
     static func start() { watch = Books.shared.observe(fill); fill() }
     private static func fill() {
-        (byMail, all) = ([:], [])
+        (byMail, all, faces, asked) = ([:], [], [:], [])
         for b in Books.shared.books(.people) { for i in b.items.values { if let p = i.person { for e in p.emails where !e.value.isEmpty { byMail[e.value.lowercased()] = p; all.append(Address(name: p.name, email: e.value)) } } } }
         all.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     static func isKnown(_ a: Address) -> Bool { byMail[a.email.lowercased()] != nil }
+    /// The picture of somebody from their card, made small once, in the background.
+    private static var faces: [String: Image?] = [:], asked = Set<String>()
+    static var onFace: () -> Void = {}
+    static func face(_ a: Address) -> Image? {
+        let key = a.email.lowercased()
+        if let f = faces[key] { return f }
+        guard let p = byMail[key], asked.insert(key).inserted else { return nil }
+        Application.shared.loop.inBackground({ p.photo.flatMap { Image(data: $0, fitting: 96, 96) } }) { image in faces[key] = .some(image); if image != nil { onFace() } }
+        return nil
+    }
+    /// Up to two letters for somebody without a picture.
+    static func initials(_ a: Address) -> String {
+        if let p = byMail[a.email.lowercased()], !p.initials.isEmpty { return p.initials }
+        let words = name(a).split { $0.isWhitespace || $0 == "." || $0 == "," }.filter { $0.first?.isLetter ?? false }
+        if words.count >= 2 { return String(words[0].prefix(1) + words[words.count - 1].prefix(1)).uppercased() }
+        return String((words.first ?? Substring(a.email)).prefix(1)).uppercased()
+    }
     static func name(_ a: Address) -> String { byMail[a.email.lowercased()]?.name ?? a.title }
     static func matching(_ text: String) -> [Address] {
         let t = fold(text)
@@ -284,4 +360,92 @@ enum When {
         return DateWords.text(d, c.component(.year, from: d) == c.component(.year, from: now) ? "dMMM" : "yMd")
     }
     static func long(_ d: Date) -> String { let (day, time) = (DateWords.text(d, "yMMMMd"), DateWords.text(d, "jmm")); return tr("\(day) at \(time)") }
+    /// The times offered for Remind Me and Send Later: in an hour, tonight, tomorrow morning.
+    static func choices(_ now: Date, sending: Bool = false) -> [(title: String, date: Date)] {
+        let c = RegionSettings.store.settings.calendar
+        func at(_ hour: Int, _ days: Int) -> Date { c.date(bySettingHour: hour, minute: 0, second: 0, of: c.date(byAdding: .day, value: days, to: now)!)! }
+        var out: [(String, Date)] = []
+        if !sending { out.append((tr("Remind Me in 1 Hour"), now.addingTimeInterval(3600))) }
+        let tonight = at(21, 0), tomorrow = at(8, 0 + 1)
+        if tonight.timeIntervalSince(now) > 1800 { out.append((sending ? tr("Send \(DateWords.text(tonight, "jmm")) Tonight") : tr("Remind Me Tonight"), tonight)) }
+        out.append((sending ? tr("Send \(DateWords.text(tomorrow, "jmm")) Tomorrow") : tr("Remind Me Tomorrow"), tomorrow))
+        return out
+    }
+}
+
+// MARK: Senders, reminders and rules
+
+extension Post {
+    func sender(_ l: Letter) -> Store.Sender { store.sender(l.from.email) }
+    func editSender(_ some: [Letter], _ title: String, _ edit: @escaping (inout Store.Sender) -> Void) {
+        let emails = Set(some.map { $0.from.email.lowercased() }.filter { !$0.isEmpty })
+        guard !emails.isEmpty else { return }
+        let before = Dictionary(uniqueKeysWithValues: emails.map { ($0, store.sender($0)) })
+        step(title, { [unowned self] in for e in emails { store.setSender(e, edit) } }, undo: { [unowned self] in for (e, s) in before { store.setSender(e) { $0 = s } } })
+    }
+    var vips: [String] { store.senders(vip: true) }
+
+    /// Brings messages back at a time: unread, on top of the inbox and told of.
+    func remind(_ some: [Letter], at: Date?) {
+        for l in some { if let a = account(of: l), !l.messageID.isEmpty { store.remind(l.messageID, a.id, at: at) } }
+        reload()
+    }
+    /// The reminders whose time has come.
+    var reminded: Set<String> { Set(store.reminders().filter { $0.at <= Date() }.map(\.messageID)) }
+    var reminders: [Store.Reminder] { store.reminders() }
+    /// The conversations that some reminders are for.
+    func threads(of some: [Store.Reminder]) -> Set<Int> { Set(some.flatMap { store.letters(with: $0.messageID, $0.account) }.map(\.thread)) }
+    func reminder(of l: Letter) -> Store.Reminder? { store.reminders().first { $0.messageID == l.messageID && $0.account == account(of: l)?.id } }
+    /// Looks for reminders that are due, and waits for the next.
+    func remindLater() {
+        remindTimer?.cancel()
+        let all = store.reminders(), now = Date()
+        for r in all where r.at <= now && !toldReminders.contains("\(r.messageID) \(r.at.timeIntervalSince1970)") {
+            toldReminders.insert("\(r.messageID) \(r.at.timeIntervalSince1970)")
+            let letters = store.letters(with: r.messageID, r.account).filter { role(of: $0) != .trash && role(of: $0) != .junk }
+            guard let l = letters.first else { store.remind(r.messageID, r.account, at: nil); continue }
+            // One that came due days ago, while Mail was not running, is only marked.
+            if r.at > now.addingTimeInterval(-86400 * 2) { notice(tr("Remind Me"), (l.subject.isEmpty ? tr("No Subject") : l.subject) + "\n" + l.from.title, id: l.id) }
+            mark(letters, .seen, false, quietly: true)
+        }
+        if let next = all.map(\.at).filter({ $0 > now }).min() { remindTimer = Application.shared.loop.schedule(after: min(3600, next.timeIntervalSinceNow + 0.5)) { [weak self] in self?.reload() } }
+    }
+    /// Read now: its reminder is done.
+    func readReminded(_ some: [Letter]) {
+        let due = reminded
+        for l in some where due.contains(l.messageID) { if let a = account(of: l) { store.remind(l.messageID, a.id, at: nil) } }
+    }
+
+    /// Sent messages without an answer, from three days to two weeks ago.
+    var followUps: [Letter] {
+        guard settings.followsUp else { return [] }
+        let now = Date(), gone = Set(settings.dismissed)
+        return store.unanswered(sent: boxes(.sent).map(\.id), from: now.addingTimeInterval(-14 * 86400), to: now.addingTimeInterval(-3 * 86400)).filter { !gone.contains($0.messageID) }
+    }
+    func dismissFollowUp(_ l: Letter) { MailSettings.store.change { $0.dismissed.append(l.messageID) }; reload() }
+
+    /// What is done with messages as they come: blocked senders go to the Trash, then the rules.
+    func sortArrived(_ some: [Letter]) -> [Letter] {
+        let blocked = Set(store.senders(vip: false))
+        let gone = some.filter { blocked.contains($0.from.email.lowercased()) && role(of: $0) == .inbox }
+        if !gone.isEmpty { moveQuietly(gone, toRole: .trash) }
+        var left = some.filter { l in !gone.contains { $0.id == l.id } }
+        for rule in settings.rules where rule.isOn {
+            let hit = left.filter { role(of: $0) == .inbox && rule.matches($0) }
+            guard !hit.isEmpty else { continue }
+            switch rule.action {
+            case .flag: mark(hit, .flagged, true, quietly: true)
+            case .read: mark(hit, .seen, true, quietly: true)
+            case .trash: moveQuietly(hit, toRole: .trash)
+            case .archive: moveQuietly(hit, toRole: .archive)
+            case .move:
+                if let b = boxes.first(where: { $0.account == rule.account && $0.path == rule.folder }) { store.move(hit.filter { account(of: $0)?.id == b.account }, to: b) }
+            }
+            if [.trash, .archive, .move].contains(rule.action) { left.removeAll { l in hit.contains { $0.id == l.id } } }
+        }
+        return left
+    }
+    private func moveQuietly(_ some: [Letter], toRole r: Role) {
+        for (id, letters) in Dictionary(grouping: some, by: { account(of: $0)?.id ?? "" }) { if let b = boxes.first(where: { $0.account == id && $0.role == r }) { store.move(letters, to: b) } }
+    }
 }

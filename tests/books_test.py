@@ -50,7 +50,14 @@ def row(part): return [n for n in steady(app.nodes)() if part in (n.get_name() o
 def pages(): return [v for n in app.nodes("Pages") for v in [n.get_description() or ""] + [s for s in app.said()] if " of " in v][:1]
 def area(): return app.place(app.nodes("Pages")[0])
 
-app.launch(); check("the window opens", wait(lambda: app.titles() == ["All Books"], 12), app.titles()); check("all books are found", wait(lambda: set(tiles()) == ALL, 15), (tiles(), app.said())); pump(1.5); picture("shelf")
+app.launch(); check("the window opens at Home", wait(lambda: app.titles() == ["Home"], 12), app.titles())
+check("Home shows what came lately", wait(lambda: app.nodes("Recently Added", ("list", "list box")) and app.nodes("Field Manual", BUTTON), 15), app.said()); check("and the reading goals", app.nodes("Reading Goals", ("group", "panel")), app.said()); pump(1.5); picture("home")
+row("All").do_action(0); check("all books are found", wait(lambda: app.titles() == ["All"] and set(tiles()) == ALL, 15), (tiles(), app.said())); pump(1.5); picture("shelf")
+# Want to Read, and the list.
+click(*at(tile("A Winter Garden"))); right_click(); pump(0.4); app.pick("Add to Want to Read"); check("a book one wants to read", wait(lambda: mine("More/winter.epub")["wantsToRead"]), app.said())
+row("Want to Read").do_action(0); check("stands there", wait(lambda: tiles() == ["A Winter Garden"]), tiles())
+app.press("View Options"); pump(0.4); app.pick("View as List"); check("the library as a list", wait(lambda: app.nodes("Date Added", ("column header", "table column header"))), app.said()); pump(0.6); picture("list")
+app.press("View Options"); pump(0.4); app.pick("View as Grid"); row("All").do_action(0); wait(lambda: set(tiles()) == ALL)
 lib = {x["title"]: x for x in json.load(open(DATA + "/larkspur/books/library.json"))}; check("with who wrote them", lib["A Winter Garden"]["author"] == "Ben Pine" and lib["Field Manual"]["author"] == "Dora Elm", lib)
 click(*at(tile("Locked Away")), times=2); check("a locked book says so", wait(lambda: any("locked by the shop" in s for s in app.said())), app.said()); app.press("OK"); pump(0.4)
 # Reading.
@@ -73,13 +80,16 @@ key(CMD, e.KEY_LEFTCTRL, e.KEY_S); pump(0.6); key(e.KEY_END); pump(0.5); key(e.K
 for _ in range(60):
     if mine()["isFinished"]: break
     [(key(e.KEY_RIGHT), pump(0.12)) for _ in range(4)]; pump(0.6)
-check("at the end it is finished", mine()["isFinished"], mine()); key(CMD, e.KEY_W); pump(0.5); row("Finished").do_action(0); check("and stands there", wait(lambda: tiles() == ["The Lantern by the River"]), tiles()); row("All Books").do_action(0); pump(0.4)
+check("at the end it is finished", mine()["isFinished"] and mine()["finished"] > 0, mine()); check("the time read is counted", wait(lambda: sum(json.load(open(MINE))["days"].values()) >= 15, 20), json.load(open(MINE)).get("days"))
+key(CMD, e.KEY_W); pump(0.5); row("Finished").do_action(0); check("and stands there", wait(lambda: tiles() == ["The Lantern by the River"]), tiles())
+row("Home").do_action(0); check("Home counts it for the year", wait(lambda: any("1 of 3 books" in (n.get_description() or "") + (n.get_name() or "") for n in app.nodes("Reading Goals", ("group", "panel")))), [n.get_description() for n in app.nodes("Reading Goals", ("group", "panel"))]); pump(0.8); picture("home-later")
+app.press("Adjust Goals…"); check("goals can be changed", wait(lambda: app.has("Each Day")), app.said()); app.press("Cancel"); pump(0.3); row("All").do_action(0); pump(0.4)
 # PDF files.
 click(*at(tile("Field Manual")), times=2); check("a PDF file opens", wait(lambda: "Field Manual" in app.titles(), 8), app.titles()); pump(1.5); picture("pdf"); key(e.KEY_RIGHT); pump(1.2); picture("pdf-pages"); check("the place is kept too", wait(lambda: mine("manual.pdf")["spot"]["chapter"] == 1), mine("manual.pdf"))
 key(CMD, e.KEY_F); type_text("zebra"); check("its words are found", wait(lambda: any("zebra" in (n.get_name() or "") for n in app.nodes(None, ("list item", "radio button", "button"))), 8), app.said()); key(e.KEY_ENTER); pump(1.5); check("and shown", mine("manual.pdf")["spot"]["chapter"] == 5, mine("manual.pdf")); picture("pdf-found"); key(e.KEY_ESC); key(CMD, e.KEY_W); pump(0.6)
 # The shelf.
 key(CMD, e.KEY_F); type_text("winter pine"); check("finding a book", wait(lambda: tiles() == ["A Winter Garden"]), tiles()); click(*at(tile("A Winter Garden"))); key(CMD, e.KEY_N); wait(lambda: app.has("New Collection")); pump(0.3); type_text("Cold Days"); key(e.KEY_ENTER); check("a collection", wait(lambda: json.load(open(MINE))["collections"][0]["name"] == "Cold Days" if pump(0.8) is None else 0), app.said())
-row("All Books").do_action(0); wait(lambda: len(tiles()) == 5); pump(0.4); drag(at(tile("A Winter Garden")), at(row("Cold Days"))); check("takes books", wait(lambda: json.load(open(MINE))["collections"][0]["books"] == [B + "/More/winter.epub"], 5), json.load(open(MINE))["collections"])
+row("All").do_action(0); wait(lambda: len(tiles()) == 5); pump(0.4); drag(at(tile("A Winter Garden")), at(row("Cold Days"))); check("takes books", wait(lambda: json.load(open(MINE))["collections"][0]["books"] == [B + "/More/winter.epub"], 5), json.load(open(MINE))["collections"])
 os.rename(B + "/lantern.epub", B + "/More/renamed.epub"); pump(2); check("a moved book keeps its notes", wait(lambda: len(mine("More/renamed.epub")["notes"]) == 2, 8) if wait(lambda: B + "/More/renamed.epub" in json.load(open(MINE))["readings"], 8) else False)
 epub("/tmp/loose.epub", "Found Outside", "Finn Ash", CH[:1]); app.launch("/tmp/loose.epub"); check("a file is opened where it lies", wait(lambda: "loose" in app.titles() or "Found Outside" in app.titles(), 8), app.titles()); key(CMD, e.KEY_W); pump(0.4); picture("shelf-later")
 key(CMD, e.KEY_COMMA); check("settings", wait(lambda: "Books Settings" in app.titles()), app.titles()); picture("settings"); key(CMD, e.KEY_W); pump(0.3); key(CMD, e.KEY_Q); check("it quits", wait(lambda: not app.all(), 6))

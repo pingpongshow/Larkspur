@@ -28,6 +28,35 @@ public struct RunningProcess: Sendable, Equatable {
     public var gpu = 0.0
     /// What the kernel counts for each engine of the graphics card.
     var engines: [String: GPUEngine] = [:]
+    /// The group it belongs to, as a shell starts a pipeline in one.
+    public var group: Int32 = 0
+    /// How often it waited for memory: found elsewhere, or read from the disk.
+    public var minorFaults: Int64 = 0, majorFaults: Int64 = 0
+    /// -20 for the most important, 19 for the least.
+    public var nice = 0
+    /// In bytes, with `Detail.memory`: what lies in swap, all that it has
+    /// claimed, and the most that it ever used.
+    public var swapped: Int64?, virtual: Int64?, peak: Int64?
+    /// How often the kernel took the processor from it.
+    public var involuntary: Int64?
+    /// With `Detail.files`, of one's own processes.
+    public var openFiles: Int?
+    /// What its program was made for, if it can be read.
+    public var kind: Kind?
+    public enum Kind: String, Sendable { case x86_64, x86, arm64, arm, riscv64, other, kernel }
+    /// From the start of an ELF file.
+    public static func kind(header bytes: UnsafeBufferPointer<UInt8>) -> Kind? {
+        guard bytes.count >= 20, bytes[0] == 0x7F, bytes[1] == 0x45, bytes[2] == 0x4C, bytes[3] == 0x46 else { return nil }
+        let machine = bytes[5] == 2 ? UInt16(bytes[18]) << 8 | UInt16(bytes[19]) : UInt16(bytes[19]) << 8 | UInt16(bytes[18])
+        switch machine {
+        case 0x3E: return .x86_64
+        case 0x03: return .x86
+        case 0xB7: return .arm64
+        case 0x28: return .arm
+        case 0xF3: return bytes[4] == 2 ? .riscv64 : .other
+        default: return .other
+        }
+    }
 
     public init(pid: Int32, parent: Int32) { (self.pid, self.parent) = (pid, parent) }
 
@@ -70,6 +99,10 @@ public struct RunningProcess: Sendable, Equatable {
         while field <= 24, let value = number(bytes, &at) {
             switch field {
             case 4: out.parent = Int32(truncatingIfNeeded: value)
+            case 5: out.group = Int32(truncatingIfNeeded: value)
+            case 10: out.minorFaults = value
+            case 12: out.majorFaults = value
+            case 19: out.nice = Int(value)
             case 14, 15: out.time += UInt64(max(0, value))
             case 20: out.threads = Int(value)
             case 22: out.start = UInt64(max(0, value))
@@ -193,6 +226,10 @@ public final class ProcessWatcher: @unchecked Sendable {
         public static let disk = Detail(rawValue: 1), wakeUps = Detail(rawValue: 2)
         /// What graphics cards do for each program.
         public static let gpu = Detail(rawValue: 4)
+        /// Swap, virtual memory and the most used, and how often it was interrupted.
+        public static let memory = Detail(rawValue: 8)
+        /// How many files and connections it has open.
+        public static let files = Detail(rawValue: 16)
     }
     public struct Picture: Sendable {
         public var processes: [RunningProcess], load: ComputerLoad
@@ -271,31 +308,42 @@ public final class ProcessWatcher: @unchecked Sendable {
         let old = known[pid].flatMap { $0.process.start == process.start ? $0.process : nil }
         // Who it is changes only if it becomes another program.
         if let old, old.shortName == process.shortName {
-            (process.user, process.words, process.program) = (old.user, old.words, old.program)
+            (process.user, process.words, process.program, process.kind) = (old.user, old.words, old.program, old.kind)
         } else {
             var info = stat()
             if stat(base, &info) == 0 { process.user = info.st_uid }
             if !process.isKernel {
                 process.words = read(base + "/cmdline") { bytes in bytes.prefix(8192).split(separator: 0).map { String(decoding: $0, as: UTF8.self) } } ?? []
                 process.program = (try? FileManager.default.destinationOfSymbolicLink(atPath: base + "/exe"))?.replacingOccurrences(of: " (deleted)", with: "") ?? ""
-            }
+                process.kind = header(base + "/exe").flatMap { $0 }
+            } else { process.kind = .kernel }
         }
-        if let shared = read(base + "/statm", { bytes -> Int64? in
+        // Both from one reading: what is in memory, and how much of it is shared with others.
+        if let (resident, shared) = read(base + "/statm", { bytes -> (Int64, Int64)? in
             var at = 0
             _ = RunningProcess.number(bytes, &at)
-            _ = RunningProcess.number(bytes, &at)
-            return RunningProcess.number(bytes, &at)
+            guard let resident = RunningProcess.number(bytes, &at), let shared = RunningProcess.number(bytes, &at) else { return nil }
+            return (resident, shared)
         }) {
-            process.shared = min(process.memory, shared * page)
-            process.memory -= process.shared
+            process.shared = min(resident, shared) * page
+            process.memory = max(0, resident - shared) * page
         }
         if detail.contains(.disk), !process.isKernel {
             let values = read(base + "/io") { (RunningProcess.number(after: "read_bytes: ", in: $0), RunningProcess.number(after: "write_bytes: ", in: $0)) }
             (process.bytesRead, process.bytesWritten) = values ?? (nil, nil)
         }
-        if detail.contains(.wakeUps), !process.isKernel {
-            process.wakeUps = read(base + "/status") { RunningProcess.number(after: "voluntary_ctxt_switches:", in: $0) }
+        if !detail.isDisjoint(with: [.wakeUps, .memory]), !process.isKernel {
+            let wants = detail.contains(.memory)
+            _ = read(base + "/status") { bytes -> Bool? in
+                if detail.contains(.wakeUps) { process.wakeUps = RunningProcess.number(after: "voluntary_ctxt_switches:", in: bytes) }
+                guard wants else { return nil }
+                func kilobytes(_ word: StaticString) -> Int64? { RunningProcess.number(after: word, in: bytes).map { $0 * 1024 } }
+                (process.swapped, process.virtual, process.peak) = (kilobytes("VmSwap:"), kilobytes("VmSize:"), kilobytes("VmHWM:"))
+                process.involuntary = RunningProcess.number(after: "nonvoluntary_ctxt_switches:", in: bytes)
+                return nil
+            }
         }
+        if detail.contains(.files), !process.isKernel { process.openFiles = count(base + "/fd") }
         if detail.contains(.gpu) { process.engines = engines(of: pid, at: base) }
         if let span {
             // One that is new has done all of it since then.
@@ -322,6 +370,26 @@ public final class ProcessWatcher: @unchecked Sendable {
         }
         known[pid] = Known(process: process, seen: round)
         return process
+    }
+
+    /// The first bytes of a program, which say what it was made for. Not
+    /// with `read`, which takes the whole file. Nil if it can't be read.
+    private func header(_ path: String) -> RunningProcess.Kind?? {
+        let file = open(path, O_RDONLY | O_CLOEXEC)
+        guard file >= 0 else { return nil }
+        defer { close(file) }
+        var bytes = [UInt8](repeating: 0, count: 20)
+        let n = bytes.withUnsafeMutableBytes { Glibc.read(file, $0.baseAddress, 20) }
+        guard n == 20 else { return .some(nil) }
+        return .some(bytes.withUnsafeBufferPointer { RunningProcess.kind(header: $0) })
+    }
+    /// How many entries a folder has, nil if it can't be read.
+    private func count(_ path: String) -> Int? {
+        guard let stream = opendir(path) else { return nil }
+        defer { closedir(stream) }
+        var n = 0
+        while let entry = readdir(stream) { if withUnsafeBytes(of: &entry.pointee.d_name, { $0[0] }) != 46 { n += 1 } }
+        return n
     }
 
     /// What the graphics cards that a process has open did for it. The open

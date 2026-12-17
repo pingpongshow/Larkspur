@@ -51,6 +51,13 @@ def picture(name): settle(); pump(0.4); shot(name)
 def text(): return " ".join(t for n in steady(app.nodes)(None, None) for t in [n.get_name() or "", steady(lambda: Atspi.Text.get_text(n, 0, -1) if n.get_text_iface() else "")()] if t)
 def says(*parts): return wait(lambda: all(p in text() for p in parts), 8)
 def fill(name, words, n=0): x, y, w, h = app.place(app.nodes(name, TEXT)[n]); click(x + min(w / 2, 60), y + h / 2); key(CMD, e.KEY_A); type_text(words); pump(0.15)
+def menu(*path):
+    """Chooses in the menu bar, through submenus."""
+    bar = next(n for n in everything(shell()) if role(n) == "menu bar"); next(n for n in children(bar) if n.get_name() == path[0]).do_action(0)
+    for item in path[1:]:
+        found = lambda: [n for m in everything(shell()) if role(m) == "menu" for n in children(m) if n.get_name() == item]
+        if not wait(found): key(e.KEY_ESC); return check(f"the menu has {item}", False, [n.get_name() for m in everything(shell()) if role(m) == "menu" for n in children(m)])
+        settle(); found()[-1].do_action(0); pump(0.4)
 def sent(n): return wait(lambda: len(s.sent) >= n, 25) and email.message_from_bytes(s.sent[n - 1][2], policy=email.policy.default)
 
 # --- The account
@@ -58,7 +65,11 @@ app.launch(); check("without an account it asks for one", wait(lambda: app.has("
 fill("Email Address", USER); fill("Password", "wrong"); key(e.KEY_ENTER); check("unknown servers can be entered", wait(lambda: app.has("Enter Servers…", BUTTON), 60), app.said()); app.press("Enter Servers…"); wait(lambda: app.has("Incoming Server", TEXT)); pump(0.4)
 for kind, port in (("Incoming", IMAP), ("Outgoing", SMTP)): fill(f"{kind} Server", "127.0.0.1"); app.press(f"{kind} Protection", None); app.pick("Not Protected"); fill(f"{kind} Port", str(port))
 picture("2-servers"); app.press("Add"); check("a wrong password is told", wait(lambda: app.has("Password", TEXT) and not app.has("Incoming Server", TEXT), 30), app.said()); fill("Password", PASSWORD); key(e.KEY_ENTER)
-check("the messages come", wait(lambda: row("Jörg Müller, Grüße aus Köln") and row("Larch & Co"), 30), rows()); settle()
+check("the messages come", wait(lambda: row("Jörg Müller, Grüße aus Köln"), 30), rows()); settle()
+# --- Categories: a list's message is not among those from people.
+check("the inbox is sorted", wait(lambda: app.has("Primary", ("page tab",)) and not row("Larch & Co")), rows()); picture("1b-primary")
+app.nodes("Updates", ("page tab",))[0].do_action(0); check("news are in Updates", wait(lambda: row("Larch & Co") and not row("Jörg")), rows()); picture("1c-updates")
+app.nodes("Primary", ("page tab",))[0].do_action(0); menu("View", "Show Mail Categories"); check("without categories all are in one list", wait(lambda: row("Larch & Co") and row("Jörg") and not app.has("Primary", ("page tab",))), rows())
 wait(lambda: os.path.exists(H + "/.config/larkspur/mail.json")); conf = open(H + "/.config/larkspur/mail.json").read(); check("the password is not in the settings", PASSWORD not in conf and USER in conf, conf[:300])
 
 # --- Reading
@@ -97,8 +108,19 @@ go("Inbox"); key(CMD, ALT, e.KEY_F); type_text("koln"); check("found without its
 make("Zoë Müller <zoe@example.org>", "Choir tonight?", "Are you coming?\n", time.time()); check("new mail comes by itself", wait(lambda: row("Zoë Müller"), 15), rows()); check("and is told", wait(lambda: any("Zoë Müller" in x for x in steady(notices)()), 10), notices()); picture("15-news"); check("the Dock counts it", wait(lambda: "1" in note("Mail")), note("Mail"))
 s.link.select("INBOX"); s.link.store("1:*", "+FLAGS", "\\Seen"); s.link.unselect(); check("read elsewhere, read here", wait(lambda: not any("unread" in (n.get_description() or "") + str(steady(lambda: Atspi.Text.get_text(n, 0, -1) if n.get_text_iface() else "")()) for n in row("Zoë"))), rows())
 
+# --- VIPs, reminders and sending later
+pick("Maya Torres"); menu("Message", "Add to VIPs"); check("a VIP gets a mailbox", wait(lambda: app.nodes("VIPs", ("list item", "radio button", "button", "tree item"))), app.said()); go("VIPs"); check("with only their messages", wait(lambda: rows() and all("Maya" in r for r in rows())), rows()); picture("15b-vips"); go("Inbox")
+pick("Jörg"); menu("Message", "Remind Me", "Remind Me in 1 Hour"); check("a reminder is kept", wait(lambda: app.nodes("Remind Me", ("list item", "radio button", "button", "tree item"))), app.said())
+import sqlite3; db = sqlite3.connect(H + "/.local/share/larkspur/mail/mail.db"); later = db.execute("SELECT at FROM reminders").fetchall(); check("for an hour from now", len(later) == 1 and abs(later[0][0] - time.time() - 3600) < 120, later)
+db.execute("UPDATE reminders SET at=?", (time.time() - 5,)); db.commit(); db.close(); pick("Zoë"); key(CMD, SHIFT, e.KEY_L); pump(0.5); key(CMD, SHIFT, e.KEY_L)
+check("when it is due, it comes back on top", wait(lambda: rows() and rows()[0].startswith("Jörg") and "Remind Me" in str([n.get_description() for n in row("Jörg")]), 15), [rows(), [n.get_description() for n in row("Jörg")]]); check("and is told", wait(lambda: any("Remind Me" in x for x in steady(notices)()), 10), notices()); picture("15c-reminded")
+key(CMD, e.KEY_N); wait(lambda: app.title() == "New Message"); type_text("maya@example.org,"); fill("Subject", "Tomorrow's plan"); key(e.KEY_TAB); type_text("Here is the plan."); n = len(s.sent)
+app.press("Send Later"); pump(0.4); app.pick(next(m.get_name() for m in app.menu_items() if "Tomorrow" in (m.get_name() or ""))); check("sent later, it waits", wait(lambda: "Tomorrow's plan" not in app.titles() and app.nodes("Send Later", ("list item", "radio button", "button", "tree item")), 10), app.said())
+pump(3); check("and is not sent now", len(s.sent) == n, len(s.sent)); check("nor can it be taken back", not app.has("Take Back", BUTTON), app.said()); go("Send Later"); check("Send Later lists it", wait(lambda: row("Maya Torres, Tomorrow's plan") or row("maya@example.org, Tomorrow")), rows()); picture("15d-later")
+x, y, w, h = app.place((row("Maya Torres, Tomorrow's plan") or row("maya@example.org, Tomorrow"))[0]); move(x + w / 2, y + h / 2); right_click(); app.pick("Send Now"); m = sent(n + 1); check("until it is sent now", bool(m) and m["Subject"] == "Tomorrow's plan", len(s.sent)); go("Inbox")
+
 # --- Files and links
 open(H + "/letter.eml", "w").write("From: Sam Lee <sam@example.org>\r\nTo: ada@larch.test\r\nSubject: From a file\r\nDate: Mon, 7 Dec 2026 10:00:00 +0000\r\n\r\nI was saved.\r\n"); app.launch(H + "/letter.eml"); check("a saved message is shown", wait(lambda: app.title() == "From a file") and says("I was saved."), app.titles()); key(CMD, e.KEY_W); pump(0.5)
 app.launch("mailto:zoe@example.org?subject=Yes&body=I%20am%20coming"); check("a link to an address", wait(lambda: app.title() == "Yes") and says("I am coming") and app.has("Zoë Müller", BUTTON) or app.has("zoe@example.org", BUTTON), app.said()); key(CMD, e.KEY_W); check("nothing was written, so nothing is asked", wait(lambda: "Yes" not in app.titles()), app.titles())
 s.stop(); check("without the server it says so", wait(lambda: any("reach" in t or "answer" in t or "connection" in t.lower() for t in app.said()), 30), app.said()); pick("Jörg"); key(CMD, SHIFT, e.KEY_L); picture("16-offline"); s.start(); check("and catches up by itself", wait(lambda: "\\Flagged" not in s.box("INBOX").get("Grüße aus Köln", ("\\Flagged",)), 60), s.box("INBOX"))
-key(CMD, e.KEY_COMMA); check("settings", wait(lambda: app.has("Show pictures from the net")), app.said()); picture("17-settings"); key(CMD, e.KEY_W); pump(0.4); check("nothing crashed", not app.crashed(), app.crashed()); finish()
+key(CMD, e.KEY_COMMA); check("settings", wait(lambda: app.has("Show pictures from the net") and app.has("Add Rule…", ("link", "button", "push button")) and app.has("maya@example.org")), app.said()); picture("17-settings"); key(CMD, e.KEY_W); pump(0.4); check("nothing crashed", not app.crashed(), app.crashed()); finish()

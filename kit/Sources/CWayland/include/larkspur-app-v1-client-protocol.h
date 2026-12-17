@@ -153,6 +153,10 @@ enum larkspur_app_v1_error {
 	 * not a regular file, or too large
 	 */
 	LARKSPUR_APP_V1_ERROR_INVALID_MENU = 0,
+	/**
+	 * not a regular file, too small for its pixels, or larger than 512 by 512
+	 */
+	LARKSPUR_APP_V1_ERROR_INVALID_ICON = 1,
 };
 #endif /* LARKSPUR_APP_V1_ERROR_ENUM */
 
@@ -283,6 +287,7 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
 #define LARKSPUR_APP_V1_REQUEST_ATTENTION 6
 #define LARKSPUR_APP_V1_CAPTURE_KEYS 7
 #define LARKSPUR_APP_V1_DESKTOP_CLICKED 8
+#define LARKSPUR_APP_V1_SET_ICON 9
 
 /**
  * @ingroup iface_larkspur_app_v1
@@ -345,6 +350,10 @@ larkspur_app_v1_add_listener(struct larkspur_app_v1 *larkspur_app_v1,
  * @ingroup iface_larkspur_app_v1
  */
 #define LARKSPUR_APP_V1_DESKTOP_CLICKED_SINCE_VERSION 4
+/**
+ * @ingroup iface_larkspur_app_v1
+ */
+#define LARKSPUR_APP_V1_SET_ICON_SINCE_VERSION 5
 
 /** @ingroup iface_larkspur_app_v1 */
 static inline void
@@ -501,6 +510,22 @@ larkspur_app_v1_desktop_clicked(struct larkspur_app_v1 *larkspur_app_v1)
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
 			 LARKSPUR_APP_V1_DESKTOP_CLICKED, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_app_v1
+ *
+ * Such as a graph of what the app measures. The file holds width times
+ * height pixels, row after row, as premultiplied ARGB8888 in the byte order
+ * of the computer. Both at most 512. A width or height of 0 gives back the
+ * usual icon; so does the end of the app. The window server keeps the file
+ * only until the next one.
+ */
+static inline void
+larkspur_app_v1_set_icon(struct larkspur_app_v1 *larkspur_app_v1, int32_t pixels, uint32_t width, uint32_t height)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_app_v1,
+			 LARKSPUR_APP_V1_SET_ICON, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_app_v1), 0, pixels, width, height);
 }
 
 #ifdef  __cplusplus

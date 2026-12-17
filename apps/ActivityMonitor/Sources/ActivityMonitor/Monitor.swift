@@ -79,7 +79,7 @@ final class Monitor {
         looks += 1
         let watcher = watcher, connections = connections
         Application.shared.loop.inBackground({ () -> (ProcessWatcher.Picture, [RunningProcess.Key: ConnectionWatcher.Traffic]) in
-            let picture = watcher.look([.disk, .wakeUps, .gpu])
+            let picture = watcher.look([.disk, .wakeUps, .gpu, .memory, .files])
             return (picture, connections.look(picture.processes))
         }) { [self] picture, traffic in
             isLooking = false
@@ -99,8 +99,33 @@ final class Monitor {
         }
         entries = all.map { process in
             let average = averages[process.key].map { $0.count > 0 ? $0.sum / $0.count : 0 } ?? 0
-            return named(Entry(process: process, name: "", user: user(process.user), traffic: traffic[process.key], averageEnergy: average, keepsAwake: awake.contains(process.pid)))
+            var entry = named(Entry(process: process, name: "", user: user(process.user), traffic: traffic[process.key], averageEnergy: average, keepsAwake: awake.contains(process.pid)))
+            if let baseline { entry.since = baseline[process.key] ?? Entry.Since() }
+            return entry
         }
+        observers.tell()
+    }
+
+    // MARK: Deltas and history
+
+    /// What each process had done when deltas were asked for. Nil while they are not shown.
+    private var baseline: [RunningProcess.Key: Entry.Since]?
+    var showsDeltas: Bool { baseline != nil }
+    /// Columns that add up show what was done from now on, or again all of it.
+    func toggleDeltas() {
+        if baseline != nil { baseline = nil } else {
+            baseline = Dictionary(entries.map { entry in
+                let p = entry.process
+                return (p.key, Entry.Since(time: p.time, gpuTime: p.gpuTime ?? 0, read: p.bytesRead ?? 0, written: p.bytesWritten ?? 0,
+                                           sent: entry.traffic?.sent ?? 0, received: entry.traffic?.received ?? 0))
+            }) { a, _ in a }
+        }
+        entries = entries.map { var entry = $0; entry.since = baseline.map { $0[entry.process.key] ?? Entry.Since() }; return entry }
+        observers.tell()
+    }
+    /// The graphs of the processors start afresh.
+    func clearHistory() {
+        history = []
         observers.tell()
     }
 
@@ -137,9 +162,10 @@ final class Monitor {
     enum Outcome { case done, gone, forbidden, failed(String) }
     /// Asks a process to end, or ends it. It might not be the same one any more,
     /// as numbers are used again.
-    func end(_ process: RunningProcess, force: Bool) -> Outcome {
+    func end(_ process: RunningProcess, force: Bool) -> Outcome { signal(process, force ? SIGKILL : SIGTERM) }
+    func signal(_ process: RunningProcess, _ number: Int32) -> Outcome {
         guard Self.start(of: process.pid) == process.start else { return .gone }
-        if kill(process.pid, force ? SIGKILL : SIGTERM) == 0 { return .done }
+        if kill(process.pid, number) == 0 { return .done }
         return errno == ESRCH ? .gone : errno == EPERM ? .forbidden : .failed(String(cString: strerror(errno)))
     }
     private static func start(of pid: Int32) -> UInt64? {
@@ -151,6 +177,8 @@ final class Monitor {
 /// Which lines a list has, and in which order.
 struct Listing {
     var tab: Tab, filter: Filter, search: String, field: Field, ascending: Bool
+    /// For `Filter.selected`: those that were chosen when it was.
+    var pinned: Set<RunningProcess.Key> = []
     /// Of a tree, those that are folded; of apps, those that are not.
     var folded: Set<RunningProcess.Key> = [], unfolded: Set<RunningProcess.Key> = []
     var me = getuid()
@@ -166,7 +194,9 @@ struct Listing {
         case .others: p.user != me && p.user >= 1000 && p.user != 65534
         case .active: p.load > 0.0005
         case .inactive: p.load <= 0.0005
+        case .gpu: p.gpuTime != nil
         case .apps: entry.app != nil
+        case .selected: pinned.contains(p.key)
         }
     }
     private func isFound(_ entry: Entry) -> Bool {

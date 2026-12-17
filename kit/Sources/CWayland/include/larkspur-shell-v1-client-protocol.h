@@ -898,6 +898,18 @@ struct larkspur_shell_app_v1_listener {
 	 */
 	void (*closed)(void *data,
 		       struct larkspur_shell_app_v1 *larkspur_shell_app_v1);
+	/**
+	 * what to show as its icon, as larkspur_app_v1.set_icon gave it
+	 *
+	 * A width or height of 0 means its usual icon. The file comes
+	 * from the app and is not to be trusted.
+	 * @since 2
+	 */
+	void (*icon)(void *data,
+		     struct larkspur_shell_app_v1 *larkspur_shell_app_v1,
+		     int32_t pixels,
+		     uint32_t width,
+		     uint32_t height);
 };
 
 /**
@@ -946,6 +958,10 @@ larkspur_shell_app_v1_add_listener(struct larkspur_shell_app_v1 *larkspur_shell_
  * @ingroup iface_larkspur_shell_app_v1
  */
 #define LARKSPUR_SHELL_APP_V1_CLOSED_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_app_v1
+ */
+#define LARKSPUR_SHELL_APP_V1_ICON_SINCE_VERSION 2
 
 /**
  * @ingroup iface_larkspur_shell_app_v1

@@ -12,7 +12,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_app_manager_v1" version="4">
+  <interface name="larkspur_app_manager_v1" version="5">
     <description summary="creates the app object"/>
     <enum name="error">
       <entry name="already_created" value="0" summary="this connection already has an app"/>
@@ -36,7 +36,7 @@
     </request>
   </interface>
 
-  <interface name="larkspur_app_v1" version="4">
+  <interface name="larkspur_app_v1" version="5">
     <description summary="a running app">
       The app counts as running until this object is destroyed or the connection
       ends, whether or not it has windows.
@@ -55,6 +55,7 @@
     </request>
     <enum name="error">
       <entry name="invalid_menu" value="0" summary="not a regular file, or too large"/>
+      <entry name="invalid_icon" value="1" summary="not a regular file, too small for its pixels, or larger than 512 by 512"/>
     </enum>
     <event name="reopen">
       <description summary="the app was chosen while it has no windows">
@@ -191,6 +192,19 @@
         step aside, as with Show Desktop. If they are aside already, they come
         back. From any other app it does nothing.
       </description>
+    </request>
+
+    <request name="set_icon" since="5">
+      <description summary="a picture for the app's icon in the Dock while it runs">
+        Such as a graph of what the app measures. The file holds width times
+        height pixels, row after row, as premultiplied ARGB8888 in the byte order
+        of the computer. Both at most 512. A width or height of 0 gives back the
+        usual icon; so does the end of the app. The window server keeps the file
+        only until the next one.
+      </description>
+      <arg name="pixels" type="fd"/>
+      <arg name="width" type="uint"/>
+      <arg name="height" type="uint"/>
     </request>
   </interface>
 </protocol>

@@ -30,12 +30,21 @@ enum MainMenu {
                 filter(tr("All Messages"), .all), filter(tr("Unread Only"), .unread), filter(tr("Flagged Only"), .flagged), filter(tr("With Attachments Only"), .files), .separator,
                 MenuItem(tr("Find"), shortcut: Shortcut("f", [.command, .option]), action: with { $0.editSearch() }),
                 MenuItem(c?.showsHidden == true ? tr("Hide Bcc Field") : tr("Show Bcc Field"), shortcut: Shortcut("b", [.command, .option]), isEnabled: c != nil) { c?.toggleHidden() }, .separator,
+                MenuItem(tr("Show Mail Categories"), state: MailSettings.store.settings.showsCategories ? .on : .off) { MailWindow.toggleCategories() },
+                MenuItem(tr("Show Contact Photos"), state: MailSettings.store.settings.showsPhotos ? .on : .off) { MailSettings.store.change { $0.showsPhotos.toggle() }; MailWindow.current?.refresh() }, .separator,
                 MenuItem(MailSettings.store.settings.showsSidebar ? tr("Hide Sidebar") : tr("Show Sidebar"), shortcut: Shortcut("s", [.command, .control]), action: with { $0.toggleSidebar() }),
             ]
         }
         func fillBoxes() -> [MenuItem] {
             let all: [(String, Place)] = [(Post.shared.accounts.count > 1 ? tr("All Inboxes") : tr("Inbox"), .inboxes), (tr("Flagged"), .flagged), (tr("Drafts"), .drafts), (tr("Sent"), .sent)]
+            var more: [(String, Place)] = []
+            if !Post.shared.vips.isEmpty { more.append((tr("VIPs"), .vip)) }
+            if !Post.shared.reminders.isEmpty { more.append((tr("Remind Me"), .reminders)) }
+            if !Post.shared.later.isEmpty { more.append((tr("Send Later"), .later)) }
+            more += MailSettings.store.settings.smart.map { ($0.name, .smart($0.id)) }
             return all.enumerated().map { i, p in MenuItem(p.0, shortcut: Shortcut(Character("\(i + 1)")), state: MailWindow.current?.place == p.1 ? .on : .off, action: with { $0.show(p.1) }) }
+                + more.map { p in MenuItem(p.0, state: MailWindow.current?.place == p.1 ? .on : .off, action: with { $0.show(p.1) }) }
+                + [.separator, MenuItem(tr("New Smart Mailbox…"), isEnabled: !Post.shared.active.isEmpty) { SmartSheet.edit(nil) }]
         }
         func fillMessage() -> [MenuItem] {
             let c = ComposeWindow.front, w = c == nil ? MailWindow.current : nil, some = w?.selectedLetters ?? [], has = !some.isEmpty, one = w?.main != nil
@@ -50,6 +59,7 @@ enum MainMenu {
                 MenuItem(has && !hasNew ? tr("Mark as Unread") : tr("Mark as Read"), symbol: .mail, shortcut: Shortcut("u", [.command, .shift]), isEnabled: has) { w?.markRead() },
                 MenuItem(isFlagged ? tr("Remove Flag") : tr("Flag"), symbol: .flag, shortcut: Shortcut("l", [.command, .shift]), isEnabled: has) { w?.flag() },
                 MenuItem(isJunk ? tr("Not Junk") : tr("Mark as Junk"), symbol: .junk, shortcut: Shortcut("j", [.command, .shift]), isEnabled: has) { MailWindow.junk(some) }, .separator,
+            ] + (has ? MailWindow.laterItems(some) + MailWindow.senderItems(some) : [MenuItem(tr("Remind Me"), symbol: .clock, isEnabled: false) {}, MenuItem(tr("Add to VIPs"), symbol: .star, isEnabled: false) {}, MenuItem(tr("Block Sender"), symbol: .blocked, isEnabled: false) {}]) + [.separator,
                 MenuItem(tr("Archive"), symbol: .archive, shortcut: Shortcut("a", [.command, .control]), isEnabled: has) { w?.archive() },
                 has ? MenuItem(tr("Move to"), symbol: .folder, submenu: MailWindow.moves(some)) : MenuItem(tr("Move to"), symbol: .folder, isEnabled: false) {},
                 MenuItem(tr("Delete"), symbol: .trash, shortcut: Shortcut(.deleteBackward), isEnabled: has) { w?.delete() }, .separator,

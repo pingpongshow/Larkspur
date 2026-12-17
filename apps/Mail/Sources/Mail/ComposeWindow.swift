@@ -59,18 +59,20 @@ final class ComposeWindow {
 
     let window: Window
     private let pane: ComposePane
-    private var account: MailAccount, draft: Draft, kept: Int?, isChanged = false, isDone = false, timer: EventLoop.Timer?, sendButton: ToolbarButton, hiddenButton: ToolbarButton
+    private var account: MailAccount, draft: Draft, kept: Int?, isChanged = false, isDone = false, timer: EventLoop.Timer?, sendButton: ToolbarButton, laterButton: ToolbarButton, hiddenButton: ToolbarButton
 
     private init(_ d: Draft, _ a: MailAccount, kept: Int?) {
         (draft, account, self.kept) = (d, a, kept)
         pane = ComposePane(d, showsFrom: Post.shared.active.count > 1 || !a.others.isEmpty)
         sendButton = ToolbarButton(.send, tr("Send")) {}
+        laterButton = ToolbarButton(.chevronDown, tr("Send Later")) {}
         hiddenButton = ToolbarButton(.people, tr("Bcc")) {}
         let clip = ToolbarButton(.clip, tr("Attach Files")) {}
-        window = Window(title: d.subject.isEmpty ? tr("New Message") : d.subject, size: Size(680, 560), minimumSize: Size(440, 340), toolbar: Toolbar(leading: [sendButton], trailing: [hiddenButton, clip]), isFullHeight: true)
+        window = Window(title: d.subject.isEmpty ? tr("New Message") : d.subject, size: Size(680, 560), minimumSize: Size(440, 340), toolbar: Toolbar(leading: [ToolbarCapsule([sendButton, laterButton])], trailing: [ToolbarCapsule([hiddenButton, clip])]), isFullHeight: true)
         window.content.addSubview(Filling(BelowToolbar(pane)))
         window.content.addSubview(pane.suggestions)
         sendButton.action = { [unowned self] in send() }
+        laterButton.menuOnPress = { [unowned self] in laterMenu() }
         clip.action = { [unowned self] in chooseFiles() }
         hiddenButton.action = { [unowned self] in toggleHidden() }
         hiddenButton.isOn = pane.showsHidden
@@ -125,6 +127,7 @@ final class ComposeWindow {
         let s = pane.subject.text.trimmingCharacters(in: .whitespaces)
         window.title = s.isEmpty ? tr("New Message") : s
         sendButton.isEnabled = canSend
+        laterButton.isEnabled = canSend
         window.document = (nil, isChanged)
         MainMenu.refresh()
     }
@@ -173,7 +176,13 @@ final class ComposeWindow {
             if !bad.isEmpty { Alert(bad.count == 1 ? tr("“\(bad[0])” can’t be attached.") : tr("\(bad.count) things can’t be attached."), message: tr("Folders have to be compressed first, and files must not be larger than 100 MB."), style: .warning).show(on: window) }
         }
     }
-    func send() {
+    /// Send Later: tonight, tomorrow morning, or at a time to choose.
+    func laterMenu() -> Menu {
+        Menu([MenuItem(tr("Send Now")) { [unowned self] in send() }, .separator]
+             + When.choices(Date(), sending: true).map { c in MenuItem(c.title) { [unowned self] in send(at: c.date) } }
+             + [.separator, MenuItem(tr("Send Later…")) { [unowned self] in WhenSheet.ask(tr("Send Later"), tr("Schedule"), on: window) { [weak self] in self?.send(at: $0) } }])
+    }
+    func send(at: Date? = nil) {
         for f in [pane.to, pane.cc, pane.bcc] { f.finish() }
         let d = now
         guard !d.recipients.isEmpty else { return }
@@ -183,12 +192,12 @@ final class ComposeWindow {
         }
         let size = d.files.reduce(0) { $0 + $1.data.count } * 4 / 3
         func ask(_ t: String, _ m: String, _ next: @escaping () -> Void) { Alert(t, message: m).button(tr("Send Anyway")) { next() }.button(tr("Cancel"), role: .cancel).show(on: window) }
-        func withSubject() { if d.subject.isEmpty { Application.shared.loop.schedule(after: 0) { [weak self] in guard let self else { return }; ask(tr("Send this message without a subject?"), tr("Those who get it can’t see what it is about.")) { self.go(d) } } } else { go(d) } }
+        func withSubject() { if d.subject.isEmpty { Application.shared.loop.schedule(after: 0) { [weak self] in guard let self else { return }; ask(tr("Send this message without a subject?"), tr("Those who get it can’t see what it is about.")) { self.go(d, at: at) } } } else { go(d, at: at) } }
         if size > 25_000_000 { ask(tr("The attachments are large."), tr("Together they are \(Files.size(size)) on their way. Many servers refuse more than 25 MB.")) { withSubject() } } else { withSubject() }
     }
-    private func go(_ d: Draft) {
+    private func go(_ d: Draft, at: Date?) {
         timer?.cancel()
-        guard Post.shared.send(d, account, replacing: kept) else {
+        guard Post.shared.send(d, account, replacing: kept, at: at) else {
             Alert(tr("The message could not be kept."), message: tr("Perhaps the disk is full. It has not been sent."), style: .warning).show(on: window)
             return
         }

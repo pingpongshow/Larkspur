@@ -13,22 +13,39 @@ struct Entry {
     var keepsAwake = false
     /// In a tree.
     var level = 0, isExpanded: Bool?
+    /// What it had done when deltas were asked for, to show what it did since.
+    var since: Since?
+    struct Since { var time: UInt64 = 0, gpuTime: Int64 = 0, read: Int64 = 0, written: Int64 = 0, sent: Int64 = 0, received: Int64 = 0 }
 }
 
 /// What a column shows.
 enum Field: String, Codable {
     case name, load, time, threads, wakeUps, gpu, gpuTime, pid, user, memory, shared, energy, average, awake
     case written, read, writeRate, readRate, sent, received, sentRate, receivedRate, connections
+    case kind, ppid, group, nice, state, realMemory, virtual, swapped, openFiles
 
-    static func of(_ tab: Tab) -> [Field] {
+    /// All that a tab can show, in their order.
+    static func available(_ tab: Tab) -> [Field] {
         switch tab {
-        case .cpu: [.name, .load, .time, .threads, .wakeUps, .gpu, .gpuTime, .pid, .user]
-        case .memory: [.name, .memory, .shared, .threads, .pid, .user]
+        case .cpu: [.name, .load, .time, .threads, .wakeUps, .kind, .gpu, .gpuTime, .memory, .openFiles, .state, .nice, .awake, .pid, .ppid, .group, .user]
+        case .memory: [.name, .memory, .swapped, .threads, .openFiles, .realMemory, .shared, .virtual, .kind, .pid, .ppid, .user]
+        case .energy: [.name, .energy, .average, .awake, .load, .wakeUps, .gpu, .kind, .pid, .user]
+        case .disk: [.name, .written, .read, .writeRate, .readRate, .kind, .pid, .ppid, .user]
+        case .network: [.name, .sent, .received, .sentRate, .receivedRate, .connections, .kind, .pid, .ppid, .user]
+        }
+    }
+    /// What a tab shows until the user chooses.
+    static func usual(_ tab: Tab) -> [Field] {
+        switch tab {
+        case .cpu: [.name, .load, .time, .threads, .wakeUps, .kind, .gpu, .gpuTime, .pid, .user]
+        case .memory: [.name, .memory, .swapped, .threads, .openFiles, .pid, .user]
         case .energy: [.name, .energy, .average, .awake, .user]
-        case .disk: [.name, .written, .read, .writeRate, .readRate, .pid, .user]
+        case .disk: [.name, .written, .read, .writeRate, .readRate, .kind, .pid, .user]
         case .network: [.name, .sent, .received, .sentRate, .receivedRate, .connections, .pid, .user]
         }
     }
+    /// Those that add up what was done since the process started.
+    var adds: Bool { [.time, .gpuTime, .written, .read, .sent, .received].contains(self) }
     static func first(_ tab: Tab) -> Field {
         switch tab { case .cpu: .load; case .memory: .memory; case .energy: .energy; case .disk: .written; case .network: .received }
     }
@@ -57,42 +74,89 @@ enum Field: String, Codable {
         case .sentRate: "Sent/s"
         case .receivedRate: "Rcvd/s"
         case .connections: tr("Connections")
+        case .kind: tr("Kind")
+        case .ppid: "PPID"
+        case .group: tr("Process Group")
+        case .nice: tr("Nice")
+        case .state: tr("State")
+        case .realMemory: tr("Real Memory")
+        case .virtual: tr("Virtual Memory")
+        case .swapped: tr("Swapped Memory")
+        case .openFiles: tr("Open Files")
         }
     }
     var width: Double {
-        switch self { case .name: 200; case .pid, .load, .gpu: 76; case .threads: 78; case .writeRate, .readRate, .sentRate, .receivedRate: 92; case .awake, .shared: 122; default: 104 }
+        switch self {
+        case .name: 200
+        case .pid, .ppid, .load, .gpu, .nice: 76
+        case .threads, .kind: 78
+        case .writeRate, .readRate, .sentRate, .receivedRate, .openFiles: 92
+        case .awake, .shared, .swapped, .virtual, .realMemory, .group: 122
+        default: 104
+        }
     }
-    var isText: Bool { self == .name || self == .user || self == .awake }
+    var isText: Bool { [.name, .user, .awake, .kind, .state].contains(self) }
+
+    static func name(_ kind: RunningProcess.Kind?) -> String {
+        switch kind {
+        case .x86_64: "x86-64"
+        case .x86: "x86"
+        case .arm64: "ARM64"
+        case .arm: "ARM"
+        case .riscv64: "RISC-V"
+        case .other: tr("Other")
+        case .kernel: tr("Kernel")
+        case nil: "–"
+        }
+    }
+    static func name(_ state: RunningProcess.State) -> String {
+        switch state {
+        case .running: tr("Running")
+        case .sleeping, .idle: tr("Sleeping")
+        case .waiting: tr("Waiting for Disk")
+        case .stopped, .traced: tr("Stopped")
+        case .ended: tr("Ended")
+        }
+    }
 
     enum Value: Equatable { case text(String), number(Double), none }
     func value(_ entry: Entry) -> Value {
         func of(_ n: Int64?) -> Value { n.map { .number(Double($0)) } ?? .none }
-        let p = entry.process
+        let p = entry.process, base = entry.since
         return switch self {
         case .name: .text(entry.name)
         case .user: .text(entry.user)
         case .awake: .text(entry.keepsAwake ? tr("Yes") : tr("No"))
         case .load: .number(p.load * 100)
-        case .time: .number(Double(p.time))
+        case .time: .number(Double(p.time - min(p.time, base?.time ?? 0)))
         case .threads: .number(Double(p.threads))
         case .wakeUps: p.wakeUps == nil ? .none : .number(p.wakeRate.rounded())
         // Only of those that use the graphics card.
         case .gpu: p.gpuTime == nil ? .none : .number(p.gpu * 100)
-        case .gpuTime: p.gpuTime.map { .number(Double($0)) } ?? .none
+        case .gpuTime: p.gpuTime.map { .number(Double(max(0, $0 - (base?.gpuTime ?? 0)))) } ?? .none
         case .pid: .number(Double(p.pid))
         case .memory: .number(Double(p.memory))
         case .shared: .number(Double(p.shared))
         case .energy: .number(p.energy)
         case .average: .number(entry.averageEnergy)
-        case .written: of(p.bytesWritten)
-        case .read: of(p.bytesRead)
+        case .written: of(p.bytesWritten.map { max(0, $0 - (base?.written ?? 0)) })
+        case .read: of(p.bytesRead.map { max(0, $0 - (base?.read ?? 0)) })
         case .writeRate: p.bytesWritten == nil ? .none : .number(p.writeRate)
         case .readRate: p.bytesRead == nil ? .none : .number(p.readRate)
-        case .sent: of(entry.traffic?.sent)
-        case .received: of(entry.traffic?.received)
+        case .sent: of(entry.traffic.map { max(0, $0.sent - (base?.sent ?? 0)) })
+        case .received: of(entry.traffic.map { max(0, $0.received - (base?.received ?? 0)) })
         case .sentRate: entry.traffic.map { .number($0.sentRate) } ?? .none
         case .receivedRate: entry.traffic.map { .number($0.receivedRate) } ?? .none
         case .connections: entry.traffic.map { .number(Double($0.connections)) } ?? .none
+        case .kind: .text(Self.name(p.kind))
+        case .ppid: .number(Double(p.parent))
+        case .group: .number(Double(p.group))
+        case .nice: .number(Double(p.nice))
+        case .state: .text(Self.name(p.state))
+        case .realMemory: .number(Double(p.memory + p.shared))
+        case .virtual: of(p.virtual)
+        case .swapped: of(p.swapped)
+        case .openFiles: p.openFiles.map { .number(Double($0)) } ?? .none
         }
     }
     func text(_ entry: Entry) -> String {
@@ -104,10 +168,10 @@ enum Field: String, Codable {
             case .load, .gpu, .energy, .average: return n.formatted(.number.precision(.fractionLength(1)))
             case .time: return Self.duration(n / ticks)
             case .gpuTime: return Self.duration(n / 1e9)
-            case .memory, .shared, .written, .read, .sent, .received: return FileSize.text(Int64(n))
+            case .memory, .shared, .written, .read, .sent, .received, .realMemory, .virtual, .swapped: return FileSize.text(Int64(n))
             case .writeRate, .readRate, .sentRate, .receivedRate: return FileSize.text(Int64(n)) + "/s"
             // A number that names something has no marks for thousands.
-            case .pid: return String(Int(n))
+            case .pid, .ppid, .group, .nice: return String(Int(n))
             default: return Int(n).formatted()
             }
         }

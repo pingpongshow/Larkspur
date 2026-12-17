@@ -37,7 +37,7 @@ static const struct wl_message larkspur_window_manager_v1_requests[] = {
 };
 
 WL_PRIVATE const struct wl_interface larkspur_window_manager_v1_interface = {
-	"larkspur_window_manager_v1", 3,
+	"larkspur_window_manager_v1", 4,
 	2, larkspur_window_manager_v1_requests,
 	0, NULL,
 };
@@ -60,7 +60,7 @@ static const struct wl_message larkspur_window_v1_events[] = {
 };
 
 WL_PRIVATE const struct wl_interface larkspur_window_v1_interface = {
-	"larkspur_window_v1", 3,
+	"larkspur_window_v1", 4,
 	10, larkspur_window_v1_requests,
 	1, larkspur_window_v1_events,
 };

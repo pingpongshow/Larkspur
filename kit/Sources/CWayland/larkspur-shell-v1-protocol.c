@@ -99,7 +99,7 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 };
 
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
-	"larkspur_shell_v1", 1,
+	"larkspur_shell_v1", 2,
 	12, larkspur_shell_v1_requests,
 	26, larkspur_shell_v1_events,
 };
@@ -121,12 +121,13 @@ static const struct wl_message larkspur_shell_app_v1_events[] = {
 	{ "badge", "s", larkspur_shell_v1_types + 0 },
 	{ "attention", "", larkspur_shell_v1_types + 0 },
 	{ "closed", "", larkspur_shell_v1_types + 0 },
+	{ "icon", "2huu", larkspur_shell_v1_types + 0 },
 };
 
 WL_PRIVATE const struct wl_interface larkspur_shell_app_v1_interface = {
-	"larkspur_shell_app_v1", 1,
+	"larkspur_shell_app_v1", 2,
 	6, larkspur_shell_app_v1_requests,
-	7, larkspur_shell_app_v1_events,
+	8, larkspur_shell_app_v1_events,
 };
 
 static const struct wl_message larkspur_shell_window_v1_requests[] = {

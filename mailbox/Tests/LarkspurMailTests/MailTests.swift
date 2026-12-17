@@ -225,4 +225,30 @@ private final class Script: Wire {
         s.tidy(archive.id)
         #expect(s.letter(mine) != nil)
     }
+    @Test func sorts() {
+        func of(_ from: String, _ subject: String, _ heads: [String: String] = [:]) -> Category { Category.of(from: Address.list(from)[0], subject: subject, heads: { heads[$0] }) }
+        #expect(of("Jane <jane@x.org>", "Lunch on Friday?") == .primary)
+        #expect(of("Jane <jane@x.org>", "Re: the delivery of the sofa") == .primary)
+        #expect(of("Shop <orders@shop.example>", "Your order #1234 has shipped") == .transactions)
+        #expect(of("Bahn <noreply@bahn.example>", "Ihre Buchungsbestätigung") == .transactions)
+        #expect(of("Shop <news@shop.example>", "40% off everything this weekend", ["list-unsubscribe": "<https://shop.example/u>"]) == .promotions)
+        #expect(of("Club <club@lists.example>", "Minutes of the last meeting", ["list-id": "<club.lists.example>"]) == .updates)
+        #expect(of("Git <notifications@git.example>", "New comment on your change") == .updates)
+        #expect(of("Bank <noreply@bank.example>", "Your verification code is 123456") == .primary)
+        let s = store(), inbox = boxes(s)[.inbox]!
+        let friend = add(s, letter("c1@x", "Hello"), inbox, 1)
+        let shop = add(s, m("From: Shop <deals@shop.example>\nList-Unsubscribe: <https://shop.example/u>\nSubject: Big sale now\nMessage-ID: <c2@x>\nDate: 2 Dec 2026 10:00:00 +0000\n\nBuy"), inbox, 2)
+        #expect(s.conversations([inbox.id], category: .primary).map(\.letter.id) == [friend] && s.conversations([inbox.id], category: .promotions).map(\.letter.id) == [shop])
+        #expect(s.unread(byCategory: [inbox.id]) == [.primary: 1, .promotions: 1])
+        // The user knows better.
+        s.setSender("DEALS@shop.example") { $0.category = .primary; $0.isVIP = true }
+        #expect(s.conversations([inbox.id], category: .primary).count == 2 && s.conversations([inbox.id], onlyVIPs: true).map(\.letter.id) == [shop] && s.senders(vip: true) == ["deals@shop.example"])
+        s.setSender("deals@shop.example") { $0 = Store.Sender() }
+        #expect(s.senders(vip: true).isEmpty && s.category(of: s.letter(shop)!) == .promotions)
+        s.remind("c1@x", "A", at: Date(timeIntervalSince1970: 5))
+        #expect(s.reminders() == [Store.Reminder(messageID: "c1@x", account: "A", at: Date(timeIntervalSince1970: 5))])
+        s.remind("c1@x", "A", at: nil)
+        s.mute(s.letter(friend)!.thread, true)
+        #expect(s.reminders().isEmpty && s.isMuted(s.letter(friend)!.thread))
+    }
 }

@@ -57,6 +57,8 @@ final class BookWindow {
     let window: Window, book: Book, pane: ReaderPane
     private let side = BookSide(), split: SplitView, search = SearchField(tr("Search in Book")), mark: ToolbarButton, letters: ToolbarButton
     private var observation: Observation?, popover: Popover?, keeping: EventLoop.Timer?, typing: EventLoop.Timer?, stopSearch: () -> Void = {}
+    /// Counts the time spent reading, for the reading goal.
+    private var clock: EventLoop.Timer?, lastTurn = Date()
     private var epub: EpubPane? { pane as? EpubPane }
     /// Where one was before following a link.
     private var back: [Spot] = [], backButton: ToolbarButton
@@ -70,7 +72,8 @@ final class BookWindow {
         letters = ToolbarButton(.letters, tr("Appearance")) {}
         split = SplitView(side: SidebarBackground(side), main: BelowToolbar(pane), length: 250, limits: 190...400)
         split.minimumMain = 420
-        window = Window(title: book.title, size: Size(1120, 780), minimumSize: Size(560, 440), toolbar: Toolbar(leading: [toggle, backButton], trailing: [letters, mark], search: search), isFullHeight: true)
+        let library = ToolbarButton(.book, tr("Library")) { LibraryWindow.show() }
+        window = Window(title: book.title, size: Size(1120, 780), minimumSize: Size(560, 440), toolbar: Toolbar(leading: [ToolbarCapsule([library, toggle]), ToolbarCapsule([backButton])], trailing: [ToolbarCapsule([letters, mark])], search: search), isFullHeight: true)
         window.content.addSubview(Filling(split))
         split.setCollapsed(!BookSettings.now.showsContents, animated: false)
         toggle.action = { [unowned self] in toggleSidebar() }
@@ -92,8 +95,9 @@ final class BookWindow {
             epub.itemsOf = { [unowned self] r in markItems(r) }
         }
         observation = shelf.observe { [unowned self] in update() }
+        clock = Application.shared.loop.schedule(after: Self.tick, every: Self.tick) { [weak self] in self?.count() }
         window.onClose = { [unowned self] in
-            keepPlace(); stopSearch(); popover?.close(); keeping?.cancel(); typing?.cancel(); pane.stop()
+            keepPlace(); stopSearch(); popover?.close(); keeping?.cancel(); typing?.cancel(); clock?.cancel(); pane.stop()
             Self.all.removeAll { $0 === self }
             if Self.all.isEmpty, LibraryWindow.current == nil { LibraryWindow.show() }
         }
@@ -103,7 +107,21 @@ final class BookWindow {
 
     // MARK: Where one is
 
+    private static let tick = 15.0
+    /// A book in front whose pages were turned in the last few minutes is being read.
+    private func count() {
+        guard window.isKey, Date().timeIntervalSince(lastTurn) < 180 else { return }
+        let before = shelf.secondsToday, goal = Double(BookSettings.now.goals.minutes * 60)
+        shelf.addReading(Self.tick)
+        if BookSettings.now.goals.isOn, before < goal, shelf.secondsToday >= goal { goalMet() }
+    }
+    /// Says so once, quietly, at the foot of the page.
+    private func goalMet() {
+        let days = shelf.streak(goal: BookSettings.now.goals.minutes).now
+        pane.say(days > 1 ? tr("Daily goal reached · \(days) days in a row") : tr("Daily goal reached"))
+    }
     private func moved() {
+        lastTurn = Date()
         keeping?.cancel()
         keeping = Application.shared.loop.schedule(after: 1) { [weak self] in self?.keepPlace() }
         updateButtons()
@@ -138,6 +156,8 @@ final class BookWindow {
 
     private var marksHere: [Bookmark] { let s = pane.shown; return shelf.reading(book.path).bookmarks.filter { s.contains($0.spot) } }
     var isMarked: Bool { !marksHere.isEmpty }
+    var isFinished: Bool { shelf.reading(book.path).isFinished }
+    func toggleFinished() { let done = !isFinished; shelf.edit(book.path) { $0.isFinished = done } }
     func toggleBookmark() {
         let here = marksHere
         if here.isEmpty {
@@ -151,8 +171,9 @@ final class BookWindow {
     var canMark: Bool { !(epub?.selection.isEmpty ?? true) }
     private func markItems(_ r: Range<Int>) -> [MenuItem] {
         let words = epub?.words(r) ?? ""
-        return [MenuItem(tr("Search in Book")) { [unowned self] in search.text = String(words.prefix(60)); find(); if split.isCollapsed { toggleSidebar() } }, .separator]
-            + PageTheme.colors.map { c in MenuItem(tr("Mark in \(c.title)")) { [unowned self] in mark(c.name) } } + [MenuItem(tr("Add Note…")) { [unowned self] in addNote() }, .separator]
+        let lookUp = LookUp.item(for: words).map { [$0] } ?? []
+        return lookUp + [MenuItem(tr("Search in Book")) { [unowned self] in search.text = String(words.prefix(60)); find(); if split.isCollapsed { toggleSidebar() } }, .separator]
+            + PageTheme.colors.map { c in MenuItem(PageTheme.isUnderline(c.name) ? tr("Underline") : tr("Mark in \(c.title)")) { [unowned self] in mark(c.name) } } + [MenuItem(tr("Add Note…")) { [unowned self] in addNote() }, .separator]
     }
     @discardableResult func mark(_ color: String) -> Note? {
         guard let epub, !epub.selection.isEmpty else { return nil }

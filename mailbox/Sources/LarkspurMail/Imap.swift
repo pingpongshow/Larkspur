@@ -239,7 +239,7 @@ public final class Imap {
         if l.contains(where: { $0.items.first?.string?.uppercased() == "ATTACHMENT" }) { return !(l.first?.string?.uppercased() == "APPLICATION" && l.count > 1 && (l[1].string ?? "").uppercased().hasSuffix("SIGNATURE")) }
         return false
     }
-    static let heads = "DATE FROM SENDER TO CC SUBJECT MESSAGE-ID IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE"
+    static let heads = "DATE FROM SENDER TO CC SUBJECT MESSAGE-ID IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-ID PRECEDENCE AUTO-SUBMITTED"  // never shown
     public func heads(_ ids: [Int], _ each: @escaping (Item) throws -> Void) throws {
         guard !ids.isEmpty else { return }
         try fetch(Self.set(ids), "(UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (\(Self.heads))])", each)

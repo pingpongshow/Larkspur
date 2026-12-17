@@ -8,7 +8,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_shell_v1" version="1">
+  <interface name="larkspur_shell_v1" version="2">
     <description summary="the state of the desktop">
       Everything is sent when this is bound and again when it changes. A group
       of changes that belong together ends with `done`.
@@ -265,7 +265,7 @@
     </event>
   </interface>
 
-  <interface name="larkspur_shell_app_v1" version="1">
+  <interface name="larkspur_shell_app_v1" version="2">
     <description summary="a running app"/>
     <enum name="kind">
       <entry name="native" value="0" summary="describes its own menu"/>
@@ -354,6 +354,15 @@
     </event>
     <event name="closed">
       <description summary="the app has ended"/>
+    </event>
+    <event name="icon" since="2">
+      <description summary="what to show as its icon, as larkspur_app_v1.set_icon gave it">
+        A width or height of 0 means its usual icon. The file comes from the app
+        and is not to be trusted.
+      </description>
+      <arg name="pixels" type="fd"/>
+      <arg name="width" type="uint"/>
+      <arg name="height" type="uint"/>
     </event>
   </interface>
 

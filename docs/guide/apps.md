@@ -76,6 +76,17 @@ Mail works with any account that speaks IMAP and SMTP.
   the server later, in order.
 - **Search** everything, also with `from:`, `to:` and `subject:`. Filters, junk, folders,
   signatures and several addresses per account are there too.
+- **Categories:** the inbox is sorted into **Primary**, **Transactions**, **Updates** and
+  **Promotions**, on your computer only. Categorize Sender moves a sender for good; View › Show
+  Mail Categories turns it off.
+- **Remind Me** brings a message back to the top of the inbox, unread, at the time you choose.
+  **Send Later** (the arrow beside Send) sends tonight, tomorrow or at any time; such messages
+  wait in Send Later. Messages you sent that got no answer in three days come back as
+  **Follow Up**.
+- **VIPs** have a mailbox of their own and a star. **Block Sender** sends their messages straight
+  to the Trash; **Mute** silences a conversation.
+- **Rules** (Settings) move, flag, archive or delete messages as they come. **Smart Mailboxes**
+  keep a search for later.
 - New mail arrives at once, with a notification and a count on the Dock icon.
 
 ## Calendar
@@ -161,10 +172,16 @@ Player plays films and sound in nearly every format, using the graphics chip whe
 
 EPUB books and PDF files, on a shelf kept in Documents › Books.
 
+- **Home** shows what you are reading, your **reading goals**, what you want to read and what
+  came lately. Set minutes a day and books a year in View › Reading Goals…; the streak counts
+  the days you met it.
+- The library shows **All**, **Want to Read**, **Finished**, books and PDFs, and your own
+  collections, as covers or as a list.
 - Turn pages with the arrow keys, by swiping, or by clicking at the side. Wide windows show two
   pages. Your place is kept for each book.
 - **Appearance:** white, sepia, grey or night; size, font and line spacing.
-- **Bookmarks, highlights in four colours, and notes**, which can be exported as text.
+- **Bookmarks, highlights in five colours or underlined, and notes**, which can be exported as
+  text. Look Up a word in Dictionary from the menu of a selection.
 - Search the whole book. Nothing in a book can load anything from the internet or run scripts.
 
 ## Preview
@@ -305,7 +322,10 @@ Your files as they were at any hour, day or week. See [Snapshots](updates.md#sna
 What runs and what it uses: **CPU**, **GPU** (graphics load per process and per chip),
 **Memory**, **Energy**, **Disk** and **Network**. Sort, search and choose columns; see all
 processes, your own, the apps, or a tree. **Quit** or **Force Quit** any process; those of other
-users need an administrator. **Info** (⌘I) shows a process' details and open files.
+users need an administrator, and any signal can be sent. **Info** (⌘I) shows a process' memory,
+statistics, open files and program. **Sample Process** watches each thread for three seconds and
+says where it waits. **Show Deltas** (⌘J) counts from now on. The Dock icon can show CPU, CPU
+history, memory, network or disk instead of the app's icon, and the CPU windows can stay on top.
 
 ## Disk Utility
 

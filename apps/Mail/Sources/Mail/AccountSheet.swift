@@ -192,6 +192,13 @@ enum SettingsWindow {
         window!.activate()
     }
     private static var watch: Observation?, problems: [String] = []
+    private static func move(_ id: String, _ by: Int) {
+        MailSettings.store.change { s in
+            guard let i = s.rules.firstIndex(where: { $0.id == id }), s.rules.indices.contains(i + by) else { return }
+            s.rules.swapAt(i, i + by)
+        }
+        fill()
+    }
     private static func problem(_ a: MailAccount) -> MailProblem? { if case .problem(let p)? = Post.shared.engines[a.id]?.status { p } else { nil } }
     private static var now: [String] { Post.shared.accounts.map { problem($0)?.message ?? "" } }
     static func fill() {
@@ -209,27 +216,44 @@ enum SettingsWindow {
         }
         views.append(Card(rows + [LinkRow(tr("Add Account…")) { AccountSheet.add() }]))
         func toggle(_ t: String, _ note: String, _ k: WritableKeyPath<MailSettings, Bool>) -> Row {
-            let v = Switch(isOn: s[keyPath: k]) { on in MailSettings.store.change { $0[keyPath: k] = on }; if k == \.loadsPictures { MailWindow.current?.reloadPages() } }
+            let v = Switch(isOn: s[keyPath: k]) { on in MailSettings.store.change { $0[keyPath: k] = on }; if k == \.loadsPictures { MailWindow.current?.reloadPages() } else { MailWindow.current?.refresh() } }
             v.accessibilityLabel = t
             return Row(t, note: note, v)
         }
         views.append(Heading(tr("Reading")))
-        var reading: [View] = [toggle(tr("Notify about new mail"), tr("For messages that come into an inbox."), \.notifies), toggle(tr("Show pictures from the net"), tr("The sender can tell then when and where you read a message."), \.loadsPictures)]
+        var reading: [View] = [toggle(tr("Notify about new mail"), tr("For messages that come into an inbox."), \.notifies), toggle(tr("Show pictures from the net"), tr("The sender can tell then when and where you read a message."), \.loadsPictures),
+                               toggle(tr("Sort the inbox into categories"), tr("Primary, Transactions, Updates and Promotions. Mail sorts on this computer."), \.showsCategories), toggle(tr("Show contact photos"), tr("In the list of messages."), \.showsPhotos)]
         if !s.trusted.isEmpty, !s.loadsPictures { reading.append(Row(tr("Pictures are shown for \(s.trusted.count) senders", one: "Pictures are shown for one sender", count: s.trusted.count), Button(tr("Ask Again")) { MailSettings.store.change { $0.trusted = [] }; fill() })) }
         views.append(Card(reading))
         views.append(Heading(tr("Writing")))
         let times = [0, 5, 10, 20, 30], wait = PopUpButton(times.map { $0 == 0 ? tr("Off") : tr("\($0) seconds", one: "\($0) second", count: $0) }, selected: times.firstIndex(of: s.undoSeconds) ?? 2) { i in MailSettings.store.change { $0.undoSeconds = times[i] } }
         wait.accessibilityLabel = tr("Time to take back")
-        var writing: [View] = [Row(tr("Time to take back"), note: tr("Messages wait this long before they are sent."), wait)]
+        var writing: [View] = [Row(tr("Time to take back"), note: tr("Messages wait this long before they are sent."), wait), toggle(tr("Suggest follow-ups"), tr("Messages you sent that got no answer in three days come back to the top of the inbox."), \.followsUp)]
         if s.accounts.count > 1 {
             let main = PopUpButton(s.accounts.map(\.title), selected: s.accounts.firstIndex { $0.id == s.main } ?? 0) { i in MailSettings.store.change { $0.main = s.accounts[i].id } }
             main.accessibilityLabel = tr("New messages from")
             writing.append(Row(tr("New messages from"), main))
         }
         views.append(Card(writing))
-        let stack = Stack(.vertical, spacing: 12, insets: Insets(20), alignment: .fill, views)
+        // Rules, in the order they are applied.
+        views.append(Heading(tr("Rules")))
+        let rules = s.rules.map { r -> View in
+            let on = Switch(isOn: r.isOn) { v in MailSettings.store.change { s in if let i = s.rules.firstIndex(where: { $0.id == r.id }) { s.rules[i].isOn = v } } }
+            on.accessibilityLabel = tr("Use this rule")
+            return Row(RuleSheet.title(r), [on, MoreButton(tr("Options for this rule")) {
+                Menu([MenuItem(tr("Edit…")) { RuleSheet.edit(r.id, on: window) }, MenuItem(tr("Move Up"), isEnabled: s.rules.first?.id != r.id) { move(r.id, -1) }, MenuItem(tr("Move Down"), isEnabled: s.rules.last?.id != r.id) { move(r.id, 1) }, .separator, MenuItem(tr("Delete Rule")) { MailSettings.store.change { $0.rules.removeAll { $0.id == r.id } }; fill() }])
+            }])
+        }
+        views.append(Card(rules + [LinkRow(tr("Add Rule…")) { RuleSheet.edit(nil, on: window) }]))
+        let blocked = Post.shared.store.senders(vip: false), vips = Post.shared.vips
+        if !blocked.isEmpty || !vips.isEmpty {
+            views.append(Heading(tr("Senders")))
+            views.append(Card(vips.map { e in Row(e, note: tr("VIP"), Button(tr("Remove")) { Post.shared.store.setSender(e) { $0.isVIP = false }; Post.shared.reload(); fill() }) }
+                              + blocked.map { e in Row(e, note: tr("Blocked: messages go to the Trash"), Button(tr("Unblock")) { Post.shared.store.setSender(e) { $0.isBlocked = false }; Post.shared.reload(); fill() }) }))
+        }
+        let stack = Stack(.vertical, spacing: 12, insets: Insets(20), alignment: .fill, views), scroller = ScrollView(stack)
         window.content.subviews.forEach { $0.removeFromSuperview() }
-        window.content.addSubview(Filling(stack))
-        window.resizeContent(to: Size(540, stack.naturalSize(forWidth: 540).height.rounded(.up)))
+        window.content.addSubview(Filling(scroller))
+        window.resizeContent(to: Size(540, min(680, stack.naturalSize(forWidth: 540).height.rounded(.up))))
     }
 }

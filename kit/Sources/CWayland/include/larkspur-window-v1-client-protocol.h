@@ -169,7 +169,16 @@ enum larkspur_window_v1_level {
 	 * above the other windows of the app, and blocks them
 	 */
 	LARKSPUR_WINDOW_V1_LEVEL_MODAL = 2,
+	/**
+	 * above all normal windows, also while the app is not in use, as the user asked
+	 * @since 4
+	 */
+	LARKSPUR_WINDOW_V1_LEVEL_ABOVE = 3,
 };
+/**
+ * @ingroup iface_larkspur_window_v1
+ */
+#define LARKSPUR_WINDOW_V1_LEVEL_ABOVE_SINCE_VERSION 4
 #endif /* LARKSPUR_WINDOW_V1_LEVEL_ENUM */
 
 #ifndef LARKSPUR_WINDOW_V1_ROLE_ENUM

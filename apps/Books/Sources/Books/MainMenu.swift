@@ -25,7 +25,10 @@ enum MainMenu {
                 MenuItem(w == nil ? tr("Larger Covers") : tr("Larger Letters"), shortcut: Shortcut("+"), isEnabled: w != nil || l != nil) { if let w { w.change { $0.size += 1 } } else { l?.zoom(in: true) } },
                 MenuItem(w == nil ? tr("Smaller Covers") : tr("Smaller Letters"), shortcut: Shortcut("-"), isEnabled: w != nil || l != nil) { if let w { w.change { $0.size -= 1 } } else { l?.zoom(in: false) } },
                 MenuItem(tr("Paper"), submenu: Menu(themes)), MenuItem(tr("Appearance…"), shortcut: Shortcut("t"), isEnabled: w != nil) { w?.showLook() }, .separator,
+                MenuItem(tr("View as Grid"), isEnabled: l != nil, state: l != nil && !BookSettings.now.isList ? .on : .off) { l?.showAsList(false) },
+                MenuItem(tr("View as List"), isEnabled: l != nil, state: l != nil && BookSettings.now.isList ? .on : .off) { l?.showAsList(true) },
                 MenuItem(tr("Sort By"), submenu: Menu(LibraryWindow.orders.map { o in MenuItem(o.title, state: BookSettings.now.order == o.name ? .on : .off) { l?.sort(o.name) } })),
+                MenuItem(tr("Reading Goals…")) { GoalsCard.ask(on: (BookWindow.current?.window ?? LibraryWindow.current?.window)) }, .separator,
                 MenuItem(tr("Find"), shortcut: Shortcut("f"), isEnabled: w != nil || l != nil) { if let w { w.editSearch() } else { l?.editSearch() } },
                 MenuItem(tr("Find Next"), shortcut: Shortcut("g"), isEnabled: w?.hasHits ?? false) { w?.next(1) }, MenuItem(tr("Find Previous"), shortcut: Shortcut("g", [.command, .shift]), isEnabled: w?.hasHits ?? false) { w?.next(-1) }, .separator,
                 MenuItem(tr("Show or Hide Sidebar"), shortcut: Shortcut("s", [.command, .control]), isEnabled: w != nil || l != nil) { if let w { w.toggleSidebar() } else { l?.toggleSidebar() } },
@@ -38,7 +41,8 @@ enum MainMenu {
                 MenuItem(tr("Back to Where You Were"), shortcut: Shortcut("["), isEnabled: w != nil) { w?.goBack() }, .separator,
                 MenuItem(w?.isMarked ?? false ? tr("Remove Bookmark") : tr("Add Bookmark"), shortcut: Shortcut("d"), isEnabled: w != nil) { w?.toggleBookmark() },
                 MenuItem(tr("Mark Words"), shortcut: Shortcut("h", [.command, .shift]), isEnabled: can) { w?.mark("yellow") },
-                MenuItem(tr("Add Note…"), shortcut: Shortcut("k"), isEnabled: can) { w?.addNote() },
+                MenuItem(tr("Add Note…"), shortcut: Shortcut("k"), isEnabled: can) { w?.addNote() }, .separator,
+                MenuItem(w?.isFinished ?? false ? tr("Mark as Still Reading") : tr("Mark as Finished"), isEnabled: w != nil) { w?.toggleFinished() },
             ]
         }
         let file = MenuItem.file(fillFile()), view = MenuItem.view(fillView()), go = MenuItem(tr("Book"), submenu: Menu(fillGo()))

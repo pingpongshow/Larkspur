@@ -38,6 +38,18 @@ struct Note: Codable, Equatable {
 struct Reading: Codable, Equatable {
     var spot = Spot(), progress = 0.0, opened = 0.0, isFinished = false
     var bookmarks: [Bookmark] = [], notes: [Note] = []
+    /// On the list of what to read next.
+    var wantsToRead = false
+    /// When it was finished, for the books of a year.
+    var finished: Double?
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func get<T: Decodable>(_ k: CodingKeys, _ value: inout T) { if let v = try? c.decodeIfPresent(T.self, forKey: k) { value = v } }
+        get(.spot, &spot); get(.progress, &progress); get(.opened, &opened); get(.isFinished, &isFinished)
+        get(.bookmarks, &bookmarks); get(.notes, &notes); get(.wantsToRead, &wantsToRead)
+        finished = try? c.decodeIfPresent(Double.self, forKey: .finished)
+    }
 }
 struct Collection: Codable, Equatable {
     var id = UUID().uuidString
@@ -52,6 +64,14 @@ final class Shelf {
         var collections: [Collection] = [], readings: [String: Reading] = [:]
         /// Books that were opened and lie elsewhere.
         var loose: [String] = []
+        /// Seconds of reading on each day, such as 2026-12-16.
+        var days: [String: Double] = [:]
+        init() {}
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            func get<T: Decodable>(_ k: CodingKeys, _ value: inout T) { if let v = try? c.decodeIfPresent(T.self, forKey: k) { value = v } }
+            get(.collections, &collections); get(.readings, &readings); get(.loose, &loose); get(.days, &days)
+        }
         mutating func follow(_ moves: [String: String]) {
             for (old, new) in moves { if let r = readings.removeValue(forKey: old) { readings[new] = r } }
             loose = loose.map { moves[$0] ?? $0 }
@@ -212,7 +232,50 @@ final class Shelf {
 
     private func change(_ edit: (inout Mine) -> Void) { let old = mine; edit(&mine); if mine != old { saveMine(); changed() } }
     func reading(_ path: String) -> Reading { mine.readings[path] ?? Reading() }
-    func edit(_ path: String, _ edit: (inout Reading) -> Void) { var r = reading(path); edit(&r); change { $0.readings[path] = r } }
+    func edit(_ path: String, _ edit: (inout Reading) -> Void) {
+        var r = reading(path)
+        let was = r.isFinished
+        edit(&r)
+        if r.isFinished != was { r.finished = r.isFinished ? Date().timeIntervalSince1970 : nil }
+        if r.isFinished { r.wantsToRead = false }
+        change { $0.readings[path] = r }
+    }
+
+    // MARK: Reading goals
+
+    static func day(_ date: Date = Date()) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+    /// Time spent reading, counted while a book is in front and being read.
+    func addReading(_ seconds: Double) { change { $0.days[Self.day(), default: 0] += seconds } }
+    var secondsToday: Double { mine.days[Self.day()] ?? 0 }
+    /// Days in a row up to today, or up to yesterday if today has not reached it yet, on which the goal was met.
+    func streak(goal minutes: Int) -> (now: Int, best: Int) {
+        let need = Double(minutes * 60), calendar = Calendar.current
+        var now = 0, date = Date()
+        if (mine.days[Self.day(date)] ?? 0) < need { date = calendar.date(byAdding: .day, value: -1, to: date)! }
+        while (mine.days[Self.day(date)] ?? 0) >= need { now += 1; date = calendar.date(byAdding: .day, value: -1, to: date)! }
+        // The longest of all, from the days that are known.
+        var best = now, run = 0, last: Date?
+        for key in mine.days.keys.sorted() where mine.days[key]! >= need {
+            guard let d = Self.date(key) else { continue }
+            run = last.map { calendar.dateComponents([.day], from: $0, to: d).day == 1 } == true ? run + 1 : 1
+            best = max(best, run)
+            last = d
+        }
+        return (now, best)
+    }
+    static func date(_ day: String) -> Date? {
+        let p = day.split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) : nil
+    }
+    /// The books finished this year, the latest first.
+    var finishedThisYear: [Book] {
+        let year = Calendar.current.component(.year, from: Date())
+        return books.filter { b in reading(b.path).finished.map { Calendar.current.component(.year, from: Date(timeIntervalSince1970: $0)) == year } ?? false }
+            .sorted { (reading($0.path).finished ?? 0) > (reading($1.path).finished ?? 0) }
+    }
     func collection(_ id: String) -> Collection? { mine.collections.first { $0.id == id } }
     @discardableResult func makeCollection(_ name: String, _ books: [String] = []) -> String {
         let all = Set(mine.collections.map(\.name)), free = all.contains(name) ? (2...).lazy.map { "\(name) \($0)" }.first { !all.contains($0) }! : name
@@ -275,8 +338,13 @@ struct BookSettings: Codable, Equatable {
     struct Look: Codable, Equatable {
         var theme = "auto", font = "book", size = 18.0, spacing = 1.5, isJustified = true, columns = 0
     }
+    /// What the user means to read: minutes each day, books each year.
+    struct Goals: Codable, Equatable { var isOn = true, minutes = 5, books = 3 }
+    var goals = Goals()
+    /// The library as covers, or as a list.
+    var isList = false
     var folders: [String] = []
-    var showsSidebar = true, tile = 150.0, place = "all", order = "opened"
+    var showsSidebar = true, tile = 150.0, place = "home", order = "opened"
     var look = Look(), showsContents = false
 
     init() {}
@@ -285,6 +353,8 @@ struct BookSettings: Codable, Equatable {
         func get<T: Decodable>(_ k: CodingKeys, _ usual: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? usual }
         (folders, showsSidebar, tile, place) = (get(.folders, d.folders), get(.showsSidebar, true), min(320, max(90, get(.tile, d.tile))), get(.place, d.place))
         (order, look, showsContents) = (get(.order, d.order), get(.look, d.look), get(.showsContents, false))
+        (goals, isList) = (get(.goals, d.goals), get(.isList, false))
+        goals.minutes = min(1440, max(1, goals.minutes)); goals.books = min(999, max(1, goals.books))
         look.size = min(48, max(10, look.size)); look.spacing = min(2.4, max(1, look.spacing))
     }
     private static let store = SettingsStore("books", initial: BookSettings())

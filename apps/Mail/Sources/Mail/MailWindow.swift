@@ -6,18 +6,23 @@ import LarkspurSystem
 
 /// One conversation in the list.
 final class LetterTile: GridTile {
-    private var c: Conversation
-    private let find: (Int) -> Conversation?, isSent: Bool
-    private var name = CachedText(), date = CachedText(), subject = CachedText(), count = CachedText(), words: (String, Double, TextLayout, Bool)?
-    init(_ c: Conversation, isSent: Bool, _ find: @escaping (Int) -> Conversation?) { (self.c, self.isSent, self.find) = (c, isSent, find); super.init() }
-    override func refresh() { if let new = find(index) { c = new }; setNeedsDisplay() }
+    /// Why one stands on top of the list.
+    enum Badge { case reminder, followUp }
+    struct Look { var isSent = false, showsPhoto = true, badge: Badge?, isVIP = false, isMuted = false }
+    private var c: Conversation, look: Look
+    private let find: (Int) -> (Conversation, Look)?
+    private var name = CachedText(), date = CachedText(), subject = CachedText(), count = CachedText(), initials = CachedText(), badgeText = CachedText(), words: (String, Double, TextLayout, Bool)?
+    private var isSent: Bool { look.isSent }
+    init(_ c: Conversation, _ look: Look, _ find: @escaping (Int) -> (Conversation, Look)?) { (self.c, self.look, self.find) = (c, look, find); super.init() }
+    override func refresh() { if let new = find(index) { (c, look) = new }; setNeedsDisplay() }
+    static let colors: [UInt32] = [0x8E8E93, 0x5E81AC, 0xBF616A, 0xD08770, 0x88A35E, 0xB48EAD, 0x5FA3A3, 0xC9A227]
     private var who: String {
         if isSent { return c.letter.to.isEmpty ? tr("No Recipient") : c.letter.to }
         return c.count > 1 && c.names.count > 1 ? c.names.prefix(3).map { String($0.split(separator: " ").first ?? "") }.joined(separator: ", ") : People.name(c.letter.from)
     }
     override var label: String { who + ", " + (c.letter.subject.isEmpty ? tr("No Subject") : c.letter.subject) }
     override var note: String {
-        [c.unread > 0 ? tr("unread") : nil, c.isFlagged ? tr("flagged") : nil, c.count > 1 ? tr("\(c.count) messages", one: "\(c.count) message", count: c.count) : nil, When.short(c.letter.date)].compactMap { $0 }.joined(separator: ", ")
+        [look.badge == .reminder ? tr("Remind Me") : look.badge == .followUp ? tr("Follow Up") : nil, look.isVIP ? tr("VIP") : nil, look.isMuted ? tr("muted") : nil, c.unread > 0 ? tr("unread") : nil, c.isFlagged ? tr("flagged") : nil, c.count > 1 ? tr("\(c.count) messages", one: "\(c.count) message", count: c.count) : nil, When.short(c.letter.date)].compactMap { $0 }.joined(separator: ", ")
     }
     override func themeChanged() { words = nil }
     override func draw(_ canvas: Canvas) {
@@ -25,8 +30,23 @@ final class LetterTile: GridTile {
         if isSelected { canvas.fill(Rect(0, 1, w, bounds.height - 2), radius: 8, isKey ? theme.accent : theme.text.opacity(0.1)) }
         let onAccent = isSelected && isKey, main = onAccent ? theme.onAccent : theme.text, quiet = onAccent ? theme.onAccent.opacity(0.82) : theme.secondaryText
         if c.unread > 0 { canvas.fill(Rect(7, 14, 8, 8), radius: 4, onAccent ? theme.onAccent : theme.accent) }
-        let left = 22.0, dateText = When.short(c.letter.date), dw = 92.0
-        name.draw(who, in: Rect(left, 8, w - left - dw - 6, 18), font: Font(size: 13, weight: c.unread > 0 ? 700 : 600), color: main, on: canvas)
+        var left = 22.0
+        let dateText = When.short(c.letter.date), dw = 92.0
+        if look.showsPhoto {
+            // The face of who wrote it, or the first letters of their name.
+            let person = isSent ? (Address.list(c.letter.to).first ?? c.letter.from) : c.letter.from, r = Rect(left, 10, 34, 34)
+            if let face = People.face(person) { canvas.draw(face, in: r, radius: 17) } else {
+                let hue = Self.colors[Int(person.email.lowercased().unicodeScalars.reduce(5) { ($0 &* 33 &+ Int($1.value)) & 0xffff }) % Self.colors.count]
+                canvas.fill(r, radius: 17, from: Color(hex: hue).mixed(with: Color(1, 1, 1), 0.25), to: Color(hex: hue))
+                initials.draw(People.initials(person), in: r, font: Font(size: 13, weight: 600), color: Color(1, 1, 1), alignment: .center, on: canvas)
+            }
+            left += 44
+        }
+        var nameRight = w - dw - 6
+        if look.isVIP { canvas.draw(.star, in: Rect(left - 1, 9, 16, 16), size: 12, onAccent ? theme.onAccent : Color(hex: 0xFFB300)); left += 16 }
+        if look.isMuted { nameRight -= 18; canvas.draw(.bellSlash, in: Rect(w - dw - 26, 9, 16, 16), size: 12, quiet) }
+        name.draw(who, in: Rect(left, 8, nameRight - left, 18), font: Font(size: 13, weight: c.unread > 0 ? 700 : 600), color: main, on: canvas)
+        if look.isVIP { left -= 16 }
         date.draw(dateText, in: Rect(w - dw - 10, 8, dw, 18), font: Font(size: 11.5), color: quiet, alignment: .trailing, on: canvas)
         var right = w - 10
         if c.count > 1 {
@@ -38,9 +58,17 @@ final class LetterTile: GridTile {
         }
         if c.hasFiles { right -= 16; canvas.draw(.clip, in: Rect(right, 28, 16, 16), size: 13, quiet) }
         if c.isFlagged { right -= 16; canvas.draw(.flag, in: Rect(right, 28, 16, 16), size: 13, onAccent ? theme.onAccent : Color(hex: 0xFF9500)) }
-        subject.draw(c.letter.subject.isEmpty ? tr("No Subject") : c.letter.subject, in: Rect(left, 26, right - left - 6, 18), font: Font(size: 12.5), color: main, on: canvas)
+        var at = left
+        if let badge = look.badge {
+            // Remind Me and Follow Up are said before the subject, as a coloured word.
+            let text = badge == .reminder ? tr("Remind Me") : tr("Follow Up"), font = Font(size: 11, weight: 650), color = onAccent ? theme.onAccent : badge == .reminder ? Color(hex: 0xAF52DE) : theme.accent
+            let width = min(120, TextLayout(text, font: font, color: color).width + 4)
+            badgeText.draw(text, in: Rect(at, 27, width, 16), font: font, color: color, on: canvas)
+            at += width + 4
+        }
+        subject.draw(c.letter.subject.isEmpty ? tr("No Subject") : c.letter.subject, in: Rect(at, 26, right - at - 6, 18), font: Font(size: 12.5), color: main, on: canvas)
         let text = c.letter.preview
-        if words?.0 != text || words?.1 != w || words?.3 != onAccent { words = (text, w, TextLayout(text, font: Font(size: 12), color: quiet, maxLines: 2, maxWidth: w - left - 12), onAccent) }
+        if words?.0 != text || words?.1 != w - left || words?.3 != onAccent { words = (text, w - left, TextLayout(text, font: Font(size: 12), color: quiet, maxLines: 2, maxWidth: w - left - 12), onAccent) }
         canvas.draw(words!.2, at: Point(left, 45))
         if !isSelected { canvas.fill(Rect(left, bounds.height - 1, w - left - 8, 1), theme.separator) }
     }
@@ -54,6 +82,9 @@ final class MailWindow {
     }
     let window: Window
     private(set) var place: Place, conversations: [Conversation] = []
+    /// Why some stand on top: a reminder that came, or a message that got no answer.
+    private var badges: [Int: LetterTile.Badge] = [:], vips = Set<String>(), muted = Set<Int>()
+    private let pane: ListPane
     private let side = MailSide(), search = SearchField(tr("Search Mail")), grid = GridView(tileWidth: 100_000), reader = Reader(), outer: SplitView, inner: SplitView
     private var bars: [ToolbarButton] = [], filterButton: ToolbarButton
     private var observations: [Observation] = [], filter = Store.Filter.all, reading: EventLoop.Timer?, typing: EventLoop.Timer?, shownThread: Int?
@@ -62,7 +93,7 @@ final class MailWindow {
     private init() {
         let s = MailSettings.store.settings
         place = Place(s.place)
-        let pane = ListPane(grid)
+        pane = ListPane(grid)
         inner = SplitView(side: BelowToolbar(pane), main: BelowToolbar(reader), length: s.list, limits: 230...600, canCollapse: false)
         inner.minimumMain = 320
         outer = SplitView(side: SidebarBackground(side), main: inner, length: s.side, limits: 150...400)
@@ -70,8 +101,10 @@ final class MailWindow {
         filterButton = ToolbarButton(.funnel, tr("Filter")) {}
         let toggle = ToolbarButton(.sidebar, tr("Sidebar")) {}, compose = ToolbarButton(.compose, tr("New Message")) { ComposeWindow.write(to: []) }
         func b(_ s: Symbol, _ t: String, _ f: @escaping (MailWindow) -> Void) -> ToolbarButton { ToolbarButton(s, t) { if let w = MailWindow.current { f(w) } } }
-        bars = [b(.reply, tr("Reply")) { $0.answer(toAll: false) }, b(.replyAll, tr("Reply All")) { $0.answer(toAll: true) }, b(.forwardMail, tr("Forward")) { $0.forward() }, b(.archive, tr("Archive")) { $0.archive() }, b(.trash, tr("Delete")) { $0.delete() }, b(.flag, tr("Flag")) { $0.flag() }]
-        window = Window(title: tr("Mail"), size: Size(1180, 740), minimumSize: Size(820, 460), toolbar: Toolbar(leading: [toggle, filterButton, compose], trailing: bars, search: search), isFullHeight: true)
+        bars = [b(.reply, tr("Reply")) { $0.answer(toAll: false) }, b(.replyAll, tr("Reply All")) { $0.answer(toAll: true) }, b(.forwardMail, tr("Forward")) { $0.forward() }, b(.archive, tr("Archive")) { $0.archive() }, b(.trash, tr("Delete")) { $0.delete() }, b(.junk, tr("Junk")) { MailWindow.junk($0.selectedLetters) }, b(.flag, tr("Flag")) { $0.flag() }]
+        // In groups on plates, as on the Mac: writing, putting away, answering, flagging.
+        let trailing: [View] = [ToolbarCapsule([compose]), ToolbarCapsule([bars[3], bars[4], bars[5]]), ToolbarCapsule([bars[0], bars[1], bars[2]]), ToolbarCapsule([bars[6]])]
+        window = Window(title: tr("Mail"), size: Size(1180, 740), minimumSize: Size(860, 460), toolbar: Toolbar(leading: [toggle, filterButton], trailing: trailing, search: search), isFullHeight: true)
         window.content.addSubview(Filling(Commands(outer, self)))
         outer.setCollapsed(!s.showsSidebar, animated: false)
         toggle.action = { [unowned self] in toggleSidebar() }
@@ -82,7 +115,9 @@ final class MailWindow {
         (grid.gap, grid.margin) = (0, 8)
         grid.tileHeight = { _ in 84 }
         grid.allowsMultipleSelection = true
-        grid.makeTile = { [unowned self] i in LetterTile(conversations[i], isSent: isSent) { [unowned self] in conversations.indices.contains($0) ? conversations[$0] : nil } }
+        grid.makeTile = { [unowned self] i in LetterTile(conversations[i], look(conversations[i])) { [unowned self] in conversations.indices.contains($0) ? (conversations[$0], look(conversations[$0])) : nil } }
+        pane.bar.onChoose = { [unowned self] c in MailSettings.store.change { $0.category = c.rawValue }; conversations = []; grid.selected = []; refresh(); grid.scrollToStart() }
+        People.onFace = { MailWindow.current?.grid.refresh() }
         grid.onSelect = { [unowned self] _ in selectionChanged() }
         grid.onOpen = { [unowned self] i in if conversations.indices.contains(i) { open(conversations[i]) } }
         grid.onSpace = { [unowned self] in if !reader.scrollPage(1) { step(1) } }
@@ -114,10 +149,45 @@ final class MailWindow {
         side.fill(place)
         let keep = Set(selected.map(\.id)), lead = grid.lead.flatMap { conversations.indices.contains($0) ? $0 : nil }
         let wasSelected = !keep.isEmpty
+        let s = MailSettings.store.settings, ids = post.boxes(place).map(\.id), sorts = s.showsCategories && post.isInbox(place) && !isSearching
+        (vips, muted, badges) = (Set(post.vips), [], [:])
+        pane.bar.isHidden = !sorts
+        pane.setNeedsLayout()
         if isSearching {
-            let ids = post.boxes.filter { b in post.boxes(place).contains(b) || ![.trash, .junk, .outbox].contains(b.role) }.map(\.id)
-            conversations = post.store.conversations(ids, filter: filter, words: search.text, limit: 5000)
-        } else { conversations = post.store.conversations(post.boxes(place).map(\.id), filter: place == .flagged ? .flagged : filter) }
+            let all = post.boxes.filter { b in post.boxes(place).contains(b) || ![.trash, .junk, .outbox].contains(b.role) }.map(\.id)
+            conversations = post.store.conversations(all, filter: filter, words: search.text, limit: 5000)
+        } else {
+            switch place {
+            case .flagged: conversations = post.store.conversations(ids, filter: .flagged)
+            case .vip: conversations = post.store.conversations(ids, filter: filter, onlyVIPs: true)
+            case .reminders:
+                let threads = post.threads(of: post.reminders)
+                conversations = post.store.conversations(ids, filter: filter).filter { threads.contains($0.id) }
+            case .later:
+                let later = Set(post.later.map(\.letter))
+                conversations = post.store.conversations(ids, filter: filter).filter { later.contains($0.letter.id) }
+            case .smart(let id):
+                let box = s.smart.first { $0.id == id }
+                conversations = box.map { b in b.words.allSatisfy(\.isWhitespace) ? post.store.conversations(ids, filter: b.filter) : post.store.conversations(ids, filter: b.filter, words: b.words, limit: 5000) } ?? []
+            default:
+                let category = sorts ? Category(rawValue: s.category) : nil
+                conversations = post.store.conversations(ids, filter: filter, category: category)
+                if sorts { pane.bar.selected = category ?? .primary; pane.bar.unread = post.store.unread(byCategory: ids) }
+                // On top: reminders whose time came, then messages that got no answer.
+                if post.isInbox(place), category == nil || category == .primary, filter == .all || filter == .unread {
+                    let due = post.threads(of: post.reminders.filter { $0.at <= Date() })
+                    var top: [Conversation] = [], seen = Set<Int>()
+                    for c in conversations where due.contains(c.id) { top.append(c); seen.insert(c.id); badges[c.id] = .reminder }
+                    if filter == .all { for l in post.followUps where !seen.contains(l.thread) && (place == .inboxes || post.account(of: l)?.id == post.boxes(place).first?.account) {
+                        let all = post.store.conversation(l.thread)
+                        top.append(Conversation(letter: l, count: max(1, all.count), unread: 0, isFlagged: all.contains { $0.flags.contains(.flagged) }, hasFiles: l.hasFiles, names: [l.from.title]))
+                        seen.insert(l.thread); badges[l.thread] = .followUp
+                    } }
+                    conversations = top + conversations.filter { !seen.contains($0.id) }
+                }
+            }
+        }
+        muted = Set(conversations.map(\.id).filter(post.store.isMuted))
         let busy = post.engines.values.contains { if case .busy = $0.status { true } else { $0.status == .connecting } }
         grid.emptyMessage = post.accounts.isEmpty ? tr("No Account Yet") : isSearching ? tr("Nothing Found") : filter != .all ? tr("Nothing With This Filter") : busy ? tr("Looking for Mail…") : tr("No Messages")
         var rows = IndexSet(conversations.indices.filter { keep.contains(conversations[$0].id) })
@@ -130,6 +200,9 @@ final class MailWindow {
         selectionChanged()
     }
     private var last: [Int] = []
+    private func look(_ c: Conversation) -> LetterTile.Look {
+        LetterTile.Look(isSent: isSent || badges[c.id] == .followUp, showsPhoto: MailSettings.store.settings.showsPhotos, badge: badges[c.id], isVIP: vips.contains(c.letter.from.email.lowercased()), isMuted: muted.contains(c.id))
+    }
     private func letters(_ rows: IndexSet) -> [Letter] {
         let here = Set(post.boxes(place).map(\.id))
         return rows.filter(conversations.indices.contains).flatMap { i -> [Letter] in
@@ -158,9 +231,13 @@ final class MailWindow {
             if isNew {
                 Application.shared.loop.schedule(after: 0) { [weak self] in self?.reader.start() }
                 reading?.cancel()
-                if all.contains(where: { !$0.isRead }) { reading = Application.shared.loop.schedule(after: 0.6) { [weak self] in
+                if all.contains(where: { !$0.isRead }) || badges[c.id] == .reminder { reading = Application.shared.loop.schedule(after: 0.6) { [weak self] in
                     guard let self, shownThread == c.id else { return }
-                    post.mark(post.store.conversation(c.id, preferring: c.letter.box), .seen, true, quietly: true)
+                    let letters = post.store.conversation(c.id, preferring: c.letter.box)
+                    // A reminder is done once it was read.
+                    post.readReminded(letters)
+                    post.mark(letters, .seen, true, quietly: true)
+                    if badges[c.id] == .reminder { post.reload() }
                 } }
             }
         } else {
@@ -170,6 +247,7 @@ final class MailWindow {
         }
         let isWaiting = some.contains { post.role(of: $0.letter) == .outbox }
         for (i, b) in bars.enumerated() { b.isEnabled = i < 3 ? main != nil && !isWaiting : !some.isEmpty && (!isWaiting || i == 4) }
+        bars[6].isOn = some.contains { $0.isFlagged }
         MainMenu.refresh()
     }
     func show(_ p: Place) {
@@ -181,6 +259,7 @@ final class MailWindow {
         refresh()
         grid.scrollToStart()
     }
+    static func toggleCategories() { MailSettings.store.change { $0.showsCategories.toggle() }; MailWindow.current?.refresh() }
     func set(_ f: Store.Filter) { filter = f; refresh(); grid.scrollToStart() }
     var filterNow: Store.Filter { filter }
     func step(_ by: Int) {
@@ -271,17 +350,49 @@ final class MailWindow {
         let role = some.last.map(p.role) ?? .none
         // One from a file is in no folder.
         if let one, one.id < 0 { return Menu([MenuItem(tr("Reply"), symbol: .reply) { ComposeWindow.answer(one, toAll: false) }, MenuItem(tr("Reply All"), symbol: .replyAll) { ComposeWindow.answer(one, toAll: true) }, MenuItem(tr("Forward"), symbol: .forwardMail) { ComposeWindow.forward(one) }]) }
-        if role == .outbox { return Menu([MenuItem(tr("Edit"), symbol: .compose) { MailWindow.current?.takeBack(some[0]) }, MenuItem(tr("Send Now"), symbol: .send) { p.tryAgain(some[0]) }, .separator, MenuItem(tr("Delete…"), symbol: .trash) { delete(some, MailWindow.current?.window) }]) }
+        if role == .outbox {
+            let isLater = p.sending(of: some[0])?.isLater ?? false
+            return Menu([MenuItem(tr("Edit"), symbol: .compose) { MailWindow.current?.takeBack(some[0]) }, MenuItem(tr("Send Now"), symbol: .send) { if isLater { p.sendNow(some[0]) } else { p.tryAgain(some[0]) } }, .separator, MenuItem(tr("Delete…"), symbol: .trash) { delete(some, MailWindow.current?.window) }])
+        }
         var items: [MenuItem] = role == .drafts ? [MenuItem(tr("Edit"), symbol: .compose) { ComposeWindow.resume(some[some.count - 1]) }, .separator] : []
         if let one, role != .drafts { items += [MenuItem(tr("Reply"), symbol: .reply) { MailWindow.current?.answer(toAll: false, one) }, MenuItem(tr("Reply All"), symbol: .replyAll) { MailWindow.current?.answer(toAll: true, one) }, MenuItem(tr("Forward"), symbol: .forwardMail) { MailWindow.current?.forward(one) }, .separator] }
-        items += [MenuItem(hasNew ? tr("Mark as Read") : tr("Mark as Unread"), symbol: .mail) { p.mark(some, .seen, hasNew) }, MenuItem(isFlagged ? tr("Remove Flag") : tr("Flag"), symbol: .flag) { p.mark(some, .flagged, !isFlagged) }, MenuItem(isJunk ? tr("Not Junk") : tr("Mark as Junk"), symbol: .junk) { junk(some) }, .separator,
-                  MenuItem(tr("Archive"), symbol: .archive) { archive(some) }, MenuItem(tr("Move to"), symbol: .folder, submenu: moves(some)), MenuItem(tr("Delete"), symbol: .trash) { delete(some, MailWindow.current?.window) }]
+        items += [MenuItem(hasNew ? tr("Mark as Read") : tr("Mark as Unread"), symbol: .mail) { p.mark(some, .seen, hasNew) }, MenuItem(isFlagged ? tr("Remove Flag") : tr("Flag"), symbol: .flag) { p.mark(some, .flagged, !isFlagged) }, MenuItem(isJunk ? tr("Not Junk") : tr("Mark as Junk"), symbol: .junk) { junk(some) }, .separator]
+        if role != .drafts, role != .sent { items += laterItems(some) + [.separator] + senderItems(some) + [.separator] }
+        items += [MenuItem(tr("Archive"), symbol: .archive) { archive(some) }, MenuItem(tr("Move to"), symbol: .folder, submenu: moves(some)), MenuItem(tr("Delete"), symbol: .trash) { delete(some, MailWindow.current?.window) }]
         if inReader, let l = some.first, l.body == 2 {
             items += [.separator, MenuItem(tr("Save As…"), symbol: .save) { FileDialog.save(tr("Save Message"), name: Part.safe(l.subject.isEmpty ? tr("Message") : l.subject) + ".eml", on: MailWindow.current?.window) { if let path = $0?.files.first, let d = p.store.data(l.id) { try? SafeFile.write(d, to: path) } } },
                       MenuItem(tr("Show Source"), symbol: .document) { SourceWindow.show(l) }]
         }
         return Menu(items)
     }
+    /// Remind Me, Follow Up and muting: things of time.
+    static func laterItems(_ some: [Letter]) -> [MenuItem] {
+        let p = Post.shared, reminder = some.lazy.compactMap(p.reminder).first, thread = some.first?.thread, isMuted = thread.map(p.store.isMuted) ?? false
+        var remind = When.choices(Date()).map { c in MenuItem(c.title) { p.remind(some, at: c.date) } } + [.separator, MenuItem(tr("Remind Me Later…")) { WhenSheet.ask(tr("Remind Me"), tr("Remind Me"), on: MailWindow.current?.window) { p.remind(some, at: $0) } }]
+        if let reminder { remind += [.separator, MenuItem(tr("Remove Reminder (\(When.long(reminder.at)))")) { p.remind(some, at: nil) }] }
+        var items = [MenuItem(tr("Remind Me"), symbol: .clock, submenu: Menu(remind))]
+        if let one = some.last, MailWindow.current?.badge(of: one) == .followUp { items.append(MenuItem(tr("Remove Follow Up")) { p.dismissFollowUp(one) }) }
+        if let thread { items.append(MenuItem(isMuted ? tr("Unmute") : tr("Mute"), symbol: isMuted ? .bell : .bellSlash) { p.store.mute(thread, !isMuted); p.reload() }) }
+        return items
+    }
+    /// What is known of who wrote: important, sorted elsewhere, or blocked.
+    static func senderItems(_ some: [Letter]) -> [MenuItem] {
+        let p = Post.shared, senders = some.map(p.sender), isVIP = !senders.isEmpty && senders.allSatisfy(\.isVIP), isBlocked = !senders.isEmpty && senders.allSatisfy(\.isBlocked)
+        let now = some.last.map { p.store.category(of: $0) }
+        let categories = Category.allCases.map { c in MenuItem(CategoryBar.title(c), symbol: CategoryBar.symbol(c), state: now == c ? .on : .off) { p.editSender(some, tr("Categorize Sender")) { $0.category = c } } }
+        return [MenuItem(isVIP ? tr("Remove from VIPs") : tr("Add to VIPs"), symbol: .star) { p.editSender(some, isVIP ? tr("Remove from VIPs") : tr("Add to VIPs")) { $0.isVIP = !isVIP } },
+                MenuItem(tr("Categorize Sender"), submenu: Menu(categories)),
+                MenuItem(isBlocked ? tr("Unblock Sender") : tr("Block Sender"), symbol: .blocked) {
+                    if isBlocked { p.editSender(some, tr("Unblock Sender")) { $0.isBlocked = false } } else { blockAsking(some) }
+                }]
+    }
+    private static func blockAsking(_ some: [Letter]) {
+        let names = Set(some.map { People.name($0.from) }).sorted()
+        Alert(names.count == 1 ? tr("Block “\(names[0])”?") : tr("Block \(names.count) senders?"), message: tr("Their messages go to the Trash as they come. Settings › Senders lists them."))
+            .button(tr("Block")) { Post.shared.editSender(some, tr("Block Sender")) { $0.isBlocked = true }; Post.shared.move(some.filter { Post.shared.role(of: $0) == .inbox }, toRole: .trash, tr("Block Sender")) }
+            .button(tr("Cancel"), role: .cancel).show(on: MailWindow.current?.window)
+    }
+    func badge(of l: Letter) -> LetterTile.Badge? { badges[l.thread] }
     static func moves(_ some: [Letter]) -> Menu {
         let p = Post.shared, accounts = Set(some.compactMap { p.account(of: $0)?.id })
         guard accounts.count == 1 else { return Menu([MenuItem(tr("Select messages of one account"), isEnabled: false) {}]) }
@@ -291,6 +402,11 @@ final class MailWindow {
     // MARK: Folders
 
     private func boxMenu(_ place: Place) -> Menu? {
+        if case .smart(let id) = place { return Menu([MenuItem(tr("Edit Smart Mailbox…")) { SmartSheet.edit(id) }, MenuItem(tr("Delete Smart Mailbox")) { [unowned self] in
+            MailSettings.store.change { $0.smart.removeAll { $0.id == id } }
+            if self.place == place { show(.inboxes) } else { refresh() }
+        }, .separator, MenuItem(tr("New Smart Mailbox…")) { SmartSheet.edit(nil) }]) }
+        if place == .inboxes { return Menu([MenuItem(MailSettings.store.settings.showsCategories ? tr("Show as List") : tr("Show Mail Categories")) { MailWindow.toggleCategories() }]) }
         guard case .box(let i) = place, let b = post.boxes.first(where: { $0.id == i }) else { return nil }
         var items = [MenuItem(tr("New Folder…")) { [unowned self] in newFolder(b.account, in: b.role == .none ? b : nil) }]
         if b.role == .none { items += [MenuItem(tr("Rename…")) { [unowned self] in rename(b) }, MenuItem(tr("Delete Folder…")) { [unowned self] in remove(b) }] }
@@ -412,7 +528,17 @@ final class MailSide: View {
         let p = Post.shared
         func n(_ i: Int) -> String { i > 0 ? DateWords.number(i) : "" }
         func sum(_ r: Role, _ k: KeyPath<Box, Int>) -> String { n(p.boxes.filter { $0.role == r }.reduce(0) { $0 + $1[keyPath: k] }) }
-        var groups: [SourceList<Place>.Group] = [(tr("Favorites"), [.init(.inboxes, p.accounts.count > 1 ? tr("All Inboxes") : tr("Inbox"), .inboxes, note: sum(.inbox, \.unread)), .init(.flagged, tr("Flagged"), .flag), .init(.drafts, tr("Drafts"), .drafts, note: sum(.drafts, \.total)), .init(.sent, tr("Sent"), .send)])]
+        var favorites: [SourceList<Place>.Entry] = [.init(.inboxes, p.accounts.count > 1 ? tr("All Inboxes") : tr("Inbox"), .inboxes, note: sum(.inbox, \.unread))]
+        if !p.vips.isEmpty { favorites.append(.init(.vip, tr("VIPs"), .star)) }
+        favorites.append(.init(.flagged, tr("Flagged"), .flag))
+        let reminders = p.reminders
+        if !reminders.isEmpty || place == .reminders { favorites.append(.init(.reminders, tr("Remind Me"), .clock, note: n(reminders.count))) }
+        favorites += [.init(.drafts, tr("Drafts"), .drafts, note: sum(.drafts, \.total)), .init(.sent, tr("Sent"), .send)]
+        let later = p.later
+        if !later.isEmpty || place == .later { favorites.append(.init(.later, tr("Send Later"), .calendar, note: n(later.count))) }
+        var groups: [SourceList<Place>.Group] = [(tr("Favorites"), favorites)]
+        let smart = MailSettings.store.settings.smart
+        if !smart.isEmpty { groups.append((tr("Smart Mailboxes"), smart.map { .init(.smart($0.id), $0.name, .smart) })) }
         let order: [Role] = [.inbox, .drafts, .sent, .archive, .junk, .trash, .all, .outbox, .none]
         for a in p.accounts {
             let mine = p.boxes.filter { $0.account == a.id && ($0.role != .outbox || $0.total > 0) && ($0.isSelectable || $0.role == .none || $0.role == .outbox) }
@@ -430,10 +556,75 @@ final class MailSide: View {
     }
 }
 
+/// The list, with the categories of an inbox above it.
 private final class ListPane: View {
     private let inner: View
-    init(_ v: View) { inner = v; super.init(); addSubview(v) }
-    override func layout() { inner.frame = bounds }
+    let bar = CategoryBar()
+    init(_ v: View) { inner = v; super.init(); addSubview(v); addSubview(bar) }
+    override func layout() {
+        let h = bar.isHidden ? 0.0 : 46
+        bar.frame = Rect(0, 0, bounds.width, h)
+        inner.frame = Rect(0, h, bounds.width, max(0, bounds.height - h))
+    }
+}
+
+/// Primary, Transactions, Updates and Promotions: the chosen one with its
+/// name, the others as symbols with a dot when something new is in them.
+final class CategoryBar: View {
+    var selected = Category.primary { didSet { if selected != oldValue { setNeedsLayout(); chips.forEach { $0.setNeedsDisplay() }; window?.accessibilityNeedsUpdate() } } }
+    var unread: [Category: Int] = [:] { didSet { if unread != oldValue { chips.forEach { $0.setNeedsDisplay() } } } }
+    var onChoose: (Category) -> Void = { _ in }
+    private var chips: [Chip] = []
+    static func title(_ c: Category) -> String { switch c { case .primary: tr("Primary"); case .transactions: tr("Transactions"); case .updates: tr("Updates"); case .promotions: tr("Promotions") } }
+    static func symbol(_ c: Category) -> Symbol { switch c { case .primary: .person; case .transactions: .cart; case .updates: .megaphone; case .promotions: .tag } }
+    static func color(_ c: Category) -> Color { switch c { case .primary: Color(hex: 0x0A84FF); case .transactions: Color(hex: 0x34C759); case .updates: Color(hex: 0x8E6CEF); case .promotions: Color(hex: 0xFF375F) } }
+    init() {
+        super.init()
+        chips = Category.allCases.map { Chip($0, self) }
+        chips.forEach(addSubview)
+    }
+    override var accessibility: Accessibility? { Accessibility(.tabList, label: tr("Categories")) }
+    /// The chosen one is wide, the others narrow.
+    override func layout() {
+        let inset = 10.0, gap = 6.0, narrow = 44.0, wide = max(narrow, bounds.width - 2 * inset - Double(chips.count - 1) * (narrow + gap))
+        var x = inset
+        for c in chips { let w = c.category == selected ? wide : narrow; c.frame = Rect(x, 7, w, 32); x += w + gap }
+    }
+
+    final class Chip: Control {
+        let category: Category
+        private unowned let bar: CategoryBar
+        private var title = CachedText(), isPressed = false
+        init(_ c: Category, _ bar: CategoryBar) { (category, self.bar) = (c, bar); super.init() }
+        override var acceptsMouse: Bool { true }
+        override var acceptsFocus: Bool { true }
+        private var isOn: Bool { bar.selected == category }
+        override func mouseDown(_ e: MouseEvent) { isPressed = true; setNeedsDisplay() }
+        override func mouseUp(_ e: MouseEvent) { if isPressed, bounds.contains(e.location) { bar.onChoose(category) }; isPressed = false; setNeedsDisplay() }
+        override func keyDown(_ e: KeyEvent) -> Bool { if e.key == .space || e.key == .returnKey { bar.onChoose(category); return true }; return false }
+        override func draw(_ canvas: Canvas) {
+            let tint = CategoryBar.color(category), r = bounds
+            canvas.fill(r, radius: r.height / 2, isOn ? tint : theme.text.opacity(isPressed ? 0.14 : 0.07))
+            let ink = isOn ? Color(1, 1, 1) : theme.secondaryText
+            if isOn {
+                let font = Font(size: 13, weight: 600), text = CategoryBar.title(category), tw = TextLayout(text, font: font, color: ink).width, start = max(10, (r.width - tw - 24) / 2)
+                canvas.draw(CategoryBar.symbol(category), in: Rect(start, 7, 18, 18), size: 15, ink)
+                title.draw(text, in: Rect(start + 22, 0, max(0, r.width - start - 26), r.height), font: font, color: ink, on: canvas)
+            } else {
+                canvas.draw(CategoryBar.symbol(category), in: Rect((r.width - 18) / 2, 7, 18, 18), size: 15, ink)
+                if (bar.unread[category] ?? 0) > 0 { canvas.fill(Rect(r.width - 13, 5, 7, 7), radius: 3.5, tint) }
+            }
+            drawFocusRing(canvas)
+        }
+        override var accessibility: Accessibility? {
+            var a = Accessibility(.tab, label: CategoryBar.title(category))
+            a.isSelected = isOn
+            if let n = bar.unread[category], n > 0 { a.description = tr("\(n) unread", one: "\(n) unread", count: n) }
+            a.actions = [.press]
+            return a
+        }
+        override func accessibilityPress() { bar.onChoose(category) }
+    }
 }
 
 /// Takes the commands of the Edit menu that are for messages.

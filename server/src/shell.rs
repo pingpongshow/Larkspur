@@ -77,6 +77,7 @@ struct Told {
     state: Option<(bool, bool, u32)>,
     menu: u32,
     badge: String,
+    icon: u32,
 }
 
 #[derive(Clone, PartialEq)]
@@ -120,6 +121,31 @@ impl MenuFile {
         (is_file && size <= LARGEST_MENU && stat.st_size as u64 >= size as u64)
             .then(|| Self { file: Arc::new(file), size, serial, number })
     }
+}
+
+/// Pixels that an app shows as its icon while it runs.
+pub struct IconFile {
+    pub file: Arc<OwnedFd>,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// As promised in the protocol.
+const LARGEST_ICON: u32 = 512;
+
+impl IconFile {
+    /// `None` unless it is an ordinary file with room for all pixels.
+    pub fn new(file: OwnedFd, width: u32, height: u32) -> Option<Self> {
+        let stat = rustix::fs::fstat(&file).ok()?;
+        let is_file = rustix::fs::FileType::from_raw_mode(stat.st_mode) == rustix::fs::FileType::RegularFile;
+        let fits = (1..=LARGEST_ICON).contains(&width) && (1..=LARGEST_ICON).contains(&height);
+        (is_file && fits && stat.st_size as u64 >= width as u64 * height as u64 * 4).then(|| Self { file: Arc::new(file), width, height })
+    }
+}
+
+/// To say that an app shows its usual icon again, as the event needs a file.
+fn no_pixels() -> Option<OwnedFd> {
+    rustix::fs::memfd_create("larkspur-no-icon", rustix::fs::MemfdFlags::CLOEXEC).ok()
 }
 
 impl Shell {
@@ -258,15 +284,16 @@ impl Larkspur {
             let index = match self.shell.apps.iter().position(|told| told.key == key) {
                 Some(index) => index,
                 None => {
-                    let made = client.create_resource::<LarkspurShellAppV1, _, Self>(&self.display_handle, 1, key.clone());
+                    let made = client.create_resource::<LarkspurShellAppV1, _, Self>(&self.display_handle, shell.version(), key.clone());
                     let Ok(object) = made else { return };
                     shell.app(&object);
-                    self.shell.apps.push(Told { key: key.clone(), object, identity: None, state: None, menu: 0, badge: String::new() });
+                    self.shell.apps.push(Told { key: key.clone(), object, identity: None, state: None, menu: 0, badge: String::new(), icon: 0 });
                     self.shell.apps.len() - 1
                 }
             };
             let menu = self.app_object(&key).and_then(|app| app.menu.clone());
             let badge = self.app_object(&key).map_or(String::new(), |app| app.badge.clone());
+            let icon = self.app_object(&key).map(|app| (app.icon_number, app.icon.as_ref().map(|icon| (icon.file.clone(), icon.width, icon.height))));
             let told = &mut self.shell.apps[index];
             if told.identity.as_ref() != Some(&identity) {
                 told.object.identity(identity.kind, identity.id.clone(), identity.name.clone(), identity.pid);
@@ -286,6 +313,18 @@ impl Larkspur {
             if told.badge != badge {
                 told.object.badge(badge.clone());
                 told.badge = badge;
+                changed = true;
+            }
+            if let Some((number, pixels)) = icon.filter(|(number, _)| *number != told.icon && told.object.version() >= 2) {
+                match pixels {
+                    Some((file, width, height)) => told.object.icon(file.as_fd(), width, height),
+                    None => {
+                        if let Some(none) = no_pixels() {
+                            told.object.icon(none.as_fd(), 0, 0);
+                        }
+                    }
+                }
+                told.icon = number;
                 changed = true;
             }
         }

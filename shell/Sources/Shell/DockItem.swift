@@ -82,7 +82,9 @@ final class DockItem: View {
         setNeedsDisplay()
     }
     private var day: Observation?
-    var image: Image? { images.first ?? nil }
+    var image: Image? { liveIcon ?? images.first ?? nil }
+    /// What the app draws as its icon while it runs.
+    var liveIcon: Image? { didSet { if liveIcon !== oldValue { setNeedsDisplay() } } }
 
     // MARK: Bouncing
 
@@ -156,7 +158,7 @@ final class DockItem: View {
             let back = Rect(r.x + inset, r.y + inset - r.height * 0.09 * Double(i), r.width - 2 * inset, r.height - 2 * inset)
             canvas.draw(image, in: back, opacity: 0.95, shade: min(1, shade + 0.12 * Double(i)))
         }
-        if let image = images.first ?? nil {
+        if let image = liveIcon ?? images.first ?? nil {
             let drop = pile.isEmpty ? 0 : r.height * 0.05
             canvas.draw(image, in: r.offsetBy(0, drop), shade: shade)
         }

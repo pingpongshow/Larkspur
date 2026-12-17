@@ -124,6 +124,7 @@ final class Dock: DockActions {
                 let told = badges.state(of: id)
                 item.badge = item.running.lazy.map(\.badge).first { !$0.isEmpty } ?? (item.running.isEmpty ? "" : told.text)
                 item.progress = item.running.isEmpty ? nil : told.progress
+                item.liveIcon = item.running.lazy.compactMap(\.liveIcon).first
                 updateBounce(item, wantsAttention: told.isUrgent)
             case .window(let id):
                 guard let window = windows.first(where: { ObjectIdentifier($0) == id }), let app = window.app else { return }

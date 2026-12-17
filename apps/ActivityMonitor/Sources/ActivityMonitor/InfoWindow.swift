@@ -13,8 +13,9 @@ final class InfoWindow {
 
     private let window: Window
     private var entry: Entry, hasEnded = false
-    private let parent = Button("") {}, quit = Button(tr("Quit…")) {}, note = Label("", font: Font(size: 12), isSecondary: true)
-    private let numbers = Grid(), facts = Grid(), files = TextView.scrolling()
+    private let parent = Button("") {}, quit = Button(tr("Quit…")) {}, sample = Button(tr("Sample")) {}, note = Label("", font: Font(size: 12), isSecondary: true)
+    private let group = Label("", isSecondary: true), load = Label("", isSecondary: true)
+    private let memory = Grid(), numbers = Grid(), facts = Grid(), files = TextView.scrolling()
     private var watching: Observation?
 
     private init(_ entry: Entry) {
@@ -25,14 +26,15 @@ final class InfoWindow {
         files.1.textInset = Size(8, 6)
         files.1.accessibilityLabel = tr("Open Files and Connections")
         let parentRow = Stack(.horizontal, spacing: 8, [Label(tr("Parent Process:"), isSecondary: true), parent, Spacer(), Label(tr("User: \(entry.user)"), isSecondary: true)])
-        let tabs = TabView([(tr("Statistics"), Stack(.vertical, spacing: 8, insets: Insets(8), alignment: .fill, [numbers])),
-                            (tr("Program"), Stack(.vertical, spacing: 8, insets: Insets(8), alignment: .fill, [facts])),
-                            (tr("Open Files"), files.0)])
-        let buttons = Stack(.horizontal, spacing: 8, [note, Spacer(), quit])
-        let stack = Stack(.vertical, spacing: 12, insets: Insets(16), alignment: .fill, [parentRow, tabs, buttons]).stretching(tabs)
+        let groupRow = Stack(.horizontal, spacing: 8, [group, Spacer(), load])
+        func page(_ grid: Grid) -> View { Stack(.vertical, spacing: 8, insets: Insets(8), alignment: .fill, [grid]) }
+        let tabs = TabView([(tr("Memory"), page(memory)), (tr("Statistics"), page(numbers)), (tr("Open Files"), files.0), (tr("Program"), page(facts))])
+        let buttons = Stack(.horizontal, spacing: 8, [note, Spacer(), sample, quit])
+        let stack = Stack(.vertical, spacing: 10, insets: Insets(16), alignment: .fill, [parentRow, groupRow, tabs, buttons]).stretching(tabs)
         window.content.addSubview(Filling(stack))
         quit.action = { [unowned self] in Ending.ask([self.entry], on: window) }
         quit.isEnabled = Ending.isPossible(entry.process)
+        sample.action = { [unowned self] in SampleWindow.show(self.entry) }
         parent.action = { [unowned self] in if let above { Self.show(above.process.key) } }
         window.onClose = { Self.all[entry.process.key] = nil }
         watching = Monitor.shared.observe { [unowned self] in update() }
@@ -46,16 +48,24 @@ final class InfoWindow {
         guard !hasEnded else { return }
         if let now = Monitor.shared.entry(entry.process.key) { entry = now } else {
             hasEnded = true
-            (note.text, quit.isEnabled) = (tr("This process has ended."), false)
+            (note.text, quit.isEnabled, sample.isEnabled) = (tr("This process has ended."), false, false)
             return
         }
         let p = entry.process
         parent.title = above.map { "\($0.name) (\($0.process.pid))" } ?? tr("None")
         parent.isEnabled = above != nil
         func text(_ field: Field) -> String { field.text(entry) }
-        numbers.show([(tr("% CPU"), text(.load)), (tr("CPU Time"), text(.time)), (tr("Threads"), text(.threads)), (tr("Idle Wake Ups per Second"), text(.wakeUps)), (tr("Energy Impact"), text(.energy)),
-                      (tr("Memory"), text(.memory)), (tr("Shared Memory"), text(.shared)), (tr("Bytes Read"), text(.read)), (tr("Bytes Written"), text(.written)),
-                      (tr("Connections"), text(.connections)), (tr("State"), Self.name(p.state))])
+        func size(_ n: Int64?) -> String { n.map(FileSize.text) ?? "–" }
+        let leader = Monitor.shared.entries.first { $0.process.pid == p.group }
+        group.text = tr("Process Group: \(leader.map { "\($0.name) (\(p.group))" } ?? String(p.group))")
+        load.text = tr("% CPU: \(text(.load))")
+        memory.show([(tr("Real Memory Size"), size(p.memory + p.shared)), (tr("Private Memory Size"), size(p.memory)), (tr("Shared Memory Size"), size(p.shared)),
+                     (tr("Virtual Memory Size"), size(p.virtual)), (tr("Swapped Memory"), size(p.swapped)), (tr("Most Memory Used"), size(p.peak))])
+        let switches = (p.wakeUps ?? 0) + (p.involuntary ?? 0)
+        numbers.show([(tr("% CPU"), text(.load)), (tr("CPU Time"), text(.time)), (tr("Threads"), text(.threads)), (tr("Idle Wake Ups per Second"), text(.wakeUps)),
+                      (tr("Context Switches"), p.wakeUps == nil ? "–" : switches.formatted()), (tr("Faults"), (p.minorFaults + p.majorFaults).formatted()), (tr("Pages Read from Disk"), p.majorFaults.formatted()),
+                      (tr("Energy Impact"), text(.energy)), (tr("Bytes Read"), text(.read)), (tr("Bytes Written"), text(.written)),
+                      (tr("Connections"), text(.connections)), (tr("Open Files"), text(.openFiles)), (tr("Nice"), String(p.nice)), (tr("State"), Self.name(p.state))])
     }
     private static func name(_ state: RunningProcess.State) -> String {
         switch state {
@@ -71,6 +81,7 @@ final class InfoWindow {
         var rows = [(tr("Program"), p.program.isEmpty ? "–" : p.program), (tr("Command"), p.words.isEmpty ? "–" : p.words.joined(separator: " "))]
         if let folder = try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/" + String(p.pid) + "/cwd") { rows.append((tr("Folder"), folder)) }
         if let app = entry.app { rows.append((tr("App"), app.name)) }
+        rows.append((tr("Kind"), Field.name(p.kind)))
         rows.append((tr("Started"), Self.started(p).map { $0.formatted(date: .abbreviated, time: .standard) } ?? "–"))
         rows.append((tr("Priority"), "\(getpriority(__priority_which_t(PRIO_PROCESS.rawValue), id_t(p.pid)))"))
         facts.show(rows)
@@ -94,38 +105,36 @@ final class InfoWindow {
     }
 
     /// Names with their values, which can be long.
+    /// Names and values in two columns. Each is a label of its own, so a screen reader goes through them one by one.
     final class Grid: View {
         private var rows: [(String, String)] = []
+        private var names: [Label] = [], values: [Label] = []
         func show(_ new: [(String, String)]) {
-            guard new.map({ $0.0 + $0.1 }) != rows.map({ $0.0 + $0.1 }) else { return }
+            guard new.map({ $0.0 + "\u{0}" + $0.1 }) != rows.map({ $0.0 + "\u{0}" + $0.1 }) else { return }
             rows = new
-            setNeedsLayout()
-            setNeedsDisplay()
-            base?.accessibilityNeedsUpdate()
-        }
-        private static let names = 180.0
-        private func lay(_ text: String, _ width: Double) -> TextLayout { TextLayout(text, font: Font(size: 13), color: theme.text, maxLines: 5, maxWidth: max(40, width)) }
-        private func lines(_ width: Double) -> [(y: Double, value: TextLayout)] {
-            var y = 0.0
-            return rows.map { row in
-                let value = lay(row.1, width - Self.names - 12)
-                defer { y += max(20, value.height + 4) }
-                return (y, value)
+            while names.count < rows.count {
+                let name = Label("", font: Font(size: 13), isSecondary: true, maxLines: 2), value = Label("", font: Font(size: 13), maxLines: 5)
+                names.append(name); values.append(value); addSubview(name); addSubview(value)
             }
+            while names.count > rows.count { names.removeLast().removeFromSuperview(); values.removeLast().removeFromSuperview() }
+            for (i, row) in rows.enumerated() { names[i].text = row.0; values[i].text = row.1 }
+            setNeedsLayout()
         }
+        private static let nameWidth = 180.0
+        private func heights(_ width: Double) -> [Double] { values.map { max(20, $0.naturalSize(forWidth: max(40, width - Self.nameWidth - 12)).height + 4) } }
         override func naturalSize(forWidth width: Double? = nil) -> Size {
             let width = width ?? 460
-            return Size(width, lines(width).last.map { $0.y + max(20, $0.value.height + 4) } ?? 0)
+            return Size(width, heights(width).reduce(0, +))
         }
-        override func draw(_ canvas: Canvas) {
-            let rtl = Theme.isRightToLeft
-            for (i, line) in lines(bounds.width).enumerated() {
-                let name = TextLayout(rows[i].0, font: Font(size: 13), color: theme.secondaryText, maxWidth: Self.names)
-                canvas.draw(name, at: Point(rtl ? bounds.width - name.width : 0, line.y))
-                canvas.draw(line.value, at: Point(rtl ? bounds.width - Self.names - 12 - line.value.width : Self.names + 12, line.y))
+        override func layout() {
+            let rtl = Theme.isRightToLeft, valueWidth = max(40, bounds.width - Self.nameWidth - 12)
+            var y = 0.0
+            for (i, height) in heights(bounds.width).enumerated() {
+                names[i].frame = Rect(rtl ? bounds.width - Self.nameWidth : 0, y, Self.nameWidth, height - 4)
+                values[i].frame = Rect(rtl ? 0 : Self.nameWidth + 12, y, valueWidth, height - 4)
+                y += height
             }
         }
-        override var accessibility: Accessibility? { Accessibility(.label, value: rows.map { "\($0.0): \($0.1)" }.joined(separator: "\n")) }
     }
 }
 
@@ -133,6 +142,8 @@ final class InfoWindow {
 enum ProcessorWindows {
     private static var usage: Window?, history: Window?, graphics: Window?
     private static var watching: [Observation] = []
+    /// Window › Keep CPU Windows on Top.
+    static func settingsChanged() { for window in [usage, history, graphics].compactMap({ $0 }) { window.keepsOnTop = MonitorSettings.now.keepsOnTop } }
 
     static func showUsage() {
         if let usage { return usage.activate() }
@@ -142,6 +153,7 @@ enum ProcessorWindows {
         let bars = (0..<count).map { ProcessorBar($0 + 1) }, page = Tiles(bars, columns: columns, gap: 6)
         new.content.addSubview(Filling(page))
         usage = new
+        new.keepsOnTop = MonitorSettings.now.keepsOnTop
         let watch = Monitor.shared.observe { for (i, value) in Monitor.shared.load.processors.enumerated() where i < bars.count { bars[i].value = value } }
         watching.append(watch)
         new.onClose = { usage = nil; watching.removeAll { $0 === watch } }
@@ -155,6 +167,7 @@ enum ProcessorWindows {
         let graphs = (0..<count).map { i in Graph(tr("Processor \(i + 1)")) { tr("\(Int(((Monitor.shared.load.processors.indices.contains(i) ? Monitor.shared.load.processors[i] : 0) * 100).rounded())) percent") } }
         new.content.addSubview(Filling(Tiles(graphs, columns: columns, gap: 8)))
         history = new
+        new.keepsOnTop = MonitorSettings.now.keepsOnTop
         func show() { for (i, graph) in graphs.enumerated() { graph.show([Graph.Band(values: Monitor.shared.history.map { $0.processors.indices.contains(i) ? $0.processors[i] : 0 }, color: Colors.user)]) } }
         let watch = Monitor.shared.observe(show)
         watching.append(watch)
@@ -171,6 +184,7 @@ enum ProcessorWindows {
         new.content.addSubview(Filling(Tiles([graph], columns: 1, gap: 8)))
         new.content.addSubview(Filling(Stack(.vertical, insets: Insets(20), alignment: .center, [Spacer(), note, Spacer()])))
         graphics = new
+        new.keepsOnTop = MonitorSettings.now.keepsOnTop
         func show() {
             let known = Monitor.shared.history.contains { $0.gpu != nil } || Monitor.shared.load.gpu != nil || !Monitor.shared.isReady
             (graph.isHidden, note.isHidden) = (!known, known)

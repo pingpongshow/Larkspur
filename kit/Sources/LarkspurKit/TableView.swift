@@ -79,6 +79,11 @@ public final class TableView: View {
     public var onSort: (_ column: Int, _ ascending: Bool) -> Void = { _, _ in }
     public var outline: TableOutline? { didSet { reload() } }
     public var rowMenu: (IndexSet) -> Menu? = { _ in nil }
+    /// For the column titles, such as to choose which columns are shown.
+    public var headerMenu: () -> Menu? {
+        get { header?.menu ?? { nil } }
+        set { header?.menu = newValue }
+    }
     /// The files behind rows. With it, pressing the mouse on a row and moving drags them.
     public var files: ((IndexSet) -> [String])?
     /// Rows were dropped between others here: put them before this one.

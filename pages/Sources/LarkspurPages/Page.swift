@@ -773,13 +773,19 @@ public final class Page {
 
     // MARK: Drawing
 
-    public struct Marking { public var range: Range<Int>, color: Color; public init(_ range: Range<Int>, _ color: Color) { (self.range, self.color) = (range, color) } }
+    /// Words marked with a colour behind them, or a line under them.
+    public struct Marking {
+        public var range: Range<Int>, color: Color, isUnderline: Bool
+        public init(_ range: Range<Int>, _ color: Color, isUnderline: Bool = false) { (self.range, self.color, self.isUnderline) = (range, color, isUnderline) }
+    }
     /// Only what is seen of it. `marks` are behind the letters.
     public func draw(_ canvas: Canvas, in seen: Rect, marks: [Marking] = [], selection: (range: Range<Int>, color: Color)? = nil) {
         func behind() {
             guard !marks.isEmpty || !(selection?.range.isEmpty ?? true) else { return }
             for case .text(let t) in items where t.at.y < seen.y + seen.height && t.at.y + t.layout.height > seen.y {
-                for m in marks where m.range.lowerBound < t.start + t.length && m.range.upperBound > t.start { for r in rects(of: m.range, in: t) { canvas.fill(r.insetBy(-1, 0), radius: 2, m.color) } }
+                for m in marks where m.range.lowerBound < t.start + t.length && m.range.upperBound > t.start { for r in rects(of: m.range, in: t) {
+                    if m.isUnderline { canvas.fill(Rect(r.x, (r.y + r.height - 1.5).rounded(), r.width, 2), radius: 1, m.color) } else { canvas.fill(r.insetBy(-1, 0), radius: 2, m.color) }
+                } }
                 if let s = selection, s.range.lowerBound < t.start + t.length, s.range.upperBound > t.start { for r in rects(of: s.range, in: t) { canvas.fill(r, s.color) } }
             }
         }

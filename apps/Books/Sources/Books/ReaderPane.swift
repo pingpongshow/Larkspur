@@ -41,9 +41,23 @@ class ReaderPane: View {
     var marker: ((Range<Int>) -> Void)?
 
     static let margins = Insets(top: 30, left: 56, bottom: 46, right: 56)
-    private var captions = (CachedText(), CachedText(), CachedText())
+    private var captions = (CachedText(), CachedText(), CachedText()), news = CachedText()
+    /// A short message that stands in place of the page number for a while.
+    private var saying: (text: String, timer: EventLoop.Timer)?
+    func say(_ text: String) {
+        saying?.timer.cancel()
+        saying = (text, Application.shared.loop.schedule(after: 6) { [weak self] in self?.saying = nil; self?.setNeedsDisplay(); self?.window?.accessibilityNeedsUpdate() })
+        setNeedsDisplay()
+        window?.accessibilityNeedsUpdate()
+    }
     func drawFrame(_ canvas: Canvas, _ t: PageTheme) {
         canvas.fill(bounds, t.paper)
+        if let saying {
+            let font = Font(size: 12, weight: 600), w = min(bounds.width - 40, TextLayout(saying.text, font: font, color: t.ink).width + 28), r = Rect(((bounds.width - w) / 2).rounded(), bounds.height - 38, w, 24)
+            canvas.fill(r, radius: 12, t.ink.opacity(0.08))
+            news.draw(saying.text, in: r, font: font, color: t.ink, alignment: .center, on: canvas)
+            return
+        }
         let f = footer, r = Rect(32, bounds.height - 34, bounds.width - 64, 18), font = Font(size: 11.5), third = r.width * 0.36
         captions.0.draw(f.left, in: Rect(r.x, r.y, third, r.height), font: font, color: t.quiet, alignment: .left, on: canvas)
         captions.1.draw(f.middle, in: Rect(r.x + third, r.y, r.width - 2 * third, r.height), font: font, color: t.quiet, alignment: .center, on: canvas)
@@ -55,7 +69,7 @@ class ReaderPane: View {
     override var acceptsMouse: Bool { true }
     override var acceptsFocus: Bool { true }
     override var takesFocusOnClick: Bool { true }
-    override var accessibility: Accessibility? { let f = footer; return Accessibility(.group, label: tr("Pages"), value: [f.left, f.middle, f.right].filter { !$0.isEmpty }.joined(separator: ", ")) }
+    override var accessibility: Accessibility? { let f = footer; return Accessibility(.group, label: tr("Pages"), value: ([saying?.text ?? ""] + [f.left, f.middle, f.right]).filter { !$0.isEmpty }.joined(separator: ", ")) }
     override func accessibilityScroll(_ d: AccessibilityScroll) { turn(d == .down || d == .right ? 1 : -1) }
     /// Books in Arabic or Hebrew go the other way.
     func turnToThe(right: Bool) { turn(right != isRightToLeft ? 1 : -1) }
@@ -273,7 +287,7 @@ final class EpubPane: ReaderPane {
     }
     private func showNotes() {
         let t = pageTheme
-        now.marks = notes.filter { $0.spot.chapter == chapter }.map { .init($0.spot.offset..<max($0.spot.offset, $0.end), t.marker($0.color)) }
+        now.marks = notes.filter { $0.spot.chapter == chapter }.map { .init($0.spot.offset..<max($0.spot.offset, $0.end), t.marker($0.color), isUnderline: PageTheme.isUnderline($0.color)) }
     }
     override func draw(_ canvas: Canvas) { drawFrame(canvas, pageTheme) }
 

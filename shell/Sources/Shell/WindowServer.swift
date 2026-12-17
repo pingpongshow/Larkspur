@@ -21,6 +21,8 @@ final class RunningApp {
     var onMenuUsed: (_ item: UInt32) -> Void = { _ in }
     /// A short text for its icon.
     fileprivate(set) var badge = ""
+    /// What it draws as its icon while it runs, such as a graph; nil for its usual one.
+    fileprivate(set) var liveIcon: Image?
     /// It asked to be noticed since it was last in use.
     fileprivate(set) var wantsAttention = false
 
@@ -171,7 +173,7 @@ final class WindowServer {
         Self.current = self
         Application.shared.forEachGlobal { [unowned self] registry, name, interface in
             guard interface == "larkspur_shell_v1", object == nil else { return }
-            object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_shell_v1(), 1))
+            object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_shell_v1(), 2))
             larkspur_shell_v1_add_listener(object, Self.listener, Unmanaged.passUnretained(self).toOpaque())
         }
     }
@@ -348,7 +350,20 @@ final class WindowServer {
             server.apps.removeAll { $0.object == object }
             server.switcher.apps.removeAll { $0.object == object }
             larkspur_shell_app_v1_destroy(object)
+        },
+        icon: { data, object, fd, width, height in
+            defer { close(fd) }
+            guard let app = from(data).app(object) else { return }
+            app.liveIcon = readIcon(fd, Int(width), Int(height))
         }))
+    /// Pixels that come from an app. Read, not mapped, as the app could make the file shorter meanwhile.
+    private static func readIcon(_ fd: Int32, _ width: Int, _ height: Int) -> Image? {
+        guard (1...512).contains(width), (1...512).contains(height) else { return nil }
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let read = pixels.withUnsafeMutableBytes { pread(fd, $0.baseAddress, $0.count, 0) }
+        guard read == pixels.count else { return nil }
+        return pixels.withUnsafeBytes { Image(pixels: $0, width: width, height: height) }
+    }
 }
 
 extension RunningApp {

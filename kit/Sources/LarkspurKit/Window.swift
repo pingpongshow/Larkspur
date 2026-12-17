@@ -259,6 +259,18 @@ public final class Window: BaseHost {
     /// The title starts beside a sidebar that reaches up to the top.
     func setSidebarWidth(_ width: Double) { titleBar.sidebar = width }
 
+    /// Stays in front of all normal windows, also while the app is not in use,
+    /// as the user asked, such as for Activity Monitor's CPU windows.
+    public var keepsOnTop = false {
+        didSet {
+            guard keepsOnTop != oldValue, let extended, larkspur_window_v1_get_version(extended) >= 4 else { return }
+            let usual: larkspur_window_v1_level
+            switch kind { case .document: usual = LARKSPUR_WINDOW_V1_LEVEL_NORMAL; case .panel: usual = LARKSPUR_WINDOW_V1_LEVEL_FLOATING; default: return }
+            larkspur_window_v1_set_level(extended, (keepsOnTop ? LARKSPUR_WINDOW_V1_LEVEL_ABOVE : usual).rawValue)
+            wl_surface_commit(surface)
+        }
+    }
+
     private func setUpKind() {
         if case .sheet(let parent) = kind {
             parent.sheets.append(self)
@@ -266,9 +278,11 @@ public final class Window: BaseHost {
         }
         guard let extended else { return }
         switch kind {
-        case .document, .settings: break
+        case .document:
+            if keepsOnTop, larkspur_window_v1_get_version(extended) >= 4 { larkspur_window_v1_set_level(extended, LARKSPUR_WINDOW_V1_LEVEL_ABOVE.rawValue) }
+        case .settings: break
         case .panel:
-            larkspur_window_v1_set_level(extended, LARKSPUR_WINDOW_V1_LEVEL_FLOATING.rawValue)
+            larkspur_window_v1_set_level(extended, (keepsOnTop && larkspur_window_v1_get_version(extended) >= 4 ? LARKSPUR_WINDOW_V1_LEVEL_ABOVE : LARKSPUR_WINDOW_V1_LEVEL_FLOATING).rawValue)
             larkspur_window_v1_set_role(extended, LARKSPUR_WINDOW_V1_ROLE_PANEL.rawValue)
         case .modal, .alert: larkspur_window_v1_set_level(extended, LARKSPUR_WINDOW_V1_LEVEL_MODAL.rawValue)
         case .sheet(let parent): larkspur_window_v1_set_sheet_parent(extended, parent.extended)

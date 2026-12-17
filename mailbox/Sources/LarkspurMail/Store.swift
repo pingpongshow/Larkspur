@@ -26,6 +26,7 @@ public struct Conversation: Equatable, Identifiable, Sendable {
     /// The newest one.
     public var letter: Letter, count: Int, unread: Int, isFlagged: Bool, hasFiles: Bool, names: [String]
     public var id: Int { letter.thread }
+    public init(letter: Letter, count: Int, unread: Int, isFlagged: Bool, hasFiles: Bool, names: [String]) { (self.letter, self.count, self.unread, self.isFlagged, self.hasFiles, self.names) = (letter, count, unread, isFlagged, hasFiles, names) }
 }
 
 /// Keeps the mail on this computer.
@@ -55,7 +56,28 @@ public final class Store: @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, account TEXT NOT NULL, kind TEXT NOT NULL, letter INTEGER NOT NULL, value TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY, account TEXT NOT NULL, letter INTEGER NOT NULL, sender TEXT NOT NULL, recipients TEXT NOT NULL, answers TEXT NOT NULL, after REAL NOT NULL, problem TEXT NOT NULL DEFAULT '', final INTEGER NOT NULL DEFAULT 0);
         CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(subject, people, body, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
+        CREATE TABLE IF NOT EXISTS senders(email TEXT PRIMARY KEY, category INTEGER NOT NULL DEFAULT 0, vip INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS reminders(messageid TEXT NOT NULL, account TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY(messageid, account)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS muted(thread INTEGER PRIMARY KEY);
         """) else { return nil }
+        // Columns that came later.
+        var columns = Set<String>()
+        db.run("SELECT name FROM pragma_table_info('outbox')") { columns.insert($0.text(0)) }
+        if !columns.contains("later") { db.run("ALTER TABLE outbox ADD COLUMN later INTEGER NOT NULL DEFAULT 0") }
+        columns = []
+        db.run("SELECT name FROM pragma_table_info('letters')") { columns.insert($0.text(0)) }
+        if !columns.contains("category") {
+            db.run("ALTER TABLE letters ADD COLUMN category INTEGER NOT NULL DEFAULT 0")
+            sortOld()
+        }
+    }
+    /// Messages kept before there were categories are sorted by what is known of them.
+    private func sortOld() {
+        all {
+            var found: [(Int, Category)] = []
+            db.run("SELECT id, name, email, subject, preview FROM letters") { r in found.append((r.int(0), Category.of(from: Address(name: r.text(1), email: r.text(2)), subject: r.text(3), preview: r.text(4)))) }
+            for (id, c) in found { db.run("UPDATE letters SET category=? WHERE id=?", [.int(c.rawValue), .int(id)]) }
+        }
     }
     private func locked<T>(_ f: () throws -> T) rethrows -> T { lock.lock(); defer { lock.unlock() }; return try f() }
     /// Many changes at once, or none of them.
@@ -132,11 +154,13 @@ public final class Store: @unchecked Sendable {
     }
     public enum Filter: Equatable, Sendable { case all, unread, flagged, files }
     /// The conversations of some folders, the newest first.
-    public func conversations(_ boxes: [Int], filter: Filter = .all, words: String = "", limit: Int = 100_000) -> [Conversation] {
+    public func conversations(_ boxes: [Int], filter: Filter = .all, words: String = "", category: Category? = nil, onlyVIPs: Bool = false, limit: Int = 100_000) -> [Conversation] {
         guard !boxes.isEmpty else { return [] }
         return locked {
             let set = boxes.map(String.init).joined(separator: ",")
             var rule = "l.box IN (\(set)) AND l.flags & 32 = 0", values: [Database.Value] = []
+            if let category { rule += " AND \(Self.category) " + (category == .primary ? "IN (0, 1)" : "= \(category.rawValue)") }  // never shown
+            if onlyVIPs { rule += " AND LOWER(l.email) IN (SELECT email FROM senders WHERE vip=1)" }
             switch filter { case .all: break; case .unread: rule += " AND l.flags & 1 = 0"; case .flagged: rule += " AND l.flags & 2 = 2"; case .files: rule += " AND l.files = 1" }
             if !words.allSatisfy(\.isWhitespace) {
                 guard let q = Self.query(words) else { return [] }
@@ -166,6 +190,64 @@ public final class Store: @unchecked Sendable {
             return order.map { by[$0]! }
         }
     }
+    /// What the user chose for a sender comes before what the message says.
+    private static let category = "COALESCE((SELECT NULLIF(s.category, 0) FROM senders s WHERE s.email=LOWER(l.email)), l.category)"
+    /// Unread messages in each category of some folders.
+    public func unread(byCategory boxes: [Int]) -> [Category: Int] {
+        guard !boxes.isEmpty else { return [:] }
+        return locked {
+            var out: [Category: Int] = [:]
+            db.run("SELECT \(Self.category) c, COUNT(*) FROM letters l WHERE l.box IN (\(boxes.map(String.init).joined(separator: ","))) AND l.flags & 1 = 0 AND l.flags & 32 = 0 GROUP BY c") { r in out[Category(rawValue: r.int(0)) ?? .primary, default: 0] += r.int(1) }
+            return out
+        }
+    }
+    public func category(of l: Letter) -> Category {
+        locked { var out = Category.primary; db.run("SELECT \(Self.category) FROM letters l WHERE l.id=?", [.int(l.id)]) { out = Category(rawValue: $0.int(0)) ?? .primary }; return out }
+    }
+
+    // MARK: Senders
+
+    public struct Sender: Equatable, Sendable { public var category: Category?, isVIP = false, isBlocked = false; public init() {} }
+    public func sender(_ email: String) -> Sender {
+        locked {
+            var out = Sender()
+            db.run("SELECT category, vip, blocked FROM senders WHERE email=?", [.text(email.lowercased())]) { r in (out.category, out.isVIP, out.isBlocked) = (Category(rawValue: r.int(0)), r.int(1) == 1, r.int(2) == 1) }
+            return out
+        }
+    }
+    public func setSender(_ email: String, _ edit: (inout Sender) -> Void) {
+        locked {
+            var s = sender(email)
+            edit(&s)
+            if s == Sender() { db.run("DELETE FROM senders WHERE email=?", [.text(email.lowercased())]); return }
+            db.run("INSERT OR REPLACE INTO senders(email, category, vip, blocked) VALUES(?,?,?,?)", [.text(email.lowercased()), .int(s.category?.rawValue ?? 0), .int(s.isVIP ? 1 : 0), .int(s.isBlocked ? 1 : 0)])
+        }
+    }
+    /// The addresses of those who are important, or blocked.
+    public func senders(vip: Bool) -> [String] { locked { var out: [String] = []; db.run("SELECT email FROM senders WHERE \(vip ? "vip" : "blocked")=1 ORDER BY email") { out.append($0.text(0)) }; return out } }
+
+    // MARK: Coming back later
+
+    public struct Reminder: Equatable, Sendable { public var messageID: String, account: String, at: Date; public init(messageID: String, account: String, at: Date) { (self.messageID, self.account, self.at) = (messageID, account, at) } }
+    public func remind(_ messageID: String, _ account: String, at: Date?) {
+        locked {
+            if let at { _ = db.run("INSERT OR REPLACE INTO reminders(messageid, account, at) VALUES(?,?,?)", [.text(messageID), .text(account), .real(at.timeIntervalSince1970)]) }
+            else { _ = db.run("DELETE FROM reminders WHERE messageid=? AND account=?", [.text(messageID), .text(account)]) }
+        }
+    }
+    public func reminders() -> [Reminder] { locked { var out: [Reminder] = []; db.run("SELECT messageid, account, at FROM reminders ORDER BY at") { out.append(Reminder(messageID: $0.text(0), account: $0.text(1), at: Date(timeIntervalSince1970: $0.real(2)))) }; return out } }
+    public func mute(_ thread: Int, _ isOn: Bool) { locked { _ = isOn ? db.run("INSERT OR IGNORE INTO muted(thread) VALUES(?)", [.int(thread)]) : db.run("DELETE FROM muted WHERE thread=?", [.int(thread)]) } }
+    public func isMuted(_ thread: Int) -> Bool { locked { var n = 0; db.run("SELECT COUNT(*) FROM muted WHERE thread=?", [.int(thread)]) { n = $0.int(0) }; return n > 0 } }
+    /// The newest message in each conversation of some folders that has none from anybody else after it, sent between two dates.
+    public func unanswered(sent boxes: [Int], from: Date, to: Date) -> [Letter] {
+        guard !boxes.isEmpty else { return [] }
+        return locked {
+            var out: [Letter] = []
+            db.run("SELECT \(Self.columns) FROM letters l WHERE l.box IN (\(boxes.map(String.init).joined(separator: ","))) AND l.flags & 32 = 0 AND date BETWEEN ? AND ? AND NOT EXISTS (SELECT 1 FROM letters o WHERE o.thread=l.thread AND o.date>l.date AND o.flags & 32 = 0) ORDER BY date DESC LIMIT 200", [.real(from.timeIntervalSince1970), .real(to.timeIntervalSince1970)]) { out.append(self.letter($0)) }
+            return out.filter { !$0.to.isEmpty }
+        }
+    }
+
     /// All of the words, the last one perhaps only begun. `from:jane` and `subject:x` look in one place.
     static func query(_ text: String) -> String? {
         let parts = text.split(whereSeparator: \.isWhitespace).prefix(12).compactMap { w -> String? in
@@ -187,7 +269,10 @@ public final class Store: @unchecked Sendable {
         }
         let t: Int
         if let f = found.min() { t = f } else { var top = 0; db.run("SELECT MAX(m) FROM (SELECT MAX(thread) m FROM letters UNION ALL SELECT MAX(thread) FROM refs)") { top = $0.int(0) }; t = top + 1 }
-        for o in found where o != t { db.run("UPDATE letters SET thread=? WHERE thread=?", [.int(t), .int(o)]); db.run("UPDATE refs SET thread=? WHERE thread=?", [.int(t), .int(o)]) }
+        for o in found where o != t {
+            db.run("UPDATE letters SET thread=? WHERE thread=?", [.int(t), .int(o)]); db.run("UPDATE refs SET thread=? WHERE thread=?", [.int(t), .int(o)])
+            db.run("UPDATE OR IGNORE muted SET thread=? WHERE thread=?", [.int(t), .int(o)]); db.run("DELETE FROM muted WHERE thread=?", [.int(o)])
+        }
         for r in [id] + references where !r.isEmpty { db.run("INSERT OR REPLACE INTO refs(messageid, thread, account) VALUES(?,?,?)", [.text(r), .int(t), .text(account)]) }
         return t
     }
@@ -206,8 +291,9 @@ public final class Store: @unchecked Sendable {
             let base = Subject.base(m.subject).lowercased()
             let t = thread(box.account, id, m.references, base, Subject.isAnswer(m.subject), when)
             let to = (m.to + m.cc).map(\.title).joined(separator: ", ")
-            guard db.run("INSERT INTO letters(box, uid, messageid, thread, subject, base, name, email, recipients, date, size, flags, files) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                   [.int(box.id), .int(uid), .text(id), .int(t), .text(m.subject), .text(base), .text(m.from.name), .text(m.from.email), .text(String(to.prefix(500))), .real(when), .int(size), .int(flags.rawValue), .int(hasFiles ? 1 : 0)]) else { return (0, false) }
+            let category = Category.of(from: m.from, subject: m.subject, heads: m.head)
+            guard db.run("INSERT INTO letters(box, uid, messageid, thread, subject, base, name, email, recipients, date, size, flags, files, category) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   [.int(box.id), .int(uid), .text(id), .int(t), .text(m.subject), .text(base), .text(m.from.name), .text(m.from.email), .text(String(to.prefix(500))), .real(when), .int(size), .int(flags.rawValue), .int(hasFiles ? 1 : 0), .int(category.rawValue)]) else { return (0, false) }
             let n = db.last
             db.run("INSERT INTO words(rowid, subject, people, body) VALUES(?,?,?,'')", [.int(n), .text(m.subject), .text(Self.people(m))])
             return (n, true)
@@ -290,9 +376,12 @@ public final class Store: @unchecked Sendable {
     public func endJobs(_ ids: [Int]) { all { for i in ids { db.run("DELETE FROM jobs WHERE id=?", [.int(i)]) } } }
     public func triedJobs(_ ids: [Int]) { all { for i in ids { db.run("UPDATE jobs SET tries=tries+1 WHERE id=?", [.int(i)]) } } }
 
-    public struct Sending: Equatable, Sendable { public var id: Int, letter: Int, sender: String, recipients: [String], answers: String, after: Date, problem: String, isFinal: Bool }
-    public func send(_ account: String, letter: Int, from: String, to: [String], answers: String, after: Date) { locked { _ = db.run("INSERT INTO outbox(account, letter, sender, recipients, answers, after) VALUES(?,?,?,?,?,?)", [.text(account), .int(letter), .text(from), .text(to.joined(separator: "\n")), .text(answers), .real(after.timeIntervalSince1970)]) } }
-    public func sendings(_ account: String) -> [Sending] { locked { var out: [Sending] = []; db.run("SELECT id, letter, sender, recipients, answers, after, problem, final FROM outbox WHERE account=? ORDER BY id", [.text(account)]) { r in out.append(Sending(id: r.int(0), letter: r.int(1), sender: r.text(2), recipients: r.text(3).components(separatedBy: "\n"), answers: r.text(4), after: Date(timeIntervalSince1970: r.real(5)), problem: r.text(6), isFinal: r.int(7) == 1)) }; return out } }
+    /// `isLater`: sent at a time that was chosen, not after the moment in which it can be taken back.
+    public struct Sending: Equatable, Sendable { public var id: Int, letter: Int, sender: String, recipients: [String], answers: String, after: Date, problem: String, isFinal: Bool, isLater = false }
+    public func send(_ account: String, letter: Int, from: String, to: [String], answers: String, after: Date, isLater: Bool = false) { locked { _ = db.run("INSERT INTO outbox(account, letter, sender, recipients, answers, after, later) VALUES(?,?,?,?,?,?,?)", [.text(account), .int(letter), .text(from), .text(to.joined(separator: "\n")), .text(answers), .real(after.timeIntervalSince1970), .int(isLater ? 1 : 0)]) } }
+    public func sendings(_ account: String) -> [Sending] { locked { var out: [Sending] = []; db.run("SELECT id, letter, sender, recipients, answers, after, problem, final, later FROM outbox WHERE account=? ORDER BY id", [.text(account)]) { r in out.append(Sending(id: r.int(0), letter: r.int(1), sender: r.text(2), recipients: r.text(3).components(separatedBy: "\n"), answers: r.text(4), after: Date(timeIntervalSince1970: r.real(5)), problem: r.text(6), isFinal: r.int(7) == 1, isLater: r.int(8) == 1)) }; return out } }
+    /// Sends one that waits for its time now.
+    public func sendNow(_ id: Int) { locked { _ = db.run("UPDATE outbox SET after=?, later=0 WHERE id=?", [.real(Date().timeIntervalSince1970), .int(id)]) } }
     public func setSending(_ id: Int, problem: String, isFinal: Bool) { locked { _ = db.run("UPDATE outbox SET problem=?, final=? WHERE id=?", [.text(problem), .int(isFinal ? 1 : 0), .int(id)]) } }
     @discardableResult public func endSending(_ id: Int) -> Bool { locked { db.run("DELETE FROM outbox WHERE id=?", [.int(id)]); return db.changes > 0 } }
     public func letters(with messageID: String, _ account: String) -> [Letter] { locked { var out: [Letter] = []; db.run("SELECT \(Self.columns) FROM letters l JOIN boxes b ON b.id=l.box WHERE messageid=? AND account=?", [.text(messageID), .text(account)]) { out.append(self.letter($0)) }; return out } }

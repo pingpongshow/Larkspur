@@ -18,7 +18,7 @@ use crate::{
     },
     keys::kernel_code,
     rules::{app, AppKey},
-    shell::MenuFile,
+    shell::{IconFile, MenuFile},
     shortcuts::AppRules,
     state::{ClientState, Larkspur, Role},
     window::Window,
@@ -33,6 +33,10 @@ pub struct App {
     pub name: String,
     pub menu: Option<MenuFile>,
     pub badge: String,
+    /// What it shows as its icon now, if not its usual one.
+    pub icon: Option<IconFile>,
+    /// Counts each change of the icon, to tell the shell of it once.
+    pub icon_number: u32,
 }
 
 /// Which shortcuts an app understands.
@@ -178,7 +182,7 @@ impl Dispatch<LarkspurAppManagerV1, ()> for Larkspur {
                 // An app in a container can't pass for another one.
                 let contained = client.get_data::<ClientState>().and_then(|c| c.container.clone());
                 let app_id = contained.unwrap_or(app_id);
-                state.apps.push(App { object, client: client.id(), id: app_id, name, menu: None, badge: String::new() });
+                state.apps.push(App { object, client: client.id(), id: app_id, name, menu: None, badge: String::new(), icon: None, icon_number: 0 });
             }
         }
     }
@@ -209,6 +213,18 @@ impl Dispatch<LarkspurAppV1, ()> for Larkspur {
                 if let Some(app) = state.apps.iter_mut().find(|app| app.object == *object) {
                     app.badge = text.chars().filter(|c| !c.is_control()).take(16).collect();
                 }
+            }
+            Request::SetIcon { pixels, width, height } => {
+                let Some(app) = state.apps.iter_mut().find(|app| app.object == *object) else { return };
+                if width == 0 || height == 0 {
+                    app.icon = None;
+                } else {
+                    match IconFile::new(pixels, width, height) {
+                        Some(icon) => app.icon = Some(icon),
+                        None => return object.post_error(Error::InvalidIcon, "an icon is a regular file of width times height pixels, each side at most 512"),
+                    }
+                }
+                app.icon_number = app.icon_number.wrapping_add(1);
             }
             Request::RequestAttention => state.ask_for_attention(&(client.id(), None)),
             Request::CaptureKeys { active } => {

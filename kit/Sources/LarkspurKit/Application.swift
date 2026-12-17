@@ -214,6 +214,25 @@ public final class Application {
             larkspur_app_v1_set_badge(appObject, badge ?? "")
         }
     }
+    /// Shows a drawing as the app's icon in the Dock while it runs, as Activity
+    /// Monitor shows its graphs there. The canvas is 64 units square, the size
+    /// of an icon with its margins. Nil gives back the usual icon.
+    public func setDockIcon(_ draw: ((Canvas) -> Void)?) {
+        guard let appObject, larkspur_app_v1_get_version(appObject) >= 5 else { return }
+        let side = 256
+        var pixels: [UInt32] = []
+        if let draw {
+            guard let drawn = Image.render(width: side, height: side, scale: Double(side) / 64, draw) else { return }
+            pixels = drawn
+        }
+        let fd = cwl_shared_memory(max(1, pixels.count * 4))
+        guard fd >= 0 else { return }
+        defer { close(fd) }
+        let sent = pixels.withUnsafeBytes { $0.isEmpty ? 0 : pwrite(fd, $0.baseAddress, $0.count, 0) }
+        guard sent == pixels.count * 4 else { return }
+        let n = pixels.isEmpty ? 0 : UInt32(side)
+        larkspur_app_v1_set_icon(appObject, fd, n, n)
+    }
     /// Only for the app with the files on the desktop: the wallpaper was clicked
     /// where no file lies, so the windows step aside, or come back.
     @_spi(Shell) public func desktopClicked() {
@@ -307,9 +326,9 @@ public final class Application {
         case "xdg_wm_base": wmBase = bind(cwl_xdg_wm_base(), 5)
         case "wl_seat": seat = bind(cwl_wl_seat(), 8)
         case "wl_data_device_manager": dataDevices = bind(cwl_wl_data_device_manager(), 3)
-        case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 4)
+        case "larkspur_app_manager_v1": appManager = bind(cwl_larkspur_app_manager_v1(), 5)
         case "larkspur_material_manager_v1": materialManager = bind(cwl_larkspur_material_manager_v1(), 1)
-        case "larkspur_window_manager_v1": windowManager = bind(cwl_larkspur_window_manager_v1(), 3)
+        case "larkspur_window_manager_v1": windowManager = bind(cwl_larkspur_window_manager_v1(), 4)
         case "zxdg_exporter_v2": exporter = bind(cwl_zxdg_exporter_v2(), 1)
         case "zxdg_importer_v2": importer = bind(cwl_zxdg_importer_v2(), 1)
         case "xdg_activation_v1": activation = bind(cwl_xdg_activation_v1(), 1)

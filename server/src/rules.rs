@@ -400,7 +400,7 @@ impl Larkspur {
     /// The app set new rules, or the window is about to open.
     pub fn rules_changed(&mut self, window: &Window) {
         // A child of a palette must not end up behind it.
-        let floats = self.line_of(window).iter().any(|w| rules(w).level == Level::Floating);
+        let floats = self.line_of(window).iter().any(|w| matches!(rules(w).level, Level::Floating | Level::Above));
         let layer = if floats { FLOATING } else { NORMAL };
         window.override_z_index(layer);
         let parent = self.parent_of(window);

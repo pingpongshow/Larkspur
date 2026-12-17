@@ -14,8 +14,10 @@ struct PageTheme {
     static func named(_ n: String, isDark: Bool) -> PageTheme { all.first { $0.name == n } ?? (isDark ? all[3] : all[0]) }
     var quiet: Color { ink.mixed(with: paper, 0.42) }
 
-    static let colors: [(name: String, title: String, light: UInt32, dark: UInt32)] = [("yellow", tr("Yellow"), 0xFFE58A, 0x7A6414), ("green", tr("Green"), 0xBFEBB0, 0x2F6A35), ("blue", tr("Blue"), 0xB5DCFF, 0x245A8C), ("pink", tr("Pink"), 0xFFC4D9, 0x8A3557)]
+    /// The colours words are marked in, and a red line under them.
+    static let colors: [(name: String, title: String, light: UInt32, dark: UInt32)] = [("yellow", tr("Yellow"), 0xFFE58A, 0x7A6414), ("green", tr("Green"), 0xBFEBB0, 0x2F6A35), ("blue", tr("Blue"), 0xB5DCFF, 0x245A8C), ("pink", tr("Pink"), 0xFFC4D9, 0x8A3557), ("purple", tr("Purple"), 0xDCC8FF, 0x58407F), ("underline", tr("Underline"), 0xE5383B, 0xFF6B6B)]
     func marker(_ name: String) -> Color { let c = Self.colors.first { $0.name == name } ?? Self.colors[0]; return Color(hex: isDark ? c.dark : c.light) }
+    static func isUnderline(_ name: String) -> Bool { name == "underline" }
 }
 /// Fonts to read with. “book” is what the book itself says.
 let readingFonts: [(name: String, title: String, family: String)] = [("book", tr("As in the Book"), "Noto Serif"), ("serif", tr("Serif"), "Noto Serif"), ("sans", tr("Sans"), "Inter"), ("mono", tr("Typewriter"), "JetBrains Mono")]

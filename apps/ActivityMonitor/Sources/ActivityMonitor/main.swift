@@ -10,9 +10,10 @@ app.name = tr("Activity Monitor")
 app.version = "0.1"
 app.mainMenu = MainMenu.make()
 app.onReopen = { MonitorWindow.show() }
-MonitorSettings.store.onChange = { MonitorWindow.current?.refresh(); Monitor.shared.settingsChanged() }
+MonitorSettings.store.onChange = { MonitorWindow.current?.refresh(); Monitor.shared.settingsChanged(); ProcessorWindows.settingsChanged(); DockPicture.update() }
 AppService.start("org.larkspur.ActivityMonitor", .activate) { _, token in
     Monitor.shared.start()
+    DockPicture.start()
     MonitorWindow.show(token: token)
 }
 app.run()
