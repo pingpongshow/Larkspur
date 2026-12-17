@@ -302,6 +302,8 @@ For plain text.
 - Tabs, line numbers, wrapping, go to line, and indenting that follows the file. Large files
   (10 MB, 160,000 lines) open in under a second.
 - **Print** (⌘P) and **Save as PDF**.
+- **File › Duplicate** (⇧⌘S) makes an unsaved copy, as on the Mac; **Rename…** and **Move To…**
+  change the file's name and place while it is open. **Save As…** is ⌥⇧⌘S.
 
 ## Calculator
 

@@ -240,11 +240,55 @@ final class EditorWindow {
         let encodings = TextEncoding.all.map(\.encoding), chosen = encodings.firstIndex(of: document.encoding) ?? 0
         let choice = FileDialog.Choice("encoding", tr("Text Encoding"), options: TextEncoding.all.enumerated().map { ("\($0)", $1.title) }, selected: "\(chosen)")
         let folder = document.path.map { ($0 as NSString).deletingLastPathComponent }
-        FileDialog.save(tr("Save"), name: document.path == nil ? document.name + ".txt" : document.name, in: folder, choices: [choice], on: window) { [weak self] answer in
+        FileDialog.save(tr("Save"), name: document.path == nil ? ((document.name as NSString).pathExtension.isEmpty ? document.name + ".txt" : document.name) : document.name, in: folder, choices: [choice], on: window) { [weak self] answer in
             guard let self, let answer, let path = answer.files.first else { return }
             let encoding = answer.choices["encoding"].flatMap(Int.init).flatMap { encodings.indices.contains($0) ? encodings[$0] : nil }
             write(document, path, as: encoding, then)
         }
+    }
+    func duplicate() {
+        let used = Set(Self.all.flatMap(\.tabs).map(\.name)), source = document
+        let number = (1...).first { n in !used.contains(source.duplicate(number: n).name) }!
+        Self.place(source.duplicate(number: number), inTab: false).window.activate()
+    }
+    func rename() {
+        guard let path = document.path else { return }
+        let document = document, old = (path as NSString).lastPathComponent, field = TextField(old)
+        field.accessibilityLabel = tr("Name")
+        let alert = Alert(tr("Rename “\(old)”"))
+        alert.extra = field
+        alert.button(tr("Rename")) { [weak self] in
+            let name = field.text.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty, name != old else { return }
+            self?.move(document, to: (path as NSString).deletingLastPathComponent + "/" + name)
+        }.button(tr("Cancel"), role: .cancel)
+        field.onChange = { [weak alert] in alert?.setReady(!$0.allSatisfy(\.isWhitespace) && !$0.contains("/")) }
+        alert.show(on: window)
+        // The name without its ending is chosen, as one usually changes that.
+        let bare = (old as NSString).deletingPathExtension.utf16.count
+        Application.shared.loop.schedule(after: 0) { field.select(0..<bare) }
+    }
+    func moveTo() {
+        guard let path = document.path else { return }
+        let document = document
+        FileDialog.openFolder(tr("Move To"), in: (path as NSString).deletingLastPathComponent, on: window) { [weak self] folder in
+            guard let folder else { return }
+            self?.move(document, to: folder + "/" + (path as NSString).lastPathComponent)
+        }
+    }
+    private func move(_ document: Document, to new: String) {
+        guard let old = document.path, new != old else { return }
+        let name = (new as NSString).lastPathComponent
+        guard !FileManager.default.fileExists(atPath: new) else {
+            Alert(tr("“\(name)” exists already."), message: tr("Choose another name."), style: .warning).show(on: window)
+            return
+        }
+        do { try FileManager.default.moveItem(atPath: old, toPath: new) }
+        catch {
+            Alert(tr("“\((old as NSString).lastPathComponent)” can’t be moved."), message: tr("You may not be allowed to change the folder it is in."), style: .warning).show(on: window)
+            return
+        }
+        document.moved(to: new)
     }
     func revert() {
         let document = document

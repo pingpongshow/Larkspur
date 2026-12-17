@@ -37,6 +37,13 @@ def pick(*path):
     for name in path:
         if not wait(lambda: any(n.get_name() == name for n in menu_items())): return check(f"the menu has {name}", False, [n.get_name() for n in menu_items()])
         next(n for n in reversed(menu_items()) if n.get_name() == name).do_action(0); pump(0.35)
+def menu(*path):
+    """Chooses in the menu bar, through submenus."""
+    bar = next(n for n in everything(shell()) if role(n) == "menu bar"); next(n for n in children(bar) if n.get_name() == path[0]).do_action(0)
+    for item in path[1:]:
+        found = lambda: [n for m in everything(shell()) if role(m) == "menu" for n in children(m) if n.get_name() == item]
+        if not wait(found): key(e.KEY_ESC); return check(f"the menu has {item}", False, [n.get_name() for m in everything(shell()) if role(m) == "menu" for n in children(m)])
+        settle(); found()[-1].do_action(0); pump(0.4)
 def disk(name): return open(f"{DOCS}/{name}", "rb").read()
 def frames(): return [w for w in windows() if w[5] == "TextEditor" and w[4] not in ("hidden", "minimized")]
 env = {**os.environ, "WAYLAND_DISPLAY": mdbg.display(), "HOME": HOME, "CFFIXED_USER_HOME": HOME, "XDG_CONFIG_HOME": HOME + "/.config", "XDG_STATE_HOME": HOME + "/.local/state", "XDG_CURRENT_DESKTOP": "Larkspur"}
@@ -81,6 +88,13 @@ next(n for n in everything(front()) if n.get_name().startswith("Line Endings: ")
 put("日本"); key(CMD, e.KEY_V); pump(0.3); key(CMD, e.KEY_S); check("it says what cannot be written", wait(lambda: has("Save as UTF-8", BUTTON))); settle(); shot("10-cannot"); press_button("Save as UTF-8"); check("saved as Unicode", wait(lambda: disk("Windows.txt").decode("utf-8", "replace").endswith("drei日本")), disk("Windows.txt"))
 # --- Other apps change the file
 open(DOCS + "/Windows.txt", "w").write("new from outside\n"); check("shown at once", shows("new from outside\n")); type_text("mine "); pump(0.2); open(DOCS + "/Windows.txt", "w").write("again\n"); pump(0.6); check("not over what one wrote", "mine " in text(), text()); key(CMD, e.KEY_S); check("it asks first", wait(lambda: has("Save Anyway", BUTTON))); settle(); shot("11-changed"); press_button("Cancel"); check("nothing was saved", disk("Windows.txt") == b"again\n")
+# --- Duplicate, Rename and Move To, as on the Mac
+open(DOCS + "/Notes.txt", "w").write("keep me\n"); launch(DOCS + "/Notes.txt"); check("another file", wait(lambda: title() == "Notes.txt", 8), titles())
+key(CMD, e.KEY_LEFTSHIFT, e.KEY_S); check("Duplicate makes a copy", wait(lambda: title() == "Notes copy.txt"), titles()); check("with the same text", shows("keep me\n"))
+key(CMD, e.KEY_W); check("which is not saved yet", wait(lambda: has("Don’t Save", BUTTON))); press_button("Don’t Save"); check("and closes", wait(lambda: title() == "Notes.txt"), titles())
+menu("File", "Rename…"); check("Rename asks for a name", wait(lambda: has("Rename", BUTTON))); settle(); shot("11b-rename"); type_text("Ideas"); key(e.KEY_ENTER)
+check("the file has the new name", wait(lambda: os.path.exists(DOCS + "/Ideas.txt") and not os.path.exists(DOCS + "/Notes.txt")), os.listdir(DOCS)); check("and so has the window", wait(lambda: title() == "Ideas.txt"), titles())
+type_text("more "); key(CMD, e.KEY_S); check("saved under it", wait(lambda: disk("Ideas.txt") in (b"more keep me\n", b"keep me\nmore ")), disk("Ideas.txt")); key(CMD, e.KEY_W); wait(lambda: "Ideas.txt" not in titles())
 # --- Closing
 key(CMD, e.KEY_W); check("closing asks", wait(lambda: has("Don’t Save", BUTTON))); settle(); shot("12-close"); key(e.KEY_ESC); pump(0.3); check("still there", "Windows.txt" in titles()); key(CMD, e.KEY_W); wait(lambda: has("Don’t Save", BUTTON)); press_button("Don’t Save"); check("closed", wait(lambda: "Windows.txt" not in titles()), titles())
 # --- Code

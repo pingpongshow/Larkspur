@@ -83,7 +83,12 @@ final class Document {
         return Tabs(width: width, usesSpaces: true)
     }
 
-    var name: String { path.map { ($0 as NSString).lastPathComponent } ?? (number == 1 ? tr("Untitled") : tr("Untitled \(number)")) }
+    var name: String {
+        if let path { return (path as NSString).lastPathComponent }
+        if let copiedFrom { let bare = (copiedFrom as NSString).deletingPathExtension, ending = (copiedFrom as NSString).pathExtension
+            return tr("\(bare) copy", context: "file name") + (number > 1 ? " \(number)" : "") + (ending.isEmpty ? "" : "." + ending) }
+        return number == 1 ? tr("Untitled") : tr("Untitled \(number)")
+    }
     /// Nothing was ever done with it, so another can take its place.
     var isUntouched: Bool { path == nil && !isEdited && view.text.isEmpty }
 
@@ -148,6 +153,25 @@ final class Document {
         scroller.scroll(to: offset, animated: false)
         onText()
     }
+    /// The file was given another name or place by this app.
+    func moved(to new: String) {
+        path = new
+        stamp = Stamp(new)
+        startWatching()
+        EditorSettings.opened(new)
+        onChange()
+    }
+    /// A new document with the same text, not saved yet.
+    func duplicate(number: Int) -> Document {
+        let copy = Document(number: number)
+        (copy.encoding, copy.ending, copy.tabs) = (encoding, ending, tabs)
+        copy.copiedFrom = name
+        copy.view.text = view.text
+        copy.updateEdited()
+        return copy
+    }
+    /// The name a copy offers when it is saved.
+    private(set) var copiedFrom: String?
     /// Another app changed the file since it was read.
     var isStale: Bool { path.map { path in Stamp(path).map { $0 != stamp } ?? false } ?? false }
 
