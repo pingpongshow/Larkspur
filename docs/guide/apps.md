@@ -175,11 +175,27 @@ birthdays.
 Photos shows what is in your Pictures folder, and any other folders you add in its settings.
 Files stay where they are.
 
-- **Library** by years, months or days, using the time the camera recorded.
+- **Library** by **Years** and **Months**, each a large picture that opens what is in it, or
+  **All Photos**, with the day at the top; using the time the camera recorded, which **Image ›
+  Adjust Date and Time…** can correct.
+- The sidebar has **Pinned** (Favorites, Recently Saved, Map), **Albums** and smart albums,
+  **Media Types** (Videos, Screenshots, Animated, RAW) and **Utilities**: Imports, Duplicates,
+  Hidden and Recently Deleted.
+- **Map** shows where photos with a location were taken; a click on a pile shows its photos.
+- **Hidden** photos (⌘L) are seen only in the album Hidden. **Recently Deleted** shows what went
+  to the Trash in the last 30 days, with the days left, to recover or delete for good.
+- **Duplicates** finds the same photo more than once and merges each set, keeping the best copy
+  with its albums, favourites, title and keywords. **Image › Duplicate** (⌘D) makes a copy.
+- **Info** (⌘I) takes a title, a caption and keywords, which search finds, and shows the place
+  on a small map.
+- **Smart albums** (⌥⌘N) gather photos by rules: words, camera, keyword, album, kind,
+  favourite, edited or date. **Show** in the toolbar shows only favourites, edited photos,
+  photos, videos or screenshots; **View › Square Grid** shows whole photos instead.
 - **One photo** fills the window; arrow keys or swiping move on, and pinching or a double click
   zooms in. Films play in place.
-- **Edit:** light, contrast, highlights, shadows, colour, warmth and tint, nine filters, rotate,
-  straighten and crop, with undo. **Improve by Itself** chooses for you. Edits can be copied to
+- **Edit:** under **Adjust**, light, contrast, highlights, shadows, colour, warmth and tint, and
+  definition, sharpness, noise reduction and a vignette; the Mac's nine **Filters**; and under
+  **Crop**, rotate, straighten and crop, with undo. **Improve by Itself** chooses for you. Edits can be copied to
   other photos.
 - **The original is always kept**, so every edit can be changed or undone later.
 - **Albums**, favourites, search by name, album, camera or date, **Import** from a folder or

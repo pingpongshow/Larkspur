@@ -31,9 +31,13 @@ private func time(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0, _ 
         var a2 = a; a2.path = "/b/1.jpg"
         let moves = Library.moves(from: [a, b], to: [a2])
         #expect(moves == ["/a/1.jpg": "/b/1.jpg"])
-        var mine = Library.Mine(albums: [Album(id: "x", name: "X", photos: ["/a/2.jpg", "/a/1.jpg"])], loved: ["/a/1.jpg"], edits: [:])
+        var mine = Library.Mine()
+        (mine.albums, mine.loved, mine.hidden) = ([Album(id: "x", name: "X", photos: ["/a/2.jpg", "/a/1.jpg"])], ["/a/1.jpg"], ["/a/1.jpg"])
+        var notes = Library.Notes(); notes.title = "Lake"
+        mine.notes["/a/1.jpg"] = notes
         mine.follow(moves)
         #expect(mine.loved == ["/b/1.jpg"] && mine.albums[0].photos == ["/a/2.jpg", "/b/1.jpg"])
+        #expect(mine.hidden == ["/b/1.jpg"] && mine.notes["/b/1.jpg"]?.title == "Lake" && mine.notes["/a/1.jpg"] == nil)
     }
     @Test func counts() {
         #expect(count([Photo(path: "/a.jpg"), Photo(path: "/b.mp4"), Photo(path: "/c.mp4")]) == "1 photo, 2 videos")
@@ -92,5 +96,39 @@ private func time(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0, _ 
         let dark = Render.better(picture(100, 100) { x, _ in colour(x / 2, x / 2, x / 3) }), fine = Render.better(picture(256, 100) { x, _ in colour(x, x, x) })
         #expect(dark.light > 0.2 && dark.contrast > 0.2)
         #expect(abs(fine.light) < 0.1 && fine.colour == 0)
+    }
+    /// What earlier versions saved is still read, and the Mac's filters are there.
+    @Test func readsWhatWasSavedBefore() throws {
+        let old = #"{"tone":{"light":0.2,"contrast":0,"highlights":0,"shadows":0,"colour":0,"warmth":0,"tint":0,"fade":0},"filter":"warm","quarters":1,"isFlipped":false,"angle":0,"x":0,"y":0,"width":1,"height":1}"#
+        let look = try JSONDecoder().decode(Look.self, from: Data(old.utf8))
+        #expect(look.filter == .warm && look.quarters == 1 && look.detail == Detail() && look.tone.light == 0.2)
+        let mine = try JSONDecoder().decode(Library.Mine.self, from: Data(#"{"albums":[],"loved":["/a.jpg"],"edits":{}}"#.utf8))
+        #expect(mine.loved == ["/a.jpg"] && mine.hidden.isEmpty && mine.notes.isEmpty && mine.smart.isEmpty)
+        #expect(Filter.shown.count == 10 && Filter.shown.map(\.title).contains("Silvertone") && !Filter.shown.contains(.soft))
+    }
+    @Test func vignetteAndSharpness() {
+        let flat = picture(200, 100) { _, _ in colour(180, 180, 180) }
+        let dark = Render.detailed(flat, { var d = Detail(); d.vignette = 1; return d }())
+        #expect(dark.pixels[50 * 200 + 100] & 255 > 175 && dark.pixels[0] & 255 < 100)
+        let light = Render.detailed(flat, { var d = Detail(); d.vignette = -1; return d }())
+        #expect(light.pixels[0] & 255 > 180)
+        // An edge gets steeper when sharpened, and flat places stay as they were.
+        let edge = picture(40, 4) { x, _ in x < 20 ? colour(80, 80, 80) : colour(160, 160, 160) }
+        let sharp = Render.detailed(edge, { var d = Detail(); d.sharpen = 1; return d }())
+        #expect(sharp.pixels[19] & 255 < 80 && sharp.pixels[20] & 255 > 160 && sharp.pixels[5] & 255 == 80)
+        let blur = Render.blurred(edge, 2)
+        #expect(blur.pixels[5] & 255 == 80 && blur.pixels[19] & 255 > 80 && blur.pixels[19] & 255 < 160)
+    }
+    @Test func smartAlbumDays() {
+        #expect(SmartAlbum.day("2026-12-16") == time(2026, 12, 16) && SmartAlbum.dayText(time(2026, 12, 16, 15)) == "2026-12-16" && SmartAlbum.day("soon") == nil)
+        #expect(SmartAlbum.Test.choices(for: .kind) == [.isPhoto, .isVideo, .isScreenshot] && SmartAlbum.Test.choices(for: .date).allSatisfy { $0.wantsDays || $0.wantsDate })
+    }
+    @Test func findsDuplicates() throws {
+        let folder = NSTemporaryDirectory() + "photos-twins-\(getpid())"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for (name, text) in [("a", "same"), ("b", "same"), ("c", "diff"), ("d", "other text")] { try Data(text.utf8).write(to: URL(fileURLWithPath: "\(folder)/\(name).jpg")) }
+        let photos = ["a", "b", "c", "d"].map { n -> Photo in var p = Photo(path: "\(folder)/\(n).jpg"); p.size = (try? FileManager.default.attributesOfItem(atPath: p.path)[.size] as? Int) ?? 0; return p }
+        #expect(Duplicates.find(photos).map { $0.map { ($0 as NSString).lastPathComponent }.sorted() } == [["a.jpg", "b.jpg"]])
     }
 }

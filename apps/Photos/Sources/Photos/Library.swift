@@ -6,7 +6,10 @@ struct Album: Codable, Equatable {
     var id = UUID().uuidString
     var name: String
     var photos: [String] = []
+    /// How it is shown; nil keeps the order they were put in.
+    var sort: AlbumSort?
 }
+enum AlbumSort: String, Codable, CaseIterable { case oldest, newest, title }
 
 /// All photos on this computer, and what their user made of them.
 final class Library {
@@ -16,14 +19,47 @@ final class Library {
         /// What was changed about a photo, and where its original is.
         struct Edit: Codable, Equatable { var look: Look, original: String, name: String, taken: Double }
         var albums: [Album] = [], loved: Set<String> = [], edits: [String: Edit] = [:]
+        /// Those that are only seen in the album Hidden.
+        var hidden: Set<String> = []
+        /// Titles, captions, keywords and corrected times.
+        var notes: [String: Notes] = [:]
+        var smart: [SmartAlbum] = []
+
+        init() {}
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            albums = try c.decodeIfPresent([Album].self, forKey: .albums) ?? []
+            loved = try c.decodeIfPresent(Set<String>.self, forKey: .loved) ?? []
+            edits = try c.decodeIfPresent([String: Edit].self, forKey: .edits) ?? [:]
+            hidden = (try? c.decodeIfPresent(Set<String>.self, forKey: .hidden)) ?? []
+            notes = (try? c.decodeIfPresent([String: Notes].self, forKey: .notes)) ?? [:]
+            smart = (try? c.decodeIfPresent([SmartAlbum].self, forKey: .smart)) ?? []
+        }
 
         /// Files that went elsewhere keep what is known of them.
         mutating func follow(_ moves: [String: String]) {
             for (old, new) in moves {
                 if loved.remove(old) != nil { loved.insert(new) }
+                if hidden.remove(old) != nil { hidden.insert(new) }
                 if let e = edits.removeValue(forKey: old) { edits[new] = e }
+                if let n = notes.removeValue(forKey: old) { notes[new] = n }
             }
             for i in albums.indices { albums[i].photos = albums[i].photos.map { moves[$0] ?? $0 } }
+        }
+    }
+    /// What the user wrote about a photo.
+    struct Notes: Codable, Equatable {
+        var title = "", caption = "", keywords: [String] = []
+        /// When it was taken, if the camera's clock was wrong.
+        var taken: Double?
+        var isEmpty: Bool { self == Notes() }
+        init() {}
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? ""
+            caption = (try? c.decodeIfPresent(String.self, forKey: .caption)) ?? ""
+            keywords = (try? c.decodeIfPresent([String].self, forKey: .keywords)) ?? []
+            taken = try? c.decodeIfPresent(Double.self, forKey: .taken)
         }
     }
     /// In order of time.
@@ -47,7 +83,13 @@ final class Library {
     subscript(path: String) -> Photo? { places[path].map { photos[$0] } }
     func find(_ paths: [String]) -> [Photo] { paths.compactMap { self[$0] } }
     private func set(_ new: [Photo]) {
-        photos = new.sorted(by: Photo.isBefore)
+        // A time the user corrected is the time.
+        let notes = mine.notes
+        photos = new.map { p in
+            var p = p
+            if let t = notes[p.path]?.taken { if p.original == nil { p.original = p.taken }; p.taken = t } else if let o = p.original { (p.taken, p.original) = (o, nil) }
+            return p
+        }.sorted(by: Photo.isBefore)
         places = Dictionary(photos.enumerated().map { ($1.path, $0) }, uniquingKeysWith: { a, _ in a })
     }
     func matches(_ p: Photo, _ words: [String]) -> Bool {
@@ -55,6 +97,7 @@ final class Library {
         if texts.isEmpty {
             var names: [String: [String]] = [:]
             for a in mine.albums { for path in a.photos { names[path, default: []].append(a.name) } }
+            for (path, n) in mine.notes { names[path, default: []] += [n.title, n.caption] + n.keywords }
             texts = Dictionary(photos.map { ($0.path, $0.text(albums: names[$0.path] ?? [])) }, uniquingKeysWith: { a, _ in a })
         }
         let text = texts[p.path] ?? ""
@@ -138,6 +181,75 @@ final class Library {
 
     private func change(_ edit: (inout Mine) -> Void) { let old = mine; edit(&mine); if mine != old { saveMine(); changed() } }
     func isLoved(_ path: String) -> Bool { mine.loved.contains(path) }
+    func isHidden(_ path: String) -> Bool { mine.hidden.contains(path) }
+    func hide(_ paths: [String], _ on: Bool) { change { m in if on { m.hidden.formUnion(paths) } else { m.hidden.subtract(paths) } } }
+    func notes(_ path: String) -> Notes { mine.notes[path] ?? Notes() }
+    func setNotes(_ path: String, _ edit: (inout Notes) -> Void) {
+        let old = notes(path)
+        var new = old
+        edit(&new)
+        guard new != old else { return }
+        change { $0.notes[path] = new.isEmpty ? nil : new }
+        if new.taken != old.taken { set(photos); save(); changed() }
+    }
+    /// Moves when they were taken by the same time, such as for a camera that was set to another zone.
+    func shiftTime(_ paths: [String], by seconds: Double) {
+        let some = find(paths)
+        change { m in for p in some { var n = m.notes[p.path] ?? Notes(); n.taken = p.taken + seconds; if n.taken == p.original { n.taken = nil }; m.notes[p.path] = n.isEmpty ? nil : n } }
+        set(photos)
+        save(); changed()
+    }
+    /// Makes each set of the same photo one: the others go to the Trash, and what was known of them stays with the one that is kept.
+    func merge(_ sets: [[String]], _ done: @escaping (_ left: [String]) -> Void) {
+        let keeps = sets.map { Duplicates.keeper($0, self) }
+        var gone: [String] = []
+        change { m in
+            for (set, keep) in zip(sets, keeps) {
+                let others = set.filter { $0 != keep }
+                gone += others
+                if others.contains(where: m.loved.contains) { m.loved.insert(keep) }
+                if !set.allSatisfy(m.hidden.contains) { m.hidden.remove(keep) }
+                for i in m.albums.indices where m.albums[i].photos.contains(where: others.contains) {
+                    let had = m.albums[i].photos.contains(keep)
+                    m.albums[i].photos = m.albums[i].photos.compactMap { others.contains($0) ? (had ? nil : keep) : $0 }
+                    var seen = Set<String>()
+                    m.albums[i].photos = m.albums[i].photos.filter { seen.insert($0).inserted }
+                }
+                var n = m.notes[keep] ?? Notes()
+                for other in others { if let o = m.notes[other] {
+                    if n.title.isEmpty { n.title = o.title }
+                    if n.caption.isEmpty { n.caption = o.caption }
+                    n.keywords += o.keywords.filter { !n.keywords.contains($0) }
+                } }
+                m.notes[keep] = n.isEmpty ? nil : n
+            }
+        }
+        trash(gone, done)
+    }
+    /// Makes a copy next to each, with what was written about it.
+    func duplicate(_ paths: [String], _ done: @escaping (_ made: [String]) -> Void) {
+        loop.inBackground({ () -> [(String, String)] in
+            let fm = FileManager.default
+            return paths.compactMap { path in
+                let folder = (path as NSString).deletingLastPathComponent, name = (path as NSString).lastPathComponent
+                let bare = (name as NSString).deletingPathExtension, ending = (name as NSString).pathExtension
+                var to = "\(folder)/\(bare) \(tr("copy", context: "file name")).\(ending)", n = 2
+                while fm.fileExists(atPath: to) { to = "\(folder)/\(bare) \(tr("copy", context: "file name")) \(n).\(ending)"; n += 1 }
+                return (try? fm.copyItem(atPath: path, toPath: to)) == nil ? nil : (path, to)
+            }
+        }) { [self] made in
+            change { m in for (from, to) in made {
+                if m.loved.contains(from) { m.loved.insert(to) }
+                if let n = m.notes[from] { m.notes[to] = n }
+                for i in m.albums.indices { if let at = m.albums[i].photos.firstIndex(of: from) { m.albums[i].photos.insert(to, at: at + 1) } }
+            } }
+            look()
+            done(made.map(\.1))
+        }
+    }
+    func smartAlbum(_ id: String) -> SmartAlbum? { mine.smart.first { $0.id == id } }
+    func saveSmart(_ album: SmartAlbum) { change { m in if let i = m.smart.firstIndex(where: { $0.id == album.id }) { m.smart[i] = album } else { m.smart.append(album) } } }
+    func removeSmart(_ id: String) { change { $0.smart.removeAll { $0.id == id } } }
     func love(_ paths: [String], _ on: Bool) { change { m in if on { m.loved.formUnion(paths) } else { m.loved.subtract(paths) } } }
     func album(_ id: String) -> Album? { mine.albums.first { $0.id == id } }
     @discardableResult func makeAlbum(_ name: String, _ photos: [String] = []) -> String {
@@ -326,7 +438,7 @@ final class Scan: @unchecked Sendable {
                 if let k, abs(k.modified - Photo.modified(s)) < 0.001, k.size == Int(s.st_size) { found.append(k); continue }
                 guard var new = Photo.read(path, s, added: k?.added ?? now) else { continue }
                 // Changing it later doesn't change when it was taken.
-                if !new.isSure, let k { new.taken = k.taken }
+                if !new.isSure, let k { new.taken = k.original ?? k.taken }
                 found.append(new)
                 // Those that were here stay in view until everything is known.
                 if Date().timeIntervalSince(told) > 1.5 { told = Date(); progress(found + known.filter { !seen.contains($0.path) }) }
@@ -387,11 +499,17 @@ struct PhotoSettings: Codable, Equatable {
     /// Besides the one for pictures.
     var folders: [String] = []
     var showsSidebar = true, tile = 148.0, place = "all", grouping = Grouping.days, slideSeconds = 4.0
+    /// Which photos are shown, as `ShowOnly`.
+    var only = "all"
+    /// Each photo fills a square; else it is shown whole.
+    var squares = true
+    var showsHidden = true
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         get(.folders, &folders); get(.showsSidebar, &showsSidebar); get(.tile, &tile); get(.place, &place); get(.grouping, &grouping); get(.slideSeconds, &slideSeconds)
+        get(.only, &only); get(.squares, &squares); get(.showsHidden, &showsHidden)
         tile = tile.isFinite ? min(max(tile, 80), 340) : 148
         slideSeconds = slideSeconds.isFinite ? min(max(slideSeconds, 2), 60) : 4
     }

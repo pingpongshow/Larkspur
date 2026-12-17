@@ -12,13 +12,55 @@ struct Tone: Codable, Equatable {
         (tr("Color"), "colour", \.colour), (tr("Warmth"), "warmth", \.warmth), (tr("Tint"), "tint", \.tint)]
 }
 
+/// What is finer than light and colour, each from 0 to 1.
+struct Detail: Codable, Equatable {
+    /// Contrast between what lies near, such as the lines of a face.
+    var definition = 0.0, sharpen = 0.0, noise = 0.0
+    /// Darker corners; less than 0 makes them lighter.
+    var vignette = 0.0
+    static let keys: [(name: String, symbol: String, key: WritableKeyPath<Detail, Double>, range: ClosedRange<Double>)] = [
+        (tr("Definition"), "definition", \.definition, 0...1), (tr("Sharpen"), "sharpen", \.sharpen, 0...1), (tr("Noise Reduction"), "noise", \.noise, 0...1), (tr("Vignette"), "vignette", \.vignette, -1...1)]
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        definition = (try? c.decodeIfPresent(Double.self, forKey: .definition)) ?? 0
+        sharpen = (try? c.decodeIfPresent(Double.self, forKey: .sharpen)) ?? 0
+        noise = (try? c.decodeIfPresent(Double.self, forKey: .noise)) ?? 0
+        vignette = (try? c.decodeIfPresent(Double.self, forKey: .vignette)) ?? 0
+    }
+}
+
+/// The Mac's filters. Those of earlier versions stay for photos that have them.
 enum Filter: String, Codable, CaseIterable {
-    case none, vivid, warm, cool, soft, faded, mono, silver, noir
-    var title: String { switch self { case .none: tr("Original"); default: rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
+    case none, vivid, vividWarm, vividCool, dramatic, dramaticWarm, dramaticCool, mono, silver, noir, warm, cool, soft, faded
+    static let shown: [Filter] = [.none, .vivid, .vividWarm, .vividCool, .dramatic, .dramaticWarm, .dramaticCool, .mono, .silver, .noir]
+    var title: String {
+        switch self {
+        case .none: tr("Original")
+        case .vivid: tr("Vivid")
+        case .vividWarm: tr("Vivid Warm")
+        case .vividCool: tr("Vivid Cool")
+        case .dramatic: tr("Dramatic")
+        case .dramaticWarm: tr("Dramatic Warm")
+        case .dramaticCool: tr("Dramatic Cool")
+        case .mono: tr("Mono")
+        case .silver: tr("Silvertone")
+        case .noir: tr("Noir")
+        case .warm: tr("Warm")
+        case .cool: tr("Cool")
+        case .soft: tr("Soft")
+        case .faded: tr("Faded")
+        }
+    }
     var tone: Tone {
         switch self {
         case .none: Tone()
         case .vivid: Tone(contrast: 0.28, shadows: 0.1, colour: 0.35)
+        case .vividWarm: Tone(contrast: 0.26, shadows: 0.1, colour: 0.3, warmth: 0.32, tint: 0.04)
+        case .vividCool: Tone(contrast: 0.26, shadows: 0.1, colour: 0.28, warmth: -0.34)
+        case .dramatic: Tone(light: -0.06, contrast: 0.5, highlights: -0.25, shadows: -0.08, colour: -0.22)
+        case .dramaticWarm: Tone(light: -0.06, contrast: 0.48, highlights: -0.25, shadows: -0.08, colour: -0.1, warmth: 0.36)
+        case .dramaticCool: Tone(light: -0.06, contrast: 0.48, highlights: -0.25, shadows: -0.08, colour: -0.12, warmth: -0.38)
         case .warm: Tone(light: 0.04, contrast: 0.1, colour: 0.12, warmth: 0.42, tint: 0.06)
         case .cool: Tone(contrast: 0.12, colour: 0.04, warmth: -0.4)
         case .soft: Tone(light: 0.12, contrast: -0.22, highlights: -0.1, shadows: 0.18, colour: -0.14, warmth: 0.08)
@@ -32,7 +74,7 @@ enum Filter: String, Codable, CaseIterable {
 
 /// All that is changed about a photo. The original stays, so that everything can be changed again.
 struct Look: Codable, Equatable {
-    var tone = Tone(), filter = Filter.none
+    var tone = Tone(), filter = Filter.none, detail = Detail()
     /// To the right, after it was flipped.
     var quarters = 0, isFlipped = false
     /// Degrees by which it is made straight. It grows so that no corner is empty.
@@ -40,11 +82,26 @@ struct Look: Codable, Equatable {
     /// What is left of it, as parts of its width and height, after it was turned.
     var x = 0.0, y = 0.0, width = 1.0, height = 1.0
 
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        tone = try c.decodeIfPresent(Tone.self, forKey: .tone) ?? Tone()
+        filter = (try? c.decodeIfPresent(Filter.self, forKey: .filter)) ?? Filter.none
+        detail = (try? c.decodeIfPresent(Detail.self, forKey: .detail)) ?? Detail()
+        quarters = try c.decodeIfPresent(Int.self, forKey: .quarters) ?? 0
+        isFlipped = try c.decodeIfPresent(Bool.self, forKey: .isFlipped) ?? false
+        angle = try c.decodeIfPresent(Double.self, forKey: .angle) ?? 0
+        x = try c.decodeIfPresent(Double.self, forKey: .x) ?? 0
+        y = try c.decodeIfPresent(Double.self, forKey: .y) ?? 0
+        width = try c.decodeIfPresent(Double.self, forKey: .width) ?? 1
+        height = try c.decodeIfPresent(Double.self, forKey: .height) ?? 1
+    }
+
     var isNothing: Bool { self == Look() }
     var orientation: Orientation { Orientation(quarters, flipped: isFlipped) }
     var isCut: Bool { x > 0.0005 || y > 0.0005 || width < 0.9995 || height < 0.9995 }
     /// The camera's pixels stay; only which side is up changes.
-    var isOnlyTurned: Bool { tone == Tone() && filter == .none && angle == 0 && !isCut }
+    var isOnlyTurned: Bool { tone == Tone() && filter == .none && detail == Detail() && angle == 0 && !isCut }
     var crop: Rect { get { Rect(x, y, width, height) } set { (x, y, width, height) = (newValue.x, newValue.y, newValue.width, newValue.height) } }
 
     /// Turns what is seen, with the part that is left of it.
@@ -73,7 +130,82 @@ enum Render {
             let w = Double(r.width), h = Double(r.height), x = Int((look.x * w).rounded()), y = Int((look.y * h).rounded())
             r = r.cropped(x: x, y: y, width: max(1, Int(((look.x + look.width) * w).rounded()) - x), height: max(1, Int(((look.y + look.height) * h).rounded()) - y)) ?? r
         }
-        return coloured(r, [look.tone, look.filter.tone])
+        return detailed(coloured(r, [look.tone, look.filter.tone]), look.detail)
+    }
+
+    /// Definition, sharpness, less noise and the vignette. What lies near is measured on blurred copies, whose size grows with the picture.
+    static func detailed(_ from: Raster, _ d: Detail) -> Raster {
+        guard d != Detail() else { return from }
+        let w = from.width, h = from.height, longest = Double(max(w, h))
+        let small = max(1, Int(longest / 1600)), large = max(2, Int(longest / 90))
+        let fine = d.sharpen > 0 || d.noise > 0 ? blurred(blurred(from, small), small) : nil
+        let wide = d.definition > 0 ? blurred(blurred(from, large), large) : nil
+        let (cx, cy) = (Double(w) / 2, Double(h) / 2), pixels = from.pixels
+        let (sharpen, noise, definition, vignette) = (Float(d.sharpen * 1.6), Float(d.noise * 0.9), Float(d.definition * 0.75), d.vignette)
+        return Raster(width: w, height: h) { rows, out in
+            for row in rows {
+                let dy = (Double(row) + 0.5 - cy) / cy
+                for column in 0..<w {
+                    let i = row * w + column, p = pixels[i], alpha = p >> 24
+                    var (r, g, b) = (Float(p >> 16 & 255), Float(p >> 8 & 255), Float(p & 255))
+                    if let fine {
+                        let q = fine.pixels[i], (fr, fg, fb) = (Float(q >> 16 & 255), Float(q >> 8 & 255), Float(q & 255))
+                        // Smoothing first, so that what is sharpened is not the noise.
+                        if noise > 0 { (r, g, b) = (r + (fr - r) * noise, g + (fg - g) * noise, b + (fb - b) * noise) }
+                        if sharpen > 0 { (r, g, b) = (r + (r - fr) * sharpen, g + (g - fg) * sharpen, b + (b - fb) * sharpen) }
+                    }
+                    if let wide {
+                        let q = wide.pixels[i], (wr, wg, wb) = (Float(q >> 16 & 255), Float(q >> 8 & 255), Float(q & 255))
+                        (r, g, b) = (r + (r - wr) * definition, g + (g - wg) * definition, b + (b - wb) * definition)
+                    }
+                    if vignette != 0 {
+                        let dx = (Double(column) + 0.5 - cx) / cx, far = min(max((sqrt(dx * dx + dy * dy) / 1.414 - 0.35) / 0.65, 0), 1), s = far * far * (3 - 2 * far)
+                        let f = Float(vignette > 0 ? 1 - vignette * 0.75 * s : 1 - vignette * 0.45 * s)
+                        (r, g, b) = (r * f, g * f, b * f)
+                    }
+                    // Colours are premultiplied, so none is more than how solid the pixel is.
+                    let most = Float(alpha)
+                    @inline(__always) func whole(_ v: Float) -> UInt32 { UInt32(min(max(v + 0.5, 0), most)) }
+                    out[i] = alpha << 24 | whole(r) << 16 | whole(g) << 8 | whole(b)
+                }
+            }
+        }
+    }
+    /// Each pixel the mean of those within `radius`, across and then down.
+    static func blurred(_ from: Raster, _ radius: Int) -> Raster {
+        let w = from.width, h = from.height, n = UInt32(2 * radius + 1), pixels = from.pixels
+        let across = Raster(width: w, height: h) { rows, out in
+            for row in rows {
+                let line = pixels + row * w, to = out + row * w
+                var (a, r, g, b): (UInt32, UInt32, UInt32, UInt32) = (0, 0, 0, 0)
+                for k in -radius...radius { let p = line[min(max(k, 0), w - 1)]; a &+= p >> 24; r &+= p >> 16 & 255; g &+= p >> 8 & 255; b &+= p & 255 }
+                for x in 0..<w {
+                    to[x] = (a / n) << 24 | (r / n) << 16 | (g / n) << 8 | b / n
+                    let p = line[min(max(x - radius, 0), w - 1)], q = line[min(x + radius + 1, w - 1)]
+                    a = a &- (p >> 24) &+ (q >> 24); r = r &- (p >> 16 & 255) &+ (q >> 16 & 255); g = g &- (p >> 8 & 255) &+ (q >> 8 & 255); b = b &- (p & 255) &+ (q & 255)
+                }
+            }
+        }
+        let flat = across.pixels
+        return Raster(width: w, height: h) { rows, out in
+            guard let first = rows.first else { return }
+            var sums = [UInt32](repeating: 0, count: w * 4)
+            for k in (first - radius)...(first + radius) {
+                let line = flat + min(max(k, 0), h - 1) * w
+                for x in 0..<w { let p = line[x]; sums[x * 4] &+= p >> 24; sums[x * 4 + 1] &+= p >> 16 & 255; sums[x * 4 + 2] &+= p >> 8 & 255; sums[x * 4 + 3] &+= p & 255 }
+            }
+            for row in rows {
+                let to = out + row * w, gone = flat + min(max(row - radius, 0), h - 1) * w, come = flat + min(row + radius + 1, h - 1) * w
+                for x in 0..<w {
+                    to[x] = (sums[x * 4] / n) << 24 | (sums[x * 4 + 1] / n) << 16 | (sums[x * 4 + 2] / n) << 8 | sums[x * 4 + 3] / n
+                    let p = gone[x], q = come[x]
+                    sums[x * 4] = sums[x * 4] &- (p >> 24) &+ (q >> 24)
+                    sums[x * 4 + 1] = sums[x * 4 + 1] &- (p >> 16 & 255) &+ (q >> 16 & 255)
+                    sums[x * 4 + 2] = sums[x * 4 + 2] &- (p >> 8 & 255) &+ (q >> 8 & 255)
+                    sums[x * 4 + 3] = sums[x * 4 + 3] &- (p & 255) &+ (q & 255)
+                }
+            }
+        }
     }
 
     /// Turned around its middle, with each new pixel mixed from the four it lies between.

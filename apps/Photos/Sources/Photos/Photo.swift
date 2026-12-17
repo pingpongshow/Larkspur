@@ -11,6 +11,8 @@ struct Photo: Codable, Equatable {
     /// Whether the file itself says when that was.
     var isSure = false
     var camera = "", north: Double?, east: Double?, duration = 0.0, added = 0.0
+    /// When the file says it was taken, if the user corrected that.
+    var original: Double?
 
     var name: String { (path as NSString).lastPathComponent }
     var isFilm: Bool { Self.films.contains(Self.ending(path)) }

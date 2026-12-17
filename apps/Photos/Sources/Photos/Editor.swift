@@ -237,13 +237,13 @@ private final class Panel: View {
     private let tabs: SegmentedControl, done = Button(tr("Done"), style: .prominent) {}, cancel = Button(tr("Cancel")) {}, spinner = Spinner()
     private let pages = View(), light: ScrollView, filters: ScrollView, frame_: ScrollView
     private let lightStack = Stack(.vertical, spacing: 12, insets: Insets(16), alignment: .fill), filterGrid = FilterGrid(), frameStack = Stack(.vertical, spacing: 12, insets: Insets(16), alignment: .fill)
-    private var sliders: [(WritableKeyPath<Tone, Double>, ToneRow)] = []
+    private var sliders: [(WritableKeyPath<Tone, Double>, ToneRow)] = [], details: [(WritableKeyPath<Detail, Double>, ToneRow)] = []
     private let turn = Slider(0, in: -45...45), angle = Label("0°", isSecondary: true), size = Label("", isSecondary: true), reset = Button(tr("Back to the Original")) {}
     private(set) var page = 0, shapeIndex = 0
     var isBusy = false { didSet { done.isEnabled = !isBusy; cancel.isEnabled = !isBusy; spinner.isHidden = !isBusy } }
     init() {
         var chosen: (Int) -> Void = { _ in }
-        tabs = SegmentedControl([tr("Light"), tr("Filters"), tr("Frame")]) { chosen($0) }
+        tabs = SegmentedControl([tr("Adjust"), tr("Filters"), tr("Crop")]) { chosen($0) }
         (light, filters, frame_) = (ScrollView(lightStack), ScrollView(filterGrid), ScrollView(frameStack))
         super.init()
         chosen = { [unowned self] in show($0) }
@@ -252,9 +252,16 @@ private final class Panel: View {
         unowned let editor = editor!
         let better = Button(tr("Improve by Itself"), symbol: .wand) { editor.improve() }
         lightStack.addSubview(better)
-        for (name, symbol, key) in Tone.keys {
+        for (i, (name, symbol, key)) in Tone.keys.enumerated() {
+            if i == 0 { lightStack.addSubview(Heading(tr("Light"))) } else if i == 4 { lightStack.addSubview(Heading(tr("Color"))) }
             let row = ToneRow(name, Symbol.of(symbol)) { v in editor.change(name) { $0.tone[keyPath: key] = v } }
             sliders.append((key, row))
+            lightStack.addSubview(row)
+        }
+        lightStack.addSubview(Heading(tr("Detail")))
+        for (name, symbol, key, range) in Detail.keys {
+            let row = ToneRow(name, Symbol.of(symbol), range: range) { v in editor.change(name) { $0.detail[keyPath: key] = v } }
+            details.append((key, row))
             lightStack.addSubview(row)
         }
         filterGrid.onPick = { f in editor.change("") { $0.filter = f } }
@@ -285,6 +292,7 @@ private final class Panel: View {
     func update() {
         let look = editor.look
         for (key, row) in sliders { row.set(look.tone[keyPath: key]) }
+        for (key, row) in details { row.set(look.detail[keyPath: key]) }
         filterGrid.chosen = look.filter
         if turn.value != look.angle { turn.set(look.angle) }
         angle.text = look.angle.formatted(.number.precision(.fractionLength(0...1))) + "°"
@@ -312,9 +320,9 @@ private final class Panel: View {
 /// A name, how much, and its slider. A double click on the name takes it back.
 private final class ToneRow: View {
     private let name: Label, value = Label("0", isSecondary: true), slider: Slider, symbol: Symbol, onChange: (Double) -> Void
-    init(_ title: String, _ symbol: Symbol, _ onChange: @escaping (Double) -> Void) {
+    init(_ title: String, _ symbol: Symbol, range: ClosedRange<Double> = -1...1, _ onChange: @escaping (Double) -> Void) {
         name = Label(title)
-        slider = Slider(0, in: -1...1, onChange: { onChange(abs($0) < 0.02 ? 0 : ($0 * 100).rounded() / 100) })
+        slider = Slider(0, in: range, onChange: { onChange(abs($0) < 0.02 ? 0 : ($0 * 100).rounded() / 100) })
         (self.symbol, self.onChange) = (symbol, onChange)
         super.init()
         slider.accessibilityLabel = title
@@ -342,13 +350,13 @@ private final class FilterGrid: View {
     private var tiles: [Tile] = []
     override init(frame: Rect = Rect(0, 0, 0, 0)) {
         super.init(frame: frame)
-        tiles = Filter.allCases.map { Tile($0, self) }
+        tiles = Filter.shown.map { Tile($0, self) }
         tiles.forEach { addSubview($0) }
     }
     func show(_ r: Raster) {
         Application.shared.loop.inBackground({ () -> [Image?] in
             let f = 220 / Double(min(r.width, r.height)), small = f < 1 ? r.scaled(to: max(1, Int(Double(r.width) * f)), max(1, Int(Double(r.height) * f))) ?? r : r
-            return Filter.allCases.map { Render.coloured(small, [$0.tone]).image }
+            return Filter.shown.map { Render.coloured(small, [$0.tone]).image }
         }) { [weak self] images in for (t, i) in zip(self?.tiles ?? [], images) { t.image = i; t.setNeedsDisplay() } }
     }
     private func tile(_ width: Double) -> Double { ((width - 32 - 12) / 2).rounded(.down) }

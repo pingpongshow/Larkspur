@@ -9,7 +9,8 @@ enum MainMenu {
             let w = PhotoWindow.current, some = w?.selected ?? [], isEditing = w?.editor != nil
             return [
                 MenuItem(tr("New Album…"), shortcut: Shortcut("n"), isEnabled: !isEditing, action: with { $0.newAlbum([]) }),
-                MenuItem(tr("New Album from Selection…"), shortcut: Shortcut("n", [.command, .shift]), isEnabled: !some.isEmpty && !isEditing, action: with { $0.newAlbum(some.map(\.path)) }), .separator,
+                MenuItem(tr("New Album from Selection…"), shortcut: Shortcut("n", [.command, .shift]), isEnabled: !some.isEmpty && !isEditing && w?.place.isTrash != true, action: with { $0.newAlbum(some.map(\.path)) }),
+                MenuItem(tr("New Smart Album…"), shortcut: Shortcut("n", [.command, .option]), isEnabled: !isEditing, action: with { $0.newSmartAlbum() }), .separator,
                 MenuItem(tr("Import…"), shortcut: Shortcut("i", [.command, .shift]), isEnabled: !isEditing, action: with { $0.askToAdd() }),
                 MenuItem(tr("Import a Folder or Camera…"), isEnabled: !isEditing, action: with { $0.askToAddFolder() }),
                 MenuItem(tr("Export…"), shortcut: Shortcut("e", [.command, .shift]), isEnabled: !some.isEmpty) { w?.export(some) }, .separator,
@@ -21,11 +22,15 @@ enum MainMenu {
         }
         func fillView() -> [MenuItem] {
             let w = PhotoWindow.current, isGrid = w.map { !$0.isViewing && $0.editor == nil } ?? false, isViewing = w?.isViewing ?? false && w?.editor == nil
-            func go(_ p: Place, _ key: Character) -> MenuItem { MenuItem(p.title, shortcut: Shortcut(key), state: w?.place == p ? .on : .off, action: with { $0.show(p) }) }
+            func go(_ p: Place, _ key: Character?) -> MenuItem { MenuItem(p.title, shortcut: key.map { Shortcut($0) }, state: w?.place == p ? .on : .off, action: with { $0.show(p) }) }
+            let only = ShowOnly(rawValue: PhotoSettings.now.only) ?? .all
             func by(_ g: Grouping, _ title: String) -> MenuItem { MenuItem(title, isEnabled: isGrid && w?.place == .all, state: PhotoSettings.now.grouping == g ? .on : .off) { w?.setGrouping(g) } }
             return [
-                go(.all, "1"), go(.loved, "2"), go(.films, "3"), go(.screenshots, "4"), .separator,
-                by(.years, tr("Years")), by(.months, tr("Months")), by(.days, tr("Days")), .separator,
+                go(.all, "1"), go(.loved, "2"), go(.recent, "3"), go(.map, "4"), go(.films, "5"), go(.screenshots, "6"), go(.imports, nil), go(.duplicates, nil), go(.deleted, nil), .separator,
+                by(.years, tr("Years")), by(.months, tr("Months")), by(.days, tr("All Photos")), .separator,
+                MenuItem(only == .all ? tr("Show Only") : tr("Show Only: \(only.title)"), submenu: Menu(isGrid && w?.place.isTrash != true && w?.place != .map ? w?.showOnlyItems() ?? [] : [])),
+                MenuItem(tr("Square Grid"), isEnabled: isGrid, state: PhotoSettings.now.squares ? .on : .off, action: with { $0.toggleSquares() }),
+                MenuItem(PhotoSettings.now.showsHidden ? tr("Hide the Album Hidden") : tr("Show the Album Hidden"), action: with { $0.toggleHidden() }), .separator,
                 MenuItem(tr("Back"), shortcut: Shortcut("["), isEnabled: !isGrid) { w?.goBack() },
                 MenuItem(tr("Zoom In"), shortcut: Shortcut("+"), isEnabled: isGrid || isViewing) { w?.zoom(in: true) }, MenuItem(tr("Zoom Out"), shortcut: Shortcut("-"), isEnabled: isGrid || isViewing) { w?.zoom(in: false) },
                 MenuItem(tr("Actual Size"), shortcut: Shortcut("0"), isEnabled: isViewing) { w?.viewer.actualSize() }, MenuItem(tr("Fit to Window"), shortcut: Shortcut("9"), isEnabled: isViewing) { w?.viewer.zoom(to: 1) }, .separator,
@@ -36,10 +41,17 @@ enum MainMenu {
         }
         func fillPhoto() -> [MenuItem] {
             let w = PhotoWindow.current, some = w?.selected ?? [], has = some.contains { !$0.isFilm }, isEditing = w?.editor != nil, library = Library.shared
-            let isLoved = !some.isEmpty && some.allSatisfy { library.isLoved($0.path) }
+            let isLoved = !some.isEmpty && some.allSatisfy { library.isLoved($0.path) }, isHidden = !some.isEmpty && some.allSatisfy { library.isHidden($0.path) }
+            if w?.place.isTrash == true {
+                return [MenuItem(tr("Info"), shortcut: Shortcut("i"), isEnabled: some.count == 1) { w?.showInfo() }, .separator,
+                        MenuItem(tr("Recover"), isEnabled: !some.isEmpty) { w?.recover(some) }, MenuItem(tr("Delete Immediately…"), shortcut: Shortcut(.deleteBackward), isEnabled: !some.isEmpty) { w?.deleteForever(some) }]
+            }
             return [
                 MenuItem(tr("Info"), shortcut: Shortcut("i"), isEnabled: some.count == 1 && !isEditing) { w?.showInfo() },
-                MenuItem(isLoved ? tr("Remove from Favorites") : tr("Add to Favorites"), shortcut: Shortcut("."), isEnabled: !some.isEmpty && !isEditing) { w?.love() }, .separator,
+                MenuItem(isLoved ? tr("Remove from Favorites") : tr("Add to Favorites"), shortcut: Shortcut("."), isEnabled: !some.isEmpty && !isEditing) { w?.love() },
+                MenuItem(isHidden ? tr("Unhide") : some.count > 1 ? tr("Hide \(count(some))") : tr("Hide Photo"), shortcut: Shortcut("l"), isEnabled: !some.isEmpty && !isEditing) { w?.hide() },
+                MenuItem(tr("Duplicate"), shortcut: Shortcut("d"), isEnabled: !some.isEmpty && !isEditing) { w?.duplicate() },
+                MenuItem(tr("Adjust Date and Time…"), isEnabled: !some.isEmpty && !isEditing) { w?.adjustTime() }, .separator,
                 MenuItem(tr("Edit"), shortcut: Shortcut("e"), isEnabled: some.count == 1 && has && !isEditing) { w?.beginEditing() },
                 MenuItem(tr("Improve by Itself"), shortcut: Shortcut("e", [.command, .option]), isEnabled: has) { w?.improve() },
                 MenuItem(tr("Rotate Left"), shortcut: Shortcut("r"), isEnabled: has) { w?.rotate(.left) }, MenuItem(tr("Rotate Right"), shortcut: Shortcut("r", [.command, .option]), isEnabled: has) { w?.rotate(.right) },
@@ -51,7 +63,7 @@ enum MainMenu {
                 MenuItem(tr("Move to Trash…"), shortcut: Shortcut(.deleteBackward), isEnabled: !some.isEmpty && !isEditing) { w?.trash(some) },
             ]
         }
-        let file = MenuItem.file(fillFile()), view = MenuItem.view(fillView()), photo = MenuItem(tr("Photo"), submenu: Menu(fillPhoto()))
+        let file = MenuItem.file(fillFile()), view = MenuItem.view(fillView()), photo = MenuItem(tr("Image"), submenu: Menu(fillPhoto()))
         file.submenu!.willOpen = { $0.items = fillFile() }
         view.submenu!.willOpen = { $0.items = fillView() }
         photo.submenu!.willOpen = { $0.items = fillPhoto() }
