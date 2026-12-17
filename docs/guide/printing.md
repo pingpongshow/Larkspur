@@ -41,4 +41,7 @@ Printers are managed here too: **+** in the toolbar adds one found in the networ
 address, and right-clicking a printer in the sidebar (or the **Printer** menu) renames it,
 makes it the default, prints a test page or removes it.
 
+**Supply Levels** (the drop in the toolbar, or **Printer › Supply Levels…**) shows how much ink
+or toner is left and how full the waste tank is, as the printer itself reports it.
+
 ![Print Center](../images/print-center.png)

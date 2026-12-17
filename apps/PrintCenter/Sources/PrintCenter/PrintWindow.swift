@@ -13,7 +13,7 @@ final class PrintWindow {
     enum Place: Hashable { case all, past, printer(String) }
     let window: Window
     private let side = SourceList<Place>(selected: .all), table: TableView, strip = PrinterStrip(), holder: PrintHolder, printers = Printers.shared
-    private let add = ToolbarButton(.plus, tr("Add Printer")) {}, hold = ToolbarButton(.pause, tr("Wait")) {}, cancel = ToolbarButton(.cross, tr("Cancel")) {}
+    private let add = ToolbarButton(.plus, tr("Add Printer")) {}, hold = ToolbarButton(.pause, tr("Wait")) {}, cancel = ToolbarButton(.cross, tr("Cancel")) {}, levels = ToolbarButton(.drop, tr("Supply Levels")) {}
     /// Printers being added, by address, and the one to show once it is there.
     private var adding: Set<String> = [], added: String?
     private var observation: Observation?, timer: EventLoop.Timer?, jobs: [Job] = [], chosen: Set<Int> = [], place = Place.all
@@ -26,7 +26,7 @@ final class PrintWindow {
         table.accessibilityLabel = tr("Documents")
         table.allowsMultipleSelection = true
         holder = PrintHolder(strip, table)
-        window = Window(title: tr("Print Center"), size: Size(860, 480), minimumSize: Size(560, 320), toolbar: Toolbar(leading: [add], trailing: [hold, cancel]), isFullHeight: true)
+        window = Window(title: tr("Print Center"), size: Size(860, 480), minimumSize: Size(560, 320), toolbar: Toolbar(leading: [add], trailing: [levels, hold, cancel]), isFullHeight: true)
         window.content.addSubview(Filling(SplitView(side: SidebarBackground(side), main: BelowToolbar(holder), length: 200, limits: 160...320)))
         job = { [unowned self] in jobs.indices.contains($0) ? jobs[$0] : nil }
         printer = { [unowned self] id in printers.all.first { $0.id == id }?.title ?? id.replacingOccurrences(of: "_", with: " ") }
@@ -38,6 +38,7 @@ final class PrintWindow {
         add.menuOnPress = { [unowned self] in Menu(addItems()) }
         hold.action = { [unowned self] in holdOrGo() }
         cancel.action = { [unowned self] in end() }
+        levels.action = { [unowned self] in if let one = self.printer { showSupplies(of: one) } }
         strip.onPress = { [unowned self] printer in printer.isStopped ? resume(printer) : pause(printer) }
         observation = printers.observe { [unowned self] in refresh() }
         timer = Application.shared.loop.schedule(after: 0, every: 2) { [unowned self] in printers.read() }
@@ -76,6 +77,7 @@ final class PrintWindow {
         hold.symbol = !waiting.isEmpty && waiting.allSatisfy(\.isHeld) ? .play : .pause
         hold.accessibilityLabel = !waiting.isEmpty && waiting.allSatisfy(\.isHeld) ? tr("Go On") : tr("Hold")
         cancel.accessibilityLabel = tr("Cancel Printing")
+        levels.isEnabled = printer != nil
         MainMenu.refresh()
     }
 
@@ -92,12 +94,23 @@ final class PrintWindow {
     }
     private func items(of printer: Printer) -> [MenuItem] {
         var items = [MenuItem(printer.isStopped ? tr("Go On Printing") : tr("Pause Printer"), isEnabled: printer.isAdded) { [weak self] in printer.isStopped ? self?.resume(printer) : self?.pause(printer) },
+                     MenuItem(tr("Supply Levels…")) { [weak self] in self?.showSupplies(of: printer) },
                      MenuItem(tr("Print Test Page")) { [weak self] in self?.printers.printTestPage(printer) { self?.done(tr("The page can’t be printed."), $0) } },
                      MenuItem(tr("Use as Default"), isEnabled: !printer.isUsual) { [weak self] in self?.printers.makeUsual(printer) { self?.done(tr("The default printer can’t be changed."), $0) } }]
         if printer.isAdded {
             items += [.separator, MenuItem(tr("Rename…")) { [weak self] in self?.askForName(printer) }, MenuItem(tr("Remove Printer…")) { [weak self] in self?.askToRemove(printer) }]
         }
         return items + [.separator, MenuItem(tr("Printer Settings…")) { SettingsApp.open(.printers) }]
+    }
+
+    /// How much ink or toner is left, as the printer says.
+    private func showSupplies(of printer: Printer) {
+        Application.shared.loop.inBackground({ Printers.supplies(of: printer) }) { [weak self] supplies in
+            guard let self else { return }
+            let alert = Alert(tr("Supply Levels of “\(printer.title)”"), message: supplies.isEmpty ? tr("The printer does not tell how much is left.") : "", style: .message)
+            if !supplies.isEmpty { alert.extra = SupplyList(supplies) }
+            alert.button(tr("OK"), role: .normal).show(on: window)
+        }
     }
 
     // MARK: Adding and removing printers
@@ -208,4 +221,43 @@ enum MainMenu {
         printer.submenu!.items = window?.printerItems() ?? [MenuItem(tr("No Printer Is Selected"), isEnabled: false) {}]
     }
     static func make() -> Menu { refresh(); return Menu([.file([]), .edit([]), job, printer, .window([MenuItem(tr("Print Center"), shortcut: Shortcut("0")) { PrintWindow.show() }])]) }
+}
+
+/// A bar for each supply, as on the Mac.
+private final class SupplyList: View {
+    private let supplies: [Printers.Supply]
+    private var names: [CachedText], values: [CachedText]
+    init(_ supplies: [Printers.Supply]) {
+        self.supplies = supplies
+        names = supplies.map { _ in CachedText() }
+        values = supplies.map { _ in CachedText() }
+        super.init()
+    }
+    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 300, Double(supplies.count) * 44) }
+    private static func value(_ supply: Printers.Supply) -> String { supply.level.map { tr("\(Int(($0 * 100).rounded()))%") } ?? tr("Unknown", context: "level") }
+    override func draw(_ canvas: Canvas) {
+        let rtl = Theme.isRightToLeft, w = bounds.width
+        for (i, supply) in supplies.enumerated() {
+            let y = Double(i) * 44
+            names[i].draw(supply.name, in: Rect(0, y + 2, w - 60, 18), font: Font(size: 12.5, weight: 600), color: theme.text, alignment: rtl ? .trailing : .leading, on: canvas)
+            values[i].draw(Self.value(supply), in: Rect(rtl ? 0 : w - 60, y + 2, 60, 18), font: Font(size: 12), color: theme.secondaryText, alignment: rtl ? .leading : .trailing, on: canvas)
+            let bar = Rect(0, y + 24, w, 8)
+            canvas.fill(bar, radius: 4, theme.text.opacity(0.1))
+            guard let level = supply.level else { continue }
+            let low = !supply.isWaste && level < 0.15, full = supply.isWaste && level > 0.85
+            let color = low || full ? Color(hex: 0xE5493A) : supply.color.flatMap { Color(hex: UInt32($0.dropFirst(), radix: 16) ?? 0) } ?? theme.secondaryText
+            let width = max(level > 0 ? 8 : 0, w * level)
+            canvas.fill(Rect(rtl ? w - width : 0, bar.y, width, 8), radius: 4, color)
+            if color.r + color.g + color.b < 0.3, Theme.appearance == .dark { canvas.stroke(Shape("M \(rtl ? w - width : 0) \(bar.y + 0.5) H \((rtl ? w - width : 0) + width)"), width: 1, theme.text.opacity(0.25)) }
+        }
+    }
+    override var accessibility: Accessibility? {
+        var out = Accessibility(.list, label: tr("Supply Levels"))
+        out.description = supplies.map { "\($0.name): \(Self.value($0))" }.joined(separator: "; ")
+        return out
+    }
+}
+
+extension Symbol {
+    static let drop = Symbol(path: "M10 3 C10 3 4.6 9.2 4.6 12.4 A5.4 5.4 0 0 0 15.4 12.4 C15.4 9.2 10 3 10 3 Z")
 }

@@ -77,6 +77,84 @@ public final class Printers {
         }
         return out.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
+    /// Ink, toner and what catches the waste, as in Supply Levels on the Mac.
+    public struct Supply: Equatable, Sendable {
+        public var name: String
+        /// From 0 to 1, or nil when the printer can't tell.
+        public var level: Double?
+        /// Such as "#000000", when it is a colour.
+        public var color: String?
+        /// It fills up instead of being used up.
+        public var isWaste: Bool
+        public init(name: String, level: Double?, color: String? = nil, isWaste: Bool = false) { (self.name, self.level, self.color, self.isWaste) = (name, level, color, isWaste) }
+    }
+    /// Asks the printer itself, which knows better than CUPS; it takes a moment, so not on the main thread.
+    public static func supplies(of printer: Printer) -> [Supply] {
+        var fields: [String: [String]] = [:]
+        func ask(_ uri: String, _ http: OpaquePointer?, _ resource: String) {
+            guard let request = ippNewRequest(IPP_OP_GET_PRINTER_ATTRIBUTES) else { return }
+            ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_URI, "printer-uri", nil, uri)
+            let wanted = ["printer-supply", "printer-supply-description", "marker-names", "marker-levels", "marker-colors", "marker-types"]
+            let copies = wanted.map { strdup($0) }
+            defer { copies.forEach { free($0) } }
+            copies.map { UnsafePointer($0) }.withUnsafeBufferPointer { ippAddStrings(request, IPP_TAG_OPERATION, IPP_TAG_KEYWORD, "requested-attributes", Int32(wanted.count), nil, $0.baseAddress) }
+            guard let answer = cupsDoRequest(http, request, resource) else { return }
+            defer { ippDelete(answer) }
+            var next = ippFirstAttribute(answer)
+            while let attribute = next {
+                next = ippNextAttribute(answer)
+                guard let name = ippGetName(attribute) else { continue }
+                let tag = ippGetValueTag(attribute)
+                fields[String(cString: name)] = (0..<ippGetCount(attribute)).compactMap { i in
+                    if tag == IPP_TAG_INTEGER || tag == IPP_TAG_ENUM { return String(ippGetInteger(attribute, i)) }
+                    if tag == IPP_TAG_STRING {
+                        var length: Int32 = 0
+                        guard let bytes = ippGetOctetString(attribute, i, &length) else { return nil }
+                        return String(decoding: UnsafeRawBufferPointer(start: bytes, count: Int(length)), as: UTF8.self)
+                    }
+                    return ippGetString(attribute, i, nil).map { String(cString: $0) }
+                }
+            }
+        }
+        // The printer behind a queue, if it speaks IPP; else what CUPS has kept.
+        if let url = URLComponents(string: printer.uri), let scheme = url.scheme, ["ipp", "ipps"].contains(scheme), let host = url.host,
+           let http = httpConnect2(host, Int32(url.port ?? 631), nil, AF_UNSPEC, scheme == "ipps" ? HTTP_ENCRYPTION_ALWAYS : HTTP_ENCRYPTION_IF_REQUESTED, 1, 4000, nil) {
+            ask(printer.uri, http, url.path.isEmpty ? "/" : url.path)
+            httpClose(http)
+        }
+        if fields["printer-supply"] == nil, fields["marker-names"] == nil, printer.isAdded {
+            ask("ipp://localhost/printers/" + printer.id, nil, "/printers/" + printer.id)
+        }
+        return supplies(fields)
+    }
+    static func supplies(_ fields: [String: [String]]) -> [Supply] {
+        func color(_ name: String) -> String? {
+            switch name.lowercased() {
+            case "black", "matte-black", "photo-black": "#000000"
+            case "cyan", "light-cyan": "#00AEEF"
+            case "magenta", "light-magenta": "#EC008C"
+            case "yellow": "#FFE600"
+            case "gray", "grey", "light-gray": "#8C8C8C"
+            default: nil
+            }
+        }
+        if let supply = fields["printer-supply"], !supply.isEmpty {
+            let names = fields["printer-supply-description"] ?? []
+            return supply.enumerated().map { i, text in
+                var parts: [String: String] = [:]
+                for pair in text.split(separator: ";") { let kv = pair.split(separator: "=", maxSplits: 1); if kv.count == 2 { parts[String(kv[0])] = String(kv[1]) } }
+                let level = Double(parts["level"] ?? "") ?? -1, most = Double(parts["maxcapacity"] ?? "") ?? 100
+                let isWaste = parts["class"] == "receptacleThatIsFilled"
+                let name = i < names.count && !names[i].isEmpty ? names[i] : (parts["type"] ?? "").capitalized
+                return Supply(name: name, level: level >= 0 && most > 0 ? min(1, level / most) : nil, color: color(parts["colorantname"] ?? ""), isWaste: isWaste)
+            }
+        }
+        let names = fields["marker-names"] ?? [], levels = fields["marker-levels"] ?? [], colors = fields["marker-colors"] ?? [], types = fields["marker-types"] ?? []
+        return names.enumerated().map { i, name in
+            let level = i < levels.count ? Double(levels[i]) ?? -1 : -1, hex = i < colors.count ? colors[i].split(separator: "#").last.map { "#" + $0.prefix(6) } : nil
+            return Supply(name: name, level: level >= 0 ? min(1, level / 100) : nil, color: hex, isWaste: i < types.count && types[i].hasPrefix("waste"))
+        }
+    }
     private static func addedPrinters() -> [Printer] {
         guard let request = ippNewRequest(IPP_OP_CUPS_GET_PRINTERS), let answer = cupsDoRequest(nil, request, "/") else { return [] }
         defer { ippDelete(answer) }

@@ -17,6 +17,7 @@ send("Letter"); send("Photo")
 
 app.launch(); sees("what waits is shown", "Letter", 12); sees("both", "Photo"); settle(); pump(0.4); shot("1-waiting")
 app.press("Desk Printer"); sees("the printer is paused", "Paused"); settle(); shot("2-printer")
+app.press("Supply Levels"); check("Supply Levels, from the printer itself", wait(lambda: any("Black Toner: 75%" in (n.get_description() or "") for n in app.nodes()), 10), app.said()[-20:]); settle(); pump(0.3); shot("2b-supplies"); app.press("OK"); pump(0.4)
 click(*row("Letter")); app.press("Hold"); check("one can be held", wait(lambda: "job-hold" in run("lpstat", "-l", "-o", "Larkdesk") or says("Held")), run("lpstat", "-l")); settle(); shot("3-held")
 click(*row("Photo")); app.press("Cancel Printing"); check("another cancelled", wait(lambda: not says("Photo")), app.said()[-30:])
 click(*row("Letter")); app.press("Go On"); check("the held one waits again", wait(lambda: not says("Held")), app.said()[-30:]); pump(0.5)
