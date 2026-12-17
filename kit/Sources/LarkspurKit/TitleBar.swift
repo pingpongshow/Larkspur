@@ -70,13 +70,12 @@ final class TitleBar: MaterialView {
 
     override func draw(_ canvas: Canvas) {
         if isClear { return }
+        // As in macOS 26, the bar is of a piece with the window, without a band or a line.
         if !isFullHeight {
-            super.draw(canvas)
-            canvas.fill(Rect(0, bounds.height - 1, bounds.width, 1), theme.separator)
+            canvas.fill(bounds, theme.windowBackground)
         } else {
             let x = Theme.isRightToLeft ? 0 : sidebar
-            canvas.fill(Rect(x, 0, bounds.width - sidebar, bounds.height), theme.titleBar)
-            canvas.fill(Rect(x, bounds.height - 1, bounds.width - sidebar, 1), theme.separator)
+            canvas.fill(Rect(x, 0, bounds.width - sidebar, bounds.height), theme.windowBackground)
         }
         let color = window?.isActive == true ? theme.text : theme.secondaryText
         if let toolbar {

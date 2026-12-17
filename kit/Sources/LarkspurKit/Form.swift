@@ -84,6 +84,7 @@ public final class Row: View {
         addSubview(self.note)
         self.note.isHidden = note.isEmpty
         for control in controls {
+            (control as? PopUpButton)?.isBorderless = true
             if let inner = (control as? EndedSlider)?.slider { inner.accessibilityLabel = title } else if control.accessibilityLabel == nil, !(control is Label), !(control is Button) { control.accessibilityLabel = title }
             addSubview(control)
         }

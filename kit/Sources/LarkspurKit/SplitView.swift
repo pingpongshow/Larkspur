@@ -139,22 +139,39 @@ public final class SplitView: View {
         public override var ringRect: Rect { line }
         public override var ringRadius: Double { 1 }
         override func draw(_ canvas: Canvas) {
-            if split?.isCollapsed != true, split?.showsLine != false { canvas.fill(line, theme.separator) }
+            // A sidebar that floats has an edge of its own.
+            let floats = (split?.side as? SidebarBackground)?.floats == true
+            if split?.isCollapsed != true, split?.showsLine != false, !floats { canvas.fill(line, theme.separator) }
             drawFocusRing(canvas)
         }
     }
 }
 
-/// The background of a list of places beside a window's content.
+/// The background of a list of places beside a window's content. As in macOS 26, in a window
+/// whose content reaches the top, it is a panel that floats inside the window's edge.
 public final class SidebarBackground: View {
     private let inside: View
+    public static let margin = 8.0
     public init(_ inside: View) { self.inside = inside; super.init(); addSubview(inside) }
-    /// In a window without a separate title bar, the list starts below its buttons.
-    public override func layout() {
-        let top = window?.isFullHeight == true && convertToWindow(Point(0, 0)).y == 0 ? window!.titleBarHeight : 0
-        inside.frame = Rect(0, top, bounds.width, bounds.height - top)
+    var floats: Bool { window?.isFullHeight == true && convertToWindow(Point(0, 0)).y == 0 }
+    private var panel: Rect {
+        let m = Self.margin, rtl = Theme.isRightToLeft
+        return Rect(rtl ? m / 2 : m, m, max(0, bounds.width - m * 1.5), max(0, bounds.height - 2 * m))
     }
-    public override func draw(_ canvas: Canvas) { canvas.fill(bounds, theme.sidebar) }
+    /// The list starts below the window's buttons, which lie on the panel.
+    public override func layout() {
+        guard floats else { return inside.frame = bounds }
+        let p = panel, top = window!.titleBarHeight
+        inside.frame = Rect(p.x, top, p.width, max(0, p.y + p.height - 6 - top))
+    }
+    public override func draw(_ canvas: Canvas) {
+        guard floats else { return canvas.fill(bounds, theme.sidebar) }
+        let dark = Theme.appearance == .dark, p = panel, radius = 12.0
+        canvas.fill(bounds, theme.windowBackground)
+        canvas.shadow(p.offsetBy(0, 0.5), radius: radius, blur: 4, Color(0, 0, 0, dark ? 0.35 : 0.08))
+        canvas.fill(p, radius: radius, theme.sidebar)
+        canvas.stroke(p.insetBy(0.25), radius: radius, width: 0.5, dark ? Color(1, 1, 1, 0.08) : Color(0, 0, 0, 0.07))
+    }
 }
 
 /// What is beside a sidebar in such a window, which starts below the toolbar.
@@ -165,6 +182,5 @@ public final class BelowToolbar: View {
     public override func layout() { inside.frame = Rect(0, top, bounds.width, max(0, bounds.height - top)) }
     public override func draw(_ canvas: Canvas) {
         canvas.fill(Rect(0, 0, bounds.width, top), theme.windowBackground)
-        if top > 0 { canvas.fill(Rect(0, top - 1, bounds.width, 1), theme.separator) }
     }
 }

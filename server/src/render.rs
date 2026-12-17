@@ -61,7 +61,7 @@ use crate::{
 
 /// Space around a window that its shadow may cover. Matches `shadow.frag`.
 const SHADOW_MARGIN: f64 = 60.0;
-const WINDOW_CORNER: f32 = 12.0;
+const WINDOW_CORNER: f32 = 16.0;
 /// Menus lie closer to what is below them, so their shadow is smaller.
 const MENU_CORNER: f32 = 14.0;
 const MENU_REACH: f32 = 0.45;

@@ -62,7 +62,7 @@ public struct Theme: Sendable {
     public static let titleBarHeight = 38.0
     public static let toolbarHeight = 52.0
     public static let panelTitleBarHeight = 26.0
-    public static let cornerRadius = 12.0
+    public static let cornerRadius = 16.0
 
     /// As the user wants it. The window server says when that changes, and every
     /// window is drawn again.

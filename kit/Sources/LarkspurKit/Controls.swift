@@ -62,11 +62,11 @@ public final class Button: PressControl {
         return element
     }
 
+    public override var ringRadius: Double { bounds.height / 2 }
     public override func draw(_ canvas: Canvas) {
         let prominent = style == .prominent && base?.isActive == true
         let fill = pressed(prominent ? theme.accent : theme.controlBackground)
-        canvas.fill(bounds, radius: 7, isEnabled ? fill : fill.opacity(0.5))
-        canvas.stroke(bounds, radius: 7, width: 1, theme.fieldBorder)
+        canvas.bezel(bounds, isEnabled ? fill : fill.opacity(0.5), isFlat: prominent)
         let color = !isEnabled ? theme.disabledText : prominent ? theme.onAccent : style == .destructive ? theme.destructive : theme.text
         var inner = bounds.insetBy(10, 0)
         if let symbol {
@@ -553,6 +553,11 @@ public final class PopUpButton: Control {
     private var isOpen = false { didSet { setNeedsDisplay() } }
     private var cache = CachedText()
     private static let inset = 10.0
+    /// Without a face, the value and two small arrows, as in the rows of System Settings on macOS 26.
+    public var isBorderless = false { didSet { if isBorderless != oldValue { setNeedsDisplay(); superview?.setNeedsLayout() } } }
+    private var isHovered = false { didSet { if isHovered != oldValue { setNeedsDisplay() } } }
+    public override func mouseEntered() { isHovered = true }
+    public override func mouseExited() { isHovered = false }
 
     public init(_ choices: [String], selected: Int = 0, onChange: @escaping (Int) -> Void = { _ in }) {
         self.choices = choices; self.selected = selected; self.onChange = onChange
@@ -590,18 +595,37 @@ public final class PopUpButton: Control {
         element.isExpanded = isOpen
         return element
     }
+    public override var ringRadius: Double { bounds.height / 2 }
     public override func draw(_ canvas: Canvas) {
         let fade = isEnabled ? 1 : 0.5
-        canvas.fill(bounds, radius: 7, theme.controlBackground.opacity(fade))
-        canvas.stroke(bounds, radius: 7, width: 1, theme.fieldBorder)
+        if isBorderless {
+            let rtl = Theme.isRightToLeft
+            if (isHovered || isOpen) && isEnabled { canvas.fill(bounds, radius: bounds.height / 2, theme.text.opacity(isOpen ? 0.1 : 0.06)) }
+            canvas.draw(.chevronUpDown, in: Rect(rtl ? 6 : bounds.width - 20, 0, 14, bounds.height), size: 13, weight: 1.6, theme.secondaryText.opacity(fade))
+            let width = bounds.width - Self.inset - 24
+            cache.draw(title, in: Rect(rtl ? bounds.width - Self.inset - width : Self.inset, 0, width, bounds.height), font: Font(),
+                       color: isEnabled ? theme.text : theme.disabledText, alignment: .trailing, on: canvas)
+            return drawFocusRing(canvas)
+        }
+        canvas.bezel(bounds, theme.controlBackground.opacity(fade))
         let rtl = Theme.isRightToLeft, side = bounds.height - 8
         let arrows = Rect(rtl ? 4 : bounds.width - 4 - side, 4, side, side)
         let isInUse = base?.isActive == true && isEnabled
-        canvas.fill(arrows, radius: 5, isInUse ? theme.accent : theme.track.opacity(fade))
+        canvas.fill(arrows, radius: side / 2, isInUse ? theme.accent : theme.track.opacity(fade))
         canvas.draw(.chevronUpDown, in: arrows, size: 16, weight: 1.6, isInUse ? theme.onAccent : theme.text.opacity(fade))
         let width = bounds.width - Self.inset - side - 8
         cache.draw(title, in: Rect(rtl ? bounds.width - Self.inset - width : Self.inset, 0, width, bounds.height), font: Font(),
                    color: isEnabled ? theme.text : theme.disabledText, on: canvas)
         drawFocusRing(canvas)
+    }
+}
+
+extension Canvas {
+    /// The face of a button as in macOS 26: a capsule that stands a little off the window, with a fine edge.
+    public func bezel(_ r: Rect, _ fill: Color, isFlat: Bool = false) {
+        let dark = Theme.appearance == .dark, radius = min(r.width, r.height) / 2
+        if !isFlat { shadow(r.offsetBy(0, 0.5), radius: radius, blur: 2.5, Color(0, 0, 0, dark ? 0.35 : 0.12)) }
+        self.fill(r, radius: radius, fill)
+        if !isFlat { stroke(r.insetBy(0.25), radius: radius - 0.25, width: 0.5, dark ? Color(1, 1, 1, 0.12) : Color(0, 0, 0, 0.10)) }
     }
 }

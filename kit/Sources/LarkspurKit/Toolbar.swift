@@ -127,6 +127,36 @@ public final class Toolbar: View {
     }
     /// Where the window must not be dragged.
     var controls: [Rect] { subviews.filter { !$0.isHidden }.map(\.frame) }
+
+    /// As in macOS 26, buttons sit on glass: those side by side share one capsule.
+    public override func draw(_ canvas: Canvas) {
+        let dark = Theme.appearance == .dark
+        for run in plates {
+            let plate = Rect(run.x - 2, ((bounds.height - 32) / 2).rounded(), run.width + 4, 32)
+            canvas.shadow(plate.offsetBy(0, 0.5), radius: 16, blur: 3, Color(0, 0, 0, dark ? 0.4 : 0.10))
+            canvas.fill(plate, radius: 16, dark ? Color(1, 1, 1, 0.09) : Color(1, 1, 1, 0.92))
+            canvas.stroke(plate.insetBy(0.25), radius: 15.75, width: 0.5, dark ? Color(1, 1, 1, 0.10) : Color(0, 0, 0, 0.08))
+        }
+    }
+    /// Buttons that follow each other, each run as one.
+    private var plates: [Rect] {
+        var out: [Rect] = []
+        for row in [leading, trailing + [more]] {
+            var run: Rect?
+            for view in row {
+                guard let button = view as? ToolbarButton, !button.isHidden else { if let r = run { out.append(r) }; run = nil; continue }
+                let f = button.frame
+                if let r = run, abs(min(f.x, r.x) == f.x ? r.x - (f.x + f.width) : f.x - (r.x + r.width)) <= Self.spacing + 0.5 {
+                    let x = min(r.x, f.x); run = Rect(x, 0, max(r.x + r.width, f.x + f.width) - x, 0)
+                } else {
+                    if let r = run { out.append(r) }
+                    run = Rect(f.x, 0, f.width, 0)
+                }
+            }
+            if let r = run { out.append(r) }
+        }
+        return out
+    }
 }
 
 /// A symbol without a frame, which lights up under the mouse.
@@ -168,7 +198,7 @@ public final class ToolbarButton: PressControl {
     }
     public override func draw(_ canvas: Canvas) {
         let strength = isPressed ? 0.14 : isOn ? 0.1 : isHovered && isEnabled ? 0.06 : 0
-        if strength > 0 { canvas.fill(bounds, radius: 6, theme.text.opacity(strength)) }
+        if strength > 0 { canvas.fill(bounds, radius: bounds.height / 2, theme.text.opacity(strength)) }
         let color = !isEnabled ? theme.disabledText : window?.isActive != false ? theme.text.opacity(0.78) : theme.secondaryText.opacity(0.7)
         if let picture { picture(canvas, bounds, color) } else { canvas.draw(symbol, in: bounds, size: isNarrow ? 11 : 19, color) }
         if hasMenuIndicator {

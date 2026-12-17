@@ -28,8 +28,7 @@ public final class ButtonGroup: View {
         }
     }
     public override func draw(_ canvas: Canvas) {
-        canvas.fill(bounds, radius: 7, theme.controlBackground)
-        canvas.stroke(bounds, radius: 7, width: 1, theme.fieldBorder)
+        canvas.bezel(bounds, theme.controlBackground)
         var x = 0.0
         for part in parts.dropLast() {
             x += part.width
@@ -55,7 +54,7 @@ public final class ButtonGroup: View {
         }
         override func mouseDown(_ event: MouseEvent) { if item.menu == nil { super.mouseDown(event) } else { open() } }
         override func draw(_ canvas: Canvas) {
-            if isPressed || isOpen { canvas.fill(bounds.insetBy(2), radius: 5, theme.text.opacity(0.12)) }
+            if isPressed || isOpen { canvas.fill(bounds.insetBy(2), radius: (bounds.height - 4) / 2, theme.text.opacity(0.12)) }
             let color = isEnabled ? theme.text : theme.disabledText, hasMenu = item.menu != nil, rtl = Theme.isRightToLeft
             canvas.draw(item.symbol, in: hasMenu ? Rect(rtl ? bounds.width - 23 : 5, 0, 18, bounds.height) : bounds, size: hasMenu ? 16 : 15, color)
             if hasMenu { canvas.draw(.chevronDown, in: Rect(rtl ? 4 : bounds.width - 15, 0, 11, bounds.height), size: 10, weight: 2.2, color) }
@@ -80,8 +79,7 @@ public final class HelpButton: PressControl {
     public override var ringRadius: Double { bounds.height / 2 }
     public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(24, 24) }
     public override func draw(_ canvas: Canvas) {
-        canvas.fill(bounds, radius: bounds.height / 2, pressed(theme.controlBackground))
-        canvas.stroke(bounds, radius: bounds.height / 2, width: 1, theme.fieldBorder)
+        canvas.bezel(bounds, pressed(theme.controlBackground))
         cache.draw("?", in: bounds, font: Font(size: 14, weight: 500), color: theme.text, alignment: .center, on: canvas)
         drawFocusRing(canvas)
     }

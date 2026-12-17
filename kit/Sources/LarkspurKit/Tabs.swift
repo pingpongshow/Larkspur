@@ -73,18 +73,19 @@ public final class SegmentedControl: Control {
         return ring || !position.isSettled
     }
     public override var accessibility: Accessibility? { Accessibility(areTabs ? .tabList : .radioGroup) }
+    public override var ringRadius: Double { bounds.height / 2 }
     public override var accessibilityFocus: UInt64 { segments[selected].accessibilityID }
 
     public override func draw(_ canvas: Canvas) {
-        canvas.fill(bounds, radius: 7, theme.track.opacity(0.75))
+        canvas.fill(bounds, radius: bounds.height / 2, theme.track.opacity(0.75))
         // Lines between the choices, except next to the chosen one.
         for i in 1..<max(1, titles.count) where abs(position.value - Double(i)) > 0.9 && abs(position.value - Double(i - 1)) > 0.9 {
             let f = frame(Double(i)), x = Theme.isRightToLeft ? f.x + f.width : f.x
             canvas.fill(Rect(x - 0.5, 8, 1, bounds.height - 16), theme.text.opacity(0.14))
         }
         let chosen = frame(position.value)
-        canvas.shadow(chosen.offsetBy(0, 1), radius: 5, blur: 3, Color(0, 0, 0, 0.18))
-        canvas.fill(chosen, radius: 5, theme.controlBackground.mixed(with: Color(1, 1, 1), Theme.appearance == .dark ? 0.16 : 0))
+        canvas.shadow(chosen.offsetBy(0, 1), radius: chosen.height / 2, blur: 3, Color(0, 0, 0, 0.18))
+        canvas.fill(chosen, radius: chosen.height / 2, theme.controlBackground.mixed(with: Color(1, 1, 1), Theme.appearance == .dark ? 0.16 : 0))
         drawFocusRing(canvas)
     }
 

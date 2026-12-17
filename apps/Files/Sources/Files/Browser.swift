@@ -68,7 +68,7 @@ final class Browser: FilesPane {
             window = Window(title: place.title, size: Size(now.windowWidth, now.windowHeight), minimumSize: Size(420, 260), toolbar: toolbar, isFullHeight: true)
         }
         sidebar = Sidebar(self)
-        split = SplitView(side: InsetSidebar(sidebar), main: holder, length: now.sidebarWidth, limits: 140...320)
+        split = SplitView(side: SidebarBackground(sidebar), main: holder, length: now.sidebarWidth, limits: 140...320)
         split.showsLine = false
         split.onChange = { [unowned self] in if !split.isCollapsed { FilesSettings.change { $0.sidebarWidth = self.split.length } } }
         holder.owner = self

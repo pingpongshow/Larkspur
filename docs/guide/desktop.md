@@ -53,6 +53,9 @@ windows and the Trash.
 
 ## Windows
 
+- **Windows look as in macOS 26**: round corners, a title bar of a piece with the window, a
+  sidebar that floats as a panel inside the window's edge, toolbar buttons on glass capsules,
+  capsule-shaped buttons, and pop-up menus in settings rows that show only their value.
 - **The three buttons** at the top left close, minimize and zoom the window.
 - **Full screen** (⌃⌘F) gives a window a desktop of its own. Move the pointer to the top to
   see the menu bar.
