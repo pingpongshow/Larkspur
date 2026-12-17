@@ -67,7 +67,7 @@ final class TerminalWindow {
                 MenuItem(tr("Close Other Tabs"), isEnabled: tabs.count > 1) { [unowned self, unowned session] in closeOthers(session) },
             ])
         }
-        find.onChange = { [unowned self] in find.show(found: $0.isEmpty || session.view.find($0)); if $0.isEmpty { _ = session.view.find("") } }
+        find.onChange = { [unowned self] in find.show(found: $0.isEmpty || session.activeView.find($0)); if $0.isEmpty { _ = session.activeView.find("") } }
         find.onNext = { [unowned self] in findNext(up: $0) }
         find.onDone = { [unowned self] in endFinding() }
         window.shouldClose = { [unowned self] in
@@ -111,10 +111,10 @@ final class TerminalWindow {
         current = i
         for (j, tab) in tabs.enumerated() {
             tab.isShown = j == i
-            if j != i, tab.scroller.superview != nil { tab.scroller.removeFromSuperview() }
+            if j != i, tab.content.superview != nil { tab.content.removeFromSuperview() }
         }
-        if session.scroller.superview == nil { holder.addSubview(session.scroller) }
-        if !find.isHidden { find.show(found: find.text.isEmpty || session.view.find(find.text)) }
+        if session.content.superview == nil { holder.addSubview(session.content) }
+        if !find.isHidden { find.show(found: find.text.isEmpty || session.activeView.find(find.text)) }
         window.onCloseTab = tabs.count > 1 ? { [unowned self] in askToClose(current) } : nil
         bar.isHidden = tabs.count < 2
         holder.setNeedsLayout()
@@ -131,7 +131,7 @@ final class TerminalWindow {
         guard tabs.count > 1 else { return window.close() }
         let old = tabs.remove(at: i)
         old.stop()
-        old.scroller.removeFromSuperview()
+        old.content.removeFromSuperview()
         show(i < current ? current - 1 : min(current, tabs.count - 1))
     }
     private func closeOthers(_ session: Session) {
@@ -152,22 +152,22 @@ final class TerminalWindow {
         find.isHidden = false
         holder.setNeedsLayout()
         find.edit()
-        if !find.text.isEmpty { find.show(found: session.view.find(find.text)) }
+        if !find.text.isEmpty { find.show(found: session.activeView.find(find.text)) }
     }
     func findNext(up: Bool) {
         if find.isHidden || find.text.isEmpty { return beginFinding() }
-        if !session.view.findNext(up: up) { Sound.alert() }
+        if !session.activeView.findNext(up: up) { Sound.alert() }
     }
     func findSelection() {
         guard let text = session.engine.selectedText?.split(separator: "\n").first else { return }
         find.isHidden = false
         find.set(String(text))
-        find.show(found: session.view.find(String(text)))
+        find.show(found: session.activeView.find(String(text)))
         holder.setNeedsLayout()
     }
     private func endFinding() {
         find.isHidden = true
-        _ = session.view.find("")
+        _ = session.activeView.find("")
         holder.setNeedsLayout()
         window.focus(session.view)
     }
@@ -176,7 +176,7 @@ final class TerminalWindow {
 
     private func contextMenu() -> Menu {
         func edit(_ title: String, _ shortcut: Shortcut, _ command: EditCommand) -> MenuItem {
-            MenuItem(title, shortcut: shortcut, isEnabled: session.view.canPerform(command)) { [unowned self] in session.view.perform(command) }
+            MenuItem(title, shortcut: shortcut, isEnabled: session.activeView.canPerform(command)) { [unowned self] in session.activeView.perform(command) }
         }
         return Menu((session.engine.selectedText.flatMap(LookUp.item).map { [$0, .separator] } ?? []) + [
             edit(tr("Copy"), Shortcut("c"), .copy), edit(tr("Paste"), Shortcut("v"), .paste), .separator,
@@ -186,11 +186,23 @@ final class TerminalWindow {
             MenuItem(tr("Show Folder in Home"), isEnabled: session.folder != nil) { [unowned self] in if let folder = session.folder { FilesApp.open([folder]) } },
         ])
     }
+    // MARK: Split panes
+
+    /// What was at the end stays there while the panes change size.
+    private var keepsEnd = false
+    func splitPane() {
+        keepsEnd = session.view.isAtEnd
+        session.splitPane(height: session.content.bounds.height)
+        holder.setNeedsLayout()
+        session.follower?.setNeedsDisplay()
+    }
+    func closeSplit() { keepsEnd = session.view.isAtEnd; session.closeSplit(); holder.setNeedsLayout() }
+
     /// The line one is typing on goes to the top, and what was above is gone.
     func clear() {
         // Shells draw their line anew for this. Others would only show it.
         if session.isShellInFront { session.engine.write("\u{c}") } else if !session.engine.isFullScreen { session.engine.feed("\u{1b}[2J\u{1b}[H") }
-        Application.shared.loop.schedule(after: 0.05) { [weak session] in session?.engine.clearHistory(); session?.view.update() }
+        Application.shared.loop.schedule(after: 0.05) { [weak session] in session?.engine.clearHistory(); session?.view.update(); session?.follower?.update() }
     }
     /// Puts all that can be scrolled to into a file.
     /// All the text of the tab, in a typeface of fixed width.
@@ -219,8 +231,20 @@ final class TerminalWindow {
             if !owner.bar.isHidden { owner.bar.frame = Rect(0, 0, bounds.width, TabBar.height); y = TabBar.height }
             if !owner.find.isHidden { owner.find.frame = Rect(0, y, bounds.width, FindBar.height); y += FindBar.height }
             let session = owner.session, size = (session.engine.columns, session.engine.lines)
-            session.scroller.frame = Rect(0, y, bounds.width, max(0, bounds.height - y))
+            session.content.frame = Rect(0, y, bounds.width, max(0, bounds.height - y))
+            if let split = session.split {
+                // The panes are placed now, so that their sizes count at once.
+                split.layout()
+                split.side.layout()
+                split.main.layout()
+            }
             session.view.fit()
+            session.follower?.fit()
+            if owner.keepsEnd {
+                owner.keepsEnd = false
+                session.view.scrollToEnd()
+                session.follower?.scrollToEnd()
+            }
             session.start()
             if size != (session.engine.columns, session.engine.lines) { Application.shared.loop.post { [weak owner] in owner?.titlesChanged() } }
         }

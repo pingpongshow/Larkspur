@@ -26,6 +26,13 @@ final class Session {
     private var pending: EventLoop.Timer?, lastUpdate = 0.0, patience: EventLoop.Timer?, flushing: EventLoop.Timer?, looking: [EventLoop.Timer] = []
     private var processWatch: Int32 = -1, started = 0.0
 
+    /// Split Pane on the Mac: above, the same terminal once more, to read further up while it goes on below.
+    private(set) var split: SplitView?, follower: TerminalView?
+    /// What the window shows of it.
+    var content: View { split ?? scroller }
+    /// The view that was used last, which is what menus and keys are for.
+    var activeView: TerminalView { if let follower, follower.isFocused { follower } else { view } }
+
     init(_ job: Job) {
         self.job = job
         let now = TerminalSettings.now
@@ -50,9 +57,44 @@ final class Session {
     }
     func settingsChanged() {
         let colors = TerminalSettings.now.colors
-        scroller.background = { _ in Color(hex: TerminalSettings.now.colors.background) }
-        scroller.isDark = colors.isDark
+        for scroller in [scroller] + (follower.map { [$0.enclosingScroller] } ?? []) {
+            scroller.background = { _ in Color(hex: TerminalSettings.now.colors.background) }
+            scroller.isDark = colors.isDark
+        }
         view.settingsChanged()
+        follower?.settingsChanged()
+    }
+
+    /// Splits it in two, half and half, as ⌘D does on the Mac. The upper half begins where it is now.
+    func splitPane(height: Double) {
+        guard split == nil else { return }
+        let other = TerminalView(engine, isFollower: true), holder = ScrollView(other)
+        other.attach(to: holder)
+        other.isRunning = view.isRunning
+        other.onInput = view.onInput
+        other.onMenu = view.onMenu
+        follower = other
+        let parent = scroller.superview, window = view.window, focused = view.isFocused
+        scroller.removeFromSuperview()
+        let new = SplitView(side: holder, main: scroller, edge: .top, length: (height / 2).rounded(), limits: 40...100_000, canCollapse: true)
+        new.minimumMain = 40
+        // Dragged to the edge, it is gone, as on the Mac.
+        new.onChange = { [weak self, weak new] in if new?.isCollapsed == true { Application.shared.loop.post { self?.closeSplit() } } }
+        split = new
+        parent?.addSubview(new)
+        settingsChanged()
+        // Moving it took the keys away from it.
+        if focused { window?.focus(view) }
+    }
+    func closeSplit() {
+        guard let split else { return }
+        let parent = split.superview, focused = follower?.isFocused == true || view.isFocused, window = view.window
+        scroller.removeFromSuperview()
+        split.removeFromSuperview()
+        (self.split, follower) = (nil, nil)
+        parent?.addSubview(scroller)
+        parent?.setNeedsLayout()
+        if focused { window?.focus(view) }
     }
 
     // MARK: The program
@@ -82,6 +124,7 @@ final class Session {
             return
         }
         (isRunning, view.isRunning, started) = (true, true, EventLoop.now)
+        follower?.isRunning = true
         loop.whenReadable(engine.file) { [weak self] in self?.read() }
         processWatch = cwl_process_watch(engine.process)
         if processWatch >= 0 { loop.whenReadable(processWatch) { [weak self] in self?.ended() } }
@@ -111,6 +154,7 @@ final class Session {
         pending?.cancel()
         (pending, lastUpdate) = (nil, EventLoop.now)
         view.update()
+        follower?.update()
         lookSoon()
     }
     /// What the program does not take at once, such as a long text pasted into it.
@@ -126,6 +170,7 @@ final class Session {
         guard isRunning, let status = engine.ending() else { return }
         stopWatching()
         (isRunning, view.isRunning) = (false, false)
+        follower?.isRunning = false
         let signal = status & 0x7f, code = status >> 8 & 0xff, isClean: Bool
         // A shell ends with what its last command said, which is no news then.
         if job.command.isEmpty { isClean = signal == 0 && (code == 0 || EventLoop.now - started > 1) } else { isClean = status == 0 }

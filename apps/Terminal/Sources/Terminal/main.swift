@@ -12,7 +12,7 @@ app.mainMenu = MainMenu.make()
 app.dockMenu = Menu([MenuItem(tr("New Window")) { TerminalWindow.open(Job(folder: TerminalWindow.nextFolder)) }])
 app.onSettings = { SettingsWindow.show() }
 app.onReopen = { if TerminalWindow.all.isEmpty { TerminalWindow.open() } }
-app.onModifiersChange = { TerminalWindow.front?.session.view.updateLink(app.modifiers) }
+app.onModifiersChange = { TerminalWindow.front.map { w in [w.session.view] + (w.session.follower.map { [$0] } ?? []) }?.forEach { $0.updateLink(app.modifiers) } }
 app.shouldQuit = {
     let work = TerminalWindow.all.flatMap(\.tabs).flatMap(\.work)
     if work.isEmpty { return true }

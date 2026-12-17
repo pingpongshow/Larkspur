@@ -3,6 +3,7 @@
 import atexit, re
 from dock_rig import *
 HOME = "/tmp/terminal-home"; TAB = e.KEY_TAB
+wheel = UInput({e.EV_KEY: [e.BTN_LEFT], e.EV_REL: [e.REL_X, e.REL_Y, e.REL_WHEEL]}, name="larkspur-test-wheel"); time.sleep(0.8)
 def app(): return next(a for a in children(Atspi.get_desktop(0)) if a.get_name() == "Terminal")
 def role(n): return n.get_role_name()
 def tops(): return children(app())
@@ -12,8 +13,13 @@ def title():
     except (StopIteration, GLib.Error): return ""
 def nodes(kind=None, name=None): return [n for w in tops() for n in everything(w) if (kind is None or role(n) == kind) and (name is None or n.get_name() == name)]
 def screen():
-    n = next(n for n in everything(front()) if role(n) == "terminal"); n.clear_cache_single()
-    t = n.get_text_iface(); return Atspi.Text.get_text(t, 0, Atspi.Text.get_character_count(t))
+    # The text may change between asking how long it is and reading it.
+    for _ in range(5):
+        try:
+            n = next(n for n in everything(front()) if role(n) == "terminal"); n.clear_cache_single()
+            t = n.get_text_iface(); return Atspi.Text.get_text(t, 0, Atspi.Text.get_character_count(t))
+        except GLib.Error: time.sleep(0.1)
+    return ""
 def lines(): return [l.rstrip() for l in screen().split("\n")]
 def shows(text, timeout=5): return wait(lambda: text in screen(), timeout)
 def frames(): return [w for w in windows() if w[5] in ("Terminal", "org.larkspur.Terminal") and w[4] not in ("hidden", "minimized")]
@@ -89,6 +95,25 @@ run("sleep 60"); check("named after what runs", wait(lambda: tabs()[1] == "sleep
 key(CMD, e.KEY_2); wait(lambda: "sleep" in title()); key(CMD, e.KEY_W); check("closing asks if something runs", wait(lambda: button("Cancel")), [n.get_name() for n in nodes("button")]); time.sleep(0.4); shot("09-asks"); key(e.KEY_ESC); time.sleep(0.4); check("and can be called off", len(tabs()) == 2, tabs())
 sleeping = lambda: subprocess.run(["pgrep", "-x", "sleep"], capture_output=True, text=True).stdout.split(); check("it still runs", len(sleeping()) >= 1); n = len(sleeping()); key(CMD, e.KEY_W); wait(lambda: button("Cancel")); settle(); time.sleep(0.2); key(e.KEY_ENTER); check("closed", wait(lambda: tabs() == [] and len(sleeping()) < n), (tabs(), sleeping()))
 key(CMD, e.KEY_T); wait(lambda: len(tabs()) == 2); time.sleep(0.3); key(CTRL, e.KEY_D); check("a tab goes with its shell", wait(lambda: tabs() == []), tabs())
+
+# --- Split panes, as on the Mac: the same terminal twice, the upper part to read further up
+run("clear; seq 1 300"); shows("300"); high = lambda: int(re.search(r"×(\d+)", title()).group(1)); h = high(); terms = lambda: nodes("terminal")
+def text(n):
+    for _ in range(5):
+        try: n.clear_cache_single(); t = n.get_text_iface(); return [l.strip() for l in Atspi.Text.get_text(t, 0, Atspi.Text.get_character_count(t)).split("\n")]
+        except GLib.Error: time.sleep(0.1)
+    return []
+key(CMD, e.KEY_D); check("Command-D splits it", wait(lambda: len(terms()) == 2), len(terms())); check("the screen is the lower part", wait(lambda: high() < h * 0.6), (h, title()))
+# The views span all they can scroll to, so the window says where the upper part is.
+fx, fy, fw, fh = frames()[-1][:4]; move(fx + fw / 2, fy + 60 + (fh - 60) / 4); time.sleep(0.1)
+# A turn of the wheel away from oneself is up.
+for _ in range(80): wheel.write(e.EV_REL, e.REL_WHEEL, -1); wheel.syn(); time.sleep(0.02)
+check("the upper part reads further up", wait(lambda: any("12" in text(n) for n in terms())), [text(n)[:3] for n in terms()])
+up = next((n for n in terms() if "12" in text(n)), terms()[0]); down = next(n for n in terms() if n is not up)
+check("as the lower part stays at the end", "300" in text(down), text(down)[-4:])
+check("and is the lower one", spot(down, dy=1)[1] > fy + fh / 2, (spot(down, dy=1), (fy, fh)))
+run("echo below-$((6*7))"); check("while it goes on below", wait(lambda: "below-42" in text(down)) and "below-42" not in text(up), text(down)[-3:]); time.sleep(0.3); shot("08b-split")
+key(CMD, SHIFT, e.KEY_D); check("Shift-Command-D closes it", wait(lambda: len(terms()) == 1) and wait(lambda: high() >= h - 1), (len(terms()), title())); run("clear")
 
 # --- Sizes, settings
 wide = lambda: int(re.search(r"(\d+)×", title()).group(1)); n = wide(); key(CMD, e.KEY_EQUAL); key(CMD, e.KEY_EQUAL); check("bigger letters, fewer of them", wait(lambda: wide() < n), title()); run("clear; tput cols"); check("the shell knows", wait(lambda: lines()[0] == str(wide())), (lines()[:3], title())); key(CMD, e.KEY_0); check("back", wait(lambda: wide() == n), title())

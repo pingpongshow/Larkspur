@@ -37,9 +37,9 @@ enum MainMenu {
         let edit = menu(MenuItem.edit) { [
             item(tr("Clear to Start"), Shortcut("k")) { window?.clear() },
             .separator,
-            item(tr("Jump to Previous Mark"), Shortcut(.up, .command), if: { window?.session.view.hasMarks ?? false }) { window?.session.view.jump(up: true) },
-            item(tr("Jump to Next Mark"), Shortcut(.down, .command), if: { window?.session.view.hasMarks ?? false }) { window?.session.view.jump(up: false) },
-            item(tr("Select Between Marks"), Shortcut("a", shift), if: { window?.session.view.hasMarks ?? false }) { window?.session.view.selectBetweenMarks() },
+            item(tr("Jump to Previous Mark"), Shortcut(.up, .command), if: { window?.session.view.hasMarks ?? false }) { window?.session.activeView.jump(up: true) },
+            item(tr("Jump to Next Mark"), Shortcut(.down, .command), if: { window?.session.view.hasMarks ?? false }) { window?.session.activeView.jump(up: false) },
+            item(tr("Select Between Marks"), Shortcut("a", shift), if: { window?.session.view.hasMarks ?? false }) { window?.session.activeView.selectBetweenMarks() },
             .separator,
             item(tr("Find…"), Shortcut("f")) { window?.beginFinding() },
             item(tr("Find Next"), Shortcut("g")) { window?.findNext(up: false) },
@@ -52,6 +52,9 @@ enum MainMenu {
             item(tr("Default Font Size"), Shortcut("0"), if: { TerminalSettings.now.size != TerminalSettings().size }, resize { _ in TerminalSettings().size }),
         ] }
         let windows = menu(MenuItem.window) { [
+            item(tr("Split Pane"), Shortcut("d"), if: { window?.session.split == nil }) { window?.splitPane() },
+            item(tr("Close Split Pane"), Shortcut("d", shift), if: { window?.session.split != nil }) { window?.closeSplit() },
+            .separator,
             item(tr("Show Next Tab"), Shortcut(.tab, .control), if: tabs) { window?.step(1) },
             item(tr("Show Previous Tab"), Shortcut(.tab, [.control, .shift]), if: tabs) { window?.step(-1) },
         ] + (1...9).map { i in

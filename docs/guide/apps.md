@@ -410,6 +410,9 @@ Your files as they were at any hour, day or week. See [Snapshots](updates.md#sna
 ![Terminal](../images/terminal.png)
 
 - Tabs and windows open in the same folder; titles show the folder, what runs and the size.
+- **Window › Split Pane** (⌘D) shows the terminal twice, one above the other, as on the Mac: the
+  upper part scrolls by itself, to read further up while the lower part goes on. Drag the line
+  between them, or **Close Split Pane** (⇧⌘D).
 - Command is for the app, Control for the shell. ⌥ arrows move by words, ⌘ arrows to the ends of
   the line.
 - Find, 10,000 lines of history or more, links with ⌘-click, seven colour themes, any monospaced

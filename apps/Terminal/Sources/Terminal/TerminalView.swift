@@ -17,13 +17,18 @@ final class TerminalView: View, TextInputClient {
     private unowned(unsafe) var scroller: ScrollView!
     private var visible = Rect(0, 0, 0, 0)
     private var dropped: UInt64 = 0, history = 0, isSized = false
+    /// The upper part of a split pane, as on the Mac: it shows the same terminal and scrolls by
+    /// itself, but the size of the screen is that of the lower part.
+    let isFollower: Bool
 
-    init(_ engine: Engine) {
+    init(_ engine: Engine, isFollower: Bool = false) {
         self.engine = engine
+        self.isFollower = isFollower
         font = Self.makeFont(scale: 1)
         super.init()
     }
     func attach(to scroller: ScrollView) { self.scroller = scroller }
+    var enclosingScroller: ScrollView { scroller }
 
     private static func makeFont(scale: Double) -> GridFont {
         let now = TerminalSettings.now
@@ -50,18 +55,29 @@ final class TerminalView: View, TextInputClient {
         let column = max(0, min(engine.columns - 1, Int(x.rounded(.down))))
         return .init(line: line, column: column, after: x - Double(column) > 0.5)
     }
-    private var isAtEnd: Bool { scroller.offset.y >= Double(history) * cell.height - 1 }
-    func scrollToEnd(animated: Bool = false) { scroller.scroll(to: Point(0, Double(history) * cell.height), animated: animated) }
+    /// The screen with its edges: as high as the pane, except in the upper part of a split.
+    private var screenHeight: Double { isFollower ? Double(engine.lines) * cell.height + 2 * Self.inset : scroller.bounds.height }
+    private var endOffset: Double { max(0, Double(history) * cell.height + screenHeight - scroller.bounds.height) }
+    var isAtEnd: Bool { scroller.offset.y >= endOffset - 1 }
+    func scrollToEnd(animated: Bool = false) { scroller.scroll(to: Point(0, endOffset), animated: animated) }
 
     override func naturalSize(forWidth width: Double? = nil) -> Size {
         // The history is all that can be scrolled.
-        Size(width ?? 100, Double(history) * cell.height + scroller.bounds.height)
+        Size(width ?? 100, Double(history) * cell.height + screenHeight)
     }
 
     /// Fits the screen to the window, with the font for the display it is on.
     func fit() {
         guard scroller.bounds.width > 0, scroller.bounds.height > 0 else { return }
         if font.scale != pixelScale { font = Self.makeFont(scale: pixelScale); isSized = false }
+        if isFollower {
+            // Only the lower part sizes the screen.
+            let size = (engine.columns, engine.lines, scroller.bounds.height)
+            guard !isSized || size != followed else { return }
+            let wasAtEnd = isAtEnd || !isSized
+            (followed, isSized, history) = (size, true, -1)
+            return contentsChanged(keepEnd: wasAtEnd)
+        }
         let columns = max(2, Int((scroller.bounds.width - 2 * Self.inset) / cell.width)), lines = max(1, Int((scroller.bounds.height - 2 * Self.inset) / cell.height))
         guard columns != engine.columns || lines != engine.lines || !isSized else { return }
         let wasAtEnd = isAtEnd
@@ -69,8 +85,18 @@ final class TerminalView: View, TextInputClient {
         engine.resize(columns: columns, lines: lines, cell: (Int((cell.width * pixelScale).rounded()), Int((cell.height * pixelScale).rounded())))
         contentsChanged(keepEnd: wasAtEnd)
     }
+    private var followed = (0, 0, 0.0)
     func settingsChanged() {
         colors = TerminalSettings.now.colors
+        if isFollower {
+            let wasAtEnd = isAtEnd
+            font = Self.makeFont(scale: pixelScale)
+            isSized = false
+            fit()
+            contentsChanged(keepEnd: wasAtEnd)
+            setNeedsDisplay()
+            return restartBlinking()
+        }
         engine.setColors(colors.palette)
         engine.setCursor(TerminalSettings.now.cursor.shape, blinks: TerminalSettings.now.blinks)
         engine.setHistory(TerminalSettings.now.history)
@@ -85,15 +111,19 @@ final class TerminalView: View, TextInputClient {
     override func themeChanged() { if TerminalSettings.now.colors.background != colors.background { settingsChanged() } }
 
     /// Call after the engine has read something.
-    func update() { contentsChanged(keepEnd: isAtEnd) }
+    func update() {
+        if isFollower, (engine.columns, engine.lines) != (followed.0, followed.1) { isSized = false; fit() }
+        contentsChanged(keepEnd: isAtEnd)
+    }
     private var cursorShown = (line: 0, column: 0)
     private func contentsChanged(keepEnd: Bool) {
-        let state = engine.state, changes = engine.takeChanges()
+        // The lower part takes what changed; the upper one draws all it shows.
+        let state = engine.state, changes = isFollower ? Engine.Changes.all : engine.takeChanges()
         if engine.history != history || state.dropped != dropped {
             // What somebody reads further up stays where it is.
             let shift = -Double(state.dropped - dropped) * cell.height
             (history, dropped) = (engine.history, state.dropped)
-            scroller.documentChanged(height: Double(history) * cell.height + scroller.bounds.height, shift: keepEnd ? 0 : shift)
+            scroller.documentChanged(height: Double(history) * cell.height + screenHeight, shift: keepEnd ? 0 : shift)
             if keepEnd { scrollToEnd() }
             viewChanged()
             setNeedsDisplay()
@@ -127,7 +157,7 @@ final class TerminalView: View, TextInputClient {
     }
     private func viewChanged() {
         let lines = visibleLines
-        guard let last = lines.last else { return }
+        guard let last = lines.last, !isFollower else { return }
         engine.setView(lines.lowerBound...last)
         // Matches of a search are only marked where they can be seen.
         if case .all = engine.takeChanges() { setNeedsDisplay() }
@@ -307,7 +337,7 @@ final class TerminalView: View, TextInputClient {
             step = event.key == .pageUp ? -visible.height * 0.9 : event.key == .pageDown ? visible.height * 0.9 : event.key == .home ? -.greatestFiniteMagnitude : .greatestFiniteMagnitude
         default: return false
         }
-        scroller.scroll(to: Point(0, step.magnitude > 1e9 ? (step < 0 ? 0 : Double(history) * cell.height) : scroller.offset.y + step))
+        scroller.scroll(to: Point(0, step.magnitude > 1e9 ? (step < 0 ? 0 : endOffset) : scroller.offset.y + step))
         return true
     }
     // MARK: Marks
@@ -336,7 +366,7 @@ final class TerminalView: View, TextInputClient {
         shownMark = found
         // Flush with the top, but for the outline around it.
         let y = top(line(of: found)) - 2
-        scroller.scroll(to: Point(0, min(max(0, y), Double(engine.history) * cell.height)), animated: true)
+        scroller.scroll(to: Point(0, min(max(0, y), endOffset)), animated: true)
         unshow?.cancel()
         unshow = Application.shared.loop.schedule(after: 1.6) { [weak self] in self?.shownMark = nil }
     }
