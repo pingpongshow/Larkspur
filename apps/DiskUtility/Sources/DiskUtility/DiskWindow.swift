@@ -10,17 +10,25 @@ final class DiskWindow {
     }
     let window: Window
     private let side = SourceList<String>(), holder = DiskHolder(), new = ToolbarButton(.plus, tr("New Image")) {}, tree = DiskTree.shared
+    /// The Mac's tools, for what is chosen.
+    private let firstAid = ToolbarButton(.firstAid, tr("First Aid")) {}, partition = ToolbarButton(.pie, tr("Partition")) {}, erase = ToolbarButton(.eraser, tr("Erase", context: "tool")) {},
+        restore = ToolbarButton(.restore, tr("Restore")) {}, mount = ToolbarButton(.eject, tr("Unmount")) {}
     private var observation: Observation?, isEmpty = true
     private(set) var selected: String?
     var node: DiskNode? { selected.flatMap(tree.find) }
 
     private init() {
-        window = Window(title: tr("Disk Utility"), size: Size(880, 600), minimumSize: Size(660, 420), toolbar: Toolbar(trailing: [new]), isFullHeight: true)
+        window = Window(title: tr("Disk Utility"), size: Size(880, 600), minimumSize: Size(660, 420), toolbar: Toolbar(trailing: [firstAid, partition, erase, restore, mount, new]), isFullHeight: true)
         window.content.addSubview(Filling(SplitView(side: SidebarBackground(side), main: BelowToolbar(holder), length: 230, limits: 180...340)))
         side.accessibilityLabel = tr("Disks")
         side.onSelect = { [unowned self] id in selected = id; refresh() }
         side.menuOf = { [unowned self] id in select(id); return node.map { Menu(Actions.items($0, self)) } }
         new.menuOnPress = { Menu(Actions.imageItems()) }
+        firstAid.action = { [unowned self] in if let node { Actions.check(node, self) } }
+        erase.action = { [unowned self] in if let node { Actions.erase(node, self) } }
+        restore.action = { [unowned self] in if let node { Actions.restore(node, self) } }
+        partition.action = { [unowned self] in if let disk = selected.flatMap(tree.whole), let gap = Actions.largestGap(disk) { Actions.add(disk, gap, self) } }
+        mount.action = { [unowned self] in if let node { Actions.mountOrUnmount(node, self) } }
         observation = tree.observe { [unowned self] in refresh() }
         Work.shared.onChange = { [weak self] in self?.refresh() }
         window.onClose = { [unowned self] in observation = nil; Work.shared.onChange = {}; Self.current = nil }
@@ -45,8 +53,19 @@ final class DiskWindow {
         holder.show(node, of: disk, busy: disk.flatMap { disk in Work.shared.now[disk.id].map { ($0, Work.shared.part[disk.id] ?? tree.jobs.first { $0.progress != nil && !Set($0.objects).isDisjoint(with: disk.all.map(\.id)) }?.progress) } },
                     nothing: !tree.hasLooked ? "" : tree.exists ? tr("No disks were found.") : tr("The service for disks does not run."), self)
         window.title = node?.name ?? tr("Disk Utility")
+        updateTools(disk)
         if isEmpty, node != nil { isEmpty = false; side.focus() }
         MainMenu.refresh()
+    }
+    private func updateTools(_ disk: DiskNode?) {
+        let tools = node.map { Actions.tools($0, self) } ?? .init(), isBusy = disk.map { Work.shared.now[$0.id] != nil } ?? false
+        firstAid.isEnabled = tools.canCheck && !isBusy
+        erase.isEnabled = tools.canErase && !isBusy
+        restore.isEnabled = tools.canErase && !isBusy
+        partition.isEnabled = disk.flatMap(Actions.largestGap) != nil && !isBusy
+        mount.isEnabled = tools.mount != nil && !isBusy
+        mount.label = tools.mount == false ? tr("Mount") : tr("Unmount")
+        mount.symbol = tools.mount == false ? .mountUp : .eject
     }
     /// Says why something could not be done, unless the user knows.
     func tell(_ title: String, _ failure: Work.Failure?) {
@@ -264,4 +283,12 @@ private final class BusyStrip: View {
         label.frame = Rect(rtl ? w + 40 : 24, 14, w, 18)
         bar.frame = Rect(rtl ? 24 : w + 40, 20, w, 6)
     }
+}
+
+extension Symbol {
+    static let firstAid = Symbol(path: "M2.6 10.6 H6.2 L8.2 5.6 L11.4 15 L13.4 10.6 H17.4")
+    static let pie = Symbol(path: "M9 4 A6.6 6.6 0 1 0 15.6 10.6 H9 Z M11.2 2.6 A6.4 6.4 0 0 1 17.4 8.8 H11.2 Z")
+    static let eraser = Symbol(path: "M3.8 12.8 L10.4 6.2 L15.2 11 L10.6 15.6 H6.6 Z M7.2 9.4 L12 14.2 M10.6 15.6 H16.6")
+    static let restore = Symbol(path: "M4.6 10 A5.4 5.4 0 1 0 6.4 6 M3.8 3.4 V6.6 H7")
+    static let mountUp = Symbol(path: "M10 15.6 V5.2 M5.8 9.2 L10 5 L14.2 9.2 M4 16 H16")
 }

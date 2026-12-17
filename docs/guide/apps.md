@@ -420,6 +420,8 @@ history, memory, network or disk instead of the app's icon, and the CPU windows 
 
 ![Disk Utility](../images/disk-utility.png)
 
+- The toolbar has the Mac's tools: **First Aid**, **Partition** (a new part in the largest free
+  space), **Erase**, **Restore** (write an image to it), and **Mount** or **Unmount**.
 - **Erase** disks or partitions as exFAT, Btrfs, Ext4, NTFS or FAT32, encrypted if you like.
 - **Partitions:** add, delete, rename, and resize with everything on them.
 - **Check** and repair.

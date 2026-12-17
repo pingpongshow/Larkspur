@@ -26,6 +26,35 @@ enum Actions {
         add(tr("Eject"), if: n.isWhole && n.canEject && !n.isProtected) { eject(n, w) }
         return out
     }
+    /// What the toolbar may do: check, erase or write to it, and open it (false) or close it (true).
+    struct Tools {
+        var canCheck = false
+        var canErase = false
+        var mount: Bool?
+    }
+    static func tools(_ n: DiskNode, _ w: DiskWindow) -> Tools {
+        var out = Tools()
+        out.canCheck = n.all.contains(where: \.hasFiles) && !(n.isProtected && !n.isWhole)
+        out.canErase = canErase(n)
+        if n.hasFiles, !n.isWhole, !n.isProtected { out.mount = !n.mounts.isEmpty }
+        else if n.isWhole, n.all.contains(where: { $0.hasFiles && !$0.isProtected }) { out.mount = isOpen(n) }
+        return out
+    }
+    /// Partition on the Mac: a new part in the largest free room.
+    static func largestGap(_ disk: DiskNode) -> (offset: Int64, size: Int64)? {
+        // As the Add button beside free space.
+        guard disk.isWhole, !disk.table.isEmpty, !disk.isReadOnly else { return nil }
+        return disk.gaps.filter { $0.size >= 1 << 24 }.max { $0.size < $1.size }
+    }
+    /// Mount and Unmount on the Mac: all of a disk, or one part.
+    static func mountOrUnmount(_ n: DiskNode, _ w: DiskWindow) {
+        let parts = n.isWhole ? n.all.filter { $0.hasFiles && !$0.isProtected && !$0.isWhole } : [n]
+        if parts.contains(where: { !$0.mounts.isEmpty }) {
+            for part in parts where !part.mounts.isEmpty { close(part, w) }
+        } else {
+            for part in parts { work.open(part) { w.tell(tr("“\(part.name)” can’t be opened."), $0) } }
+        }
+    }
     static func items(_ n: DiskNode, _ w: DiskWindow) -> [MenuItem] {
         let isBusy = DiskTree.shared.whole(of: n.id).map { work.now[$0.id] != nil } ?? false
         return buttons(n, w).map { button in MenuItem(button.title, isEnabled: !isBusy) { button.action() } }
