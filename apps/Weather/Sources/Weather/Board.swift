@@ -11,13 +11,13 @@ final class Board: View {
         head = HeadView(place, forecast)
         hours = forecast.hours.isEmpty ? nil : HoursCard(forecast, at: now)
         days = forecast.days.isEmpty ? nil : DaysCard(forecast, at: now)
-        facts = Self.facts(forecast, at: now)
+        facts = Self.facts(place, forecast, at: now)
         warnings = forecast.warnings.map(WarningCard.init)
         credit = LinkButton(tr("Weather data by \(Weather.source)")) { Launcher.run(["xdg-open", Weather.address]) }
         super.init()
         ([head] + warnings + [hours, days].compactMap { $0 } + facts + [credit]).forEach(addSubview)
     }
-    private static func facts(_ f: Forecast, at now: Date) -> [FactCard] {
+    private static func facts(_ place: WeatherSettings.Place, _ f: Forecast, at now: Date) -> [FactCard] {
         let d = f.details, m = Measures.now, time = Ink.format("jmm", f.zone), today = f.days.first
         func degrees(_ c: Double) -> String { Weather.shared.text(c) }
         var out: [FactCard] = []
@@ -35,7 +35,8 @@ final class Board: View {
             out.append(FactCard(isBefore || isAfter ? tr("Sunrise") : tr("Sunset"), .sun, time.string(from: isBefore ? rise : isAfter ? next ?? rise : set),
                                 note: isBefore || isAfter ? tr("Sunset: \(time.string(from: set))") : tr("Sunrise: \(time.string(from: rise))"), FactCard.sun(rise, set, now)))
         }
-        if let rain = today?.rain { out.append(FactCard(tr("Rain and Snow"), .rain, m.rain(rain), tr("today"), note: f.days.dropFirst().first?.rain.map { $0 < 0.05 ? tr("None expected tomorrow.") : "\(m.rain($0)) expected tomorrow." } ?? "")) }
+        out.append(moon(place, f, at: now))
+        if let rain = today?.rain { out.append(FactCard(tr("Rain and Snow"), .rain, m.rain(rain), tr("today"), note: f.days.dropFirst().first?.rain.map { $0 < 0.05 ? tr("None expected tomorrow.") : tr("\(m.rain($0)) expected tomorrow.") } ?? "")) }
         if let humidity = d.humidity { out.append(FactCard(tr("Humidity"), .drop, tr("\(Int(humidity.rounded()))%"), note: d.dewPoint.map { tr("The dew point is \(degrees($0)) now.") } ?? "")) }
         if let far = d.visibility { out.append(FactCard(tr("Visibility"), .eye, m.distance(far), note: Measures.visibility(far))) }
         if let pressure = d.pressure {
@@ -44,6 +45,23 @@ final class Board: View {
         }
         if let air = f.air.flatMap(m.air) { out.append(FactCard(tr("Air Quality"), .air, "\(air.index)", air.word, note: "\(air.scale).", FactCard.scale(air.share, [0x5AC85A, 0xF5D13D, 0xF58A2E, 0xE8453C, 0x9B3A8C]))) }
         return out
+    }
+
+    /// The moon tonight: how much is lit, when it rises or sets, and when it is next full.
+    private static func moon(_ place: WeatherSettings.Place, _ f: Forecast, at now: Date) -> FactCard {
+        let time = Ink.format("jmm", f.zone), elongation = Moon.elongation(at: now), phase = Moon.phase(at: now), lit = Int((Moon.lit(at: now) * 100).rounded())
+        let times = Moon.risesAndSets(on: now, latitude: place.latitude, longitude: place.longitude, zone: f.zone)
+        // The next of the two still to come today; else the first of tomorrow.
+        var when: String?
+        if let rise = times.rise, rise > now, times.set.map({ $0 < now || rise < $0 }) ?? true { when = tr("Moonrise: \(time.string(from: rise))") }
+        else if let set = times.set, set > now { when = tr("Moonset: \(time.string(from: set))") }
+        else if let rise = Moon.risesAndSets(on: now.addingTimeInterval(86400), latitude: place.latitude, longitude: place.longitude, zone: f.zone).rise { when = tr("Moonrise: \(time.string(from: rise))") }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = f.zone
+        let full = Moon.next(.full, after: now), days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: full)).day ?? 0
+        let next = phase == .full ? tr("Full Moon tonight.") : days <= 0 ? tr("Full Moon tonight.") : days == 1 ? tr("Full Moon tomorrow.") : tr("Full Moon in \(days) days.", one: "Full Moon in \(days) day.", count: days)
+        return FactCard(phase.title, .moon, tr("\(lit)%"), tr("lit", context: "moon"), note: [when, next].compactMap { $0 }.joined(separator: "\n"), atSide: true, isNoteWide: true,
+                        said: tr("\(phase.title), \(lit)% lit"), FactCard.moon(elongation, south: place.latitude < 0))
     }
 
     /// Places everything and tells how high it is.

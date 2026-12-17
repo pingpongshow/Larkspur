@@ -139,22 +139,27 @@ final class FactCard: Card {
     static let height = 136.0
     typealias Drawing = (Canvas, Rect) -> Void
     private let value: String, unit: String, note: String, drawing: Drawing?, atSide: Bool, said: String?
+    /// The words go under a smaller drawing, across the whole card.
+    private let isNoteWide: Bool
     private var texts = [CachedText(), CachedText()], long: TextLayout?, width = 0.0
     /// The drawing goes to the side, or between the number and the words.
-    init(_ title: String, _ symbol: Symbol, _ value: String, _ unit: String = "", note: String, atSide: Bool = false, said: String? = nil, _ drawing: Drawing? = nil) {
+    init(_ title: String, _ symbol: Symbol, _ value: String, _ unit: String = "", note: String, atSide: Bool = false, isNoteWide: Bool = false, said: String? = nil, _ drawing: Drawing? = nil) {
         self.said = said
+        self.isNoteWide = isNoteWide
         (self.value, self.unit, self.note, self.drawing, self.atSide) = (value, unit, note, drawing, atSide)
         super.init(title, symbol)
     }
     override var words: String { (said.map { [$0, note] } ?? [value, unit, note]).filter { !$0.isEmpty }.joined(separator: ", ") }
     override func draw(_ canvas: Canvas) {
         super.draw(canvas)
-        let rtl = Theme.isRightToLeft, side = atSide ? 92.0 : 0, w = bounds.width - 28 - side, x = rtl ? 14 + side : 14
+        let rtl = Theme.isRightToLeft, side = atSide ? (isNoteWide ? 80.0 : 92) : 0, w = bounds.width - 28 - side, x = rtl ? 14 + side : 14
         texts[0].draw(value, in: Rect(x, 31, w, 32), font: Font(size: 25, weight: 500), color: Ink.text, on: canvas)
         texts[1].draw(unit, in: Rect(x, 62, w, 19), font: Font(size: 14, weight: 600), color: Ink.text, on: canvas)
-        if long == nil || width != w { long = TextLayout(control: note, font: Font(size: 12.5), color: Ink.second, maxLines: 2, maxWidth: w); width = w }
-        canvas.draw(long!, at: Point(x, bounds.height - 12 - long!.height))
-        drawing?(canvas, atSide ? Rect(rtl ? 12 : bounds.width - 94, 36, 82, 82) : Rect(14, 78, bounds.width - 28, 12))
+        let noteWidth = isNoteWide ? bounds.width - 28 : w
+        if long == nil || width != noteWidth { long = TextLayout(control: note, font: Font(size: 12.5), color: Ink.second, maxLines: 2, maxWidth: noteWidth); width = noteWidth }
+        canvas.draw(long!, at: Point(isNoteWide ? 14 : x, bounds.height - 12 - long!.height))
+        let place = isNoteWide ? Rect(rtl ? 10 : bounds.width - 80, 26, 70, 66) : Rect(rtl ? 12 : bounds.width - 94, 36, 82, 82)
+        drawing?(canvas, atSide ? place : Rect(14, 78, bounds.width - 28, 12))
     }
 
     /// A line with a mark on it, from `colors.first` to `colors.last`.

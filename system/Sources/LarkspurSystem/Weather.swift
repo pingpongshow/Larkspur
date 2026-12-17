@@ -18,12 +18,27 @@ public struct WeatherSettings: Codable, Equatable {
     public var places: [Place] = []
     /// Nil for the usual one of the region.
     public var unit: Unit?
+    /// How fast the wind is told.
+    public enum Speed: String, Codable, CaseIterable, Sendable { case kmh, mph, metresPerSecond, knots }
+    /// How much rain and snow fall.
+    public enum Depth: String, Codable, CaseIterable, Sendable { case millimetres, inches }
+    public enum Pressure: String, Codable, CaseIterable, Sendable { case hectopascals, millibars, kilopascals, inchesOfMercury, millimetresOfMercury }
+    public enum Distance: String, Codable, CaseIterable, Sendable { case kilometres, miles }
+    /// Each nil for the usual one of the region.
+    public var speed: Speed?
+    public var depth: Depth?
+    public var pressure: Pressure?
+    public var distance: Distance?
     public static let store = SettingsStore<WeatherSettings>("weather", initial: .init())
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         places = (try? c.decode([Place].self, forKey: .places)) ?? []
         unit = try? c.decode(Unit.self, forKey: .unit)
+        speed = try? c.decode(Speed.self, forKey: .speed)
+        depth = try? c.decode(Depth.self, forKey: .depth)
+        pressure = try? c.decode(Pressure.self, forKey: .pressure)
+        distance = try? c.decode(Distance.self, forKey: .distance)
     }
     public var usesFahrenheit: Bool { unit.map { $0 == .fahrenheit } ?? ["US", "BS", "BZ", "KY", "PW", "LR", "FM", "MH"].contains(RegionSettings.store.settings.locale.region?.identifier ?? "") }
     public static let most = 20

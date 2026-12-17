@@ -340,8 +340,10 @@ World Clock, Alarms, Stopwatch and Timers (⌘1 to ⌘4).
 ![Weather](../images/weather.png)
 
 Up to 20 places, each under its own sky: warnings, the next 24 hours, ten days, and cards for
-feels-like, UV, wind, sunrise and sunset, rain, humidity, visibility, pressure and air quality.
-Units follow your region. Nothing is sent until you type a city; then the name, and later the
+feels-like, UV, wind, sunrise and sunset, the moon, rain, humidity, visibility, pressure and air
+quality. The moon card shows the phase, how much is lit, moonrise or moonset and the next full
+moon, all worked out on your computer. Units follow your region; View chooses the temperature,
+wind speed, rain and snow, pressure and distance one by one. Nothing is sent until you type a city; then the name, and later the
 position rounded to about a kilometre, go to Open-Meteo.com. The first place also appears in the
 menu bar.
 

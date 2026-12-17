@@ -19,7 +19,10 @@ final class WeatherWindow {
     private var watching: Observation?, timer: EventLoop.Timer?
     private var tiles: [PlaceTile] = []
     private var shown: Shown?
-    private struct Shown: Equatable { var place: Place?, forecast: Forecast?, hasFailed: Bool, fahrenheit: Bool, minute: Int, region: RegionSettings }
+    private struct Shown: Equatable {
+        var place: Place?, forecast: Forecast?, hasFailed: Bool, fahrenheit: Bool, minute: Int, region: RegionSettings
+        var units: [String?]
+    }
 
     private init() {
         window = Window(title: tr("Weather"), size: Size(1000, 720), minimumSize: Size(620, 420), isFullHeight: true)
@@ -55,7 +58,7 @@ final class WeatherWindow {
         let places = weather.places
         if chosen == nil || !places.contains(chosen!) { chosen = places.first }
         let forecast = chosen.flatMap(weather.forecast)
-        let new = Shown(place: chosen, forecast: forecast, hasFailed: weather.hasFailed, fahrenheit: WeatherSettings.store.settings.usesFahrenheit, minute: Int(Date().timeIntervalSince1970 / 60), region: RegionSettings.store.settings)
+        let new = Shown(place: chosen, forecast: forecast, hasFailed: weather.hasFailed, fahrenheit: WeatherSettings.store.settings.usesFahrenheit, minute: Int(Date().timeIntervalSince1970 / 60), region: RegionSettings.store.settings, units: Self.units)
         if new != shown {
             let isSame = shown?.place == new.place
             shown = new
@@ -67,6 +70,7 @@ final class WeatherWindow {
         window.title = chosen.map { tr("Weather — \($0.name)") } ?? tr("Weather")
         MainMenu.refresh()
     }
+    private static var units: [String?] { let s = WeatherSettings.store.settings; return [s.speed?.rawValue, s.depth?.rawValue, s.pressure?.rawValue, s.distance?.rawValue] }
     func choose(_ place: Place) { chosen = place; refresh() }
     func step(_ by: Int) {
         let places = weather.places

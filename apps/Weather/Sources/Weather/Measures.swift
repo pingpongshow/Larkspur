@@ -6,23 +6,50 @@ import LarkspurSystem
 struct Measures {
     enum System { case metric, uk, us }
     var system = System.metric, locale = Language.locale
+    /// What was chosen in View, where it differs from the region.
+    var choice = WeatherSettings()
     static var now: Measures {
         let locale = RegionSettings.store.settings.locale
-        return Measures(system: locale.measurementSystem == .us ? .us : locale.measurementSystem == .uk ? .uk : .metric, locale: locale)
+        return Measures(system: locale.measurementSystem == .us ? .us : locale.measurementSystem == .uk ? .uk : .metric, locale: locale, choice: WeatherSettings.store.settings)
     }
+    var speedIn: WeatherSettings.Speed { choice.speed ?? (system == .metric ? .kmh : .mph) }
+    var depthIn: WeatherSettings.Depth { choice.depth ?? (system == .us ? .inches : .millimetres) }
+    var pressureIn: WeatherSettings.Pressure { choice.pressure ?? (system == .us ? .inchesOfMercury : .hectopascals) }
+    var distanceIn: WeatherSettings.Distance { choice.distance ?? (system == .metric ? .kilometres : .miles) }
+
     private func number(_ value: Double, _ digits: Int = 0) -> String {
         let shown = (value * pow(10, Double(digits))).rounded() == 0 ? 0 : value
         return shown.formatted(.number.precision(.fractionLength(digits)).locale(locale))
     }
-    var speedUnit: String { system == .metric ? "km/h" : "mph" }
-    func speedNumber(_ kmh: Double) -> String { number(system == .metric ? kmh : kmh / 1.609344) }
+    var speedUnit: String { Self.symbol(speedIn) }
+    func speedNumber(_ kmh: Double) -> String {
+        switch speedIn {
+        case .kmh: number(kmh)
+        case .mph: number(kmh / 1.609344)
+        case .metresPerSecond: number(kmh / 3.6, kmh / 3.6 < 10 ? 1 : 0)
+        case .knots: number(kmh / 1.852)
+        }
+    }
     func speed(_ kmh: Double) -> String { speedNumber(kmh) + " " + speedUnit }
     func distance(_ metres: Double) -> String {
-        let value = system == .metric ? metres / 1000 : metres / 1609.344
-        return number(value, value < 10 ? 1 : 0) + (system == .metric ? " km" : " mi")
+        let value = distanceIn == .kilometres ? metres / 1000 : metres / 1609.344
+        return number(value, value < 10 ? 1 : 0) + " " + Self.symbol(distanceIn)
     }
-    func pressure(_ hPa: Double) -> String { system == .us ? number(hPa / 33.8639, 2) + " inHg" : number(hPa) + " hPa" }
-    func rain(_ mm: Double) -> String { system == .us ? number(mm / 25.4, mm < 2.54 && mm > 0 ? 2 : 1) + " in" : number(mm, mm < 10 && mm > 0 ? 1 : 0) + " mm" }
+    func pressure(_ hPa: Double) -> String {
+        switch pressureIn {
+        case .hectopascals, .millibars: number(hPa) + " " + Self.symbol(pressureIn)
+        case .kilopascals: number(hPa / 10, 1) + " kPa"
+        case .inchesOfMercury: number(hPa / 33.8639, 2) + " inHg"
+        case .millimetresOfMercury: number(hPa * 0.750062) + " mmHg"
+        }
+    }
+    func rain(_ mm: Double) -> String { depthIn == .inches ? number(mm / 25.4, mm < 2.54 && mm > 0 ? 2 : 1) + " in" : number(mm, mm < 10 && mm > 0 ? 1 : 0) + " mm" }
+
+    // The signs of units are the same in every language.
+    static func symbol(_ unit: WeatherSettings.Speed) -> String { switch unit { case .kmh: "km/h"; case .mph: "mph"; case .metresPerSecond: "m/s"; case .knots: "kn" } } // the same in every language
+    static func symbol(_ unit: WeatherSettings.Depth) -> String { unit == .inches ? "in" : "mm" } // the same in every language
+    static func symbol(_ unit: WeatherSettings.Pressure) -> String { switch unit { case .hectopascals: "hPa"; case .millibars: "mbar"; case .kilopascals: "kPa"; case .inchesOfMercury: "inHg"; case .millimetresOfMercury: "mmHg" } } // the same in every language
+    static func symbol(_ unit: WeatherSettings.Distance) -> String { unit == .miles ? "mi" : "km" } // the same in every language
 
     /// Where the wind comes from, short.
     static var winds: [String] {
