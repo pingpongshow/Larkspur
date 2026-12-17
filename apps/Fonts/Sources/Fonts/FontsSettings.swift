@@ -3,8 +3,15 @@ import Foundation
 import LarkspurSystem
 
 struct FontsSettings: Codable, Equatable {
+    /// Fonts that the user puts together, by the names of their families, as collections on the Mac.
+    struct Collection: Codable, Equatable {
+        var id = UUID().uuidString
+        var name: String
+        var families: [String] = []
+    }
     /// Without one of the user, it is a sentence in a language that the font has.
     var sample = "", size = 36.0
+    var collections: [Collection] = []
     static let store = SettingsStore<FontsSettings>("fonts", initial: .init())
     static let sizes = 10.0...160.0
     init() {}
@@ -12,6 +19,14 @@ struct FontsSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         sample = (try? c.decode(String.self, forKey: .sample)) ?? ""
         size = min(max((try? c.decode(Double.self, forKey: .size)) ?? 36, Self.sizes.lowerBound), Self.sizes.upperBound)
+        collections = (try? c.decode([Collection].self, forKey: .collections)) ?? []
+    }
+    /// "Collection", or with a number if there is one already.
+    func freeName(_ base: String) -> String {
+        let names = Set(collections.map { $0.name.lowercased() })
+        var name = base, n = 2
+        while names.contains(name.lowercased()) { name = "\(base) \(n)"; n += 1 }
+        return name
     }
 }
 

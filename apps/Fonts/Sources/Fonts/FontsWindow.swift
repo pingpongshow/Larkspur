@@ -9,11 +9,29 @@ final class FontsWindow {
         current!.window.activate(token: token)
     }
     enum Group: Equatable {
-        case all, own, fixed, off, script(Script)
-        var title: String { switch self { case .all: tr("All Fonts"); case .own: tr("My Fonts"); case .fixed: tr("Fixed Width"); case .off: tr("Turned Off"); case .script(let s): s.title } }
-        func holds(_ f: Family) -> Bool {
-            switch self { case .all: true; case .own: f.isOwn; case .fixed: f.isFixed; case .off: f.isOff; case .script(let s): f.languages.contains(s.rawValue) }
+        case all, own, fixed, off, script(Script), collection(String)
+        var title: String {
+            switch self {
+            case .all: tr("All Fonts")
+            case .own: tr("My Fonts")
+            case .fixed: tr("Fixed Width")
+            case .off: tr("Turned Off")
+            case .script(let s): s.title
+            case .collection(let id): Self.collection(id)?.name ?? ""
+            }
         }
+        func holds(_ f: Family) -> Bool {
+            switch self {
+            case .all: true
+            case .own: f.isOwn
+            case .fixed: f.isFixed
+            case .off: f.isOff
+            case .script(let s): f.languages.contains(s.rawValue)
+            case .collection(let id): Self.collection(id)?.families.contains(f.name) ?? false
+            }
+        }
+        static func collection(_ id: String) -> FontsSettings.Collection? { FontsSettings.store.settings.collections.first { $0.id == id } }
+        var collectionID: String? { if case .collection(let id) = self { id } else { nil } }
     }
 
     let window: Window
@@ -23,6 +41,7 @@ final class FontsWindow {
     private(set) var families: [Family] = []
     private var groups: [Group] = [.all], group = Group.all, page = Page.samples
     private(set) var detail: Detail?
+    private var names: [String] = []
     private var watch: FolderWatch?, turn = 0, isLoaded = false, searched = ""
 
     private init() {
@@ -41,6 +60,11 @@ final class FontsWindow {
         title = { [unowned self] in groups.indices.contains($0) ? groups[$0].title : "" }
         side.selectedRows = [0]
         side.onSelect = { [unowned self] rows in if let i = rows.first, groups.indices.contains(i) { group = groups[i]; close() } }
+        side.rowMenu = { [unowned self] rows in
+            guard let i = rows.first, groups.indices.contains(i), let id = groups[i].collectionID else { return nil }
+            return Menu([MenuItem(tr("Rename Collection…")) { [unowned self] in renameCollection(id) }, MenuItem(tr("Delete Collection")) { [unowned self] in deleteCollection(id) }])
+        }
+        FontsSettings.store.onChange = { Self.current?.refresh() }
         search.onChange = { [unowned self] text in
             // Leaving the field changes nothing.
             guard text != searched else { return }
@@ -76,12 +100,16 @@ final class FontsWindow {
         }
     }
     private func refresh() {
-        let new: [Group] = [.all, .own, .fixed, .off] + Script.allCases.filter { s in families.contains { $0.languages.contains(s.rawValue) } }.map(Group.script)
-        if new != groups { groups = new; side.refresh(count: new.count, selected: [new.firstIndex(of: group) ?? 0]); side.reload() }
+        let collections = FontsSettings.store.settings.collections
+        if case .collection(let id) = group, !collections.contains(where: { $0.id == id }) { (group, detail) = (.all, nil) }
+        let new: [Group] = [.all, .own, .fixed, .off] + Script.allCases.filter { s in families.contains { $0.languages.contains(s.rawValue) } }.map(Group.script) + collections.map { .collection($0.id) }
+        // Names change without the list changing.
+        if new != groups || names != collections.map(\.name) { (groups, names) = (new, collections.map(\.name)); side.refresh(count: new.count, selected: [new.firstIndex(of: group) ?? 0]); side.reload() }
         let text = search.text.trimmingCharacters(in: .whitespaces)
         let shown = families.filter { group.holds($0) && (text.isEmpty || $0.name.localizedStandardContains(text)) }
         grid.show(shown, in: { if case .script(let script) = group { script } else { nil } }())
-        message.text = !isLoaded || !shown.isEmpty ? "" : !text.isEmpty ? tr("No font has “\(text)” in its name.") : group == .own ? tr("Fonts that you add are shown here.\nDrag font files into this window.") : group == .off ? tr("All fonts are on.") : tr("No Fonts")
+        let isEmptyCollection = group.collectionID.map { Group.collection($0)?.families.isEmpty ?? true } ?? false
+        message.text = !isLoaded || !shown.isEmpty ? "" : isEmptyCollection ? tr("Add fonts to this collection with Add to Collection in the menu of a font.") : !text.isEmpty ? tr("No font has “\(text)” in its name.") : group == .own ? tr("Fonts that you add are shown here.\nDrag font files into this window.") : group == .off ? tr("All fonts are on.") : tr("No Fonts")
         holder.detail = detail
         back.isEnabled = detail != nil
         toolbar.omitted = detail == nil ? [pages] : [plus]
@@ -112,8 +140,63 @@ final class FontsWindow {
     }
     private func menu(of f: Family) -> Menu {
         Menu([MenuItem(tr("Open")) { [unowned self] in open(f) }, .separator, MenuItem(f.isOff ? tr("Turn On") : tr("Turn Off"), isEnabled: !f.isNeeded) { [unowned self] in toggle(f) },
-              MenuItem(tr("Remove…"), isEnabled: f.isOwn) { [unowned self] in remove(f) }, .separator, MenuItem(tr("Show in Home")) { FilesApp.show([f.main.path]) }])
+              MenuItem(tr("Remove…"), isEnabled: f.isOwn) { [unowned self] in remove(f) }, .separator] + collectionItems(f) + [.separator, MenuItem(tr("Show in Home")) { FilesApp.show([f.main.path]) }])
     }
+    /// Add to Collection, and Remove from it in one.
+    func collectionItems(_ f: Family) -> [MenuItem] {
+        let collections = FontsSettings.store.settings.collections
+        let into = collections.map { c in MenuItem(c.name, state: c.families.contains(f.name) ? .on : .off) { [unowned self] in put(f, into: c.id, !c.families.contains(f.name)) } }
+        var out = [MenuItem(tr("Add to Collection"), submenu: Menu(into + (into.isEmpty ? [] : [.separator]) + [MenuItem(tr("New Collection…")) { [unowned self] in newCollection(with: f) }]))]
+        if let id = group.collectionID { out.append(MenuItem(tr("Remove from Collection")) { [unowned self] in put(f, into: id, false) }) }
+        return out
+    }
+    private func put(_ f: Family, into id: String, _ isIn: Bool) {
+        FontsSettings.store.change { s in
+            guard let i = s.collections.firstIndex(where: { $0.id == id }) else { return }
+            s.collections[i].families.removeAll { $0 == f.name }
+            if isIn { s.collections[i].families.append(f.name) }
+        }
+    }
+    /// Asks for a name, and makes it with the font if there is one.
+    func newCollection(with f: Family? = nil) {
+        let name = FontsSettings.store.settings.freeName(tr("Collection")), field = TextField(name)
+        field.accessibilityLabel = tr("Name")
+        let alert = Alert(tr("New Collection"), message: f.map { tr("It will hold “\($0.name)”.") } ?? tr("Fonts are added to it with Add to Collection in the menu of a font."))
+        alert.extra = field
+        alert.button(tr("Create")) { [unowned self] in
+            let text = field.text.trimmingCharacters(in: .whitespaces), collection = FontsSettings.Collection(name: FontsSettings.store.settings.freeName(text.isEmpty ? name : text), families: f.map { [$0.name] } ?? [])
+            FontsSettings.store.change { $0.collections.append(collection) }
+            if f == nil { refresh(); choose(.collection(collection.id)) }
+        }.button(tr("Cancel"), role: .cancel)
+        field.onChange = { [weak alert] in alert?.setReady(!$0.allSatisfy(\.isWhitespace)) }
+        alert.show(on: window)
+        Application.shared.loop.schedule(after: 0) { field.select(0..<name.utf16.count) }
+    }
+    func renameCollection(_ id: String? = nil) {
+        guard let id = id ?? group.collectionID, let old = Group.collection(id)?.name else { return }
+        let field = TextField(old)
+        field.accessibilityLabel = tr("Name")
+        let alert = Alert(tr("Rename “\(old)”"))
+        alert.extra = field
+        alert.button(tr("Rename")) {
+            let text = field.text.trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty, text != old else { return }
+            FontsSettings.store.change { s in
+                let name = s.collections.contains { $0.id != id && $0.name.lowercased() == text.lowercased() } ? s.freeName(text) : text
+                if let i = s.collections.firstIndex(where: { $0.id == id }) { s.collections[i].name = name }
+            }
+        }.button(tr("Cancel"), role: .cancel)
+        field.onChange = { [weak alert] in alert?.setReady(!$0.allSatisfy(\.isWhitespace)) }
+        alert.show(on: window)
+        Application.shared.loop.schedule(after: 0) { field.select(0..<old.utf16.count) }
+    }
+    /// The fonts stay; only the collection goes.
+    func deleteCollection(_ id: String? = nil) {
+        guard let id = id ?? group.collectionID else { return }
+        if group.collectionID == id { group = .all; detail = nil; side.selectedRows = [0] }
+        FontsSettings.store.change { $0.collections.removeAll { $0.id == id } }
+    }
+    var collectionID: String? { group.collectionID }
     func toggle(_ f: Family) {
         if let problem = Library.turn(f.name, off: !f.isOff) { Alert(f.isOff ? tr("“\(f.name)” can’t be turned on.") : tr("“\(f.name)” can’t be turned off."), message: problem, style: .warning).show(on: window) }
         load()
@@ -144,10 +227,10 @@ final class FontsWindow {
             then()
             guard let (file, problem) = failed.first else { return }
             switch problem {
-            case _ where failed.count > 1: Alert("\(failed.count) fonts were not added.", message: failed.prefix(8).map(\.0).joined(separator: "\n") + "\nThey are there already, or their files are damaged.", style: .warning).show(on: window.window)
-            case .already(let name): Alert("“\(name)” is there already.", message: tr("To replace it, remove the old one first.")).show(on: window.window)
-            case .damaged: Alert("“\(file)” can’t be added.", message: "It is no font that Larkspur knows, or the file is damaged.", style: .warning).show(on: window.window)
-            case .other(let words): Alert("“\(file)” can’t be added.", message: words, style: .warning).show(on: window.window)
+            case _ where failed.count > 1: Alert(tr("\(failed.count) fonts were not added.", one: "\(failed.count) font was not added.", count: failed.count), message: failed.prefix(8).map(\.0).joined(separator: "\n") + "\n" + tr("They are there already, or their files are damaged."), style: .warning).show(on: window.window)
+            case .already(let name): Alert(tr("“\(name)” is there already."), message: tr("To replace it, remove the old one first.")).show(on: window.window)
+            case .damaged: Alert(tr("“\(file)” can’t be added."), message: tr("It is no font that Larkspur knows, or the file is damaged."), style: .warning).show(on: window.window)
+            case .other(let words): Alert(tr("“\(file)” can’t be added."), message: words, style: .warning).show(on: window.window)
             }
         }
     }

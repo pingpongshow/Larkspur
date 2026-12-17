@@ -6,7 +6,11 @@ enum MainMenu {
     private static let file = MenuItem.file([]), edit = MenuItem.edit([]), view = MenuItem.view([])
     static func refresh() {
         let window = FontsWindow.current, family = window?.detail?.family
-        file.submenu!.items = [MenuItem(tr("Add Fonts…"), shortcut: Shortcut("o")) { FontsWindow.show(); FontsWindow.add() }, MenuItem(tr("Show in Home"), shortcut: Shortcut("r"), isEnabled: family != nil) { if let family { FilesApp.show([family.main.path]) } }, .separator,
+        let collection = window?.collectionID
+        file.submenu!.items = [MenuItem(tr("New Collection…"), shortcut: Shortcut("n")) { FontsWindow.show(); FontsWindow.current?.newCollection() },
+                               MenuItem(tr("Rename Collection…"), isEnabled: collection != nil) { window?.renameCollection() },
+                               MenuItem(tr("Delete Collection"), isEnabled: collection != nil) { window?.deleteCollection() }, .separator,
+                               MenuItem(tr("Add Fonts…"), shortcut: Shortcut("o")) { FontsWindow.show(); FontsWindow.add() }, MenuItem(tr("Show in Home"), shortcut: Shortcut("r"), isEnabled: family != nil) { if let family { FilesApp.show([family.main.path]) } }, .separator,
                                MenuItem(family?.isOff == true ? tr("Turn On") : tr("Turn Off"), isEnabled: family.map { !$0.isNeeded } ?? false) { if let family { window?.toggle(family) } },
                                MenuItem(tr("Remove…"), isEnabled: family?.isOwn == true) { if let family { window?.remove(family) } }, .separator,
                                MenuItem(tr("Export as PDF…"), isEnabled: family != nil) { if let window, let family { PrintDialog.saveAsPDF(samples(family), on: window.window) } },

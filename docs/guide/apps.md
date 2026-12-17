@@ -362,6 +362,8 @@ Some 147,000 English words with meanings, examples and a thesaurus, all on your 
 
 Every typeface with samples, all its characters, and its license. **Add** fonts with the + button
 or by dragging files in; **turn off** a font to hide it from all apps.
+**File › New Collection** (⌘N) makes a collection of your own; **Add to Collection** in the menu of
+a font puts it there, and the collection's menu in the sidebar renames or deletes it.
 
 ## Screenshot
 

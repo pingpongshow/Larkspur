@@ -24,4 +24,15 @@ app.launch(NEW); check("a file opens in a window of its own", wait(lambda: app.h
 app.launch(NEW); check("not twice", wait(lambda: app.has("Installed", BUTTON), 10), app.said()); key(CMD, e.KEY_W); pump(0.4)
 app.launch(app.home + "/new/broken.ttf"); sees("a damaged one is refused", "can’t be opened", 10); settle(); shot("8-broken"); app.press("OK")
 app.press("Remove…"); check("it asks first", wait(lambda: app.has("Remove", BUTTON))); settle(); shot("9-remove"); app.press("Remove"); check("it goes to the Trash", wait(lambda: not listed("Lark") and os.path.exists(app.home + "/.local/share/Trash/files/Lark-Roman.otf"), 8), os.listdir(OWN))
+# --- Collections of one's own, as on the Mac
+SET = app.home + "/.config/larkspur/fonts.json"
+def collections(): return json.load(open(SET)).get("collections", []) if os.path.exists(SET) else []
+def row(name): x, y, w, h = app.place(app.nodes(name)[0]); return x + 20, y + h / 2
+key(e.KEY_ESC); key(CMD, e.KEY_N); check("New Collection asks for a name", wait(lambda: app.has("Create", BUTTON))); settle(); type_text("Serif Faces"); key(e.KEY_ENTER)
+check("it is made", wait(lambda: [c["name"] for c in collections()] == ["Serif Faces"]), collections()); check("and chosen, empty", wait(lambda: says("Add to Collection in the menu of a font")), app.said()[:30]); settle(); shot("10-new-collection")
+click(*row("All Fonts")); check("all fonts again", wait(lambda: app.has("C059", BUTTON)), app.said()[:30]); x, y, w, h = app.place(app.nodes("C059", BUTTON)[0]); move(x + w / 2, y + h / 2); right_click(); app.pick("Add to Collection", "Serif Faces")
+check("a font goes in", wait(lambda: collections() and collections()[0]["families"] == ["C059"]), collections())
+click(*row("Serif Faces")); check("the collection shows it", wait(lambda: app.has("C059", BUTTON) and not says("Add to Collection in the menu")), app.said()[:30]); settle(); pump(0.4); shot("11-collection")
+x, y, w, h = app.place(app.nodes("C059", BUTTON)[0]); move(x + w / 2, y + h / 2); right_click(); app.pick("Remove from Collection"); check("and out again", wait(lambda: collections()[0]["families"] == []), collections())
+move(*row("Serif Faces")); right_click(); app.pick("Delete Collection"); check("Delete Collection takes it away", wait(lambda: collections() == [] and not app.nodes("Serif Faces")), collections())
 check("nothing crashed", not app.crashed(), app.crashed()); finish()
