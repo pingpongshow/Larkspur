@@ -18,6 +18,18 @@ final class TitleBar: MaterialView {
         super.init(.titleBar)
         addSubview(group)
         if let toolbar { addSubview(toolbar) }
+        addSubview(subtitleLabel)
+    }
+    /// What screen readers hear of the subtitle; the bar draws it.
+    private let subtitleLabel = SubtitleLabel()
+    private final class SubtitleLabel: View {
+        var text = "" { didSet { if text != oldValue { accessibilityChanged() } } }
+        override var accessibility: Accessibility? { text.isEmpty ? nil : Accessibility(.label, value: text) }
+    }
+    func subtitleChanged() {
+        subtitleLabel.text = window?.subtitle ?? ""
+        setNeedsLayout()
+        setNeedsDisplay()
     }
 
     override var acceptsMouse: Bool { true }
@@ -27,6 +39,7 @@ final class TitleBar: MaterialView {
         // The sidebar is at the right in right-to-left languages.
         let buttons = group.frame.x + group.frame.width + 12
         toolbar?.place(width: bounds.width, height: bounds.height, buttons: buttons, sidebar: sidebar)
+        if let area = toolbar?.titleArea { subtitleLabel.frame = Rect(area.x, area.y + area.height / 2 + 1, area.width, 15) }
     }
 
     // On Larkspur the window server handles all of this itself, so that a busy
@@ -53,6 +66,7 @@ final class TitleBar: MaterialView {
 
     /// Shows the content below it, and no title.
     var isClear = false { didSet { setNeedsDisplay() } }
+    private var subtitleCache = CachedText()
 
     override func draw(_ canvas: Canvas) {
         if isClear { return }
@@ -66,7 +80,11 @@ final class TitleBar: MaterialView {
         }
         let color = window?.isActive == true ? theme.text : theme.secondaryText
         if let toolbar {
-            return cache.draw(window?.title ?? "", in: toolbar.titleArea, font: Font(size: 15, weight: 700), color: color, on: canvas)
+            let subtitle = window?.subtitle ?? "", area = toolbar.titleArea
+            guard !subtitle.isEmpty else { return cache.draw(window?.title ?? "", in: area, font: Font(size: 15, weight: 700), color: color, on: canvas) }
+            let middle = area.y + area.height / 2
+            cache.draw(window?.title ?? "", in: Rect(area.x, middle - 17, area.width, 19), font: Font(size: 13, weight: 700), color: color, on: canvas)
+            return subtitleCache.draw(subtitle, in: Rect(area.x, middle + 1, area.width, 15), font: Font(size: 11), color: theme.secondaryText, on: canvas)
         }
         // Keep clear of the buttons on both sides so the title stays centred.
         let title = window.map { window in window.document.isEdited ? tr("\(window.title) — Edited") : window.title } ?? ""

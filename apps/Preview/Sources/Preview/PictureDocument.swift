@@ -2,63 +2,7 @@ import Foundation
 @_spi(Shell) import LarkspurKit
 import LarkspurSystem
 
-/// Something drawn onto a picture. It can be moved until the picture is cut or turned.
-struct Drawn: Equatable {
-    enum Kind: CaseIterable { case pen, line, arrow, box, oval, text }
-    var kind: Kind, points: [Point], color: Color, width: Double, text = ""
-
-    /// In pixels of the picture.
-    var bounds: Rect {
-        if kind == .text { let layout = layout; return Rect(points[0].x, points[0].y, layout.width, layout.height) }
-        let x = points.map(\.x), y = points.map(\.y)
-        return Rect(x.min()!, y.min()!, x.max()! - x.min()!, y.max()! - y.min()!)
-    }
-    private var layout: TextLayout { TextLayout(text, font: Font(size: width * 6, weight: 600), color: color, alignment: .left) }
-    func moved(_ dx: Double, _ dy: Double) -> Drawn { var new = self; new.points = points.map { Point($0.x + dx, $0.y + dy) }; return new }
-    func draw(_ canvas: Canvas) {
-        func n(_ v: Double) -> String { String(format: "%.2f", locale: nil, v) }
-        func path(_ points: [Point]) -> String { points.enumerated().map { ($0 == 0 ? "M" : "L") + n($1.x) + " " + n($1.y) }.joined(separator: " ") }
-        let r = bounds
-        switch kind {
-        case .pen:
-            guard points.count > 2 else { return canvas.stroke(Shape(path(points.count == 1 ? [points[0], Point(points[0].x + 0.01, points[0].y)] : points)), width: width, color) }
-            // Through the middles of the lines between the points, which leaves no corners.
-            var d = "M\(n(points[0].x)) \(n(points[0].y))"
-            for (a, b) in zip(points.dropFirst(), points.dropFirst(2)) { d += " Q\(n(a.x)) \(n(a.y)) \(n((a.x + b.x) / 2)) \(n((a.y + b.y) / 2))" }
-            canvas.stroke(Shape(d + " L\(n(points.last!.x)) \(n(points.last!.y))"), width: width, color)
-        case .line: canvas.stroke(Shape(path(points)), width: width, color)
-        case .arrow:
-            let (a, b) = (points[0], points[1]), length = max(0.01, hypot(b.x - a.x, b.y - a.y)), ux = (b.x - a.x) / length, uy = (b.y - a.y) / length
-            let head = min(length, width * 4.5), wide = head * 0.45, base = Point(b.x - ux * head, b.y - uy * head)
-            canvas.stroke(Shape(path([a, Point(b.x - ux * head * 0.8, b.y - uy * head * 0.8)])), width: width, color)
-            canvas.fill(Shape(path([b, Point(base.x - uy * wide, base.y + ux * wide), Point(base.x + uy * wide, base.y - ux * wide)]) + " Z"), color)
-        case .box: canvas.stroke(Shape("M\(n(r.x)) \(n(r.y)) H\(n(r.x + r.width)) V\(n(r.y + r.height)) H\(n(r.x)) Z"), width: width, color)
-        case .oval:
-            let (rx, ry) = (r.width / 2, r.height / 2)
-            canvas.stroke(Shape("M\(n(r.x)) \(n(r.y + ry)) A\(n(rx)) \(n(ry)) 0 1 1 \(n(r.x + r.width)) \(n(r.y + ry)) A\(n(rx)) \(n(ry)) 0 1 1 \(n(r.x)) \(n(r.y + ry)) Z"), width: width, color)
-        case .text: canvas.draw(layout, at: points[0])
-        }
-    }
-    /// Whether a click here means it.
-    func isHit(_ p: Point, reach: Double) -> Bool {
-        let near = width / 2 + reach
-        func distance(_ a: Point, _ b: Point) -> Double {
-            let (dx, dy) = (b.x - a.x, b.y - a.y), t = dx == 0 && dy == 0 ? 0 : max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)))
-            return hypot(p.x - a.x - dx * t, p.y - a.y - dy * t)
-        }
-        let r = bounds
-        switch kind {
-        case .pen, .line, .arrow: return points.count == 1 ? distance(points[0], points[0]) <= near : zip(points, points.dropFirst()).contains { distance($0, $1) <= near }
-        case .text: return r.insetBy(-reach).contains(p)
-        case .box: return r.insetBy(-near).contains(p) && !(r.width > near * 2 && r.height > near * 2 && r.insetBy(near).contains(p))
-        case .oval:
-            let (rx, ry) = (max(0.5, r.width / 2), max(0.5, r.height / 2)), d = hypot((p.x - r.x - rx) / rx, (p.y - r.y - ry) / ry)
-            return abs(d - 1) * min(rx, ry) <= near
-        }
-    }
-}
-
-final class PictureDocument: Document {
+final class PictureDocument: Document, Drawable {
     /// What it is like after each change. The pixels are shared, not copied.
     private struct State {
         /// All pixels; for a large picture only once they are needed.
@@ -105,10 +49,10 @@ final class PictureDocument: Document {
     var drawn: [Drawn] { now.drawn }
     override func extent(_ i: Int) -> Size { Size(Double(now.width), Double(now.height)) }
     /// One pixel of the picture is one of the screen. A drawing has the size it says.
-    override func unit(_ pixelScale: Double) -> Double { isDrawing ? 1 : 1 / pixelScale }
+    override func unit(_ pixelScale: Double) -> Double { isDrawing ? 1 : PreviewSettings.now.picturesAtPrintSize ? 96 / 72 : 1 / pixelScale }
     override func small(_ i: Int) -> Image? { frames.count > 1 ? frames[frame] : now.image }
     override func partScale(_ i: Int, wanted: Double) -> Double? {
-        guard !isDrawing, frames.count == 1, now.small.width < now.width, Double(now.small.width) < Double(now.width) * wanted else { return nil }
+        guard !isDrawing, previewBase == nil, frames.count == 1, now.small.width < now.width, Double(now.small.width) < Double(now.width) * wanted else { return nil }
         guard now.raster != nil else { load(); return nil }
         var scale = 1.0
         while scale / 2 >= wanted, scale > 1 / 64 { scale /= 2 }
@@ -167,7 +111,7 @@ final class PictureDocument: Document {
 
     // MARK: Changing it
 
-    override var canEdit: Bool { frames.count == 1 && !isDrawing }
+    override var canEdit: Bool { frames.count == 1 && !isDrawing && !isFileLocked }
     private func set(_ new: State) { now = new; onPages(); onLook(nil) }
     private func change(_ title: String, to new: State) {
         let old = now
@@ -179,6 +123,46 @@ final class PictureDocument: Document {
         while memory.reduce(0, +) > 1_500_000_000, memory.count > 1 { forget(1); memory.removeFirst() }
     }
     private var memory: [Int] = []
+
+    // MARK: Adjusting colour
+
+    /// What it was before Adjust Color shows how it would look.
+    private var previewBase: State?, previewTurn = 0
+    var shownRaster: Raster? { now.small }
+    func withAllPixels(_ action: @escaping (Raster) -> Void) { withPixels(action) }
+    /// Replaces the pixels, and keeps what was drawn on them.
+    func replaceKeepingDrawn(_ title: String, with raster: Raster) {
+        guard let small = Self.small(raster), let image = small.image else { return Sound.alert() }
+        change(title, to: State(raster: raster, small: small, image: image, width: raster.width, height: raster.height, isPainted: true, drawn: now.drawn))
+    }
+    /// Shows the picture adjusted, in fewer pixels, without a step to undo.
+    func preview(_ adjust: ColorAdjustment) {
+        let base = previewBase ?? now
+        previewBase = base
+        previewTurn += 1
+        let turn = previewTurn, fit = 2048 / Double(max(base.small.width, base.small.height))
+        let sample = fit >= 1 ? base.small : base.small.scaled(to: max(1, Int(Double(base.small.width) * fit)), max(1, Int(Double(base.small.height) * fit))) ?? base.small
+        Application.shared.loop.inBackground({ adjust.isNeutral ? sample : adjust.applied(to: sample) }) { [weak self] shown in
+            guard let self, turn == previewTurn, let base = previewBase, let image = shown.image else { return }
+            var new = base
+            (new.small, new.image) = (shown, image)
+            if base.raster === base.small { new.raster = nil }
+            now = new
+            onLook(nil)
+        }
+    }
+    /// The adjustment, on all pixels, as one step.
+    func commit(_ adjust: ColorAdjustment) {
+        guard let base = previewBase else { return }
+        previewBase = nil
+        previewTurn += 1
+        now = base
+        onLook(nil)
+        guard !adjust.isNeutral else { return }
+        withPixels { [weak self] raster in
+            Application.shared.loop.inBackground({ adjust.applied(to: raster) }) { self?.replaceKeepingDrawn(tr("Adjust Color", context: "undo"), with: $0) }
+        }
+    }
     private func replace(_ title: String, with raster: Raster) {
         guard let small = Self.small(raster), let image = small.image else { return Sound.alert() }
         change(title, to: State(raster: raster, small: small, image: image, width: raster.width, height: raster.height, isPainted: true))
@@ -192,8 +176,9 @@ final class PictureDocument: Document {
         guard !drawn.isEmpty else { return raster }
         guard let image = raster.image else { return nil }
         return Raster(width: raster.width, height: raster.height) { canvas in
-            canvas.draw(image, in: Rect(0, 0, Double(raster.width), Double(raster.height)))
-            for one in drawn { one.draw(canvas) }
+            let whole = Rect(0, 0, Double(raster.width), Double(raster.height))
+            canvas.draw(image, in: whole)
+            for one in drawn { one.draw(canvas, under: { $0.draw(image, in: whole) }) }
         }
     }
     func turn(_ o: Orientation) {
@@ -221,6 +206,9 @@ final class PictureDocument: Document {
             replace(tr("Adjust Size", context: "undo"), with: new)
         }
     }
+    func drawn(_ page: Int) -> [Drawn] { now.drawn }
+    var canDraw: Bool { canEdit && frames.count == 1 }
+    func setDrawn(_ title: String, _ drawn: [Drawn], on page: Int) { setDrawn(title, drawn) }
     func setDrawn(_ title: String, _ drawn: [Drawn]) {
         guard drawn != now.drawn else { return }
         var new = now

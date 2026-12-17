@@ -34,6 +34,8 @@ final class Strip: View {
     /// Puts items before another one, or at the end. Nil where the order is fixed.
     var onMove: ((IndexSet, Int) -> Void)?
     var onDelete: ((IndexSet) -> Void)?
+    /// A double click or Return on one.
+    var onActivate: ((Int) -> Void)?
     private(set) var selected = IndexSet([0])
     private var lead = 0, anchor = 0
     private var places: [Rect] = []
@@ -41,6 +43,11 @@ final class Strip: View {
     private var target: Int? { didSet { setNeedsDisplay() } }
     private var isDragging = false { didSet { setNeedsDisplay() } }
     private static let label = 22.0, gap = 10.0
+    /// All the pages large, side by side and in rows, in place of the document: the contact sheet.
+    var isSheet = false { didSet { setNeedsLayout(); setNeedsDisplay() } }
+    private var cells: [Rect] = []
+    /// Places pages in the contact sheet are given room for.
+    private static let sheetSide = 180.0
 
     func reload() {
         let count = count()
@@ -61,6 +68,10 @@ final class Strip: View {
         accessibilityChanged()
     }
     private func arrange(_ width: Double) -> ([Rect], Double) {
+        if isSheet {
+            let (all, height) = sheet(width)
+            return (all.map(\.page), height)
+        }
         let room = max(40, min(220, width - 44))
         var y = Self.gap, out: [Rect] = []
         for i in 0..<count() {
@@ -70,8 +81,32 @@ final class Strip: View {
         }
         return (out, y)
     }
+    /// Cells in rows, each page as large as fits in its cell, in the order of the language.
+    private func sheet(_ width: Double) -> ([(page: Rect, cell: Rect)], Double) {
+        let side = Self.sheetSide, columns = max(1, Int((width - Self.gap) / (side + Self.gap))), w = ((width - Self.gap) / Double(columns) - Self.gap).rounded(.down)
+        let room = w - 24, rtl = Theme.isRightToLeft
+        var out: [(Rect, Rect)] = [], y = Self.gap
+        let total = count()
+        for start in stride(from: 0, to: total, by: columns) {
+            let row = start..<min(total, start + columns)
+            let heights = row.map { i -> Double in let s = item(i).size; return max(8, (s.height * min(room / s.width, room * 1.3 / s.height)).rounded()) }
+            let tall = heights.max() ?? 0
+            for (n, i) in row.enumerated() {
+                let s = item(i).size, fit = min(room / s.width, room * 1.3 / s.height), pw = (s.width * fit).rounded(), ph = heights[n]
+                let column = rtl ? columns - 1 - n : n, x = Self.gap + Double(column) * (w + Self.gap)
+                let cell = Rect(x, y - 4, w, tall + Self.label + 12)
+                out.append((Rect((x + (w - pw) / 2).rounded(), y + tall - ph + 4, pw, ph), cell))
+            }
+            y += tall + Self.label + 12 + Self.gap
+        }
+        return (out, y)
+    }
     override func naturalSize(forWidth width: Double? = nil) -> Size { let width = width ?? 160; return Size(width, arrange(width).1) }
-    override func layout() { places = arrange(bounds.width).0; setNeedsDisplay(); showFaces() }
+    override func layout() {
+        if isSheet { let all = sheet(bounds.width).0; (places, cells) = (all.map(\.page), all.map(\.cell)) } else { (places, cells) = (arrange(bounds.width).0, []) }
+        setNeedsDisplay()
+        showFaces()
+    }
     override func visibleAreaChanged() { setNeedsDisplay(); showFaces() }
     private let faces = Faces()
     private func showFaces() {
@@ -82,7 +117,11 @@ final class Strip: View {
         }, press: { [unowned self] i in anchor = i; select([i], lead: i) })
     }
     override var accessibilityFocus: UInt64 { faces.focus(lead) ?? accessibilityID }
-    private func cell(_ i: Int) -> Rect { let r = places[i]; return Rect(8, r.y - Self.gap / 2, bounds.width - 16, r.height + Self.label + Self.gap - 2) }
+    private func cell(_ i: Int) -> Rect {
+        if isSheet, cells.indices.contains(i) { return cells[i] }
+        let r = places[i]
+        return Rect(8, r.y - Self.gap / 2, bounds.width - 16, r.height + Self.label + Self.gap - 2)
+    }
 
     override func draw(_ canvas: Canvas) {
         let visible = (superview?.superview as? ScrollView)?.visibleRect ?? bounds, isActive = isFocused && window?.isActive == true
@@ -92,9 +131,15 @@ final class Strip: View {
             canvas.shadow(r.offsetBy(0, 0.5), radius: 1, blur: 2, Color(0, 0, 0, 0.3))
             if let image = item.image() { canvas.draw(image, in: r, radius: 1.5) } else { canvas.fill(r, radius: 1.5, Color(1, 1, 1)) }
             var text = CachedText()
-            text.draw(item.label, in: Rect(10, r.y + r.height + 6, bounds.width - 20, 16), font: Font(size: 11, weight: isOn ? 600 : 400), color: isOn ? theme.text : theme.secondaryText, alignment: .center, on: canvas)
+            let under = isSheet ? cell(i).insetBy(4, 0) : Rect(10, 0, bounds.width - 20, 0)
+            text.draw(item.label, in: Rect(under.x, r.y + r.height + 6, under.width, 16), font: Font(size: 11, weight: isOn ? 600 : 400), color: isOn ? theme.text : theme.secondaryText, alignment: .center, on: canvas)
         }
-        if isDragging, let target, !places.isEmpty {
+        if isDragging, let target, !places.isEmpty, isSheet {
+            // A bar before the cell it goes before.
+            let r = cell(min(target, places.count - 1)), after = target >= places.count, rtl = Theme.isRightToLeft
+            let x = (after != rtl) ? r.x + r.width + Self.gap / 2 - 1.5 : r.x - Self.gap / 2 - 1.5
+            canvas.fill(Rect(x, r.y + 4, 3, r.height - 8), radius: 1.5, theme.accent)
+        } else if isDragging, let target, !places.isEmpty {
             let y = target < places.count ? places[target].y - Self.gap / 2 - 1 : places.last!.y + places.last!.height + Self.label
             canvas.fill(Rect(14, y - 1, bounds.width - 28, 3), radius: 1.5, theme.accent)
         }
@@ -116,6 +161,7 @@ final class Strip: View {
     override func mouseDown(_ event: MouseEvent) {
         (pressed, start) = (index(at: event.location), event.location)
         guard let i = pressed else { return }
+        if event.clickCount == 2, let onActivate { pressed = nil; return onActivate(i) }
         if event.modifiers.contains(.command) {
             var new = selected
             if new.contains(i), new.count > 1 { new.remove(i) } else { new.insert(i) }
@@ -127,7 +173,14 @@ final class Strip: View {
     }
     override func mouseDragged(_ event: MouseEvent) {
         guard onMove != nil, pressed != nil, hypot(event.location.x - start.x, event.location.y - start.y) > 5 || isDragging else { return }
-        target = places.indices.first { event.location.y < places[$0].y + places[$0].height / 2 } ?? places.count
+        if isSheet {
+            // The cell under the pointer, before or after it by which half.
+            let p = event.location, rtl = Theme.isRightToLeft
+            if let i = places.indices.first(where: { cell($0).insetBy(-Self.gap / 2).contains(p) }) {
+                let c = cell(i), before = (p.x < c.x + c.width / 2) != rtl
+                target = before ? i : i + 1
+            }
+        } else { target = places.indices.first { event.location.y < places[$0].y + places[$0].height / 2 } ?? places.count }
         isDragging = true
         if let scroller = superview?.superview as? ScrollView {
             let area = scroller.visibleRect
@@ -158,16 +211,22 @@ final class Strip: View {
         }
         guard count > 0, event.modifiers.isEmpty || shift else { return false }
         switch event.key {
-        case .up, .left: return go(lead - 1)
-        case .down, .right: return go(lead + 1)
+        case .up where isSheet: return go(lead - columns)
+        case .down where isSheet: return go(lead + columns)
+        case .left: return go(lead + (Theme.isRightToLeft && isSheet ? 1 : -1))
+        case .right: return go(lead + (Theme.isRightToLeft && isSheet ? -1 : 1))
+        case .up: return go(lead - 1)
+        case .down: return go(lead + 1)
         case .home: return go(0)
         case .end: return go(count - 1)
         case .pageUp: return go(lead - 5)
         case .pageDown: return go(lead + 5)
         case .deleteBackward, .deleteForward: guard canPerform(.delete) else { return false }; perform(.delete); return true
+        case .returnKey: guard let onActivate else { return false }; onActivate(lead); return true
         default: return false
         }
     }
+    private var columns: Int { max(1, cells.prefix { abs($0.y - (cells.first?.y ?? 0)) < 1 }.count) }
     override func canPerform(_ command: EditCommand) -> Bool { command == .selectAll || command == .delete && onDelete != nil && selected.count < count() }
     override func perform(_ command: EditCommand) {
         if command == .selectAll { (selected, anchor) = (IndexSet(0..<count()), 0); setNeedsDisplay(); accessibilityChanged() }
@@ -185,6 +244,9 @@ final class PlaceList: View {
     struct Line { var text: String, note: String, level: Int }
     var lines: [Line] = [] { didSet { lead = nil; setNeedsLayout(); setNeedsDisplay() } }
     var empty = "", onOpen: (Int) -> Void = { _ in }
+    /// What can be done with a line, such as removing a bookmark.
+    var menu: (Int) -> Menu? = { _ in nil }
+    var onDelete: ((Int) -> Void)?
     private(set) var lead: Int?
     private static let row = 26.0
 
@@ -233,7 +295,14 @@ final class PlaceList: View {
         let i = Int((event.location.y - 6) / Self.row)
         if lines.indices.contains(i) { show(i); onOpen(i) }
     }
+    override func menu(for event: MouseEvent) -> Menu? {
+        let i = Int((event.location.y - 6) / Self.row)
+        guard lines.indices.contains(i) else { return nil }
+        show(i)
+        return menu(i)
+    }
     override func keyDown(_ event: KeyEvent) -> Bool {
+        if event.modifiers.isEmpty, event.key == .deleteBackward || event.key == .deleteForward, let lead, let onDelete { onDelete(lead); return true }
         guard event.modifiers.isEmpty, event.key == .up || event.key == .down, !lines.isEmpty else { return false }
         let i = max(0, min(lines.count - 1, (lead ?? -1) + (event.key == .up ? -1 : 1)))
         show(i)

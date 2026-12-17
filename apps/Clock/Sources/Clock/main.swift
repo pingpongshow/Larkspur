@@ -5,6 +5,8 @@ import LarkspurSystem
 // The same program draws small pictures of files, locked in.
 if Thumbnail.runIfAsked() { exit(0) }
 
+// Its own orange, as on the Mac, while the user keeps the usual blue.
+Theme.ownAccent = .orange
 let app = Application.shared
 app.name = tr("Clock")
 app.version = "0.1"
@@ -24,8 +26,10 @@ func changed() {
     ClockWindow.current?.refresh()
     MainMenu.refreshers()
     Ringer.shared.check()
+    MenuBarTimer.shared.update()
 }
 ClockSettings.store.onChange = changed
+MenuBarTimer.shared.update()
 RegionSettings.store.onChange = changed
 
 func handle(_ request: AppService.Request, _ token: String?) {

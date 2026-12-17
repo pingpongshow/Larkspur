@@ -32,6 +32,16 @@ def grab(): return subprocess.run(["true"]) and Image.open(shot_now()).convert("
 def shot_now(): shot("now"); return f"{OUT}/now.png"
 def color(x, y): return grab().getpixel((int(x * SCALE), int(y * SCALE)))
 SCALE = None
+def menu(*path):
+    """Chooses in the menu bar, through submenus."""
+    bar = next(n for n in everything(shell()) if role(n) == "menu bar"); next(n for n in children(bar) if n.get_name() == path[0]).do_action(0)
+    for item in path[1:]:
+        found = lambda: [n for m in everything(shell()) if role(m) == "menu" for n in children(m) if n.get_name() == item]
+        if not wait(found): key(e.KEY_ESC); return check(f"the menu has {item}", False, [n.get_name() for m in everything(shell()) if role(m) == "menu" for n in children(m)])
+        settle(); found()[-1].do_action(0); pump(0.4)
+def value(n):
+    try: return Atspi.Text.get_text(n.get_text_iface(), 0, -1)
+    except Exception: return ""
 
 # --- A document
 check("it opens", wait(lambda: title() == "Guide.pdf", 10), titles()); wait(lambda: see(1)); settle(); pump(0.6); shot("01-document"); SCALE = Image.open(f"{OUT}/01-document.png").width / WIDTH
@@ -60,6 +70,37 @@ key(CMD, ALT, e.KEY_G); wait(lambda: has("Go", BUTTON)); settle(); type_text("1"
 mid = lambda n: (lambda r: (r[0] + r[2] / 2, r[1] + r[3] / 2))(app.place(n)); click(*mid(row("2"))); wait(lambda: chosen() == ["2"]); settle(); key(e.KEY_BACKSPACE); check("a page is deleted", wait(lambda: where().endswith("of 11")), where()); key(CMD, e.KEY_Z); check("and comes back", wait(lambda: where().endswith("of 12")), where())
 settle(); a, b = mid(row("1")), mid(row("3")); drag(a, (b[0], b[1] + 20)); pump(0.3); key(CMD, e.KEY_R); settle(); pump(0.8); shot("12-arranged"); key(CMD, e.KEY_S); check("moved, turned and saved", wait(lambda: [q[:2] for q in pdf(D + "Guide.pdf")[:4]] == [("Chapter 2", 595), ("Chapter 3", 595), ("Chapter 1", 842), ("Chapter 4", 595)], 8), pdf(D + "Guide.pdf")[:4])
 check("nothing to save any more", "edited" not in " ".join(app.said()).lower())
+# --- Drawing on pages: a shape, a note, a signature
+def disk_page(path, n=1):
+    """A page of the document on the disk, as a picture."""
+    subprocess.run(["pdftoppm", "-r", "36", "-f", str(n), "-l", str(n), "-png", "-singlefile", path, HOME + "/page"], check=True); return Image.open(HOME + "/page.png").convert("RGB")
+def reds(im): return sum(1 for c in im.getdata() if c[0] > 200 and c[1] < 120 and c[2] < 110)
+TOOL = BUTTON + ("toggle button",); was = where().split()[0]
+key(CMD, ALT, e.KEY_G); wait(lambda: has("Go", BUTTON)); settle(); type_text("1"); key(e.KEY_ENTER); wait(lambda: where() == "1 of 12"); settle(); before = reds(disk_page(D + "Guide.pdf"))
+key(CMD, e.KEY_9); settle(); pump(0.4); key(CMD, SHIFT, e.KEY_A); check("markup for documents", wait(lambda: has("Shapes", BUTTON) and has("Note", BUTTON) and has("Sign", BUTTON))); settle()
+app.press("Shapes", TOOL); app.pick("Rounded Rectangle"); drag(at(1, 80, 420), at(1, 300, 560)); pump(0.3)
+check("the rectangle is drawn", wait(lambda: any(c[0] > 200 and c[1] < 120 for c in [color(*at(1, 80 + k, 490)) for k in (-2, 0, 2)])), [color(*at(1, 80 + k, 490)) for k in (-2, 0, 2)])
+app.press("Shapes", TOOL); app.pick("Loupe"); drag(at(1, 330, 250), at(1, 430, 330)); pump(0.3)
+app.press("Note"); click(*at(1, 460, 420)); pump(0.3); type_text("Water at dawn"); key(e.KEY_ENTER); pump(0.3); app.press("Select"); settle(); pump(0.4); shot("12b-drawn-on-page")
+key(CMD, ALT, e.KEY_4); check("the note is listed", wait(lambda: any(r[0] == "Water at dawn" for r in rows())), rows()); key(CMD, ALT, e.KEY_2); wait(lambda: rows() and rows()[0][0].isdigit())
+app.press("Sign"); app.pick("Create Signature…"); check("a place to sign", wait(lambda: has("Create Signature"))); settle(); pad = next(n for n in everything(app.front()) if n.get_name() == "Signature" and role(n) in ("image",)); r = app.place(pad)
+drag((r[0] + 60, r[1] + 110), (r[0] + 140, r[1] + 60)); drag((r[0] + 140, r[1] + 60), (r[0] + 220, r[1] + 115)); drag((r[0] + 230, r[1] + 90), (r[0] + 330, r[1] + 80)); settle(); shot("12c-signature"); app.press("Done")
+check("the signature is kept", wait(lambda: not has("Create Signature")), app.said()[-10:]); app.press("Sign"); app.pick("Signature"); pump(0.4); settle(); shot("12d-signed")
+key(CMD, e.KEY_S); check("saved as a note", wait(lambda: ("note", "ffd54a") in pdf(D + "Guide.pdf")[0][2], 8), pdf(D + "Guide.pdf")[0]); check("and the drawing is on the page", reds(disk_page(D + "Guide.pdf")) > before + 100, (before, reds(disk_page(D + "Guide.pdf"))))
+[key(CMD, e.KEY_Z) for _ in range(4)]; pump(0.4); key(CMD, e.KEY_S); check("taken back and saved", wait(lambda: pdf(D + "Guide.pdf")[0][2] == [] and reds(disk_page(D + "Guide.pdf")) <= before + 20, 8), pdf(D + "Guide.pdf")[0]); key(CMD, SHIFT, e.KEY_A); pump(0.3)
+key(CMD, ALT, e.KEY_G); wait(lambda: has("Go", BUTTON)); settle(); type_text(was); key(e.KEY_ENTER); wait(lambda: where().split()[0] == was); settle()
+# --- Pages put in, the file itself, a slideshow, settings
+n0 = int(where().split(" of ")[1]); menu("Edit", "Insert", "Blank Page"); check("a blank page", wait(lambda: where() and where().endswith(f"of {n0 + 1}"), 10), where()); settle(); pump(0.5); shot("13a-blank-page")
+key(CMD, e.KEY_Z); check("undone", wait(lambda: where().endswith(f"of {n0}")), where()); key(CMD, SHIFT, e.KEY_Z); check("and done again", wait(lambda: where().endswith(f"of {n0 + 1}")), where())
+key(CMD, e.KEY_S); check("saved with it", wait(lambda: len(pdf(D + "Guide.pdf")) == n0 + 1, 8), len(pdf(D + "Guide.pdf"))); blank = int(where().split()[0]) - 1; check("it is blank", pdf(D + "Guide.pdf")[blank][0] == "", pdf(D + "Guide.pdf")[blank])
+menu("Edit", "Delete Page"); key(CMD, e.KEY_S); check("and deleted again", wait(lambda: len(pdf(D + "Guide.pdf")) == n0, 8), len(pdf(D + "Guide.pdf")))
+menu("File", "Duplicate"); check("a copy", wait(lambda: title() == "Guide copy.pdf" and os.path.exists(D + "Guide copy.pdf"), 10), (titles(), os.listdir(D))); key(CMD, e.KEY_W); wait(lambda: title() == "Guide.pdf"); os.remove(D + "Guide copy.pdf")
+menu("File", "Rename…"); check("asks for a name", wait(lambda: has("Rename", BUTTON))); settle(); shot("13b-rename"); type_text("Garden Guide"); key(e.KEY_ENTER); check("renamed", wait(lambda: title() == "Garden Guide.pdf" and os.path.exists(D + "Garden Guide.pdf") and not os.path.exists(D + "Guide.pdf")), (title(), os.listdir(D)))
+menu("File", "Rename…"); wait(lambda: has("Rename", BUTTON)); settle(); type_text("Guide"); key(e.KEY_ENTER); check("and back", wait(lambda: title() == "Guide.pdf" and os.path.exists(D + "Guide.pdf")), (title(), os.listdir(D)))
+menu("File", "Lock"); check("locked", wait(lambda: any("Locked" in n.get_name() for n in nodes()) and not os.access(D + "Guide.pdf", os.W_OK)), where()); settle(); shot("13c-locked"); menu("File", "Unlock"); check("unlocked", wait(lambda: os.access(D + "Guide.pdf", os.W_OK) and not any("Locked" in n.get_name() for n in nodes())))
+slide = lambda: next((value(n) or n.get_description() for n in nodes("Slideshow", ("image",))), None)
+key(CMD, SHIFT, e.KEY_F); check("a slideshow", wait(lambda: slide() and slide().endswith(f"of {n0}"), 8), slide()); first = slide(); pump(1.5); shot("13d-slideshow"); key(e.KEY_RIGHT); check("the next slide", wait(lambda: slide() != first), slide()); key(e.KEY_ESC); check("it ends", wait(lambda: slide() is None and title() == "Guide.pdf"), titles())
+key(CMD, e.KEY_COMMA); check("settings", wait(lambda: has("General", ("page tab",)) and has("Bookmarks", ("page tab",)))); settle(); shot("13e-settings"); app.press("PDF", ("page tab",)); check("the PDF tab", wait(lambda: has("Zoom 100%"))); app.press("General", ("page tab",)); key(CMD, e.KEY_W); wait(lambda: title() == "Guide.pdf")
 # --- Info, printing, a page as a picture
 key(CMD, e.KEY_I); check("info", wait(lambda: has("The Larkspur Guide") and has("A. Gardener"))); settle(); shot("13-info"); key(CMD, e.KEY_W); wait(lambda: title() == "Guide.pdf"); key(CMD, e.KEY_P); check("printing", wait(lambda: has("Print “Guide.pdf”"))); pump(1.6); settle(); shot("14-print"); app.press("Cancel")
 # --- Other files
@@ -74,17 +115,25 @@ def corners():
     def name(px, py): c = im.getpixel((int(px * SCALE), int(py * SCALE))); return min(names, key=lambda k: sum(abs(a - b) for a, b in zip(names[k], c)))
     return [name(x + 5, y + 5), name(x + w - 6, y + 5), name(x + w - 6, y + h - 6), name(x + 5, y + h - 6)]
 check("the camera's side is up", corners() == ["yellow", "red", "green", "blue"], corners()); before = Image.open(P + "Photo.jpg"); scan = before.tobytes(); key(CMD, e.KEY_L); settle(); pump(0.3); check("turned left", corners() == ["red", "green", "blue", "yellow"], corners()); key(CMD, e.KEY_S); check("saved without a loss", wait(lambda: Image.open(P + "Photo.jpg").getexif().get(0x112) == 1) and Image.open(P + "Photo.jpg").tobytes() == scan and Image.open(P + "Photo.jpg").getexif().get(0x110) == "Larkspur Cam 3", Image.open(P + "Photo.jpg").getexif().get(0x112))
-key(CMD, e.KEY_I); check("what the camera wrote", wait(lambda: has("1/250 s, ƒ/2.8, ISO 200, 35 mm")), app.said()[-30:]); settle(); shot("18-photo-info"); key(CMD, e.KEY_W); wait(lambda: title() == "Photo.jpg")
+key(CMD, e.KEY_I); check("the inspector's tabs", wait(lambda: has("General", ("page tab",)) and has("Keywords", ("page tab",)))); app.press("More Info", ("page tab",)); check("what the camera wrote", wait(lambda: has("1/250 s, ƒ/2.8, ISO 200, 35 mm")), app.said()[-30:]); settle(); shot("18-photo-info")
+app.press("Keywords", ("page tab",)); settle(); type_text("garden"); key(e.KEY_ENTER); check("a keyword is a tag of the file", wait(lambda: b"garden" in (os.getxattr(P + "Photo.jpg", "user.xdg.tags") if "user.xdg.tags" in os.listxattr(P + "Photo.jpg") else b"")), os.listxattr(P + "Photo.jpg")); shot("18b-keywords"); key(CMD, e.KEY_W); wait(lambda: title() == "Photo.jpg")
 key(e.KEY_RIGHT); check("the next picture", wait(lambda: title() == "Scene.png" and chosen() == ["Scene.png"]), (title(), chosen())); settle()
 box = lambda: app.place(next(n for n in everything(app.front()) if n.get_name() == title() and role(n) in ("image", "icon"))); spot = lambda fx, fy: (box()[0] + fx * box()[2], box()[1] + fy * box()[3])
 drag(spot(.25, .25), spot(.75, .75)); pump(0.2); shot("19-selected"); key(CMD, e.KEY_K); settle(); pump(0.3); key(CMD, e.KEY_S); size = lambda f: Image.open(P + f).size; check("cropped", wait(lambda: near(size("Scene.png"), (400, 300), 4)), size("Scene.png")); key(CMD, e.KEY_Z); pump(0.3); key(CMD, e.KEY_S); check("undone", wait(lambda: size("Scene.png") == (800, 600)), size("Scene.png")); check("and as it was", corners() == ["red", "green", "blue", "yellow"], corners())
 # --- Drawing on it
-key(CMD, SHIFT, e.KEY_A); check("the bar for drawing", wait(lambda: has("Arrow", BUTTON))); settle(); app.press("Arrow"); drag(spot(.2, .8), spot(.5, .3)); app.press("Rectangle"); drag(spot(.55, .15), spot(.8, .45)); app.press("Oval"); drag(spot(.1, .1), spot(.3, .35)); app.press("Draw"); drag(spot(.6, .8), spot(.9, .7)); app.press("Text"); click(*spot(.35, .6)); pump(0.3); type_text("hello there"); key(e.KEY_ENTER); pump(0.3); app.press("Select"); settle(); shot("20-drawn")
+key(CMD, SHIFT, e.KEY_A); check("the bar for drawing", wait(lambda: has("Shapes", BUTTON))); settle(); app.press("Shapes", TOOL); app.pick("Arrow"); drag(spot(.2, .8), spot(.5, .3)); app.press("Shapes", TOOL); app.pick("Rectangle"); drag(spot(.55, .15), spot(.8, .45)); app.press("Shapes", TOOL); app.pick("Oval"); drag(spot(.1, .1), spot(.3, .35)); app.press("Draw"); drag(spot(.6, .8), spot(.9, .7)); app.press("Text"); click(*spot(.35, .6)); pump(0.3); type_text("hello there"); key(e.KEY_ENTER); pump(0.3); app.press("Select"); settle(); shot("20-drawn")
 bx, by = spot(.55, .3); click(bx, by); pump(0.2); drag((bx, by), (bx + 30, by + 20)); pump(0.3); settle(); shot("21-moved"); key(CMD, e.KEY_S); red = lambda: sum(1 for c in Image.open(P + "Scene.png").convert("RGB").getdata() if c[0] > 240 and 40 < c[1] < 75 and 30 < c[2] < 65); check("drawn into the file", wait(lambda: red() > 4000), red()); n = red(); key(CMD, e.KEY_Z); pump(0.4); click(*spot(.2, .8)); pump(0.2); key(e.KEY_BACKSPACE); pump(0.3); key(CMD, e.KEY_S); check("the arrow is deleted", wait(lambda: 1000 < red() < n - 1000), (n, red()))
 key(CMD, e.KEY_A); key(CMD, e.KEY_C); check("copied as a picture", wait(lambda: Image.open(io.BytesIO(copied(app, "image/png"))).size == (800, 600), 8)); key(CMD, SHIFT, e.KEY_A); pump(0.3)
 # --- Size, and another format
-menu = lambda *path: (key(CTRL, e.KEY_F2), pump(0.3))
-key(e.KEY_ESC); move(*spot(.5, .5)); key(CMD, SHIFT, e.KEY_S); check("the dialog comes", wait(lambda: app.in_dialog("Name"), 10)); settle(); pump(0.6); shot("22-export"); key(CMD, e.KEY_A); type_text("other.jpg"); key(e.KEY_ENTER); check("exported as JPEG", wait(lambda: Image.open(P + "other.jpg").format == "JPEG" and size("other.jpg") == (800, 600), 8), os.listdir(P))
+key(e.KEY_ESC); move(*spot(.5, .5)); key(CMD, SHIFT, ALT, e.KEY_S); check("the dialog comes", wait(lambda: app.in_dialog("Name"), 10)); settle(); pump(0.6); shot("22-export"); key(CMD, e.KEY_A); type_text("other.jpg"); key(e.KEY_ENTER); check("exported as JPEG", wait(lambda: Image.open(P + "other.jpg").format == "JPEG" and size("other.jpg") == (800, 600), 8), os.listdir(P))
+# --- As a PDF document, colours, Instant Alpha
+menu("File", "Export as PDF…"); check("asks where", wait(lambda: app.in_dialog("Name"), 10)); settle(); key(CMD, e.KEY_A); type_text("Scene.pdf"); key(e.KEY_ENTER); check("a PDF document of it", wait(lambda: os.path.exists(P + "Scene.pdf") and pdf(P + "Scene.pdf") and pdf(P + "Scene.pdf")[0][1] == 800, 10), os.listdir(P))
+light = lambda: sum(Image.open(P + "Scene.png").convert("L").resize((40, 30)).getdata()); was_light = light()
+menu("Tools", "Adjust Color…"); check("the panel", wait(lambda: has("Exposure", ("slider",)))); settle(); r = app.place(nodes("Exposure", ("slider",))[0]); click(r[0] + r[2] * 0.85, r[1] + r[3] / 2); pump(0.8); settle(); shot("22b-adjust-color"); app.press("Done")
+key(CMD, e.KEY_S); check("lighter in the file", wait(lambda: light() > was_light * 1.15, 10), (was_light, light())); key(CMD, e.KEY_Z); pump(0.3); key(CMD, e.KEY_S); check("and as it was", wait(lambda: abs(light() - was_light) < was_light * 0.02, 10), (was_light, light()))
+menu("Tools", "Instant Alpha"); sx, sy = spot(.5, .12); move(sx, sy); press_at = (sx, sy); drag((sx, sy), (sx + 20, sy)); pump(0.4); settle(); shot("22c-instant-alpha"); key(e.KEY_BACKSPACE); key(CMD, e.KEY_S)
+clear = lambda: Image.open(P + "Scene.png").convert("RGBA").getpixel((400, 72))[3]; check("the sky is transparent", wait(lambda: clear() == 0, 10), clear()); check("the hills are not", Image.open(P + "Scene.png").convert("RGBA").getpixel((400, 560))[3] == 255)
+key(CMD, e.KEY_Z); pump(0.3); key(CMD, e.KEY_S); check("and back", wait(lambda: clear() == 255, 10), clear()); key(e.KEY_ESC); key(CMD, SHIFT, e.KEY_A); pump(0.3)
 # --- A large one, a moving one, a drawing
 key(CMD, ALT, e.KEY_DOWN); check("a large one", wait(lambda: title() == "Huge.jpg"), title()); settle(); pump(0.4); key(CMD, e.KEY_0); check("all its pixels", wait(lambda: box()[2] * SCALE == 9000, 6), box()); pump(1.5); settle(); shot("23-all-pixels"); t0 = time.time(); key(CMD, e.KEY_9); key(CMD, e.KEY_R); check("turned quickly", wait(lambda: box()[3] > box()[2], 8) and time.time() - t0 < 5, (box(), time.time() - t0)); print(f"      54 megapixels turned in {time.time() - t0:.2f} s"); settle(); key(CMD, e.KEY_Z); pump(0.4)
 key(CMD, ALT, e.KEY_DOWN); wait(lambda: title() == "Moving.gif"); settle(1); seen = set()

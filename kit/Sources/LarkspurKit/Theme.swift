@@ -76,6 +76,13 @@ public struct Theme: Sendable {
     /// For what lies on a picture and not on windows: it looks the same at any
     /// time of the day. Set before the app starts.
     @_spi(Shell) public nonisolated(unsafe) static var fixedAppearance: Appearance?
+    /// An app's own colour, such as the orange of Clock. It shows while the user keeps the
+    /// system's blue, as apps on a Mac keep theirs with Multicolor. Set before the app starts.
+    public nonisolated(unsafe) static var ownAccent: AccentColor? { didSet { current = make(appearance, accentColor) } }
+    private static func make(_ appearance: Appearance, _ accent: AccentColor) -> Theme {
+        let shown = accent == .blue ? ownAccent ?? .blue : accent
+        return appearance == .dark ? .dark(shown) : .light(shown)
+    }
 
     /// The app is passed on because this may come while it is still being made,
     /// when `Application.shared` would wait for itself.
@@ -83,7 +90,7 @@ public struct Theme: Sendable {
         let appearance = fixedAppearance ?? appearance
         guard (appearance, accent, reducesMotion) != (self.appearance, accentColor, self.reducesMotion) else { return }
         (self.appearance, accentColor, self.reducesMotion) = (appearance, accent, reducesMotion)
-        current = appearance == .dark ? .dark(accent) : .light(accent)
+        current = make(appearance, accent)
         app.themeChanged()
         onChange()
     }

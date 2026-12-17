@@ -29,7 +29,11 @@ final class Desk: View {
         animationChanged()
         scroller.setNeedsLayout()
     }
-    func firstShown() { fit = document.isPaper ? .width : .whole; animationChanged() }
+    func firstShown() {
+        fit = document.isPaper ? .width : .whole
+        if document.isPaper, PreviewSettings.now.pdfAtActualSize { (fit, zoom) = (.none, 1) }
+        animationChanged()
+    }
 
     // MARK: Places
 
@@ -205,6 +209,8 @@ final class Desk: View {
     private var settling: EventLoop.Timer?
 
     /// Some pages look different now; what there was is shown until the new is there.
+    /// What is drawn on top changed.
+    func drawnChanged() { setNeedsDisplay(); update() }
     func looksChanged(_ ids: Set<Int>?) {
         for (id, layer) in layers where ids?.contains(id) ?? true {
             if document.isPaper { old[id] = layer.parts.isEmpty ? old[id] : layer }
@@ -230,7 +236,9 @@ final class Desk: View {
             let id = document.id(i), r = places[i]
             _ = document.small(i)
             pdf?.prepare(i)
-            guard let scale = document.partScale(i, wanted: r.width * pixelScale / document.extent(i).width) else { layers[id] = nil; old[id] = nil; continue }
+            // A loupe shows the page larger, and sharp.
+            let loupe = pdf?.drawn(i).contains { $0.kind == .loupe } == true || drawing?.kind == .loupe && i == drawPage ? Drawn.loupeZoom : 1
+            guard let scale = document.partScale(i, wanted: r.width * pixelScale * loupe / document.extent(i).width) else { layers[id] = nil; old[id] = nil; continue }
             if layers[id]?.scale != scale {
                 if let last = layers[id], !last.parts.isEmpty { old[id] = last }
                 layers[id] = Layer(scale)
@@ -293,7 +301,7 @@ final class Desk: View {
     // MARK: Drawing
 
     override func draw(_ canvas: Canvas) {
-        let isDark = theme.windowBackground.r < 0.5
+        let isDark = PreviewWindow.background(theme).r < 0.5
         for i in inView(10) where isShown(i) {
             let r = places[i], id = document.id(i)
             if document.isPaper {
@@ -405,22 +413,43 @@ final class Desk: View {
     }
     func selectNothing() { if selection != nil { selection = nil }; if area != nil { area = nil }; if chosen != nil { chosen = nil } }
 
-    // MARK: Pictures: cutting and drawing
+    // MARK: Pictures and pages: cutting and drawing
 
-    enum Tool: Equatable { case select, draw(Drawn.Kind) }
-    var tool = Tool.select { didSet { chosen = nil; if tool != .select { area = nil }; endText(); cursorChanged() } }
-    /// For what is drawn next. The width is in points on the screen.
-    var ink = Color(hex: 0xFF3B30), width = 4.0
+    enum Tool: Equatable { case select, draw(Drawn.Kind), sketch, instantAlpha }
+    var tool = Tool.select { didSet { chosen = nil; if tool != .select { area = nil }; if tool != .instantAlpha { (alpha, isAlphaHeld) = (nil, false) }; endText(); cursorChanged() } }
+    /// For what is drawn next. The width is in points on the screen; that of text too.
+    var ink = Color(hex: 0xFF3B30), width = 4.0, fill: Color?, textSize = 0.0
     /// Part of the picture, in its pixels.
     private(set) var area: Rect? { didSet { setNeedsDisplay(); onSelect() } }
-    /// One of those drawn, to move or delete.
+    /// One of those drawn, to move or delete, on `drawPage`.
     private(set) var chosen: Int? { didSet { setNeedsDisplay(); onSelect() } }
     private var drawing: Drawn? { didSet { setNeedsDisplay() } }
-    private enum Grip { case new(Point), move(Point, Rect), edge(Rect, dx: Int, dy: Int), drawn(Point, Int, Drawn) }
+    private enum Grip { case new(Point), move(Point, Rect), edge(Rect, dx: Int, dy: Int), drawn(Point, Int, Drawn), resize(Int, Drawn, dx: Int, dy: Int) }
     private var grip: Grip?
+    /// What is drawn on: the picture, or the PDF document where it may be changed.
+    private var target: Drawable? { if let pdf { return pdf.canDraw ? pdf : nil }; return picture }
+    var canDraw: Bool { target?.canDraw == true }
+    /// The page that is drawn on, or of which one is chosen.
+    private(set) var drawPage = 0
+    private var drawnHere: [Drawn] { target?.drawn(drawPage) ?? [] }
+    var chosenDrawn: Drawn? { chosen.flatMap { drawnHere[safe: $0] } }
     private var place: Rect? { places.indices.contains(current) && isShown(current) ? places[current] : nil }
-    private func pixel(_ p: Point) -> Point { guard let place else { return p }; return Point((p.x - place.x) / pointsPerUnit, (p.y - place.y) / pointsPerUnit) }
-    private func onScreen(_ r: Rect) -> Rect { let place = place ?? bounds, f = pointsPerUnit; return Rect(place.x + r.x * f, place.y + r.y * f, r.width * f, r.height * f) }
+    /// A place on the screen, on the page drawn on: in pixels of the picture, or points of the page in the file.
+    private func pixel(_ p: Point) -> Point {
+        if let pdf, places.indices.contains(drawPage) {
+            let r = places[drawPage]
+            return Point((p.x - r.x) / pointsPerUnit, (p.y - r.y) / pointsPerUnit).turned(4 - pdf.pages[drawPage].quarters, on: pdf.extent(drawPage))
+        }
+        guard let place else { return p }
+        return Point((p.x - place.x) / pointsPerUnit, (p.y - place.y) / pointsPerUnit)
+    }
+    private func onScreen(_ r: Rect) -> Rect {
+        if pdf != nil { return screen(r, drawPage) }
+        let place = place ?? bounds, f = pointsPerUnit
+        return Rect(place.x + r.x * f, place.y + r.y * f, r.width * f, r.height * f)
+    }
+    /// The size of what is drawn on, in its units.
+    private var drawExtent: Size { pdf.map { $0.sizeInFile(drawPage) } ?? picture.map { Size(Double($0.width), Double($0.height)) } ?? Size(1, 1) }
 
     private func handles(_ r: Rect) -> [(dx: Int, dy: Int, at: Point)] {
         var out: [(dx: Int, dy: Int, at: Point)] = []
@@ -429,58 +458,153 @@ final class Desk: View {
         }
         return out
     }
+    /// Those that can be made larger by their corners.
+    private static func isSized(_ one: Drawn) -> Bool { one.kind != .text && one.kind != .note && one.kind != .pen && one.kind != .line && one.kind != .arrow }
     private func drawPicture(_ canvas: Canvas) {
+        if let pdf { return drawOnPages(canvas, pdf) }
         guard let picture, let place else { return }
         canvas.clipped(to: place) {
             canvas.mapped(to: Rect(place.x, place.y, pointsPerUnit, pointsPerUnit)) {
-                for (i, one) in picture.drawn.enumerated() where !(isMoving && i == chosen) && i != editing?.index { one.draw(canvas) }
-                drawing?.draw(canvas)
+                let image = picture.small(0), size = Rect(0, 0, Double(picture.width), Double(picture.height)), under = { (canvas: Canvas) in if let image { canvas.draw(image, in: size) } }
+                for (i, one) in picture.drawn.enumerated() where !(isMoving && i == chosen) && i != editing?.index { one.draw(canvas, under: under) }
+                drawing?.draw(canvas, under: under)
             }
         }
-        let white = Color(1, 1, 1), accent = theme.accent
-        if let chosen, picture.drawn.indices.contains(chosen) {
-            canvas.stroke(onScreen((isMoving ? drawing : nil)?.bounds ?? picture.drawn[chosen].bounds).insetBy(-6), radius: 4, width: 1.5, accent)
-        }
+        drawChosen(canvas)
+        if let alpha, let tint = alpha.tint { canvas.draw(tint, in: place) }
         guard let area else { return }
+        let white = Color(1, 1, 1)
         let r = onScreen(area), dim = Color(0, 0, 0, 0.45)
         for part in [Rect(place.x, place.y, place.width, r.y - place.y), Rect(place.x, r.y + r.height, place.width, place.y + place.height - r.y - r.height),
                      Rect(place.x, r.y, r.x - place.x, r.height), Rect(r.x + r.width, r.y, place.x + place.width - r.x - r.width, r.height)] where !part.isEmpty { canvas.fill(part, dim) }
         canvas.stroke(r.insetBy(-1), width: 1, Color(0, 0, 0, 0.35))
         canvas.stroke(r, width: 1, white)
-        if r.width > 24, r.height > 24 {
-            for handle in handles(r) {
-                let dot = Rect(handle.at.x - 4, handle.at.y - 4, 8, 8)
-                canvas.fill(dot.insetBy(-1), radius: 5, Color(0, 0, 0, 0.3))
-                canvas.fill(dot, radius: 4, white)
-            }
-        }
+        if r.width > 24, r.height > 24 { drawHandles(canvas, r) }
         let text = TextLayout("\(Int(area.width)) × \(Int(area.height))", font: Font(size: 11, weight: 600), color: white), box = Rect(r.x + r.width / 2 - text.width / 2 - 7, min(r.y + r.height + 8, visible.y + visible.height - 24), text.width + 14, 18)
         canvas.fill(box, radius: 9, Color(0, 0, 0, 0.65))
         canvas.draw(text, at: Point(box.x + 7, box.y + (18 - text.height) / 2))
     }
-    private var isMoving: Bool { if case .drawn = grip, drawing != nil { true } else { false } }
+    private func drawHandles(_ canvas: Canvas, _ r: Rect) {
+        for handle in handles(r) {
+            let dot = Rect(handle.at.x - 4, handle.at.y - 4, 8, 8)
+            canvas.fill(dot.insetBy(-1), radius: 5, Color(0, 0, 0, 0.3))
+            canvas.fill(dot, radius: 4, Color(1, 1, 1))
+        }
+    }
+    /// What was drawn on each page in view, turned with its page.
+    private func drawOnPages(_ canvas: Canvas, _ pdf: PDFDocument) {
+        for i in inView(10) where isShown(i) {
+            let all = pdf.drawn(i), here = i == drawPage
+            guard !all.isEmpty || here && drawing != nil else { continue }
+            let r = places[i], q = pdf.pages[i].quarters, size = pdf.sizeInFile(i), shown = pdf.extent(i), id = document.id(i)
+            // What a loupe shows: the sharpest pictures of the page there are.
+            let under = { [unowned self] (canvas: Canvas) in
+                let whole = Rect(0, 0, shown.width, shown.height)
+                canvas.fill(whole, Color(1, 1, 1))
+                if let small = pdf.small(i) { canvas.draw(small, in: whole) }
+                let f = pointsPerUnit
+                for layer in [old[id], layers[id]].compactMap({ $0 }) {
+                    for (key, image) in layer.parts { let to = place(of: key, in: r, layer, i); canvas.draw(image, in: Rect((to.x - r.x) / f, (to.y - r.y) / f, to.width / f, to.height / f)) }
+                }
+            }
+            canvas.clipped(to: r) {
+                canvas.mapped(to: Rect(r.x, r.y, pointsPerUnit, pointsPerUnit)) {
+                    for (k, one) in all.enumerated() where !(here && (isMoving && k == chosen || k == editing?.index)) { (q == 0 ? one : one.mapped { $0.turned(q, on: size) }).draw(canvas, under: under) }
+                    if here, let drawing { (q == 0 ? drawing : drawing.mapped { $0.turned(q, on: size) }).draw(canvas, under: under) }
+                }
+            }
+        }
+        drawChosen(canvas)
+    }
+    private func drawChosen(_ canvas: Canvas) {
+        guard let chosen, drawnHere.indices.contains(chosen) else { return }
+        let one = (isMoving ? drawing : nil) ?? drawnHere[chosen], r = onScreen(one.bounds).insetBy(-6)
+        canvas.stroke(r, radius: 4, width: 1.5, theme.accent)
+        if Self.isSized(one), tool == .select { drawHandles(canvas, r) }
+    }
+    private var isMoving: Bool { switch grip { case .drawn, .resize: drawing != nil; default: false } }
+
+    /// Whether a press on a PDF page is for drawing, or for a drawn one, rather than for its text.
+    private func drawsOnPage(_ event: MouseEvent) -> Bool {
+        guard let pdf, pdf.canDraw, let (page, at) = spot(event.location), places[page].contains(event.location) || tool != .select else { return false }
+        if tool != .select { return true }
+        if page == drawPage, let chosen, drawnHere.indices.contains(chosen), handle(at: event.location) != nil { return true }
+        let reach = 6 / pointsPerUnit
+        return pdf.drawn(page).contains { $0.isHit(at, reach: reach) }
+    }
+    /// A corner or edge of the chosen one under the pointer.
+    private func handle(at p: Point) -> (dx: Int, dy: Int)? {
+        guard let one = chosenDrawn, Self.isSized(one), tool == .select else { return nil }
+        return handles(onScreen(one.bounds).insetBy(-6)).first { abs($0.at.x - p.x) < 9 && abs($0.at.y - p.y) < 9 }.map { ($0.dx, $0.dy) }
+    }
+
+    // MARK: Instant Alpha
+
+    /// Where it was pressed, in pixels of the picture and on the screen, how far it was dragged, and the area that would go.
+    private var alpha: (seed: Point, from: Point, sample: Raster, tolerance: Double, tint: Image?)? { didSet { setNeedsDisplay() } }
+    /// The area stays chosen once the mouse is let go: Delete takes it away, Escape keeps it.
+    private var isAlphaHeld = false
+    var hasAlphaArea: Bool { alpha != nil && isAlphaHeld }
+    func removeAlphaArea() {
+        guard let now = alpha, isAlphaHeld, let picture else { return }
+        (alpha, isAlphaHeld) = (nil, false)
+        picture.instantAlpha(at: now.seed, tolerance: now.tolerance)
+    }
+    private func pressAlpha(_ event: MouseEvent) {
+        guard let picture, picture.canEdit, let place, place.contains(event.location), let sample = picture.sample(most: 1024) else { return Sound.alert() }
+        (alpha, isAlphaHeld) = ((pixel(event.location), event.location, sample, 0.1, nil), false)
+        showAlpha()
+    }
+    private func showAlpha() {
+        guard let now = alpha, let picture else { return }
+        let f = Double(now.sample.width) / Double(picture.width), seed = (Int(now.seed.x * f), Int(now.seed.y * f))
+        let inside = InstantAlpha.region(now.sample, seed: seed, tolerance: now.tolerance)
+        alpha?.tint = InstantAlpha.tint(inside, width: now.sample.width, height: now.sample.height)
+    }
+    private func dragAlpha(_ event: MouseEvent) {
+        guard let now = alpha, !isAlphaHeld else { return }
+        // Farther takes in more, as on the Mac.
+        let tolerance = max(0.01, min(1, 0.1 + (hypot(event.location.x - now.from.x, event.location.y - now.from.y)) / 300))
+        guard abs(tolerance - now.tolerance) >= 0.01 else { return }
+        alpha?.tolerance = tolerance
+        showAlpha()
+    }
+    private func releaseAlpha() { isAlphaHeld = true }
 
     private func pressPicture(_ event: MouseEvent) {
-        guard let picture, place != nil, picture.frames.count == 1 else { return }
-        let p = pixel(event.location), reach = 6 / pointsPerUnit
-        if case .draw(let kind) = tool {
-            guard picture.canEdit else { return Sound.alert() }
-            if kind == .text {
+        if tool == .instantAlpha, pdf == nil { return pressAlpha(event) }
+        guard let target else { if case .select = tool {} else { Sound.alert() }; return }
+        if let pdf {
+            guard let (page, _) = spot(event.location) else { return }
+            if page != drawPage { endText(); chosen = nil; drawPage = page }
+            _ = pdf
+        } else { guard place != nil, target.canDraw || tool == .select else { if target.canDraw == false, tool != .select { Sound.alert() }; return } }
+        let p = pixel(event.location), reach = 6 / pointsPerUnit, all = drawnHere
+        if tool != .select {
+            guard target.canDraw else { return Sound.alert() }
+            if case .draw(let kind) = tool, kind == .text || kind == .note {
                 if editing != nil { endText(); return }
-                if let hit = picture.drawn.lastIndex(where: { $0.kind == .text && $0.isHit(p, reach: reach) }) { return beginText(picture.drawn[hit], hit) }
-                return beginText(Drawn(kind: .text, points: [p], color: ink, width: width / pointsPerUnit), nil)
+                if let hit = all.lastIndex(where: { $0.kind == kind && $0.isHit(p, reach: reach) }) { return beginText(all[hit], hit) }
+                var new = Drawn(kind: kind, points: [p], color: kind == .note ? Color(hex: 0xFFD54A) : ink, width: width / pointsPerUnit)
+                new.textSize = textSize > 0 ? textSize / pointsPerUnit : 0
+                return beginText(new, nil)
             }
             chosen = nil
-            drawing = Drawn(kind: kind, points: kind == .pen ? [p] : [p, p], color: ink, width: width / pointsPerUnit)
+            let kind: Drawn.Kind = if case .draw(let k) = tool { k } else { .pen }
+            var new = Drawn(kind: kind, points: kind == .pen ? [p] : [p, p], color: ink, width: kind == .highlight ? 0 : width / pointsPerUnit)
+            if new.isClosed { new.fill = fill }
+            drawing = new
             return
         }
-        if let hit = picture.drawn.lastIndex(where: { $0.isHit(p, reach: reach) }), area == nil {
+        if let chosen, all.indices.contains(chosen), let h = handle(at: event.location) { grip = .resize(chosen, all[chosen], dx: h.dx, dy: h.dy); return }
+        if let hit = all.lastIndex(where: { $0.isHit(p, reach: reach) }), area == nil {
             chosen = hit
-            if event.clickCount == 2, picture.drawn[hit].kind == .text { return beginText(picture.drawn[hit], hit) }
-            grip = .drawn(p, hit, picture.drawn[hit])
+            if event.clickCount == 2, all[hit].kind == .text || all[hit].kind == .note { return beginText(all[hit], hit) }
+            grip = .drawn(p, hit, all[hit])
             return
         }
         chosen = nil
+        guard pdf == nil else { return }
         if let area {
             let r = onScreen(area)
             if let handle = handles(r).first(where: { abs($0.at.x - event.location.x) < 9 && abs($0.at.y - event.location.y) < 9 }) { grip = .edge(area, dx: handle.dx, dy: handle.dy); return }
@@ -490,15 +614,16 @@ final class Desk: View {
         grip = .new(p)
     }
     private func dragPicture(_ event: MouseEvent) {
-        guard let picture else { return }
-        let p = pixel(event.location), (w, h) = (Double(picture.width), Double(picture.height)), shift = event.modifiers.contains(.shift)
+        if alpha != nil { return dragAlpha(event) }
+        guard target != nil else { return }
+        let p = pixel(event.location), (w, h) = (drawExtent.width, drawExtent.height), shift = event.modifiers.contains(.shift)
         if var now = drawing, !isMoving {
             if now.kind == .pen {
                 if let last = now.points.last, hypot(last.x - p.x, last.y - p.y) * pointsPerUnit >= 2 { now.points.append(p) }
             } else {
                 var q = p
                 let a = now.points[0]
-                if shift {
+                if shift || now.kind == .loupe {
                     // Straight lines, squares and circles.
                     let (dx, dy) = (p.x - a.x, p.y - a.y)
                     if now.kind == .line || now.kind == .arrow {
@@ -529,6 +654,18 @@ final class Desk: View {
             if dy < 0 { t = max(0, min(b - 1, p.y)) } else if dy > 0 { b = min(h, max(t + 1, p.y)) }
             area = Self.whole(l, t, r, b)
         case .drawn(let a, _, let one): drawing = one.moved(p.x - a.x, p.y - a.y)
+        case .resize(_, let one, let dx, let dy):
+            // By the corner or edge held; Shift keeps its shape.
+            let b = one.bounds, least = 4 / pointsPerUnit
+            var (l, t, r, bottom) = (b.x, b.y, b.x + b.width, b.y + b.height)
+            if dx < 0 { l = min(r - least, p.x) } else if dx > 0 { r = max(l + least, p.x) }
+            if dy < 0 { t = min(bottom - least, p.y) } else if dy > 0 { bottom = max(t + least, p.y) }
+            if shift || one.kind == .signature || one.kind == .loupe, b.width > 0, b.height > 0 {
+                let ratio = b.width / b.height
+                if dx == 0 { let w2 = (bottom - t) * ratio; (l, r) = (b.x + b.width / 2 - w2 / 2, b.x + b.width / 2 + w2 / 2) }
+                else { let h2 = (r - l) / ratio; if dy < 0 { t = bottom - h2 } else { bottom = t + h2 } }
+            }
+            drawing = one.fitted(to: Rect(l, t, r - l, bottom - t))
         case nil: break
         }
     }
@@ -537,27 +674,53 @@ final class Desk: View {
         return r.isEmpty ? nil : r
     }
     private func releasePicture() {
-        guard let picture else { return }
-        if case .drawn(_, let i, _) = grip, let moved = drawing, picture.drawn.indices.contains(i) {
-            var all = picture.drawn
+        if alpha != nil { return releaseAlpha() }
+        guard let target else { return }
+        if case .drawn(_, let i, _) = grip, let moved = drawing, drawnHere.indices.contains(i) {
+            var all = drawnHere
             all[i] = moved
             (grip, drawing) = (nil, nil)
-            picture.setDrawn(tr("Move", context: "undo"), all)
-        } else if let new = drawing {
+            target.setDrawn(tr("Move", context: "undo"), all, on: drawPage)
+        } else if case .resize(let i, _, _, _) = grip, let sized = drawing, drawnHere.indices.contains(i) {
+            var all = drawnHere
+            all[i] = sized
+            (grip, drawing) = (nil, nil)
+            target.setDrawn(tr("Resize", context: "undo"), all, on: drawPage)
+        } else if var new = drawing {
             drawing = nil
+            if tool == .sketch { new = new.recognized() }
             let r = new.bounds
-            if new.kind == .pen || max(r.width, r.height) * pointsPerUnit > 4 { picture.setDrawn(tr("Drawing", context: "undo"), picture.drawn + [new]) }
+            if new.kind == .pen || max(r.width, r.height) * pointsPerUnit > 4 {
+                target.setDrawn(tr("Drawing", context: "undo"), drawnHere + [new], on: drawPage)
+                // A shape is chosen once drawn, to move or change it at once.
+                if new.isClosed || new.kind == .highlight { chosen = drawnHere.count - 1 }
+            }
         }
         grip = nil
         setNeedsDisplay()
     }
-    /// Another colour or width, also for the one that is chosen.
+    /// Another colour, fill, width or size of text, also for the one that is chosen.
     func inkChanged() {
-        guard let picture, let chosen, picture.drawn.indices.contains(chosen) else { return }
-        var all = picture.drawn
-        all[chosen].color = ink
-        all[chosen].width = width / pointsPerUnit
-        picture.setDrawn(tr("Change Drawing", context: "undo"), all)
+        guard let target, let chosen, drawnHere.indices.contains(chosen) else { return }
+        var all = drawnHere
+        if all[chosen].kind != .note { all[chosen].color = ink }
+        if all[chosen].kind != .highlight, all[chosen].kind != .note { all[chosen].width = width / pointsPerUnit }
+        if all[chosen].isClosed { all[chosen].fill = fill }
+        if all[chosen].kind == .text { all[chosen].textSize = textSize > 0 ? textSize / pointsPerUnit : 0 }
+        target.setDrawn(tr("Change Drawing", context: "undo"), all, on: drawPage)
+    }
+    /// A signature, as large as one writes, in the middle of what is in view.
+    func place(signature strokes: [[Point]], aspect: Double) {
+        guard let target, target.canDraw else { return Sound.alert() }
+        if let pdf { drawPage = max(0, min(pdf.count - 1, current)) }
+        let middle = pixel(Point(visible.x + visible.width / 2, visible.y + visible.height / 2))
+        // As wide as a signature on paper, at the size shown.
+        let width = min(drawExtent.width * 0.45, 200 / pointsPerUnit), height = width / max(0.2, aspect)
+        var new = Drawn(kind: .signature, points: [Point(middle.x - width / 2, middle.y - height / 2), Point(middle.x + width / 2, middle.y + height / 2)], color: Color(0.06, 0.07, 0.12), width: 3 / pointsPerUnit)
+        new.strokes = strokes
+        tool = .select
+        target.setDrawn(tr("Signature", context: "undo"), drawnHere + [new], on: drawPage)
+        chosen = drawnHere.count - 1
     }
     func crop() {
         guard let picture, let area else { return }
@@ -565,14 +728,15 @@ final class Desk: View {
         picture.crop(area)
     }
 
-    // MARK: Text on a picture
+    // MARK: Text and notes on a picture or page
 
     private var editing: (field: TextField, text: Drawn, index: Int?)?
     private func beginText(_ text: Drawn, _ index: Int?) {
-        let size = text.width * 6 * pointsPerUnit, field = TextField(text.text, font: Font(size: max(9, size), weight: 600), isPlain: true)
-        let at = onScreen(Rect(text.points[0].x, text.points[0].y, 1, 1))
-        field.frame = Rect(at.x, at.y, max(160, (place ?? bounds).x + (place ?? bounds).width - at.x), max(20, size * 1.4))
-        field.accessibilityLabel = tr("Text on the picture")
+        let isNote = text.kind == .note
+        let size = isNote ? 13 : text.fontSize * pointsPerUnit, field = TextField(text.text, placeholder: isNote ? tr("Note") : "", font: Font(size: max(9, size), weight: isNote ? 400 : 600), isPlain: !isNote)
+        let at = onScreen(Rect(text.points[0].x, text.points[0].y, 1, 1)), room = pdf != nil ? places[drawPage] : place ?? bounds
+        field.frame = isNote ? Rect(at.x + 24, at.y, 220, 26) : Rect(at.x, at.y, max(160, room.x + room.width - at.x), max(20, size * 1.4))
+        field.accessibilityLabel = isNote ? tr("Note") : pdf != nil ? tr("Text on the page") : tr("Text on the picture")
         field.onSubmit = { [weak self] _ in self?.endText(); return true }
         field.onCancel = { [weak self] in self?.endText(); return true }
         field.onLeave = { [weak self] in self?.endText() }
@@ -588,11 +752,16 @@ final class Desk: View {
         let hadKeyboard = field.isFocused
         field.removeFromSuperview()
         if hadKeyboard { window?.focus(self) }
-        var all = picture?.drawn ?? [], new = text
+        var all = drawnHere, new = text
         new.text = field.text.trimmingCharacters(in: .whitespaces)
         if let index, all.indices.contains(index) { if new.text.isEmpty { all.remove(at: index) } else { all[index] = new } } else if !new.text.isEmpty { all.append(new) }
-        picture?.setDrawn(tr("Text"), all)
+        target?.setDrawn(text.kind == .note ? tr("Note") : tr("Text"), all, on: drawPage)
         setNeedsDisplay()
+    }
+    /// What a note says, for the pointer and screen readers.
+    func note(at p: Point) -> String? {
+        guard let pdf, let (page, at) = spot(p) else { return nil }
+        return pdf.drawn(page).last { $0.kind == .note && $0.isHit(at, reach: 2) }?.text
     }
 
     // MARK: Mouse and keyboard
@@ -601,7 +770,11 @@ final class Desk: View {
     override var acceptsFocus: Bool { true }
     override var takesFocusOnClick: Bool { true }
     private var pointed = CursorShape.arrow
-    override var cursor: CursorShape { if picture != nil, case .draw(let kind) = tool, kind == .text { return .text }; return pointed }
+    override var cursor: CursorShape {
+        if case .draw(let kind) = tool { return kind == .text ? .text : .crosshair }
+        if tool == .sketch || tool == .instantAlpha { return .crosshair }
+        return pointed
+    }
     private func link(at p: Point) -> PDFDocument.Link? {
         guard let pdf, let (page, at) = spot(p), places[page].contains(p) else { return nil }
         return pdf.links(page).last { $0.box.insetBy(-1).contains(at) }
@@ -616,14 +789,19 @@ final class Desk: View {
         }
         if new != pointed { pointed = new; cursorChanged() }
     }
+    /// The press went to what is drawn on a page, and so do the moves and the release after it.
+    private var isOnDrawn = false
     override func mouseDown(_ event: MouseEvent) {
         guard pdf != nil else { return pressPicture(event) }
+        isOnDrawn = drawsOnPage(event)
+        if isOnDrawn { selection = nil; return pressPicture(event) }
+        if chosen != nil { chosen = nil }
         (pressedAt, isDragging) = (event.location, false)
         pressed = event.clickCount == 1 ? link(at: event.location) : nil
         if pressed == nil { selectText(event.location, extending: event.modifiers.contains(.shift), clicks: event.clickCount) }
     }
     override func mouseDragged(_ event: MouseEvent) {
-        guard pdf != nil else { return dragPicture(event) }
+        guard pdf != nil, !isOnDrawn else { return dragPicture(event) }
         if !isDragging, hypot(event.location.x - pressedAt.x, event.location.y - pressedAt.y) < 4 { return }
         if !isDragging, pressed != nil { pressed = nil; selectText(pressedAt, extending: false, clicks: 1) }
         isDragging = true
@@ -634,7 +812,7 @@ final class Desk: View {
         else if event.location.y > area.y + area.height - 12 { scroller.scroll(to: Point(scroller.offset.x, scroller.offset.y + 24), animated: false) }
     }
     override func mouseUp(_ event: MouseEvent) {
-        guard pdf != nil else { return releasePicture() }
+        guard pdf != nil, !isOnDrawn else { isOnDrawn = false; return releasePicture() }
         if let pressed, !isDragging { openLink(pressed) }
         pressed = nil
         if let now = selection, now.from == now.to { selection = nil }
@@ -652,6 +830,10 @@ final class Desk: View {
             items += [.separator, MenuItem(tr("Highlight"), isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("highlight", PreviewSettings.now.highlight) },
                       MenuItem(tr("Underline"), isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("underline", "e5484d") }, MenuItem(tr("Strikethrough"), isEnabled: hasText && pdf.canEdit) { [unowned self] in mark("strike", "e5484d") }]
             if pdf.marks(page).contains(where: { $0.contains(at) }) { items.append(MenuItem(tr("Remove Mark"), isEnabled: pdf.canEdit) { pdf.unmark(page, at: at) }) }
+            if let hit = pdf.drawn(page).lastIndex(where: { $0.isHit(at, reach: 6 / pointsPerUnit) }) {
+                (drawPage, chosen) = (page, hit)
+                items += [.separator, MenuItem(tr("Delete"), isEnabled: pdf.canEdit) { [unowned self] in perform(.delete) }]
+            }
             return Menu(items)
         }
         guard let picture else { return nil }
@@ -668,7 +850,7 @@ final class Desk: View {
         switch command {
         case .copy: pdf.map { hasText && $0.info.mayCopy } ?? true
         case .selectAll: true
-        case .delete: chosen != nil
+        case .delete: chosenDrawn != nil || hasAlphaArea
         default: false
         }
     }
@@ -681,16 +863,19 @@ final class Desk: View {
             }
         case .selectAll: selectAll()
         case .delete:
-            guard let picture, let chosen, picture.drawn.indices.contains(chosen) else { return }
-            var all = picture.drawn
+            if hasAlphaArea { return removeAlphaArea() }
+            guard let target, let chosen, drawnHere.indices.contains(chosen) else { return }
+            var all = drawnHere
             all.remove(at: chosen)
             self.chosen = nil
-            picture.setDrawn(tr("Delete"), all)
+            target.setDrawn(tr("Delete"), all, on: drawPage)
         default: break
         }
     }
     override func keyDown(_ event: KeyEvent) -> Bool {
         switch (event.key, event.modifiers) {
+        case (.escape, []) where alpha != nil: (alpha, isAlphaHeld) = (nil, false); return true
+        case (.deleteBackward, []) where hasAlphaArea, (.deleteForward, []) where hasAlphaArea: removeAlphaArea(); return true
         case (.escape, []):
             guard selection != nil || area != nil || chosen != nil || tool != .select else { return false }
             if tool != .select { tool = .select; onSelect() } else { selectNothing() }
@@ -698,10 +883,10 @@ final class Desk: View {
         case (.deleteBackward, []) where chosen != nil, (.deleteForward, []) where chosen != nil: perform(.delete); return true
         case (.left, []), (.right, []), (.up, []), (.down, []):
             let (dx, dy): (Double, Double) = event.key == .left ? (-1, 0) : event.key == .right ? (1, 0) : event.key == .up ? (0, -1) : (0, 1)
-            if let picture, let chosen, picture.drawn.indices.contains(chosen) {
-                var all = picture.drawn
-                all[chosen] = all[chosen].moved(dx, dy)
-                picture.setDrawn(tr("Move", context: "undo"), all)
+            if let target, let chosen, drawnHere.indices.contains(chosen) {
+                var all = drawnHere
+                all[chosen] = all[chosen].moved(dx / (pdf != nil ? pointsPerUnit : 1), dy / (pdf != nil ? pointsPerUnit : 1))
+                target.setDrawn(tr("Move", context: "undo"), all, on: drawPage)
                 return true
             }
             guard dx != 0, zoomedOut || !document.isPaper && fit == .whole else { return false }

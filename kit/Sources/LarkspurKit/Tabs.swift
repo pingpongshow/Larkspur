@@ -6,7 +6,7 @@ public final class SegmentedControl: Control {
     public private(set) var selected: Int
     public var onChange: (Int) -> Void
     /// For screen readers: these are tabs with a page each.
-    var areTabs = false
+    public var areTabs = false
     private var segments: [Segment] = []
     private var position: Spring
     private var pressed: Int?

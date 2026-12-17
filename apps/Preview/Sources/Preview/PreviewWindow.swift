@@ -14,11 +14,14 @@ final class PreviewWindow {
     var document: Document { documents[current] }
     let desk: Desk
     private let scroller: ScrollView, holder = Holder(), split: SplitView
-    private let strip = Strip(), contents = PlaceList(), results = PlaceList(), side = View(), markup: MarkupBar
-    private let stripScroller: ScrollView, contentsScroller: ScrollView, resultsScroller: ScrollView
-    private let search: SearchField?, pageButton = PageButton(), sideButton: ToolbarButton, markerButton: ToolbarButton, markupButton: ToolbarButton
-    enum Side { case pages, contents }
+    private let strip = Strip(), contents = PlaceList(), results = PlaceList(), notes = PlaceList(), bookmarks = PlaceList(), side = View(), markup: MarkupBar
+    private let stripScroller: ScrollView, contentsScroller: ScrollView, resultsScroller: ScrollView, notesScroller: ScrollView, bookmarksScroller: ScrollView
+    /// All the pages at once, in place of the document.
+    private let sheet = Strip(), sheetScroller: ScrollView
+    private let search: SearchField?, sideButton: ToolbarButton, markerButton: ToolbarButton, markupButton: ToolbarButton
+    enum Side { case pages, contents, notes, bookmarks }
     private(set) var showing = Side.pages
+    private(set) var isSheet = false
 
     // MARK: Opening
 
@@ -48,7 +51,11 @@ final class PreviewWindow {
                 left -= 1
                 guard left == 0 else { return }
                 let found = opened.sorted { $0.key < $1.key }.map(\.value)
-                if !found.isEmpty, case let window = place(found, token), isMarkup, !window.isMarkupShown { window.toggleMarkup() }
+                let groups: [[Document]] = PreviewSettings.now.eachInItsOwnWindow ? found.map { [$0] } : found.isEmpty ? [] : [found]
+                for group in groups {
+                    let window = place(group, token)
+                    if isMarkup, !window.isMarkupShown { window.toggleMarkup() }
+                }
                 for document in found.reversed() { PreviewSettings.opened(document.path) }
                 if let (path, why) = failed.first {
                     let name = (path as NSString).lastPathComponent
@@ -93,6 +100,25 @@ final class PreviewWindow {
         }
     }
     @discardableResult
+    /// Behind the pages, as Settings › General says.
+    static func background(_ theme: Theme) -> Color {
+        switch PreviewSettings.now.background {
+        case .automatic: theme.windowBackground.mixed(with: theme.text, 0.07)
+        case .white: Color(1, 1, 1)
+        case .lightGrey: Color(0.86, 0.86, 0.87)
+        case .darkGrey: Color(0.26, 0.26, 0.28)
+        case .black: Color(0, 0, 0)
+        }
+    }
+    /// Settings changed: the windows show them.
+    static func settingsChanged() {
+        for window in all {
+            window.scroller.setNeedsDisplay()
+            window.sheetScroller.setNeedsDisplay()
+            window.desk.setNeedsDisplay()
+            window.desk.scroller.setNeedsLayout()
+        }
+    }
     private static func place(_ documents: [Document], _ token: String?) -> PreviewWindow {
         let new = PreviewWindow(documents)
         all.append(new)
@@ -106,19 +132,28 @@ final class PreviewWindow {
         desk = Desk(first)
         scroller = ScrollView(desk)
         scroller.fitsWidth = false
-        scroller.background = { $0.windowBackground.mixed(with: $0.text, 0.07) }
+        scroller.background = { Self.background($0) }
         desk.scroller = scroller
         desk.arrangement = PreviewSettings.now.arrangement
         desk.firstShown()
         markup = MarkupBar(desk)
         markup.isHidden = true
         (stripScroller, contentsScroller, resultsScroller) = (ScrollView(strip), ScrollView(contents), ScrollView(results))
+        (notesScroller, bookmarksScroller, sheetScroller) = (ScrollView(notes), ScrollView(bookmarks), ScrollView(sheet))
+        sheetScroller.background = { Self.background($0) }
+        sheetScroller.isHidden = true
         search = isPDF ? SearchField() : nil
         sideButton = ToolbarButton(.sidebar, tr("Sidebar")) {}
         markerButton = ToolbarButton(.marker, tr("Highlight")) {}
-        markupButton = ToolbarButton(.pen, tr("Markup")) {}
+        markupButton = ToolbarButton(.markup, tr("Markup")) {}
         let smaller = ToolbarButton(.zoomOut, tr("Zoom Out")) {}, larger = ToolbarButton(.zoomIn, tr("Zoom In")) {}, turn = ToolbarButton(.rotateLeft, tr("Rotate Left")) {}
-        let toolbar = Toolbar(leading: [sideButton], trailing: (isPDF ? [pageButton] : []) + [smaller, larger, isPDF ? markerButton : markupButton, turn], search: search)
+        let sideMenu = ToolbarButton(.chevronDown, tr("Sidebar Options")) {}, markerMenu = ToolbarButton(.chevronDown, tr("Highlight Options")) {}
+        let info = ToolbarButton(.info, tr("Show Info")) {}, share = ToolbarButton(.share, tr("Share")) {}
+        (sideMenu.isNarrow, markerMenu.isNarrow) = (true, true)
+        // As on the Mac: the sidebar and its views, zoom, marking text, rotating, markup, and the document itself.
+        let toolbar = Toolbar(leading: [ToolbarCapsule([sideButton, sideMenu])],
+                              trailing: [ToolbarCapsule([smaller, larger])] + (isPDF ? [ToolbarCapsule([markerButton, markerMenu])] : []) + [ToolbarCapsule([turn]), ToolbarCapsule([markupButton]), ToolbarCapsule([info, share])],
+                              search: search)
         split = SplitView(side: SidebarBackground(side), main: holder, length: PreviewSettings.now.sidebarWidth, limits: 120...400)
         let showsSide = isPDF ? first.count > 1 : documents.count > 1, sideWidth = showsSide ? PreviewSettings.now.sidebarWidth : 0
         window = Window(title: first.name, size: Size(900 + sideWidth, 720), minimumSize: Size(380, 260), toolbar: toolbar, isFullHeight: true)
@@ -130,8 +165,8 @@ final class PreviewWindow {
             return Size(max(420, size.width * unit * fit) + sideWidth, max(280, size.height * unit * fit))
         }
         holder.owner = self
-        for view in [scroller, markup] as [View] { holder.addSubview(view) }
-        for view in [stripScroller, contentsScroller, resultsScroller] { side.addSubview(Filling(view)) }
+        for view in [scroller, sheetScroller, markup] as [View] { holder.addSubview(view) }
+        for view in [stripScroller, contentsScroller, resultsScroller, notesScroller, bookmarksScroller] { side.addSubview(Filling(view)) }
         split.minimumMain = 240
         split.setCollapsed(!showsSide, animated: false)
         let root = Root(split)
@@ -144,7 +179,10 @@ final class PreviewWindow {
         smaller.action = { [unowned self] in desk.zoomStep(in: false) }
         larger.action = { [unowned self] in desk.zoomStep(in: true) }
         turn.action = { [unowned self] in rotate(-1) }
-        pageButton.action = { [unowned self] in goToPage() }
+        sideMenu.menuOnPress = { [unowned self] in Menu(sideItems) }
+        markerMenu.menuOnPress = { [unowned self] in Menu(highlightItems) }
+        info.action = { [unowned self] in InfoWindow.show(document) }
+        share.menuOnPress = { [unowned self] in shareMenu() }
         markupButton.action = { [unowned self] in toggleMarkup() }
         markerButton.action = { [unowned self] in mark("highlight") }
         markerButton.otherMenu = { [unowned self] in Menu(highlightItems) }
@@ -159,12 +197,29 @@ final class PreviewWindow {
             let one = self.documents[i]
             return .init(id: i, label: one.name, size: one.extent(0)) { one.small(0) }
         }
-        strip.onOpen = { [unowned self] i in if isPDF { desk.go(to: i) } else { show(i) } }
-        strip.menu = { [unowned self] in stripMenu($0) }
-        if let pdf, pdf.canArrange {
-            strip.onMove = { [unowned self] in self.pdf?.move($0, to: $1) }
-            strip.onDelete = { [unowned self] in self.pdf?.delete($0) }
+        for one in [strip, sheet] {
+            one.count = strip.count
+            one.item = strip.item
+            one.menu = { [unowned self] in stripMenu($0) }
+            if let pdf, pdf.canArrange {
+                one.onMove = { [unowned self] in self.pdf?.move($0, to: $1) }
+                one.onDelete = { [unowned self] in self.pdf?.delete($0) }
+            }
         }
+        strip.onOpen = { [unowned self] i in if isPDF { desk.go(to: i) } else { show(i) } }
+        sheet.isSheet = true
+        sheet.accessibilityLabel = tr("Contact Sheet")
+        // A page chosen in the contact sheet is shown, as on the Mac with a double click; here with one, or Return.
+        sheet.onOpen = { [unowned self] i in strip.show(i) }
+        sheet.onActivate = { [unowned self] i in setSheet(false); if isPDF { desk.go(to: i) } else { show(i) } }
+        notes.accessibilityLabel = tr("Highlights and Notes")
+        notes.empty = tr("This document has no highlights or notes.")
+        notes.onOpen = { [unowned self] in openNote($0) }
+        bookmarks.accessibilityLabel = tr("Bookmarks")
+        bookmarks.empty = tr("There are no bookmarks in this document. To add one, choose Go › Add Bookmark.")
+        bookmarks.onOpen = { [unowned self] i in if let mark = shownBookmarks[safe: i], let page = pdf?.index(origin: mark.page) { desk.go(to: page) } }
+        bookmarks.menu = { [unowned self] i in Menu([MenuItem(tr("Remove Bookmark")) { [unowned self] in removeBookmark(i) }]) }
+        bookmarks.onDelete = { [unowned self] in removeBookmark($0) }
         contents.accessibilityLabel = tr("Table of Contents")
         contents.empty = tr("This document has no table of contents.")
         contents.onOpen = { [unowned self] in openEntry($0) }
@@ -186,6 +241,7 @@ final class PreviewWindow {
         }
         for document in documents { connect(document) }
         fillContents()
+        fillBookmarks()
         sideChanged()
         pageChanged()
         titleChanged()
@@ -204,6 +260,7 @@ final class PreviewWindow {
         document.onChange = { [unowned self] in titleChanged() }
         document.onPages = { [unowned self, unowned document] in
             strip.reload()
+            sheet.reload()
             guard document === self.document else { return }
             desk.selectNothing()
             desk.looksChanged(nil)
@@ -212,30 +269,40 @@ final class PreviewWindow {
             pageChanged()
         }
         document.onLook = { [unowned self, unowned document] ids in
-            if ids?.isEmpty != true { strip.setNeedsDisplay() }
+            if ids?.isEmpty != true { strip.setNeedsDisplay(); sheet.setNeedsDisplay() }
             if document === self.document { desk.looksChanged(ids) }
+            // Marks and notes changed.
+            if document === self.document, ids?.isEmpty == false, showing == .notes, isSideShown { fillNotes() }
+        }
+        document.onDrawn = { [unowned self, unowned document] in
+            guard document === self.document else { return }
+            desk.drawnChanged()
+            if pdf != nil, showing == .notes, isSideShown { fillNotes() }
         }
         document.onReplaced = { [unowned self, unowned document] in if !document.isEdited { reload(document) } }
     }
     /// Reads it again, and stays at the same page.
     private func reload(_ old: Document) {
-        func put(_ new: Document?) {
-            guard let new, let i = documents.firstIndex(where: { $0 === old }) else { return }
-            connect(new)
-            documents[i] = new
-            guard i == current else { return strip.reload() }
-            let (page, offset, fit, zoom) = (desk.current, scroller.offset, desk.fit, desk.zoom)
-            desk.document = new
-            if fit == .none { desk.setZoom(zoom) } else { desk.show(fit) }
-            desk.go(to: min(page, new.count - 1), animated: false)
-            scroller.scroll(to: offset, animated: false)
-            strip.reload()
-            fillContents()
-            if let text = search?.text, !text.isEmpty { find(text) }
-            pageChanged()
-            titleChanged()
-        }
+        func put(_ new: Document?) { if let new { swap(old, for: new) } }
         if let pdf = old as? PDFDocument { pdf.reopen { put($0) } } else { PictureDocument.open(old.path) { new, _ in put(new) } }
+    }
+    /// Shows another document in place of one, at the same page.
+    func swap(_ old: Document, for new: Document) {
+        guard let i = documents.firstIndex(where: { $0 === old }) else { return }
+        connect(new)
+        documents[i] = new
+        guard i == current else { return strip.reload() }
+        let (page, offset, fit, zoom) = (desk.current, scroller.offset, desk.fit, desk.zoom)
+        desk.document = new
+        if fit == .none { desk.setZoom(zoom) } else { desk.show(fit) }
+        desk.go(to: min(page, new.count - 1), animated: false)
+        scroller.scroll(to: offset, animated: false)
+        strip.reload()
+        fillContents()
+        if let text = search?.text, !text.isEmpty { find(text) }
+        pageChanged()
+        titleChanged()
+        markup.refresh()
     }
 
     // MARK: Showing
@@ -254,19 +321,43 @@ final class PreviewWindow {
     }
     func step(_ by: Int) { if pdf != nil { desk.step(by) } else { show(current + by) } }
     var canStep: (back: Bool, on: Bool) { let (i, n) = pdf != nil ? (desk.current, document.count) : (current, documents.count); return (i > 0, i < n - 1) }
-    private func pageChanged() {
+    func pageChanged() {
         guard let pdf else { return }
         let i = max(0, min(pdf.count - 1, desk.current)), label = pdf.label(i)
-        pageButton.text = label == "\(i + 1)" ? tr("\(i + 1) of \(pdf.count)") : tr("\(label) (\(i + 1) of \(pdf.count))")
+        // Under the title, as on the Mac.
+        let position = label == "\(i + 1)" ? tr("Page \(i + 1) of \(pdf.count)") : tr("Page \(label) (\(i + 1) of \(pdf.count))")
+        window.subtitle = pdf.isFileLocked ? tr("\(position) – Locked") : position
         strip.show(i)
         if showing == .contents { followContents() }
     }
-    private func titleChanged() {
+    func titleChanged() {
         window.title = document.name
+        if pdf != nil { pageChanged() } else { window.subtitle = document.isFileLocked ? tr("Locked") : "" }
         window.document = (URL(fileURLWithPath: document.path), documents.contains(where: \.isEdited))
         markerButton.isEnabled = pdf?.canEdit == true
     }
     func toggleSide() { split.setCollapsed(!split.isCollapsed) }
+    /// The choices of the sidebar's menu, and of View.
+    var sideItems: [MenuItem] {
+        let isPDF = pdf != nil, shown = isSideShown
+        func choice(_ title: String, _ new: Side) -> MenuItem { MenuItem(title, state: shown && showing == new ? .on : .off) { [unowned self] in showSide(new) } }
+        var items = [choice(tr("Thumbnails"), .pages)]
+        if isPDF { items += [choice(tr("Table of Contents"), .contents), choice(tr("Highlights and Notes"), .notes), choice(tr("Bookmarks"), .bookmarks)] }
+        items += [.separator, MenuItem(tr("Contact Sheet"), state: isSheet ? .on : .off) { [unowned self] in setSheet(!isSheet) }, .separator,
+                  MenuItem(shown ? tr("Hide Sidebar") : tr("Show Sidebar")) { [unowned self] in toggleSide() }]
+        return items
+    }
+    /// All the pages large, in place of the document. Choosing one shows it again.
+    func setSheet(_ on: Bool) {
+        guard on != isSheet else { return }
+        isSheet = on
+        sheet.reload()
+        sheetScroller.isHidden = !on
+        scroller.isHidden = on
+        if on { sheet.show(pdf != nil ? desk.current : current) }
+        holder.setNeedsLayout()
+        window.focus(on ? sheet : desk)
+    }
     var isSideShown: Bool { !split.isCollapsed }
     func showSide(_ new: Side?) {
         if let new { showing = new; sideChanged() }
@@ -276,6 +367,9 @@ final class PreviewWindow {
         let isFinding = search?.text.isEmpty == false
         stripScroller.superview!.isHidden = isFinding || showing != .pages
         contentsScroller.superview!.isHidden = isFinding || showing != .contents
+        notesScroller.superview!.isHidden = isFinding || showing != .notes
+        bookmarksScroller.superview!.isHidden = isFinding || showing != .bookmarks
+        if showing == .notes { fillNotes() }
         resultsScroller.superview!.isHidden = !isFinding
         if showing == .contents { followContents() }
     }
@@ -283,6 +377,68 @@ final class PreviewWindow {
         let entries = pdf?.info.outline ?? []
         contents.lines = entries.map { entry in .init(text: entry.title.split(whereSeparator: \.isWhitespace).joined(separator: " "), note: entry.page.flatMap { pdf?.index(origin: $0) }.map { document.label($0) } ?? "", level: entry.level) }
     }
+    // MARK: Highlights, notes and bookmarks
+
+    private var shownNotes: [(page: Int, mark: PDFDocument.Mark)] = [], notesTurn = 0
+    /// Every mark and note, page after page, with the words it covers.
+    private func fillNotes() {
+        guard let pdf else { return }
+        notesTurn += 1
+        let turn = notesTurn
+        if shownNotes.isEmpty { notes.empty = tr("Looking…") }
+        pdf.allMarks { [weak self] saved in
+            guard let self, turn == notesTurn else { return }
+            // Notes not yet saved are among them, in the order of pages.
+            let drawn = pdf.drawnNotes.map { one in (index: one.index, mark: PDFDocument.Mark(kind: "note", color: "ffd54a", boxes: [[one.note.points[0].x, one.note.points[0].y, one.note.points[0].x + Drawn.noteSide, one.note.points[0].y + Drawn.noteSide]], text: one.note.text), text: one.note.text) }
+            let found = (saved + drawn).enumerated().sorted { ($0.element.index, $0.offset) < ($1.element.index, $1.offset) }.map(\.element)
+            shownNotes = found.map { ($0.index, $0.mark) }
+            notes.empty = tr("This document has no highlights or notes.")
+            notes.lines = found.map { one in
+                let words = one.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                let kind = switch one.mark.kind { case "underline": tr("Underline"); case "strike": tr("Strikethrough"); case "note": tr("Note"); default: tr("Highlight") }
+                return .init(text: words.isEmpty ? kind : words, note: pdf.label(one.index), level: 0)
+            }
+            notes.setNeedsDisplay()
+        }
+    }
+    private func openNote(_ i: Int) {
+        guard let one = shownNotes[safe: i], let box = one.mark.boxes.first, box.count == 4 else { return }
+        desk.go(to: one.page, y: pdf?.pages[one.page].quarters == 0 ? box[1] : 0)
+    }
+    private var shownBookmarks: [PreviewSettings.Bookmark] { PreviewSettings.now.bookmarks.filter { $0.path == document.path }.sorted { $0.page < $1.page } }
+    private func fillBookmarks() {
+        guard let pdf else { return }
+        bookmarks.lines = shownBookmarks.map { .init(text: $0.title, note: pdf.index(origin: $0.page).map(pdf.label) ?? "", level: 0) }
+    }
+    /// Remembers the page one is at, under the title of the document's contents there, or its number.
+    func addBookmark() {
+        guard let pdf else { return }
+        let origin = pdf.pages[desk.current].origin, path = document.path
+        guard !PreviewSettings.now.bookmarks.contains(where: { $0.path == path && $0.page == origin }) else { return showSide(.bookmarks) }
+        let entry = pdf.info.outline.last { $0.page.flatMap(pdf.index(origin:)).map { $0 <= desk.current } ?? false }
+        let title = entry?.title.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? tr("Page \(pdf.label(desk.current))")
+        PreviewSettings.change { $0.bookmarks.append(.init(path: path, page: origin, title: title, date: Date())) }
+        fillBookmarks()
+        showSide(.bookmarks)
+    }
+    var isBookmarked: Bool { pdf.map { pdf in PreviewSettings.now.bookmarks.contains { $0.path == document.path && $0.page == pdf.pages[desk.current].origin } } ?? false }
+    private func removeBookmark(_ i: Int) {
+        guard let mark = shownBookmarks[safe: i] else { return }
+        PreviewSettings.change { $0.bookmarks.removeAll { $0 == mark } }
+        fillBookmarks()
+    }
+
+    // MARK: Sharing
+
+    private func shareMenu() -> Menu {
+        let path = document.path, name = document.name
+        return Menu([
+            MenuItem(tr("Mail"), symbol: .store) { _ = Launcher.run(["xdg-email", "--subject", name, "--attach", path]) },
+            MenuItem(tr("Copy"), symbol: .copy) { Clipboard.shared.copy(files: [path]) }, .separator,
+            MenuItem(tr("Show in Home"), symbol: .folder) { FilesApp.show([path]) },
+        ])
+    }
+
     private func openEntry(_ i: Int) {
         guard let pdf, pdf.info.outline.indices.contains(i) else { return }
         let entry = pdf.info.outline[i]
@@ -367,8 +523,13 @@ final class PreviewWindow {
                          MenuItem(tr("Remove from Window"), isEnabled: chosen.count < documents.count) { [unowned self] in remove(chosen) }])
         }
         return Menu([MenuItem(tr("Rotate Left"), isEnabled: pdf.canArrange) { pdf.turn(chosen, by: -1) }, MenuItem(tr("Rotate Right"), isEnabled: pdf.canArrange) { pdf.turn(chosen, by: 1) }, .separator,
-                     MenuItem(chosen.count == 1 ? tr("Delete Page") : tr("Delete \(chosen.count) Pages", one: "Delete \(chosen.count) Page", count: chosen.count), isEnabled: pdf.canArrange && chosen.count < pdf.count) { pdf.delete(chosen) }])
+                     MenuItem(chosen.count == 1 ? tr("Delete Page") : tr("Delete \(chosen.count) Pages", one: "Delete \(chosen.count) Page", count: chosen.count), isEnabled: pdf.canArrange && chosen.count < pdf.count) { pdf.delete(chosen) }, .separator,
+                     MenuItem(tr("Insert Page from File…"), isEnabled: canInsert) { [unowned self] in insertFromFile() }, MenuItem(tr("Insert Blank Page"), isEnabled: canInsert) { [unowned self] in insertBlankPage() }])
     }
+    /// The pages chosen in the sidebar, or the one in view.
+    private var chosenPages: IndexSet { isSideShown && showing == .pages && !strip.selected.isEmpty ? strip.selected : IndexSet([desk.current]) }
+    var canDeletePage: Bool { pdf.map { $0.canArrange && chosenPages.count < $0.count } ?? false }
+    func deletePage() { pdf?.delete(chosenPages) }
     private func remove(_ chosen: IndexSet) {
         review(chosen.map { documents[$0] }.filter(\.isEdited)) { [weak self] in
             guard let self else { return }
@@ -397,6 +558,8 @@ final class PreviewWindow {
         guard desk.hasText else { return Alert(tr("Select some text first."), message: tr("Then this button marks it. Its other colors are in its menu, with the right mouse button or two fingers.")).show(on: window).activate() }
         desk.mark(kind, kind == "highlight" ? PreviewSettings.now.highlight : "e5484d")
     }
+    func refreshMarkup() { markup.refresh() }
+    func reloadStrip() { strip.reload(); sheet.reload() }
     func toggleMarkup() {
         markup.isHidden.toggle()
         markupButton.isOn = !markup.isHidden
@@ -444,6 +607,7 @@ final class PreviewWindow {
             var top = window?.titleBarHeight ?? 0
             if !owner.markup.isHidden { owner.markup.frame = Rect(0, top, bounds.width, MarkupBar.height); top += MarkupBar.height }
             owner.scroller.frame = Rect(0, top, bounds.width, max(0, bounds.height - top))
+            owner.sheetScroller.frame = owner.scroller.frame
         }
     }
     /// Holds all of the window: undoing and dropping files mean the same everywhere in it.

@@ -263,6 +263,7 @@ final class StatusView: View {
             case .page(.weather): return degrees.isEmpty ? 32 : 34 + text(degrees, Self.font)
             case .layout: return text(bar.layoutName?.short ?? "", Self.small) + 20
             case .page(.control): return Audio.shared.isRecording ? 42 : 32
+            case .tray(let item): return item.label.isEmpty ? 32 : 18 + 5 + text(item.label, Self.font) + 16
             default: return 32
             }
         }
@@ -275,7 +276,11 @@ final class StatusView: View {
             case .tray(let item):
                 guard let image = item.image else { break }
                 let side = 18.0, fit = min(side / Double(image.width), side / Double(image.height)), w = Double(image.width) * fit, h = Double(image.height) * fit
-                canvas.draw(image, in: Rect((bounds.width - w) / 2, (bounds.height - h) / 2, w, h))
+                if item.label.isEmpty { canvas.draw(image, in: Rect((bounds.width - w) / 2, (bounds.height - h) / 2, w, h)); break }
+                // The icon, then the words, in the order of the language.
+                let rtl = Theme.isRightToLeft, x = rtl ? bounds.width - 8 - side : 8
+                canvas.draw(image, in: Rect(x + (side - w) / 2, (bounds.height - h) / 2, w, h))
+                cache.draw(item.label, in: Rect(rtl ? 8 : 8 + side + 5, 0, bounds.width - side - 21, bounds.height), font: Self.font, color: color, alignment: .leading, on: canvas)
             case .recording:
                 let c = Point(bounds.width / 2, bounds.height / 2)
                 canvas.stroke(Rect(c.x - 7.5, c.y - 7.5, 15, 15), radius: 7.5, width: 1.5, color)
@@ -373,6 +378,7 @@ final class StatusView: View {
             case .page(.control): Audio.shared.isRecording ? tr("An app uses the microphone") : ""
             case .focus: Notifications.shared.focusSummary
             case .layout: bar.layoutName?.title ?? ""
+            case .tray(let item): item.label
             default: ""
             }
         }

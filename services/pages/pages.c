@@ -17,6 +17,13 @@
  *   mark PAGE KIND COLOR BOXES  highlight, underline or strike; x1,y1,x2,y2 each
  *   marks PAGE                those that are there, as JSON
  *   unmark PAGE X Y           removes the one there, and tells which it was
+ *   stamp PAGE X1 Y1 X2 Y2 W H PIXELS   a picture on the page, as what was drawn
+ *                             there is saved: W by H pixels of premultiplied
+ *                             ARGB in the order of the machine, in base64
+ *   note PAGE X Y COLOR TEXT [keep]  a note at a place; its text in base64. With
+ *                             keep it stays, as one that was taken away comes back
+ *   clean                     takes away the stamps and notes added since the last
+ *                             time, once the document with them was saved
  *   save                      the document with its marks, as PDF
  */
 #define _GNU_SOURCE
@@ -35,6 +42,8 @@
 #include "lock.h"
 
 static PopplerDocument *document;
+/* Stamps and notes that are there only for one saving, and their pages. */
+static GPtrArray *added, *added_pages;
 
 /* ---- Answers ---- */
 
@@ -251,6 +260,70 @@ static void ask_mark(PopplerPage *page, const char *kind, const char *color, con
     answer("ok", "", 0);
 }
 
+static void keep_added(PopplerPage *page, PopplerAnnot *annot) {
+    if (!added) { added = g_ptr_array_new_with_free_func(g_object_unref); added_pages = g_ptr_array_new_with_free_func(g_object_unref); }
+    g_ptr_array_add(added, g_object_ref(annot));
+    g_ptr_array_add(added_pages, g_object_ref(page));
+}
+
+/* The page's box of points from the top, as PDF has it from the bottom. */
+static PopplerRectangle from_top(PopplerPage *page, double x1, double y1, double x2, double y2) {
+    double width, height;
+    poppler_page_get_size(page, &width, &height);
+    PopplerRectangle r = {MIN(x1, x2), height - MAX(y1, y2), MAX(x1, x2), height - MIN(y1, y2)};
+    return r;
+}
+
+static void ask_stamp(PopplerPage *page, char **words) {
+    double x1 = g_ascii_strtod(words[0], NULL), y1 = g_ascii_strtod(words[1], NULL), x2 = g_ascii_strtod(words[2], NULL), y2 = g_ascii_strtod(words[3], NULL);
+    int w = atoi(words[4]), h = atoi(words[5]);
+    if (w <= 0 || h <= 0 || w > 8192 || h > 8192) return fail("size");
+    gsize size = 0;
+    guchar *pixels = g_base64_decode(words[6], &size);
+    int stride = cairo_format_stride_for_width(CAIRO_FORMAT_ARGB32, w);
+    if (size != (gsize)w * (gsize)h * 4 || stride != w * 4) { g_free(pixels); return fail("pixels"); }
+    cairo_surface_t *image = cairo_image_surface_create_for_data(pixels, CAIRO_FORMAT_ARGB32, w, h, stride);
+    PopplerRectangle r = from_top(page, x1, y1, x2, y2);
+    PopplerAnnot *stamp = poppler_annot_stamp_new(document, &r);
+    poppler_annot_set_flags(stamp, POPPLER_ANNOT_FLAG_PRINT);
+    /* Its picture is kept in the file only once it is on the page. */
+    poppler_page_add_annot(page, stamp);
+    keep_added(page, stamp);
+    GError *error = NULL;
+    gboolean done = poppler_annot_stamp_set_custom_image(POPPLER_ANNOT_STAMP(stamp), image, &error);
+    cairo_surface_destroy(image);
+    g_free(pixels);
+    if (!done) { poppler_page_remove_annot(page, stamp); g_object_unref(stamp); fail(error ? error->message : "stamp"); g_clear_error(&error); return; }
+    g_object_unref(stamp);
+    answer("ok", "", 0);
+}
+
+static void ask_note(PopplerPage *page, const char *x, const char *y, const char *color, const char *text, bool keep) {
+    double left = g_ascii_strtod(x, NULL), top = g_ascii_strtod(y, NULL);
+    PopplerRectangle r = from_top(page, left, top, left + 20, top + 20);
+    PopplerAnnot *note = poppler_annot_text_new(document, &r);
+    gsize size = 0;
+    guchar *decoded = g_base64_decode(text, &size);
+    char *words = g_strndup((const char *)decoded, size);
+    poppler_annot_set_contents(note, words);
+    guint rgb = (guint)strtoul(color, NULL, 16);
+    PopplerColor c = {(rgb >> 16 & 255) * 257, (rgb >> 8 & 255) * 257, (rgb & 255) * 257};
+    poppler_annot_set_color(note, &c);
+    poppler_annot_set_flags(note, POPPLER_ANNOT_FLAG_PRINT | POPPLER_ANNOT_FLAG_NO_ZOOM | POPPLER_ANNOT_FLAG_NO_ROTATE);
+    poppler_page_add_annot(page, note);
+    if (!keep) keep_added(page, note);
+    g_object_unref(note);
+    g_free(words);
+    g_free(decoded);
+    answer("ok", "", 0);
+}
+
+static void ask_clean(void) {
+    for (guint i = 0; added && i < added->len; i++) poppler_page_remove_annot(added_pages->pdata[i], added->pdata[i]);
+    if (added) { g_ptr_array_set_size(added, 0); g_ptr_array_set_size(added_pages, 0); }
+    answer("ok", "", 0);
+}
+
 static const char *kind_of(PopplerAnnot *annot) {
     switch (poppler_annot_get_annot_type(annot)) {
     case POPPLER_ANNOT_HIGHLIGHT: return "highlight";
@@ -282,6 +355,22 @@ static void ask_marks(PopplerPage *page) {
     GString *out = g_string_new("[");
     for (GList *at = all; at; at = at->next) {
         PopplerAnnot *annot = ((PopplerAnnotMapping *)at->data)->annot;
+        if (poppler_annot_get_annot_type(annot) == POPPLER_ANNOT_TEXT) {
+            /* A note, with what it says, where it is. */
+            PopplerRectangle r;
+            poppler_annot_get_rectangle(annot, &r);
+            PopplerColor *c = poppler_annot_get_color(annot);
+            char *contents = poppler_annot_get_contents(annot);
+            if (out->len > 1) g_string_append_c(out, ',');
+            g_string_append_printf(out, "{\"kind\":\"note\",\"color\":\"%02x%02x%02x\",\"boxes\":[", c ? c->red >> 8 : 255, c ? c->green >> 8 : 213, c ? c->blue >> 8 : 74);
+            put_box(out, r.x1, height - r.y2, r.x2, height - r.y1);
+            g_string_append(out, "],\"text\":");
+            put_string(out, contents);
+            g_string_append_c(out, '}');
+            g_free(contents);
+            g_free(c);
+            continue;
+        }
         if (!kind_of(annot)) continue;
         if (out->len > 1) g_string_append_c(out, ',');
         put_mark(out, annot, height);
@@ -299,6 +388,23 @@ static void ask_unmark(PopplerPage *page, double x, double y) {
     /* The last one lies on top. */
     for (GList *at = g_list_last(all); at && !removed; at = at->prev) {
         PopplerAnnot *annot = ((PopplerAnnotMapping *)at->data)->annot;
+        if (poppler_annot_get_annot_type(annot) == POPPLER_ANNOT_TEXT) {
+            PopplerRectangle r;
+            poppler_annot_get_rectangle(annot, &r);
+            if (x < r.x1 || x > r.x2 || height - y < r.y1 || height - y > r.y2) continue;
+            PopplerColor *c = poppler_annot_get_color(annot);
+            char *contents = poppler_annot_get_contents(annot);
+            removed = g_string_new("");
+            g_string_append_printf(removed, "{\"kind\":\"note\",\"color\":\"%02x%02x%02x\",\"boxes\":[", c ? c->red >> 8 : 255, c ? c->green >> 8 : 213, c ? c->blue >> 8 : 74);
+            put_box(removed, r.x1, height - r.y2, r.x2, height - r.y1);
+            g_string_append(removed, "],\"text\":");
+            put_string(removed, contents);
+            g_string_append_c(removed, '}');
+            g_free(contents);
+            g_free(c);
+            poppler_page_remove_annot(page, annot);
+            continue;
+        }
         if (!kind_of(annot)) continue;
         /* The whole mark may span lines of which only some have this place. */
         GArray *quads = poppler_annot_text_markup_get_quadrilaterals(POPPLER_ANNOT_TEXT_MARKUP(annot));
@@ -361,12 +467,15 @@ int main(int count, char **arguments) {
         if (!strcmp(what, "open")) ask_open(file, n > 1 ? words[1] : "");
         else if (!document) fail("closed");
         else if (!strcmp(what, "save")) ask_save();
+        else if (!strcmp(what, "clean")) ask_clean();
         else if (!page) fail("page");
         else if (!strcmp(what, "render") && n == 8) ask_render(page, words + 2);
         else if (!strcmp(what, "text")) ask_text(page);
         else if (!strcmp(what, "links")) ask_links(page);
         else if (!strcmp(what, "marks")) ask_marks(page);
         else if (!strcmp(what, "mark") && n == 5) ask_mark(page, words[2], words[3], words[4]);
+        else if (!strcmp(what, "stamp") && n == 9) ask_stamp(page, words + 2);
+        else if (!strcmp(what, "note") && (n == 6 || n == 7)) ask_note(page, words[2], words[3], words[4], words[5], n == 7 && !strcmp(words[6], "keep"));
         else if (!strcmp(what, "unmark") && n == 4) ask_unmark(page, g_ascii_strtod(words[2], NULL), g_ascii_strtod(words[3], NULL));
         else fail("question");
         g_clear_object(&page);

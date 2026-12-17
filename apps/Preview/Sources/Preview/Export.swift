@@ -11,10 +11,21 @@ extension PreviewWindow {
         desk.endText()
         let folder = (document.path as NSString).deletingLastPathComponent, stem = (document.name as NSString).deletingPathExtension
         guard let picture = document as? PictureDocument else {
-            return FileDialog.save(tr("Save a Copy"), name: tr("\(stem) copy") + ".pdf", [.init(tr("PDF Document"), ["pdf"])], in: folder, on: window) { [weak self] answer in
-                guard let self, var path = answer?.files.first else { return }
+            let encrypt = FileDialog.Choice("encrypt", tr("Encrypt"), options: [], selected: "false")
+            return FileDialog.save(tr("Save a Copy"), name: tr("\(stem) copy") + ".pdf", [.init(tr("PDF Document"), ["pdf"])], in: folder, choices: [encrypt], on: window) { [weak self] answer in
+                guard let self, let answer, var path = answer.files.first else { return }
                 if (path as NSString).pathExtension.isEmpty { path += ".pdf" }
-                withRoom(answer!.files[0], path) { [weak self] in document.write(to: path) { self?.report($0, then) } }
+                let isEncrypted = answer.choices["encrypt"] == "true"
+                withRoom(answer.files[0], path) { [weak self] in
+                    guard isEncrypted else { return document.write(to: path) { self?.report($0, then) } }
+                    document.content { result in
+                        guard let self else { return }
+                        switch result {
+                        case .success(let data): self.encryptedCopy(data, to: path) { [weak self] in self?.report($0, then) }
+                        case .failure(let problem): self.report(problem, then)
+                        }
+                    }
+                }
             }
         }
         askForFormat(tr("Export"), stem, Self.formats.first { $0.format == PictureDocument.format(picture.path) }?.id ?? "png", folder) { [weak self] path, format, quality in
@@ -59,6 +70,7 @@ extension PreviewWindow {
         Alert(tr("“\((path as NSString).lastPathComponent)” already exists. Do you want to replace it?"), message: tr("What it contains now will be lost."), style: .warning)
             .button(tr("Replace"), role: .destructive) { go() }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
+    func keepFile(_ data: Data, _ path: String) { keep(.success(data), path, {}) }
     private func keep(_ made: Result<Data, SafeFile.Problem>, _ path: String, _ then: @escaping () -> Void) {
         Application.shared.loop.inBackground({ () -> SafeFile.Problem? in
             do { try SafeFile.write(try made.get(), to: path); return nil }

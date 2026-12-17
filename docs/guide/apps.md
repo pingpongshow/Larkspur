@@ -173,12 +173,25 @@ EPUB books and PDF files, on a shelf kept in Documents › Books.
 
 Preview opens pictures and PDF documents.
 
-- **PDF:** one or two pages, thumbnails and the table of contents at the side, links, search
-  (accents and hyphenated words don't matter). It opens where you stopped reading.
-- **Mark up:** highlight in five colours, underline and strike through, as real PDF annotations.
-- **Pages:** rotate, delete and reorder by dragging.
-- **Pictures:** crop, resize, rotate, flip; draw lines, arrows, boxes, ovals and freehand; add
-  text. Export to PNG, JPEG or WebP.
+- **PDF:** one or two pages, thumbnails, the table of contents, highlights and notes, bookmarks
+  and a contact sheet at the side; links and search (accents and hyphenated words don't
+  matter). It opens where you stopped reading.
+- **Mark up** (⇧⌘A): highlight in five colours, underline and strike through; shapes, arrows,
+  speech bubbles, stars, a loupe that magnifies, text, sketches that become neat shapes, notes
+  and your signature, drawn once with the mouse and kept. On a PDF they are saved into the file
+  as real annotations, so other readers show them.
+- **Pages:** rotate, delete and reorder by dragging; insert a blank page or pages from another
+  document (Edit › Insert).
+- **Pictures:** crop, resize, rotate, flip; Adjust Color (⌥⌘C) for exposure, contrast,
+  highlights, shadows, saturation, temperature, tint, sepia and sharpness, shown as you move;
+  Instant Alpha drags over a colour and makes it transparent.
+- **The file itself:** Duplicate, Rename, Move To, Lock, Revert to Saved, Export (PNG, JPEG or
+  WebP), Export as PDF, and a copy protected with a password.
+- **Slideshow** (⇧⌘F) shows pages or pictures on the whole screen, one after another.
+- **Info** (⌘I) shows what the camera wrote, where the picture was taken on a map, and keywords,
+  which are kept as tags of the file.
+- **Settings:** the background behind pages, one window per file, what 100% means, and the size
+  documents open at.
 - **Formats:** PNG, JPEG, WebP, SVG, GIF, TIFF, BMP, icons, HEIC, AVIF and JPEG XL.
 - Documents and pictures are read by small locked-down helpers, so a malicious file cannot harm
   your computer through Preview.
@@ -217,10 +230,13 @@ Basic, Scientific, Programmer and Convert (⌘1 to ⌘4).
 
 World Clock, Alarms, Stopwatch and Timers (⌘1 to ⌘4).
 
-- **World Clock** knows some 500 cities; each clock is light by day and dark by night.
-- **Alarms** ring once or on chosen days, with a label and a sound; snooze is nine minutes.
+- **World Clock** knows some 500 cities, as clock tiles or on a world map that shows where it is
+  day and night, with each city's sunrise and sunset.
+- **Alarms** ring once or on chosen days, with a label, a sound and a snooze of your choice.
   Alarms ring with Do Not Disturb on, **and wake the computer from sleep**.
-- **Stopwatch** with laps, and **timers** that run side by side.
+- **Stopwatch** with laps, as a dial or in digits, with the fastest and slowest lap marked.
+- **Timers** run side by side and keep the lengths you used recently; a running timer shows in
+  the menu bar.
 - Alarms and timers ring even when Clock is closed.
 
 ## Weather

@@ -6,7 +6,7 @@ import LarkspurSystem
 
 /// Pages of a PDF file. What is marked in them, how they are turned and in which
 /// order they lie can be changed.
-final class PDFDocument: Document {
+final class PDFDocument: Document, Drawable {
     struct Info: Decodable {
         struct Page: Decodable { var width, height: Double, label: String }
         struct Entry: Decodable { var title: String, level: Int, page: Int?, y: Double?, uri: String? }
@@ -15,6 +15,8 @@ final class PDFDocument: Document {
     struct Link { var box: Rect, uri: String?, page: Int?, y: Double? }
     struct Mark: Codable, Equatable {
         var kind: String, color: String, boxes: [[Double]]
+        /// What a note says.
+        var text: String?
         func contains(_ p: Point) -> Bool { boxes.contains { $0.count == 4 && p.x >= $0[0] && p.x <= $0[2] && p.y >= $0[1] && p.y <= $0[3] } }
     }
     struct Page: Equatable { var origin: Int, quarters: Int, id: Int }
@@ -23,15 +25,20 @@ final class PDFDocument: Document {
     private(set) var pages: [Page]
     /// One draws and changes the pages, the other one finds text meanwhile.
     private let drawing: PageReader, reading: PageReader
-    private let file: FileHandle, password: String
+    private let file: FileHandle
+    /// What it was opened with.
+    let password: String
     private var marked = 0
 
     // MARK: Opening
 
     enum Trouble { case unreadable, password, damaged }
-    static func open(_ path: String, password: String = "", _ done: @escaping (PDFDocument?, Trouble) -> Void) {
+    /// Opened with a password, or kept from copying or changing.
+    var isProtected: Bool { !password.isEmpty || !info.mayCopy || !info.mayChange }
+    /// `source` is read in place of the file, such as one with pages put in that is not saved yet.
+    static func open(_ path: String, from source: String? = nil, password: String = "", _ done: @escaping (PDFDocument?, Trouble) -> Void) {
         // It stays the same file if another app puts a new one in its place.
-        guard let file = FileHandle(forReadingAtPath: path) else { return done(nil, .unreadable) }
+        guard let file = FileHandle(forReadingAtPath: source ?? path) else { return done(nil, .unreadable) }
         let same = "/proc/\(getpid())/fd/\(file.fileDescriptor)", drawing = PageReader(same)
         drawing.ask(["open", password], { try? JSONDecoder().decode(Info.self, from: $0) }) { answer in
             switch answer {
@@ -141,6 +148,35 @@ final class PDFDocument: Document {
             self?.marks[origin] = (try? answer.get()) ?? []
         }
     }
+    /// Every mark and note, page after page, with the words each covers.
+    func allMarks(_ done: @escaping ([(index: Int, mark: Mark, text: String)]) -> Void) {
+        var found: [Int: [(Mark, String)]] = [:], left = count
+        guard left > 0 else { return done([]) }
+        for i in 0..<count {
+            let origin = pages[i].origin
+            drawing.ask(["marks", "\(origin)"], urgency: 1, { try? JSONDecoder().decode([Mark].self, from: $0) }) { [weak self] answer in
+                guard let self else { return }
+                let marks = (try? answer.get()) ?? []
+                self.text(origin: origin, urgency: 1) { text in
+                    found[i] = marks.map { mark in (mark, mark.kind == "note" ? mark.text ?? "" : text.map { Self.words(of: mark, in: $0) } ?? "") }
+                    left -= 1
+                    if left == 0 { done((0..<self.count).flatMap { i in (found[i] ?? []).map { (i, $0.0, $0.1) } }) }
+                }
+            }
+        }
+    }
+    /// The characters whose middles lie in the boxes of a mark.
+    static func words(of mark: Mark, in text: PageText) -> String {
+        let boxes = mark.boxes.filter { $0.count == 4 }
+        var out = String.UnicodeScalarView()
+        for (i, box) in text.boxes.enumerated() {
+            if text.characters[i] == "\n" { if !out.isEmpty, out.last != " " { out.append(" ") }; continue }
+            guard !box.isEmpty else { continue }
+            let x = box.x + box.width / 2, y = box.y + box.height / 2
+            if boxes.contains(where: { x >= $0[0] && x <= $0[2] && y >= $0[1] && y <= $0[3] }) { out.append(text.characters[i]) }
+        }
+        return String(String(out).prefix(300))
+    }
     func text(origin: Int, urgency: Int = 2, _ done: @escaping (PageText?) -> Void) {
         if let known = texts[origin] { return done(known) }
         textsAsked[origin, default: []].append(done)
@@ -154,7 +190,7 @@ final class PDFDocument: Document {
 
     // MARK: Changes
 
-    override var canEdit: Bool { info.mayChange }
+    override var canEdit: Bool { info.mayChange && !isFileLocked }
     var canArrange: Bool { canEdit && Launcher.find("qpdf") != nil }
 
     private func changed(_ origin: Int) {
@@ -192,6 +228,67 @@ final class PDFDocument: Document {
         }
     }
 
+    // MARK: Drawn on pages
+
+    /// Shapes, text, signatures and notes on each page as it is in the file, in its points from the
+    /// top. They are put into the file when it is saved: notes as notes, the rest as a picture.
+    private var drawnOn: [Int: [Drawn]] = [:]
+    var canDraw: Bool { canEdit }
+    func drawn(_ i: Int) -> [Drawn] { pages.indices.contains(i) ? drawnOn[pages[i].origin] ?? [] : [] }
+    /// Every note not yet saved, page after page.
+    var drawnNotes: [(index: Int, note: Drawn)] { pages.indices.flatMap { i in drawn(i).filter { $0.kind == .note }.map { (i, $0) } } }
+    func setDrawn(_ title: String, _ all: [Drawn], on i: Int) {
+        guard pages.indices.contains(i) else { return }
+        let origin = pages[i].origin, old = drawnOn[origin] ?? []
+        guard all != old else { return }
+        let set = { [weak self] (new: [Drawn]) in
+            guard let self else { return }
+            drawnOn[origin] = new
+            onDrawn()
+        }
+        set(all)
+        did(title, undo: { set(old) }, redo: { set(all) })
+    }
+    /// What is drawn on a page, as words for the reader to put into the file.
+    /// Pictures of the pages as they are in the file, for the loupes drawn on them.
+    private func underneath(_ done: @escaping ([Int: Image]) -> Void) {
+        let origins = drawnOn.filter { $0.value.contains { $0.kind == .loupe } }.map(\.key)
+        var found: [Int: Image] = [:], left = origins.count
+        guard left > 0 else { return done([:]) }
+        for origin in origins {
+            let page = info.pages[origin], scale = min(4, 2400 / max(page.width, page.height))
+            draw(Look(origin: origin, quarters: 0), scale: scale, x: 0, y: 0, width: max(1, Int((page.width * scale).rounded())), height: max(1, Int((page.height * scale).rounded())), urgency: 8, isWanted: { true }) { image in
+                found[origin] = image
+                left -= 1
+                if left == 0 { done(found) }
+            }
+        }
+    }
+    private func stamps(_ origin: Int, under picture: Image?) -> [[String]] {
+        let all = drawnOn[origin] ?? [], page = info.pages[origin]
+        var out: [[String]] = []
+        for note in all where note.kind == .note {
+            let c = note.color
+            out.append(["note", "\(origin)", "\(note.points[0].x)", "\(note.points[0].y)", String(format: "%02x%02x%02x", Int((c.r * 255).rounded()), Int((c.g * 255).rounded()), Int((c.b * 255).rounded())), Data(note.text.utf8).base64EncodedString()])
+        }
+        let shown = all.filter { $0.kind != .note }
+        guard !shown.isEmpty else { return out }
+        // One picture of all of them, sharp enough to print, within the page.
+        let margin = 4.0, union = shown.map { $0.bounds.insetBy(-($0.width + margin)) }.reduce(shown[0].bounds) { $0.union($1) }
+        let box = union.intersection(Rect(0, 0, page.width, page.height))
+        guard !box.isEmpty else { return out }
+        let scale = min(4, 2400 / max(box.width, box.height)), w = Int((box.width * scale).rounded(.up)), h = Int((box.height * scale).rounded(.up))
+        guard let raster = Raster(width: w, height: h, drawing: { canvas in
+            let whole = Rect(0, 0, page.width, page.height)
+            canvas.mapped(to: Rect(-box.x * scale, -box.y * scale, scale, scale)) {
+                for one in shown { one.draw(canvas, under: { canvas in canvas.fill(whole, Color(1, 1, 1)); if let picture { canvas.draw(picture, in: whole) } }) }
+            }
+        }) else { return out }
+        let pixels = Data(bytes: raster.pixels, count: raster.bytes).base64EncodedString()
+        out.append(["stamp", "\(origin)", "\(box.x)", "\(box.y)", "\(box.x + Double(w) / scale)", "\(box.y + Double(h) / scale)", "\(w)", "\(h)", pixels])
+        return out
+    }
+
     private func arrange(_ title: String, _ new: [Page]) {
         let old = pages
         guard new != old, !new.isEmpty else { return }
@@ -222,7 +319,10 @@ final class PDFDocument: Document {
             guard isArranged else { return done(.success(data)) }
             Application.shared.loop.inBackground({ Self.arranged(data, pages, password) }) { new in if let new { done(.success(new)) } else { fail(tr("The pages could not be put into this order.")) } }
         }
-        guard marked > 0 else {
+        underneath { [weak self] pictures in self?.save(drawn: self?.drawnOn.keys.sorted().flatMap { self?.stamps($0, under: pictures[$0]) ?? [] } ?? [], arrange, fail) }
+    }
+    private func save(drawn drawnWords: [[String]], _ arrange: @escaping (Data) -> Void, _ fail: @escaping (String) -> Void) {
+        guard marked > 0 || !drawnWords.isEmpty else {
             let file = file
             return Application.shared.loop.inBackground({ () -> Data? in
                 var info = stat()
@@ -232,7 +332,10 @@ final class PDFDocument: Document {
                 return read == data.count ? data : nil
             }) { if let data = $0 { arrange(data) } else { fail(tr("The file can’t be read any more.")) } }
         }
-        drawing.ask(["save"], urgency: 6, { $0.isEmpty ? nil : $0 }) { answer in if case .success(let data) = answer { arrange(data) } else { fail(tr("The document is damaged.")) } }
+        // Before anything else the reader is asked, and taken away again once saved, as they are still drawn here.
+        for words in drawnWords { drawing.ask(words, urgency: 9, { _ in true }) { _ in } }
+        drawing.ask(["save"], urgency: 9, { $0.isEmpty ? nil : $0 }) { answer in if case .success(let data) = answer { arrange(data) } else { fail(tr("The document is damaged.")) } }
+        if !drawnWords.isEmpty { drawing.ask(["clean"], urgency: 9, { _ in true }) { _ in } }
     }
     /// Without its password, which a printer could not know.
     func printable(_ done: @escaping (Data?) -> Void) {
@@ -251,6 +354,28 @@ final class PDFDocument: Document {
                 if !turned.isEmpty { words.append("--rotate=+\(quarters * 90):" + turned.map { "\($0 + 1)" }.joined(separator: ",")) }
             }
             return words
+        }
+    }
+    /// Pages of another document, or a blank one, after a page. `after` counts pages from 1.
+    static func inserted(_ data: Data, password: String, after: Int, count: Int, other: String?, blank: Size) -> Data? {
+        qpdf(data, password) { file in
+            var source = other ?? ""
+            if other == nil {
+                guard let maker = PDFMaker(title: "") else { return [] }
+                maker.page(blank) { _ in }
+                source = (file as NSString).deletingLastPathComponent + "/blank.pdf"
+                guard let made = maker.finish(), FileManager.default.createFile(atPath: source, contents: made, attributes: [.posixPermissions: 0o600]) else { return [] }
+            }
+            return [file, "--pages", ".", "1-\(after)", source] + (after < count ? [".", "\(after + 1)-z"] : []) + ["--"]
+        }
+    }
+    /// A copy that opens only with a password. It is given to qpdf in a file only it can read.
+    static func encrypted(_ data: Data, old: String, password: String) -> Data? {
+        qpdf(data, old) { file in
+            let words = (file as NSString).deletingLastPathComponent + "/words"
+            let all = ["--encrypt", "--user-password=" + password, "--owner-password=" + password, "--bits=256", "--"].joined(separator: "\n") + "\n"
+            guard FileManager.default.createFile(atPath: words, contents: Data(all.utf8), attributes: [.posixPermissions: 0o600]) else { return [] }
+            return [file, "@" + words]
         }
     }
     private static func qpdf(_ data: Data, _ password: String, _ words: (String) -> [String]) -> Data? {
@@ -272,3 +397,4 @@ final class PDFDocument: Document {
         return FileManager.default.contents(atPath: folder + "/out.pdf")
     }
 }
+

@@ -13,16 +13,19 @@ enum MainMenu {
                     ClockWindow.current?.page.add()
                 }
             }
-            var out = [item(tr("New Alarm…"), .alarms), item(tr("Add City…"), .world)]
-            if open, tab == .timers { out.append(item(tr("Start Timer"), .timers)) } else { out.append(MenuItem(tr("New Timer")) { ClockWindow.show(.timers) }) }
-            return out
+            _ = open
+            return [item(tr("New Alarm…"), .alarms), item(tr("Add City…"), .world), item(tr("New Timer"), .timers)]
         }
         func fillView() -> [MenuItem] {
             let now = ClockSettings.now, watch = now.stopwatch, runs = watch.started != nil
             return Tab.allCases.enumerated().map { i, tab in
                 MenuItem(tab.title, shortcut: Shortcut(Character("\(i + 1)")), state: now.tab == tab ? .on : .off) { ClockWindow.show(tab) }
             } + [.separator, MenuItem(runs ? tr("Stop Stopwatch") : tr("Start Stopwatch"), shortcut: Shortcut("s")) { ClockWindow.show(.stopwatch); StopwatchPage.toggle() },
-                 MenuItem(runs ? tr("Lap") : tr("Reset Stopwatch"), shortcut: Shortcut(runs ? "l" : "r"), isEnabled: watch != Stopwatch()) { StopwatchPage.lapOrReset() }]
+                 MenuItem(runs ? tr("Lap") : tr("Reset Stopwatch"), shortcut: Shortcut(runs ? "l" : "r"), isEnabled: watch != Stopwatch()) { StopwatchPage.lapOrReset() },
+                 MenuItem(now.analogStopwatch ? tr("View Digital Stopwatch") : tr("View Analog Stopwatch")) {
+                     ClockWindow.show(.stopwatch)
+                     ClockSettings.store.change { $0.analogStopwatch.toggle() }
+                 }]
         }
         view.submenu!.willOpen = { $0.items = fillView() }
         view.submenu!.items = fillView()

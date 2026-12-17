@@ -169,6 +169,15 @@
 "Washington, D.C."
 "Wellington"
 "{0}, {1}, {2}"
+"Cupertino"
+"org.kde.StatusNotifierItem-{0}-1"
+"Passive"
+"Active"
+"Category"
+"Id"
+"Title"
+"Status"
+"Menu"
 
 [Contacts]
 ""
@@ -649,6 +658,7 @@
 "{0} solid"
 "{0}px"
 "{0}px solid #9a9aa2"
+"Page reader starter"
 
 [LarkspurSystem]
 ""
@@ -958,6 +968,8 @@
 "What came can't be read"
 "{0} {1}"
 "–"
+"Status"
+"Passive"
 
 [larkspur_update]
 "/proc/{0}/exe"

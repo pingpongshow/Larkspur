@@ -14,6 +14,8 @@ app.version = "0.1"
 app.staysWithoutWindows = true
 app.loop.acceptPosts()
 app.mainMenu = MainMenu.make()
+app.onSettings = { SettingsWindow.show() }
+PreviewSettings.store.onChange = { PreviewWindow.settingsChanged() }
 app.onReopen = { if PreviewWindow.all.isEmpty { PreviewWindow.askToOpen() } }
 app.shouldQuit = {
     PreviewWindow.all.forEach { $0.remember() }

@@ -151,7 +151,11 @@ public final class ToolbarButton: PressControl {
         super.init()
     }
     public override func press() { if let menuOnPress { menuOnPress().open(below: self) } else { action() } }
-    public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(32, 28) }
+    /// A small chevron beside another button, that opens its menu: half as wide.
+    public var isNarrow = false { didSet { if isNarrow != oldValue { superview?.setNeedsLayout() } } }
+    /// A small mark at the corner: it opens a menu of choices, such as shapes.
+    public var hasMenuIndicator = false { didSet { setNeedsDisplay() } }
+    public override func naturalSize(forWidth width: Double? = nil) -> Size { Size(isNarrow ? 16 : 32, 28) }
     public override func mouseEntered() { isHovered = true }
     public override func mouseExited() { isHovered = false }
     public override var accessibility: Accessibility? {
@@ -166,7 +170,11 @@ public final class ToolbarButton: PressControl {
         let strength = isPressed ? 0.14 : isOn ? 0.1 : isHovered && isEnabled ? 0.06 : 0
         if strength > 0 { canvas.fill(bounds, radius: 6, theme.text.opacity(strength)) }
         let color = !isEnabled ? theme.disabledText : window?.isActive != false ? theme.text.opacity(0.78) : theme.secondaryText.opacity(0.7)
-        if let picture { picture(canvas, bounds, color) } else { canvas.draw(symbol, in: bounds, size: 19, color) }
+        if let picture { picture(canvas, bounds, color) } else { canvas.draw(symbol, in: bounds, size: isNarrow ? 11 : 19, color) }
+        if hasMenuIndicator {
+            let x = bounds.width - 7, y = bounds.height - 8
+            canvas.stroke(Shape("M\(x - 2.5) \(y - 1.2) L\(x) \(y + 1.3) L\(x + 2.5) \(y - 1.2)"), width: 1.2, color.opacity(0.8))
+        }
         drawFocusRing(canvas)
     }
 }

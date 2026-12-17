@@ -66,12 +66,41 @@ public final class PageReader {
         if case .success = answer, words[0] == "mark" || words[0] == "unmark" { changes.append(words) }
         return answer
     }
+    /// A reader ends when the thread that started it does, so that it never outlives the app. Those of
+    /// the queue come and go, and so readers are started by one that stays.
+    private static let spawning = NSCondition()
+    nonisolated(unsafe) private static var spawns: [() -> Void] = []
+    private static let spawner: Thread = {
+        let thread = Thread {
+            while true {
+                spawning.lock()
+                while spawns.isEmpty { spawning.wait() }
+                let job = spawns.removeFirst()
+                spawning.unlock()
+                job()
+            }
+        }
+        thread.name = "Page reader starter"
+        thread.start()
+        return thread
+    }()
+    private static func spawn(_ job: @escaping () -> Void) {
+        _ = spawner
+        let done = DispatchSemaphore(value: 0)
+        spawning.lock()
+        spawns.append { job(); done.signal() }
+        spawning.signal()
+        spawning.unlock()
+        done.wait()
+    }
     private func start() -> Bool {
         let new = Process(), toIt = Pipe(), fromIt = Pipe()
         new.executableURL = URL(fileURLWithPath: PictureFile.tool("larkspur-pages"))
         new.arguments = [file]
         (new.standardInput, new.standardOutput, new.standardError) = (toIt, fromIt, FileHandle.nullDevice)
-        guard (try? new.run()) != nil else { return false }
+        var started = false
+        Self.spawn { started = (try? new.run()) != nil }
+        guard started else { return false }
         (process, input, output) = (new, toIt.fileHandleForWriting, fromIt.fileHandleForReading)
         return true
     }

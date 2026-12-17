@@ -28,6 +28,14 @@ public final class Window: BaseHost {
             accessibilityNeedsUpdate()
         }
     }
+    /// A second line under the title in the toolbar, as "Page 1 of 11". Screen readers hear it after the title.
+    public var subtitle = "" {
+        didSet {
+            guard subtitle != oldValue else { return }
+            titleBar.subtitleChanged()
+            accessibilityNeedsUpdate()
+        }
+    }
     /// Holds the app's views; it fills the window below the title bar.
     public let content = View()
     public var onClose: () -> Void = {}

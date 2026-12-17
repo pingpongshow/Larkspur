@@ -39,6 +39,10 @@ class Tile: PressControl {
     var onRemove: () -> Void = {} { didSet { remove.action = { [unowned self] in onRemove() } } }
     var contextMenu: () -> Menu? = { nil }
     var removeLabel = tr("Remove") { didSet { remove.accessibilityLabel = removeLabel } }
+    enum DragPhase { case began, moved, ended }
+    /// Where it can be dragged to another place: what happens, with where the pointer is across the parent.
+    var onDrag: ((Tile, DragPhase, Double) -> Void)?
+    private var downX: Double?, isDragging = false
 
     override init(frame: Rect = Rect(0, 0, 0, 0)) { super.init(frame: frame); addSubview(remove) }
     override var ringRadius: Double { 12 }
@@ -46,6 +50,19 @@ class Tile: PressControl {
     override func mouseInside(_ isInside: Bool) { isPointedAt = isInside; remove.isShown = isInside || isFocused }
     override func focusChanged() { super.focusChanged(); remove.isShown = isPointedAt || isFocused }
     override func menu(for event: MouseEvent) -> Menu? { contextMenu() }
+    override func mouseDown(_ event: MouseEvent) { super.mouseDown(event); downX = event.location.x }
+    override func mouseDragged(_ event: MouseEvent) {
+        guard let onDrag, let downX else { return super.mouseDragged(event) }
+        if !isDragging, abs(event.location.x - downX) > 5 { isDragging = true; onDrag(self, .began, frame.x + downX) }
+        if isDragging { onDrag(self, .moved, frame.x + event.location.x) } else { super.mouseDragged(event) }
+    }
+    override func mouseUp(_ event: MouseEvent) {
+        downX = nil
+        guard isDragging else { return super.mouseUp(event) }
+        isDragging = false
+        onDrag?(self, .ended, frame.x + event.location.x)
+        super.mouseUp(event.moved(to: Point(-1, -1)))
+    }
     override func keyDown(_ event: KeyEvent) -> Bool {
         if event.modifiers.isEmpty, event.key == .deleteBackward || event.key == .deleteForward { onRemove(); return true }
         if event.key == .space, onPress == nil { return false }
@@ -128,4 +145,28 @@ enum Colors {
 }
 extension Symbol {
     static let pencil = Symbol(path: "M4 16 L4.8 12.6 L13.4 4 L16 6.6 L7.4 15.2 Z M11.6 5.8 L14.2 8.4")
+}
+
+/// A wide rounded button, as at the bottom of the stopwatch and the timer: grey, or in a colour.
+final class PillButton: PressControl {
+    var title: String { didSet { if title != oldValue { setNeedsDisplay(); accessibilityChanged() } } }
+    var color: Color? { didSet { if color != oldValue { setNeedsDisplay() } } }
+    var action: () -> Void
+    private var text = CachedText()
+    init(_ title: String, color: Color? = nil, _ action: @escaping () -> Void) { (self.title, self.color, self.action) = (title, color, action); super.init() }
+    override func press() { action() }
+    override var ringRadius: Double { bounds.height / 2 }
+    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(max(110, TextLayout(title, font: Font(size: 13, weight: 500), color: theme.text).width + 40), 30) }
+    override func draw(_ canvas: Canvas) {
+        let dark = Theme.appearance == .dark
+        if let color {
+            canvas.fill(bounds, radius: bounds.height / 2, isEnabled ? pressed(color, 0.18) : color.opacity(0.4))
+            text.draw(title, in: bounds, font: Font(size: 13, weight: 600), color: Color(1, 1, 1, isEnabled ? 1 : 0.7), alignment: .center, on: canvas)
+        } else {
+            canvas.fill(bounds, radius: bounds.height / 2, pressed(theme.text.opacity(dark ? 0.14 : 0.08)))
+            text.draw(title, in: bounds, font: Font(size: 13, weight: 500), color: isEnabled ? theme.text : theme.disabledText, alignment: .center, on: canvas)
+        }
+        drawFocusRing(canvas)
+    }
+    override var accessibility: Accessibility? { var out = Accessibility(.button, label: title); (out.isEnabled, out.actions) = (isEnabled, [.press]); return out }
 }

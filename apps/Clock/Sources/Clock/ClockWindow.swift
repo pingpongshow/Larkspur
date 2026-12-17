@@ -37,7 +37,9 @@ final class ClockWindow {
         if new != tab {
             tab = new
             tabs.select(Tab.allCases.firstIndex(of: new)!)
-            toolbar.omitted = new == .stopwatch || new == .timers ? [plus] : []
+            toolbar.omitted = new == .stopwatch ? [plus] : []
+            // For timers it offers the usual lengths too.
+            plus.menuOnPress = new == .timers ? { [unowned self] in (page as? TimerPage)?.addMenu() ?? Menu([]) } : nil
             holder.page = page
             (page as? StopwatchPage)?.focusStart()
             (page as? TimerPage)?.edit()

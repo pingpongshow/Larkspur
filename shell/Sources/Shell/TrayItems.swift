@@ -21,9 +21,11 @@ final class TrayItems {
             let tip = object["ToolTip"]?.items ?? []
             return [text("Title"), tip.count > 2 ? NoticeText.plain(tip[2].string ?? "", most: 100) : "", id].first { !$0.isEmpty } ?? tr("App")
         }
+        /// Words beside the icon, as Ayatana's indicators have them: a timer's time, a download's progress.
+        var label: String { String(text("XAyatanaLabel").prefix(40)).replacingOccurrences(of: "\n", with: " ") }
         /// One that has nothing to say stays out of sight.
-        var isShown: Bool { object.exists && text(tr("Status")) != "Passive" && image != nil }
-        fileprivate var needsAttention: Bool { text(tr("Status")) == "NeedsAttention" }
+        var isShown: Bool { object.exists && text("Status") != "Passive" && image != nil }
+        fileprivate var needsAttention: Bool { text("Status") == "NeedsAttention" }
     }
     private static let name = "org.kde.StatusNotifierWatcher", path = "/StatusNotifierWatcher", itemInterface = "org.kde.StatusNotifierItem"
     private(set) var items: [Item] = []
@@ -77,7 +79,7 @@ final class TrayItems {
         items.append(item)
         item.object = BusObject(.session, owner, path, Self.itemInterface, isWatched: false) { [unowned self, unowned item] in update(item) }
         // Most do not say what has changed in the usual way.
-        for signal in ["NewIcon", "NewAttentionIcon", "NewStatus", "NewTitle", "NewToolTip", "NewIconThemePath", "NewMenu"] {
+        for signal in ["NewIcon", "NewAttentionIcon", "NewStatus", "NewTitle", "NewToolTip", "NewIconThemePath", "NewMenu", "XAyatanaNewLabel"] {
             item.signals.append(Bus.session.subscribe(owner, path, Self.itemInterface, signal) { [weak item] _ in item?.object.read() })
         }
         Bus.session.emit(Self.path, Self.name, "StatusNotifierItemRegistered", [.string(owner + path)])

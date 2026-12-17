@@ -5,7 +5,7 @@ import LarkspurSystem
 /// What a window shows: a picture, or pages. Sizes are in units of the document:
 /// a pixel of a picture, or 1/72 inch on paper.
 class Document {
-    let path: String
+    private(set) var path: String
     var name: String { (path as NSString).lastPathComponent }
     /// Its name, or whether it has changes.
     var onChange: () -> Void = {}
@@ -13,6 +13,8 @@ class Document {
     var onPages: () -> Void = {}
     /// Some look different, or all of them.
     var onLook: (Set<Int>?) -> Void = { _ in }
+    /// What is drawn on top changed, which needs no new pictures of the pages.
+    var onDrawn: () -> Void = {}
 
     init(_ path: String) {
         self.path = path
@@ -81,6 +83,15 @@ class Document {
         }
     }
     private var stamp: Stamp?, watch: FolderWatch?, checking: EventLoop.Timer?
+    /// The file has another name or lies elsewhere now.
+    func moved(to new: String) {
+        path = new
+        stamp = Stamp(new)
+        watch = stamp == nil ? nil : FolderWatch((new as NSString).deletingLastPathComponent) { [weak self] in self?.look() }
+        onChange()
+    }
+    /// Its file may not be changed, as it is locked, or lies where one may not write.
+    var isFileLocked: Bool { access(path, W_OK) != 0 && access(path, F_OK) == 0 }
     /// Another app changed the file.
     var onReplaced: () -> Void = {}
     var isStale: Bool { Stamp(path).map { $0 != stamp } ?? false }
