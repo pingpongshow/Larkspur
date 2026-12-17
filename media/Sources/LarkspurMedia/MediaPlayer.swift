@@ -76,6 +76,11 @@ public final class MediaPlayer {
     public func step(forward: Bool) { cm_player_step(handle, forward) }
     public var rate = 1.0 { didSet { if rate != oldValue { cm_player_set_rate(handle, rate) } } }
     public var volume = 1.0 { didSet { if volume != oldValue { cm_player_set_volume(handle, volume) } } }
+    /// Ten bands from 32 Hz to 16 kHz and a preamp, in decibels from −12 to 12.
+    public func setEqualizer(on: Bool, preamp: Double, bands: [Double]) {
+        var all = Array(bands.prefix(10)); all += Array(repeating: 0, count: 10 - all.count)
+        all.withUnsafeBufferPointer { cm_player_set_equalizer(handle, on, preamp, $0.baseAddress) }
+    }
 
     public private(set) var tracks: [MediaFile.Track] = []
     /// Texts from a file of their own, also while it plays. Returns their track.

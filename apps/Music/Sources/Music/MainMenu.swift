@@ -9,7 +9,9 @@ enum MainMenu {
             let w = MusicWindow.current, some = w?.selected ?? [], known = some.filter { Library.shared[$0.path] != nil }
             return [
                 MenuItem(tr("New Playlist…"), shortcut: Shortcut("n"), action: with { $0.newPlaylist([]) }),
-                MenuItem(tr("New Playlist from Selection…"), shortcut: Shortcut("n", [.command, .shift]), isEnabled: !known.isEmpty, action: with { $0.newPlaylist(known.map(\.path)) }), .separator,
+                MenuItem(tr("New Playlist from Selection…"), shortcut: Shortcut("n", [.command, .shift]), isEnabled: !known.isEmpty, action: with { $0.newPlaylist(known.map(\.path)) }),
+                MenuItem(tr("New Smart Playlist…"), shortcut: Shortcut("n", [.command, .option]), action: with { $0.newSmartPlaylist() }),
+                MenuItem(tr("Edit Smart Playlist…"), isEnabled: w?.smartInView != nil) { if let w, let id = w.smartInView { w.editSmart(id) } }, .separator,
                 MenuItem(tr("Add to Library…"), shortcut: Shortcut("o"), action: with { $0.askToAdd() }),
                 MenuItem(tr("Import Playlist…"), action: with { $0.importPlaylist() }),
                 MenuItem(tr("Export Playlist…"), isEnabled: w?.playlistInView != nil) { if let w, let id = w.playlistInView { w.exportPlaylist(id) } }, .separator,
@@ -24,10 +26,14 @@ enum MainMenu {
             let w = MusicWindow.current
             func go(_ p: Place, _ key: Character) -> MenuItem { MenuItem(p.title, shortcut: Shortcut(key), state: w?.place == p ? .on : .off, action: with { $0.show(p) }) }
             return [
-                go(.recent, "1"), go(.artists, "2"), go(.albums, "3"), go(.songs, "4"), go(.loved, "5"), .separator,
+                go(.recent, "1"), go(.artists, "2"), go(.albums, "3"), go(.songs, "4"), go(.genres, "5"), go(.loved, "6"), .separator,
+                MenuItem(tr("Sort Albums By"), submenu: Menu([("title", tr("Title")), ("artist", tr("Artist")), ("year", tr("Year")), ("added", tr("Date Added"))].map { key, title in
+                    MenuItem(title, state: MusicSettings.now.albumSort == key ? .on : .off, action: with { $0.sortAlbums(by: key) })
+                })), .separator,
                 MenuItem(tr("Back"), shortcut: Shortcut("["), isEnabled: w?.album != nil) { w?.goBack() },
                 MenuItem(tr("Go to What Plays"), shortcut: Shortcut("l"), isEnabled: Playback.shared.song != nil, action: with { $0.revealPlaying() }),
-                MenuItem(tr("Playing Next"), shortcut: Shortcut("u", [.command, .option]), action: with { $0.showQueue() }), .separator,
+                MenuItem(tr("Playing Next"), shortcut: Shortcut("u", [.command, .option]), action: with { $0.showQueue() }),
+                MenuItem(tr("Lyrics"), shortcut: Shortcut("l", [.command, .option]), action: with { $0.showLyrics() }), .separator,
                 MenuItem(tr("Larger Covers"), shortcut: Shortcut("+"), action: with { $0.tile *= 1.2 }), MenuItem(tr("Smaller Covers"), shortcut: Shortcut("-"), action: with { $0.tile /= 1.2 }), .separator,
                 MenuItem(tr("Find"), shortcut: Shortcut("f"), action: with { $0.editSearch() }),
                 MenuItem(MusicSettings.now.showsSidebar ? tr("Hide Sidebar") : tr("Show Sidebar"), shortcut: Shortcut("s", [.command, .control]), action: with { $0.toggleSidebar() }),
@@ -47,12 +53,17 @@ enum MainMenu {
                 MenuItem(tr("Volume Down"), shortcut: Shortcut(.down)) { MusicWindow.setVolume(MusicSettings.now.volume - 0.1) },
             ]
         }
-        let file = MenuItem.file(fillFile()), view = MenuItem.view(fillView()), controls = MenuItem(tr("Controls"), submenu: Menu(fillControls()))
+        func fillWindow() -> [MenuItem] {
+            [MenuItem(tr("Music"), shortcut: Shortcut("0")) { MusicWindow.show() },
+             MenuItem(tr("MiniPlayer"), shortcut: Shortcut("m", [.command, .option])) { MiniPlayer.toggle() },
+             MenuItem(tr("Equalizer"), shortcut: Shortcut("e", [.command, .option])) { EqualizerWindow.toggle() }]
+        }
+        let file = MenuItem.file(fillFile()), view = MenuItem.view(fillView()), controls = MenuItem(tr("Controls"), submenu: Menu(fillControls())), window = MenuItem.window(fillWindow())
         file.submenu!.willOpen = { $0.items = fillFile() }
         view.submenu!.willOpen = { $0.items = fillView() }
         controls.submenu!.willOpen = { $0.items = fillControls() }
         refresh = { file.submenu!.items = fillFile(); view.submenu!.items = fillView(); controls.submenu!.items = fillControls() }
-        return Menu([file, .edit([]), view, controls, .window([MenuItem(tr("Music"), shortcut: Shortcut("0")) { MusicWindow.show() }])])
+        return Menu([file, .edit([]), view, controls, window])
     }
     static var refresh: () -> Void = {}
 }

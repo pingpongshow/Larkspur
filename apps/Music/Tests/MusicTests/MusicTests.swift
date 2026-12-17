@@ -105,3 +105,52 @@ private struct Dice: RandomNumberGenerator { var s: UInt64; mutating func next()
         let again = Scan([dir + "/m", dir + "/gone"], s.found, dir + "/cache"); again.run { _ in }; #expect(again.found == s.found)
     }
 }
+
+@Suite struct SmartTests {
+    @Test func gathersByRules() {
+        let a = song("/a.mp3", ["title": "Rain", "artist": "Ada", "genre": "Jazz", "date": "1999"], duration: 300, added: 1000)
+        let b = song("/b.mp3", ["title": "Sun", "artist": "Bo", "genre": "Rock", "date": "2021"], duration: 90, added: 5000)
+        let notes: [String: Library.Mine.Note] = ["/b.mp3": .init(plays: 4, last: 9000, isLoved: true)]
+        func n(_ p: String) -> Library.Mine.Note { notes[p] ?? .init() }
+        var list = SmartPlaylist()
+        list.rules = [.init(field: .genre, test: .isExactly, value: "jazz")]
+        #expect(list.songs(in: [a, b], notes: n, now: 10000).map(\.path) == ["/a.mp3"])
+        list.rules = [.init(field: .year, test: .isMore, value: "2000"), .init(field: .loved, test: .isTrue)]
+        #expect(list.songs(in: [a, b], notes: n, now: 10000).map(\.path) == ["/b.mp3"])
+        list.rules = [.init(field: .time, test: .isLess, value: "2"), .init(field: .artist, test: .beginsWith, value: "ad")]
+        list.matchesAll = false
+        #expect(list.songs(in: [a, b], notes: n, now: 10000).count == 2)
+        list.matchesAll = true
+        #expect(list.songs(in: [a, b], notes: n, now: 10000).isEmpty)
+        // Added in the last day: only what came after 10000 − 86400 seconds; never played is not in the last.
+        list.rules = [.init(field: .played, test: .inLast, value: "1")]
+        #expect(list.songs(in: [a, b], notes: n, now: 10000).map(\.path) == ["/b.mp3"])
+        list.rules = [.init(field: .played, test: .notInLast, value: "1")]
+        #expect(list.songs(in: [a, b], notes: n, now: 10000).map(\.path) == ["/a.mp3"])
+        list.rules = [.init(field: .artist, test: .contains, value: "")]
+        (list.limit, list.limitBy) = (1, .mostPlayed)
+        #expect(list.songs(in: [a, b], notes: n, now: 10000).map(\.path) == ["/b.mp3"])
+        list.limitBy = .recentlyAdded
+        #expect(list.songs(in: [a, b], notes: n, now: 10000).map(\.path) == ["/b.mp3"])
+        list.limitBy = .random
+        #expect(list.songs(in: [a, b], notes: n, now: 10000) == list.songs(in: [b, a], notes: n, now: 10000))
+    }
+    @Test func readsOlderSettings() throws {
+        let mine = try JSONDecoder().decode(Library.Mine.self, from: Data(#"{"playlists":[],"notes":{}}"#.utf8))
+        #expect(mine.smart.isEmpty)
+        let eq = try JSONDecoder().decode(EqualizerSetting.self, from: Data(#"{"isOn":true,"preamp":40,"bands":[1,2]}"#.utf8))
+        #expect(eq.isOn && eq.preamp == 12 && eq.bands == [1, 2, 0, 0, 0, 0, 0, 0, 0, 0])
+        #expect(EqualizerSetting.presets.count == 22 && EqualizerSetting.presets.allSatisfy { $0.bands.count == 10 && $0.bands.allSatisfy { abs($0) <= 12 } })
+    }
+}
+
+@Suite struct LyricsTests {
+    @Test func readsTimedLines() {
+        let l = Lyrics.timed("[ar:Ada]\n[offset:500]\n[00:01.00]First\n[00:05.50][01:00.00]Again\nno time\n")
+        #expect(l.isTimed && l.lines.map(\.text) == ["First", "Again", "Again"] && l.lines.map(\.time) == [0.5, 5, 59.5])
+        #expect(l.line(at: 0) == nil && l.line(at: 0.6) == 0 && l.line(at: 10) == 1 && l.line(at: 100) == 2)
+        let plain = Lyrics.plain("One\nTwo")
+        #expect(!plain.isTimed && plain.lines.count == 2 && plain.line(at: 5) == nil)
+        #expect(Lyrics.time("1:02.5") == 62.5 && Lyrics.time("ar:Ada") == nil && Lyrics.time("00:61") == nil)
+    }
+}

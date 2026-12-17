@@ -211,7 +211,15 @@ Music plays the songs in your Music folder and other folders you add.
   from the files.
 - Plays without a window and without gaps between songs. Shuffle, repeat and **Playing Next**,
   which you reorder by dragging.
-- **Playlists** (saved as `.m3u8`) and favourites.
+- **Genres** sit beside Artists, Albums and Songs; **View › Sort Albums By** puts albums in
+  order by title, artist, year or when they came.
+- **Playlists** (saved as `.m3u8`) and favourites. **Smart playlists** (⌥⌘N) gather songs by
+  rules (artist, genre, year, plays, when last played or added, length, favourite), all or any of
+  them, perhaps only so many, and keep up by themselves.
+- **Lyrics** (⌥⌘L) shows the words of what plays: from a `.lrc` file beside the song, line by
+  line as it is sung, or from the file's own tags.
+- **Window › Equalizer** (⌥⌘E) has ten bands, a preamp and the usual presets, from Acoustic to
+  Vocal Booster. **Window › MiniPlayer** (⌥⌘M) is a small window with only what plays.
 - **Edit Names** (⌘I) writes titles, artists and covers into the files.
 - Songs are evened out in loudness where the files say how loud they are (ReplayGain).
 - The music keys on the keyboard and the Now Playing tile in Control Center control it.

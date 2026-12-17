@@ -4,13 +4,23 @@ import LarkspurMedia
 import LarkspurSystem
 
 enum Place: Hashable {
-    case recent, artists, albums, songs, loved, list(String)
-    var word: String { switch self { case .recent: "recent"; case .artists: "artists"; case .albums: "albums"; case .songs: "songs"; case .loved: "loved"; case .list(let id): "list " + id } }
-    init(_ word: String) {
-        switch word { case "artists": self = .artists; case "albums": self = .albums; case "songs": self = .songs; case "loved": self = .loved
-        default: self = word.hasPrefix("list ") ? .list(String(word.dropFirst(5))) : .recent }
+    case recent, artists, albums, songs, genres, loved, list(String), smart(String)
+    var word: String {
+        switch self {
+        case .recent: "recent"; case .artists: "artists"; case .albums: "albums"; case .songs: "songs"; case .genres: "genres"; case .loved: "loved"
+        case .list(let id): "list " + id; case .smart(let id): "smart " + id
+        }
     }
-    var title: String { switch self { case .recent: tr("Recently Added"); case .artists: tr("Artists"); case .albums: tr("Albums"); case .songs: tr("Songs"); case .loved: tr("Favorites"); case .list(let id): Library.shared.playlist(id)?.name ?? tr("Playlist") } }
+    init(_ word: String) {
+        switch word { case "artists": self = .artists; case "albums": self = .albums; case "songs": self = .songs; case "genres": self = .genres; case "loved": self = .loved
+        default: self = word.hasPrefix("list ") ? .list(String(word.dropFirst(5))) : word.hasPrefix("smart ") ? .smart(String(word.dropFirst(6))) : .recent }
+    }
+    var title: String {
+        switch self {
+        case .recent: tr("Recently Added"); case .artists: tr("Artists"); case .albums: tr("Albums"); case .songs: tr("Songs"); case .genres: tr("Genres"); case .loved: tr("Favorites")
+        case .list(let id): Library.shared.playlist(id)?.name ?? tr("Playlist"); case .smart(let id): Library.shared.smart(id)?.name ?? tr("Smart Playlist")
+        }
+    }
 }
 
 final class MusicWindow {
@@ -24,7 +34,7 @@ final class MusicWindow {
     let window: Window
     private(set) var place: Place, album: String?
     private let side = SourceList<Place>(), split: SplitView, search = SearchField(tr("Search Music")), backButton: ToolbarButton, pages = Pages()
-    private var bar: PlayingBar!, grid: GridView!, songTable: SongList!, albumPage: Headed!, listPage: Headed!, artistPage: ArtistPage!
+    private var bar: PlayingBar!, grid: GridView!, songTable: SongList!, albumPage: Headed!, listPage: Headed!, artistPage: ArtistPage!, genrePage: ArtistPage!
     private var shownAlbums: [Album] = [], observations: [Observation] = [], typing: EventLoop.Timer?
     private var library: Library { .shared }
 
@@ -61,6 +71,7 @@ final class MusicWindow {
         }
         listPage.list.table.onFiles = { [unowned self] files, before in if case .list(let id) = place { add(files, to: id, at: search.text.isEmpty ? before : nil) } }
         artistPage = ArtistPage(self)
+        genrePage = ArtistPage(self, byGenre: true)
         toggle.action = { [unowned self] in toggleSidebar() }
         backButton.action = { [unowned self] in goBack() }
         side.onSelect = { [unowned self] in show($0) }
@@ -98,9 +109,11 @@ final class MusicWindow {
 
     func refresh() {
         if case .list(let id) = place, library.hasLoaded, library.playlist(id) == nil { (place, album) = (.recent, nil) }
+        if case .smart(let id) = place, library.hasLoaded, library.smart(id) == nil { (place, album) = (.recent, nil) }
         if let key = album, library.hasLoaded, !library.albums.contains(where: { $0.key == key }) { album = nil }
-        side.groups = [(tr("Library"), [.init(.recent, tr("Recently Added"), .clock), .init(.artists, tr("Artists"), .singer), .init(.albums, tr("Albums"), .record), .init(.songs, tr("Songs"), .note)]),
-                       (tr("Playlists"), [.init(.loved, tr("Favorites"), .heart)] + library.mine.playlists.map { .init(.list($0.id), $0.name, .list) })]
+        side.groups = [(tr("Library"), [.init(.recent, tr("Recently Added"), .clock), .init(.artists, tr("Artists"), .singer), .init(.albums, tr("Albums"), .record), .init(.songs, tr("Songs"), .note),
+                                        .init(.genres, tr("Genres"), .guitar)]),
+                       (tr("Playlists"), [.init(.loved, tr("Favorites"), .heart)] + library.mine.smart.map { .init(.smart($0.id), $0.name, .smartList) } + library.mine.playlists.map { .init(.list($0.id), $0.name, .list) })]
         side.selected = place
         backButton.isEnabled = album != nil
         var title = place.title
@@ -112,7 +125,7 @@ final class MusicWindow {
         } else {
             switch place {
             case .recent, .albums:
-                let all = place == .recent && words.isEmpty ? Array(library.albums.sorted { ($1.added, $0.key) < ($0.added, $1.key) }.prefix(200)) : filtered(library.albums)
+                let all = place == .recent && words.isEmpty ? Array(library.albums.sorted { ($1.added, $0.key) < ($0.added, $1.key) }.prefix(200)) : Self.sorted(filtered(library.albums), by: place == .recent ? "title" : MusicSettings.now.albumSort)
                 // Nothing jumps while more is being found.
                 let isSame = all.map(\.key) == shownAlbums.map(\.key) && grid.count == all.count
                 shownAlbums = all
@@ -120,6 +133,12 @@ final class MusicWindow {
                 if isSame { grid.refresh() } else { grid.show(all.count) }
                 pages.show(grid)
             case .artists: artistPage.show(filtered(library.albums), empty: emptyWords); pages.show(artistPage)
+            case .genres: genrePage.show(filtered(library.albums), empty: emptyWords); pages.show(genrePage)
+            case .smart(let id):
+                let some = filtered(library.smart(id).map(library.songs) ?? [])
+                listPage.list.playlist = nil
+                listPage.show(title, note: about(some), cover: some.first { !$0.cover.isEmpty }?.cover ?? "", symbol: .smartList, songs: some, empty: words.isEmpty ? tr("No songs match the rules of this playlist.") : emptyWords)
+                pages.show(listPage)
             case .songs: songTable.show(sorted(filtered(library.songs)), empty: emptyWords); pages.show(songTable)
             case .loved:
                 let some = filtered(library.loved)
@@ -137,6 +156,16 @@ final class MusicWindow {
         bar.update()
         MainMenu.refresh()
     }
+    /// Albums in the order the View menu asks for.
+    static func sorted(_ albums: [Album], by: String) -> [Album] {
+        switch by {
+        case "artist": albums.sorted { Song.key($0.artist) != Song.key($1.artist) ? Song.isBefore($0.artist, $1.artist) : Album.byYear($0, $1) }
+        case "year": albums.sorted { $0.year != $1.year ? $0.year > $1.year : Album.byTitle($0, $1) }
+        case "added": albums.sorted { ($1.added, $0.key) < ($0.added, $1.key) }
+        default: albums.sorted(by: Album.byTitle)
+        }
+    }
+    func sortAlbums(by: String) { MusicSettings.change { $0.albumSort = by }; refresh() }
     private func about(_ songs: [Song]) -> String { songs.isEmpty ? tr("No songs") : songCount(songs.count) + " · " + lengthInWords(songs.reduce(0) { $0 + $1.duration }) }
     private func sorted(_ songs: [Song]) -> [Song] {
         let up = MusicSettings.now.songAscending
@@ -158,7 +187,7 @@ final class MusicWindow {
     }
     private func playingChanged() { bar.update(); list?.table.reload(); MainMenu.refresh() }
     private func coversCame() {
-        if pages.page === grid { grid.refresh() } else if pages.page === artistPage { artistPage.refresh() } else if let p = pages.page as? Headed { p.setNeedsDisplay(); p.list.table.reload() }
+        if pages.page === grid { grid.refresh() } else if let p = pages.page as? ArtistPage { p.refresh() } else if let p = pages.page as? Headed { p.setNeedsDisplay(); p.list.table.reload() }
         bar.update()
         bar.coverCame()
     }
@@ -241,6 +270,15 @@ final class MusicWindow {
         return Menu([MenuItem(tr("Play Next"), isEnabled: !songs.isEmpty) { Playback.shared.playNext(songs) }, MenuItem(tr("Play Later"), isEnabled: !songs.isEmpty) { Playback.shared.playLater(songs) }])
     }
     private func menu(of place: Place) -> Menu? {
+        if case .smart(let id) = place, let smart = library.smart(id) {
+            let songs = library.songs(of: smart), p = Playback.shared
+            return Menu([MenuItem(tr("Play"), isEnabled: !songs.isEmpty) { p.play(songs, at: 0, shuffled: false) }, MenuItem(tr("Shuffle"), isEnabled: !songs.isEmpty) { p.play(songs, shuffled: true) },
+                         MenuItem(tr("Play Next"), isEnabled: !songs.isEmpty) { p.playNext(songs) }, .separator,
+                         MenuItem(tr("Edit Smart Playlist…")) { [unowned self] in editSmart(id) },
+                         MenuItem(tr("Duplicate")) { [unowned self] in var copy = smart; copy.id = UUID().uuidString; copy.name = tr("\(smart.name) copy"); library.saveSmart(copy); show(.smart(copy.id)) },
+                         MenuItem(tr("Export…"), isEnabled: !songs.isEmpty) { [unowned self] in exportPlaylist(id) }, .separator,
+                         MenuItem(tr("Delete Playlist…")) { [unowned self] in delete(id) }])
+        }
         guard case .list(let id) = place, let list = library.playlist(id) else { return Menu([MenuItem(tr("New Playlist…")) { [unowned self] in newPlaylist([]) }]) }
         let songs = library.find(list.songs), p = Playback.shared
         return Menu([MenuItem(tr("Play"), isEnabled: !songs.isEmpty) { p.play(songs, at: 0, shuffled: false) }, MenuItem(tr("Shuffle"), isEnabled: !songs.isEmpty) { p.play(songs, shuffled: true) },
@@ -263,7 +301,13 @@ final class MusicWindow {
         alert.setReady(!text.isEmpty)
     }
     func newPlaylist(_ songs: [String]) { ask(tr("New Playlist"), "", tr("Create")) { [unowned self] name in show(.list(library.makePlaylist(name, songs))) } }
+    func newSmartPlaylist() { SmartPlaylistSheet.show(nil, on: window) { [unowned self] list in library.saveSmart(list); show(.smart(list.id)) } }
+    func editSmart(_ id: String) { if let old = library.smart(id) { SmartPlaylistSheet.show(old, on: window) { [unowned self] in library.saveSmart($0); refresh() } } }
     func delete(_ id: String) {
+        if let smart = library.smart(id) {
+            Alert(tr("Delete “\(smart.name)”?"), message: tr("The songs in it stay in the library."), style: .warning).button(tr("Delete"), role: .destructive) { [unowned self] in library.removeSmart(id) }.button(tr("Cancel"), role: .cancel).show(on: window)
+            return
+        }
         guard let list = library.playlist(id) else { return }
         Alert(tr("Delete “\(list.name)”?"), message: tr("The songs in it stay in the library."), style: .warning).button(tr("Delete"), role: .destructive) { [unowned self] in library.removePlaylist(id) }.button(tr("Cancel"), role: .cancel).show(on: window)
     }
@@ -311,14 +355,18 @@ final class MusicWindow {
         }
     }
     func exportPlaylist(_ id: String) {
-        guard let list = library.playlist(id) else { return }
-        FileDialog.save(tr("Export Playlist"), name: list.name.replacingOccurrences(of: "/", with: "-") + ".m3u8", in: Library.folders[0], on: window) { [weak self] in
+        let smart = library.smart(id)
+        guard let name = smart?.name ?? library.playlist(id)?.name else { return }
+        FileDialog.save(tr("Export Playlist"), name: name.replacingOccurrences(of: "/", with: "-") + ".m3u8", in: Library.folders[0], on: window) { [weak self] in
             guard let self, let out = $0?.files.first else { return }
-            do { try SafeFile.write(Data(M3U.write(library.find(list.songs), in: (out as NSString).deletingLastPathComponent).utf8), to: out) }
+            let songs = smart.map(library.songs) ?? library.find(library.playlist(id)?.songs ?? [])
+            do { try SafeFile.write(Data(M3U.write(songs, in: (out as NSString).deletingLastPathComponent).utf8), to: out) }
             catch let p as SafeFile.Problem { Alert(p.title, message: p.message, style: .warning).show(on: window) } catch {}
         }
     }
-    var playlistInView: String? { if case .list(let id) = place, album == nil { id } else { nil } }
+    var playlistInView: String? { if album != nil { nil } else if case .list(let id) = place { id } else if case .smart(let id) = place { id } else { nil } }
+    var smartInView: String? { if album == nil, case .smart(let id) = place { id } else { nil } }
+    func showLyrics() { bar.showLyrics() }
 }
 
 /// One page, with what plays below it.
@@ -344,13 +392,15 @@ final class ArtistPage: View {
     let songs: SongList
     private let names: TableView, split: SplitView
     private var artists: [String] = [], albums: [String: [Album]] = [:], chosen = ""
-    init(_ owner: MusicWindow) {
+    private let byGenre: Bool
+    init(_ owner: MusicWindow, byGenre: Bool = false) {
+        self.byGenre = byGenre
         var one: (Int) -> String = { _ in "" }, cover: (Int) -> String = { _ in "" }
         let column = TableColumn("", isFlexible: true) { one($0) }
         column.picture = { row, pixels in Covers.shared.image(cover(row), pixels) }
         column.pictureSize = 30
         names = TableView([column], style: .inset, rowHeight: 40, showsHeader: false)
-        names.accessibilityLabel = tr("Artists")
+        names.accessibilityLabel = byGenre ? tr("Genres") : tr("Artists")
         songs = SongList(.list, owner)
         split = SplitView(side: names, main: songs, length: 210, limits: 150...320, canCollapse: false)
         split.minimumMain = 320
@@ -365,8 +415,9 @@ final class ArtistPage: View {
     private var empty = ""
     func show(_ all: [Album], empty: String) {
         self.empty = empty
-        albums = Dictionary(grouping: all) { Song.key($0.artist) }.mapValues { $0.sorted(by: Album.byYear) }
-        artists = albums.values.map { $0[0].artist }.sorted(by: Song.isBefore)
+        let name: (Album) -> String = byGenre ? { $0.genre.isEmpty ? tr("Other", context: "genre") : $0.genre } : { $0.artist }
+        albums = Dictionary(grouping: all) { Song.key(name($0)) }.mapValues { $0.sorted(by: byGenre ? Album.byTitle : Album.byYear) }
+        artists = albums.values.map { name($0[0]) }.sorted(by: Song.isBefore)
         if !artists.contains(where: { Song.key($0) == Song.key(chosen) }) { chosen = artists.first ?? "" }
         names.refresh(count: artists.count, selected: row.map { [$0] } ?? [])
         names.reload()

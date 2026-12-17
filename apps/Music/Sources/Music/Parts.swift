@@ -7,6 +7,9 @@ extension Symbol {
     static let record = Symbol(path: "M17 10 A7 7 0 1 1 3 10 A7 7 0 1 1 17 10 M12 10 A2 2 0 1 1 8 10 A2 2 0 1 1 12 10 M10 10 H10.1")
     static let heart = Symbol(path: "M10 16.4 C4.6 12.4 3 10.2 3 7.7 C3 5.5 4.6 4 6.5 4 C8 4 9.3 4.9 10 6.3 C10.7 4.9 12 4 13.5 4 C15.4 4 17 5.5 17 7.7 C17 10.2 15.4 12.4 10 16.4 Z")
     static let singer = Symbol(path: "M13.9 3.8 A3.1 3.1 0 1 1 9.6 8.2 A3.1 3.1 0 1 1 13.9 3.8 M9.4 8 L3.4 14.6 L5.2 16.4 L11.8 10.4")
+    static let guitar = Symbol(path: "M8.6 11.4 C7.2 10 4.6 10.4 3.8 12.2 C3.2 13.6 4.2 14.4 3.6 15.4 C4.6 16.6 6.4 17 8 16.2 C9.8 15.4 10 12.8 8.6 11.4 Z M8.1 11.9 L15.2 4.8 M14.2 3.8 L16.2 5.8 M6.2 13.8 L6.9 14.5")
+    static let smartList = Symbol(path: "M3.5 5.5 H11 M3.5 10 H8.5 M3.5 14.5 H8.5 M14.5 8.5 A2.5 2.5 0 1 1 14.49 8.5 M14.5 6 V4.6 M14.5 12.4 V11 M17 8.5 H18.4 M10.6 8.5 H12 M14.5 13.5 V16.5 M13 15 H16")
+    static let quote = Symbol(path: "M4 4.5 H16 A1.5 1.5 0 0 1 17.5 6 V12.5 A1.5 1.5 0 0 1 16 14 H9 L5.5 16.8 V14 H4 A1.5 1.5 0 0 1 2.5 12.5 V6 A1.5 1.5 0 0 1 4 4.5 Z M6.5 8 H13.5 M6.5 10.8 H11.5")
     static let queue = Symbol(path: "M3.5 5.5 H16.5 M3.5 10 H16.5 M3.5 14.5 H9.5 M12.5 12.4 V16.8 L16.4 14.6 Z")
 }
 
@@ -180,10 +183,10 @@ final class LinkText: PressControl {
 final class PlayingBar: View {
     static let height = 78.0
     let line = TimeLine(), volume: VolumeLine
-    private let shuffle: GlyphButton, back: GlyphButton, play: GlyphButton, next: GlyphButton, again: GlyphButton, love: GlyphButton, queue: GlyphButton
+    private let shuffle: GlyphButton, back: GlyphButton, play: GlyphButton, next: GlyphButton, again: GlyphButton, love: GlyphButton, queue: GlyphButton, words: GlyphButton
     private let title = Label("", font: Font(size: 13, weight: 600)), artist = Label("", font: Font(size: 12), isSecondary: true), names = CoverButton()
     private unowned let owner: MusicWindow
-    private var popover: Popover?
+    private var popover: Popover?, popoverFor: View?
 
     init(_ owner: MusicWindow) {
         self.owner = owner
@@ -195,13 +198,15 @@ final class PlayingBar: View {
         again = GlyphButton(.symbol(.repeatAll), tr("Repeat"), size: 18) { p.setRepeat([.off: .all, .all: .one, .one: .off][p.queue.repeats]!) }
         love = GlyphButton(.symbol(.heart), tr("Favorite"), size: 17) { if let s = p.song { Library.shared.love([s.path], !Library.shared.note(s.path).isLoved) } }
         queue = GlyphButton(.symbol(.queue), tr("Playing Next"), size: 18)
+        words = GlyphButton(.symbol(.quote), tr("Lyrics"), size: 18)
         volume = VolumeLine(MusicSettings.now.volume) { MusicWindow.setVolume($0) }
         super.init()
         queue.action = { [unowned self] in showQueue() }
+        words.action = { [unowned self] in showLyrics() }
         names.action = { [unowned owner] in owner.revealPlaying() }
         line.onSeek = { time, isDone in if isDone { p.seek(time) } }
         line.countsDown = true
-        for v in [names, title, artist, shuffle, back, play, next, again, line, love, volume, queue] as [View] { addSubview(v) }
+        for v in [names, title, artist, shuffle, back, play, next, again, line, love, volume, words, queue] as [View] { addSubview(v) }
         update()
     }
     func update() {
@@ -227,8 +232,15 @@ final class PlayingBar: View {
         return Playback.shared.isPlaying
     }
     func coverCame() { names.setNeedsDisplay() }
+    func showLyrics() {
+        if let popover, !popover.isClosed { popover.close(); if popoverFor === words { return } }
+        popoverFor = words
+        popover = Popover(LyricsView(), width: 360, of: words, .below)
+        popover!.start()
+    }
     func showQueue() {
-        if let popover, !popover.isClosed { popover.close(); return }
+        if let popover, !popover.isClosed { popover.close(); if popoverFor === queue { return } }
+        popoverFor = queue
         let list = QueueList()
         popover = Popover(list, width: 340, of: queue, .below)
         popover!.start()
@@ -240,7 +252,8 @@ final class PlayingBar: View {
         var x = c.x + 12
         for (b, w) in [(shuffle, 28.0), (back, 32.0), (play, 38.0), (next, 32.0), (again, 28.0)] { put(b, x, middle - w / 2, w, w); x += w + 2 }
         var end = c.x + c.width - 14
-        put(queue, end - 28, middle - 14, 28, 28); end -= 36
+        put(queue, end - 28, middle - 14, 28, 28); end -= 32
+        put(words, end - 28, middle - 14, 28, 28); end -= 36
         volume.isHidden = isSmall
         if !isSmall { put(volume, end - 84, middle - 10, 84, 20); end -= 96 }
         if !love.isHidden { put(love, end - 27, middle - 13.5, 27, 27); end -= 34 }

@@ -214,4 +214,18 @@ private final class Player {
             if i % 4 == 0 { cm_player_load(p.handle, nil, 0, false); #expect(p.state.source == nil) }
         }
     }
+    /// A band lifts what is near it and leaves what is far away.
+    @Test func equalizes() {
+        func loudness(_ hz: Double, _ bands: [Double], on: Bool = true, preamp: Double = 0) -> Double {
+            var samples = (0..<9600).flatMap { i -> [Float] in let v = Float(0.25 * sin(2 * .pi * hz * Double(i) / 48000)); return [v, v] }
+            samples.withUnsafeMutableBufferPointer { cm_equalize(on, preamp, bands, $0.baseAddress, 9600) }
+            return Double(samples[9600...].map { abs($0) }.max()!)
+        }
+        let lift = [0, 0, 0, 0, 0, 12, 0, 0, 0, 0.0]
+        #expect(abs(loudness(1000, lift) - 0.25 * 3.98) < 0.1)
+        #expect(abs(loudness(64, lift) - 0.25) < 0.02 && abs(loudness(1000, lift, on: false) - 0.25) < 0.001)
+        #expect(abs(loudness(1000, Array(repeating: 0, count: 10), preamp: -6) - 0.125) < 0.01)
+        // Never past the edge, however much it is lifted.
+        #expect(loudness(1000, lift, preamp: 12) <= 1)
+    }
 }

@@ -40,8 +40,11 @@ final class Playback {
         playing.onRaise = { MusicWindow.show() }
         playing.position = { [unowned self] in position }
         player.volume = MusicSettings.now.volume
+        tune()
         queue.repeats = MusicSettings.now.repeats
     }
+    /// The equalizer, as the settings have it.
+    func tune() { let e = MusicSettings.now.equalizer; player.setEqualizer(on: e.isOn, preamp: e.preamp, bands: e.bands) }
     private func changed() {
         let s = song
         playing.show(s.map { .init(title: $0.title, artist: $0.artistName, album: $0.album, duration: $0.duration, cover: $0.cover.isEmpty ? nil : $0.cover) },

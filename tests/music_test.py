@@ -36,6 +36,7 @@ def tile(name): return rows(name, ("list item",))[0]
 def picture(name): settle(); pump(0.5); shot(name)
 def saved(): pump(0.8); return json.load(open(DATA + "/larkspur/music/playlists.json"))
 
+open(f"{M}/The Lanterns/City of Glass/01 Neon.lrc", "w").write("[ar:The Lanterns]\n[00:00.00]Lights come on along the street\n[00:04.00]Every window hums the beat\n[00:08.00]Neon, neon, keep me here\n")
 app.launch(); check("the window opens", wait(lambda: app.titles() == ["Recently Added"], 12), app.titles())
 check("the albums are found", wait(lambda: len([a for a in ALBUMS if rows(a[0], ("list item",))]) == 6, 15), app.said()); pump(1); picture("recent")
 go("Albums"); click(*at(tile("City of Glass"))); check("a click opens an album", wait(lambda: "City of Glass" in app.titles()), app.titles()); picture("album")
@@ -75,6 +76,19 @@ click(*at(rows("New Arrival")[0])); key(e.KEY_BACKSPACE); check("deleting asks",
 # The window may close while it plays, and the next day it goes on.
 key(CMD, e.KEY_L); check("it goes to what plays", wait(lambda: "City of Glass" in app.titles()), app.titles()); wait(lambda: status() == "Playing", 2) or mpris("call", "Play"); key(CMD, e.KEY_W); pump(1); check("music goes on without a window", not app.titles() and status() == "Playing", (app.titles(), status()))
 app.launch(); wait(lambda: app.titles(), 8); settle(); now = about(); key(CMD, e.KEY_Q); check("it quits", wait(lambda: not app.all(), 6)); pump(0.5); app.launch(); check("the last song waits", wait(lambda: app.has("Play", BUTTON) and any(s in app.said() for s in ("Neon", "Elevator", "Glass", "Last Train")), 10), app.said()); pump(1); picture("again")
+# Genres, a smart playlist, the words of a song, the equalizer and the MiniPlayer.
+go("Genres"); check("genres", wait(lambda: rows("Folk") and rows("Jazz")), app.said()); click(*at(rows("Jazz")[0])); check("with their songs", wait(lambda: rows("Glide")), app.said()); picture("genres")
+key(CMD, e.KEY_LEFTALT, e.KEY_N); check("a smart playlist", wait(lambda: app.has("Songs that match")), app.said()); type_text("All of Ada"); click(*at(app.nodes("Value", TEXT)[0])); type_text("ada")
+check("it counts what matches", wait(lambda: app.has("6 songs match", None)), [x for x in app.said() if "match" in x]); picture("smart"); app.press("OK")
+check("which is shown at once", wait(lambda: app.titles() == ["All of Ada"] and len(rows()) == 6), (app.titles(), len(rows()))); check("and saved", saved()["smart"][0]["rules"][0]["value"] == "ada", saved())
+go("Albums"); click(*at(tile("City of Glass"))); wait(lambda: "City of Glass" in app.titles()); app.press("Play"); check("Neon plays", wait(lambda: '"Neon"' in about()), about())
+key(CMD, e.KEY_LEFTALT, e.KEY_L); check("its words are shown", wait(lambda: [n for n in app.nodes("Lyrics") if role(n) not in BUTTON]), app.said()); pump(1.5); picture("lyrics"); key(e.KEY_ESC); pump(0.4)
+key(CMD, e.KEY_LEFTALT, e.KEY_E); check("the equalizer", wait(lambda: "Equalizer" in app.titles()), app.titles()); app.press("Preset", None); app.pick("Rock")
+conf = lambda: json.load(open(app.home + "/.config/larkspur/music.json"))
+check("a preset sets the bands and turns it on", wait(lambda: conf()["equalizer"]["isOn"] and conf()["equalizer"]["bands"][0] == 5, 4), conf().get("equalizer")); picture("equalizer")
+b = app.nodes("1K Hz", ("slider",))[0]; x, y, w, h = app.place(b); click(x + w / 2, y + 12); check("a band is slid by hand", wait(lambda: conf()["equalizer"]["bands"][5] > 10 and conf()["equalizer"]["preset"] == "", 4), conf().get("equalizer"))
+key(CMD, e.KEY_W); pump(0.4); key(CMD, e.KEY_LEFTALT, e.KEY_M); check("the MiniPlayer", wait(lambda: "MiniPlayer" in app.titles()), app.titles()); pump(0.8); picture("mini")
+app.press("Pause"); check("it pauses there", wait(lambda: status() == "Paused"), status()); key(CMD, e.KEY_W); pump(0.4)
 key(CMD, e.KEY_COMMA); check("settings", wait(lambda: "Music Settings" in app.titles()), app.titles()); picture("settings"); key(CMD, e.KEY_W)
 check("nothing crashed", not app.crashed(), app.crashed())
 finish()

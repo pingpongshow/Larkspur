@@ -6,6 +6,7 @@
 #include <cstring>
 #include <thread>
 
+#include "equalizer.h"
 #include "output.h"
 #include "source.h"
 
@@ -35,6 +36,8 @@ struct cm_player {
     double switch_in = -1;   // The same for `heard`, when another one follows. Measured like `since`.
     uint64_t jump = 1;       // Counts everything that makes what was read useless.
     double frame_time = 0, volume = 1;
+    Equalizer::Setting equalizer; // Read by the thread for sound when it changes.
+    uint64_t equalizer_version = 0;
 
     explicit cm_player(const char *name) : output(name, signal), fd(eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)) { thread = std::thread([this] { run(); }); }
     ~cm_player() {
@@ -73,7 +76,8 @@ void cm_player::run() {
     std::vector<float> samples;
     size_t done = 0;
     double time = 0;
-    uint64_t mine = 0;
+    uint64_t mine = 0, tuned = 0;
+    Equalizer eq;
     bool is_open = false;
     double retry = 0;
     for (;;) {
@@ -84,7 +88,8 @@ void cm_player::run() {
             std::unique_lock l(m);
             if (quit) return;
             const double now = monotonic();
-            if (mine != jump) samples.clear(), done = 0, mine = jump;
+            if (mine != jump) samples.clear(), done = 0, mine = jump, eq.reset();
+            if (tuned != equalizer_version) eq.set(equalizer), tuned = equalizer_version;
             if (switch_in >= 0 && is_running && now >= switch_in) {
                 gone = std::move(heard), heard = fed;
                 at = (now - switch_in) * rate, since = now, switch_in = -1, is_first = true, frame_time = 0;
@@ -126,6 +131,7 @@ void cm_player::run() {
         if (done >= samples.size()) {
             const Pull got = source->pull(samples, time, speed);
             done = 0;
+            if (got == Pull::data) eq.apply(samples.data(), samples.size() / 2);
             if (got == Pull::need) {
                 samples.clear();
                 double wait = -1;
@@ -296,6 +302,19 @@ void cm_player_set_rate(cm_player *p, double rate) {
 void cm_player_set_volume(cm_player *p, double volume) {
     { std::lock_guard l(p->m); p->volume = std::clamp(std::isfinite(volume) ? volume : 1, 0., 1.); }
     p->output.set_volume(volume);
+}
+void cm_player_set_equalizer(cm_player *p, bool on, double preamp, const double *bands) {
+    Equalizer::Setting e{on, std::isfinite(preamp) ? preamp : 0, {}};
+    for (int i = 0; i < Equalizer::kBands; i++) e.bands[size_t(i)] = std::isfinite(bands[i]) ? bands[i] : 0;
+    { std::lock_guard l(p->m); if (e == p->equalizer) return; p->equalizer = e, p->equalizer_version++; }
+    p->signal.raise();
+}
+void cm_equalize(bool on, double preamp, const double *bands, float *samples, size_t frames) {
+    Equalizer::Setting e{on, preamp, {}};
+    for (int i = 0; i < Equalizer::kBands; i++) e.bands[size_t(i)] = bands[i];
+    Equalizer eq;
+    eq.set(e);
+    eq.apply(samples, frames);
 }
 void cm_player_choose(cm_player *p, char kind, int32_t index) {
     double now;

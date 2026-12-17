@@ -12,7 +12,14 @@ final class Library {
             var plays = 0, last = 0.0, isLoved = false
             var isEmpty: Bool { self == Note() }
         }
-        var playlists: [Playlist] = [], notes: [String: Note] = [:]
+        var playlists: [Playlist] = [], notes: [String: Note] = [:], smart: [SmartPlaylist] = []
+        init() {}
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            playlists = try c.decodeIfPresent([Playlist].self, forKey: .playlists) ?? []
+            notes = try c.decodeIfPresent([String: Note].self, forKey: .notes) ?? [:]
+            smart = (try? c.decodeIfPresent([SmartPlaylist].self, forKey: .smart)) ?? []
+        }
 
         /// Files that went elsewhere keep what is known of them.
         mutating func follow(_ moves: [String: String]) {
@@ -134,11 +141,19 @@ final class Library {
         return id
     }
     private func freeName(_ name: String) -> String {
-        let all = Set(mine.playlists.map(\.name))
+        let all = Set(mine.playlists.map(\.name) + mine.smart.map(\.name))
         return all.contains(name) ? (2...).lazy.map { "\(name) \($0)" }.first { !all.contains($0) }! : name
     }
     func edit(_ id: String, _ edit: (inout Playlist) -> Void) { change { m in if let i = m.playlists.firstIndex(where: { $0.id == id }) { edit(&m.playlists[i]) } } }
     func removePlaylist(_ id: String) { change { $0.playlists.removeAll { $0.id == id } } }
+    func smart(_ id: String) -> SmartPlaylist? { mine.smart.first { $0.id == id } }
+    func saveSmart(_ list: SmartPlaylist) {
+        var list = list
+        if mine.smart.contains(where: { $0.id == list.id }) { change { m in if let i = m.smart.firstIndex(where: { $0.id == list.id }) { m.smart[i] = list } } }
+        else { list.name = freeName(list.name); change { $0.smart.append(list) } }
+    }
+    func removeSmart(_ id: String) { change { $0.smart.removeAll { $0.id == id } } }
+    func songs(of smart: SmartPlaylist) -> [Song] { smart.songs(in: songs, notes: note) }
 
     /// Copies files into the music folder. Folders come with all that is in them.
     func add(_ paths: [String], _ done: @escaping (_ added: [String], _ problem: String?) -> Void) {
@@ -251,6 +266,10 @@ struct MusicSettings: Codable, Equatable {
     var volume = 1.0, evensLoudness = true, shuffles = false, repeats = Queue.Repeat.off
     var showsSidebar = true, tile = 168.0, place = "recent"
     var songSort = 0, songAscending = true
+    /// How albums are put in order: title, artist, year or added.
+    var albumSort = "title"
+    var equalizer = EqualizerSetting()
+    var showsMiniPlayer = false
     /// What was heard when it ended.
     var queue: [String] = [], position = 0, time = 0.0
     init() {}
@@ -259,6 +278,7 @@ struct MusicSettings: Codable, Equatable {
         func get<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         get(.folders, &folders); get(.volume, &volume); get(.evensLoudness, &evensLoudness); get(.shuffles, &shuffles); get(.repeats, &repeats); get(.showsSidebar, &showsSidebar)
         get(.tile, &tile); get(.place, &place); get(.songSort, &songSort); get(.songAscending, &songAscending); get(.queue, &queue); get(.position, &position); get(.time, &time)
+        get(.albumSort, &albumSort); get(.equalizer, &equalizer)
         volume = volume.isFinite ? min(max(volume, 0), 1) : 1
         tile = tile.isFinite ? min(max(tile, 110), 280) : 168
         time = time.isFinite ? max(0, time) : 0

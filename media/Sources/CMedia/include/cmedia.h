@@ -120,6 +120,10 @@ void cm_player_step(cm_player *, bool forward);
 void cm_player_set_rate(cm_player *, double rate);
 /* From 0 to 1. */
 void cm_player_set_volume(cm_player *, double volume);
+/* Ten bands from 32 Hz to 16 kHz and a preamp, in decibels from -12 to 12. */
+void cm_player_set_equalizer(cm_player *, bool on, double preamp, const double *bands);
+/* The same on interleaved stereo, from nothing before: for tests. */
+void cm_equalize(bool on, double preamp, const double *bands, float *samples, size_t frames);
 /* -1 for no text. */
 void cm_player_choose(cm_player *, char kind, int32_t index);
 int32_t cm_player_chosen(cm_player *, char kind);
