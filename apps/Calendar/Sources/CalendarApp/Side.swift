@@ -38,7 +38,8 @@ final class CalendarSide: View {
         func names(_ books: [BookInfo]) -> [(id: String, name: String)] { books.map { ($0.id, $0.name) } }
         group(tr("On This Computer"), names(all.filter { $0.account == nil && $0.subscription == nil }))
         for account in accounts.accounts { group(account.name, names(all.filter { $0.account == account.id }), problem: accounts.problems[account.id]) }
-        group(tr("Other"), names(all.filter { $0.subscription != nil }) + (settings.showsBirthdays && Books.shared.books(.people).contains { $0.items.values.contains { $0.person?.birthday != nil } } ? [(Agenda.birthdays, tr("Birthdays"))] : []))
+        group(tr("Other"), names(all.filter { $0.subscription != nil }) + (settings.showsBirthdays && Books.shared.books(.people).contains { $0.items.values.contains { $0.person?.birthday != nil } } ? [(Agenda.birthdays, tr("Birthdays"))] : [])
+              + (Books.shared.books(.tasks).isEmpty ? [] : [(Agenda.reminders, tr("Scheduled Reminders"))]))
         let month = Days.index(grid.month)
         var busy = Set<Int>()
         for event in Agenda.shared.events((month - 7)...(month + 42)) { for day in event.days where event.days.count < 100 { busy.insert(day) } }
@@ -53,6 +54,11 @@ final class CalendarSide: View {
         guard let controller else { return nil }
         let only = MenuItem(tr("Show Only This")) { [unowned self] in let all = Set(rows.keys); CalendarSettings.store.change { $0.hidden = all.subtracting([id]) } }
         let every = MenuItem(tr("Show All"), isEnabled: !CalendarSettings.now.hidden.isEmpty) { CalendarSettings.store.change { $0.hidden = [] } }
+        if id == Agenda.reminders {
+            let done = CalendarSettings.now.showsDoneReminders
+            return Menu([MenuItem(tr("Show Completed Reminders"), state: done ? .on : .off) { CalendarSettings.store.change { $0.showsDoneReminders.toggle() } },
+                         MenuItem(tr("Open Reminders")) { if let app = DesktopEntry.find("org.larkspur.Reminders") { Launcher.open(app) } }, .separator, only, every])
+        }
         guard let info = Books.shared[id]?.info else { return Menu([only, every]) }
         return Menu([MenuItem(tr("Change Name or Color…")) { BookSheet.show(.events, info, on: controller.window) }, .separator, only, every, .separator, MenuItem(tr("Export…")) { Sheets.export(info, controller) }, .separator,
                      MenuItem(info.subscription == nil ? tr("Delete…") : tr("Unsubscribe…"), isEnabled: info.subscription != nil || !info.isReadOnly) { BookSheet.delete(info, .events, on: controller.window) }])

@@ -62,6 +62,8 @@ public struct TextEditor: Sendable {
     public var hasSelection: Bool { anchor != caret }
     public var selectedText: String { string(in: selection) }
     public var canUndo: Bool { !undoStack.isEmpty }
+    /// Goes up by one with each new step to undo, so that a view that keeps more than text can keep its own steps alongside.
+    public private(set) var stepCount = 0
     public var canRedo: Bool { !redoStack.isEmpty }
 
     // MARK: Boundaries
@@ -232,7 +234,7 @@ public struct TextEditor: Sendable {
         if string.isEmpty {
             marked = nil
             // Nothing came of the composition, so it should not need an undo.
-            if !markedReplaced { undoStack.removeLast() }
+            if !markedReplaced { undoStack.removeLast(); stepCount -= 1 }
         } else {
             let end = range.lowerBound + string.utf16.count
             marked = range.lowerBound..<end
@@ -257,6 +259,7 @@ public struct TextEditor: Sendable {
     // MARK: Undo
 
     private mutating func save() {
+        stepCount += 1
         undoStack.append(Step(before: (anchor, caret)))
         if undoStack.count > Self.undoLimit { undoStack.removeFirst() }
         redoStack.removeAll()

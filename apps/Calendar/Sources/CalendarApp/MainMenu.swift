@@ -10,6 +10,7 @@ enum MainMenu {
             let selected = CalendarWindow.current?.selected, all = Books.shared.books(.events).map(\.info)
             return [
                 MenuItem(tr("New Event"), shortcut: Shortcut("n"), action: with { $0.createNext() }),
+                MenuItem(tr("New Reminder"), shortcut: Shortcut("n", [.command, .option]), action: with { ReminderEdits.create(on: $0.day, minute: nil, $0) }),
                 MenuItem(tr("New Calendar…"), action: with { Sheets.newCalendar($0) }),
                 MenuItem(tr("New Subscription…"), shortcut: Shortcut("s", [.command, .option]), action: with { Sheets.subscribe($0) }), .separator,
                 MenuItem(tr("Edit Event"), shortcut: Shortcut("e"), isEnabled: selected != nil) { if let selected { CalendarWindow.current?.open(selected) } }, .separator,
@@ -35,6 +36,8 @@ enum MainMenu {
                 MenuItem(tr("Shorter Hours"), shortcut: Shortcut("-"), isEnabled: window?.canZoom ?? false) { window?.zoom(1 / 1.2) }, .separator,
                 MenuItem(tr("Week Numbers"), state: now.showsWeekNumbers ? .on : .off) { CalendarSettings.store.change { $0.showsWeekNumbers.toggle() } },
                 MenuItem(tr("Birthdays"), state: now.showsBirthdays ? .on : .off) { CalendarSettings.store.change { $0.showsBirthdays.toggle() } },
+                MenuItem(tr("Scheduled Reminders"), state: now.hidden.contains(Agenda.reminders) ? .off : .on) { CalendarSettings.store.change { if $0.hidden.contains(Agenda.reminders) { $0.hidden.remove(Agenda.reminders) } else { $0.hidden.insert(Agenda.reminders) } } },
+                MenuItem(tr("Completed Reminders"), state: now.showsDoneReminders ? .on : .off) { CalendarSettings.store.change { $0.showsDoneReminders.toggle() } },
                 MenuItem(now.showsSidebar ? tr("Hide Calendars") : tr("Show Calendars"), shortcut: Shortcut("s", [.command, .control]), action: with { $0.toggleSidebar() }),
             ]
         }

@@ -24,6 +24,7 @@ for reader in pages picture; do ./ssh.sh "python3 larkspur/tests/${reader}_test.
 ./swift.sh pages test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PAGES: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Calendar test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "CALENDAR: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Reminders test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "REMINDERS: UNIT TESTS FAILED"; failed=1; }
+./swift.sh apps/Notes test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "NOTES: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Contacts test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "CONTACTS: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Player test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "PLAYER: UNIT TESTS FAILED"; failed=1; }
 ./swift.sh apps/Music test | grep -E "Test run|✘|error:"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "MUSIC: UNIT TESTS FAILED"; failed=1; }
@@ -197,6 +198,7 @@ run "Disk Utility, 4K at 2x, dark" FILES=1 SHELL_BAR=1 LARKSPUR_APPEARANCE=dark 
 run "Logs, 4K at 2x, dark" FILES=1 SHELL_BAR=1 LARKSPUR_APPEARANCE=dark LARKSPUR_MODE=3840x2160 LARKSPUR_SCALE=2 APP="sleep infinity" ./test.sh logs_test logs_dark
 run "Calendar" SHELL_BAR=1 FILES=1 ./test.sh calendar_test
 run "Reminders" SHELL_BAR=1 FILES=1 ./test.sh reminders_test
+run "Notes" SHELL_BAR=1 FILES=1 ./test.sh notes_test
 run "Contacts" SHELL_BAR=1 FILES=1 ./test.sh contacts_test
 run "accounts on a server" SHELL_BAR=1 FILES=1 ./test.sh accounts_test
 run "Player" SHELL_BAR=1 APP="sleep infinity" ./test.sh player_test

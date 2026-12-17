@@ -49,7 +49,7 @@ put ../../apps/Software/flathub.flatpakrepo /usr/share/larkspur/flathub.flatpakr
 fill files/org.larkspur.Books.desktop apps/Books/.build/release $share/applications/org.larkspur.Books.desktop
 fill files/org.larkspur.Music.desktop apps/Music/.build/release $share/applications/org.larkspur.Music.desktop
 # Those that also open something for others, started by the bus if they do not run.
-for app in Calendar Reminders Contacts Mail; do
+for app in Calendar Reminders Contacts Mail Notes; do
   bin=apps/$app/.build/release; fill files/org.larkspur.$app.desktop $bin $share/applications/org.larkspur.$app.desktop
   sed "s|@app@|$app|g" files/app.bus.service >"$filled/bus"; fill "$filled/bus" $bin $share/dbus-1/services/org.larkspur.$app.service
   sed "s|@app@|$app|g" files/app.user.service >"$filled/user"; fill "$filled/user" $bin /usr/local/lib/systemd/user/larkspur-app-$app.service

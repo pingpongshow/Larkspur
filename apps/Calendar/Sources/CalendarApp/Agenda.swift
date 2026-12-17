@@ -23,7 +23,10 @@ struct Shown: Equatable {
     /// Shown above the hours, as it takes a day or more.
     var isBar: Bool { isDay || occurrence.end.timeIntervalSince(occurrence.start) >= 86400 }
     var isCancelled: Bool { occurrence.content.text("STATUS").uppercased() == "CANCELLED" }
-    var name: String { title.isEmpty ? tr("New Event") : title }
+    var name: String { title.isEmpty ? isReminder ? tr("New Reminder") : tr("New Event") : title }
+    /// A reminder with a day, from the Reminders app.
+    var isReminder: Bool { occurrence.content.name == "VTODO" }
+    var isDone: Bool { isReminder && occurrence.content.isDone }
     static func sooner(_ a: Shown, _ b: Shown) -> Bool {
         if a.isBar != b.isBar { return a.isBar }
         if a.isBar { return (a.days.lowerBound, -a.days.count, a.title, a.key) < (b.days.lowerBound, -b.days.count, b.title, b.key) }
@@ -41,7 +44,7 @@ struct Shown: Equatable {
 
 /// What takes place on which days, from all calendars that are to be seen.
 final class Agenda {
-    static let shared = Agenda(), birthdays = "birthdays"
+    static let shared = Agenda(), birthdays = "birthdays", reminders = "reminders"
     private struct Known { var item: Item, single: Shown? }
     /// Reading the dates of thousands of events takes a while, so only what is new is read.
     private var known: [String: Known] = [:]
@@ -69,6 +72,18 @@ final class Agenda {
                 }
                 if isHidden { continue }
                 if let one = new[path]!.single { singles.append(one) } else if entry.repeats || !entry.changed.isEmpty { repeating.append((book.id, name, entry)) }
+            }
+        }
+        // Reminders that have a day, at that day; a repeating one only at its next time, as it goes on once it is done.
+        if !settings.hidden.contains(Self.reminders) {
+            for book in Books.shared.books(.tasks) {
+                tints[book.id] = book.info.tint
+                if book.info.isReadOnly || book.info.subscription != nil { fixed.insert(book.id) }
+                for (name, item) in book.items {
+                    guard let entry = item.entry, entry.kind == .task, let due = entry.main.due, settings.showsDoneReminders || !entry.main.isDone else { continue }
+                    let start = due.date(entry.zones)
+                    singles.append(Shown(book.id, name, Entry.Occurrence(start: start, end: due.isDay ? Days.date(Days.index(start) + 1) : start, isDay: due.isDay, id: due, content: entry.main)))
+                }
             }
         }
         known = new
@@ -140,6 +155,10 @@ struct CalendarSettings: Codable, Equatable {
     /// Where new events go.
     var book: String?
     var showsWeekNumbers = false, showsBirthdays = true, showsSidebar = true
+    /// Reminders that are done stay where they were.
+    var showsDoneReminders = false
+    /// The list that new reminders went to last.
+    var reminderList: String?
     /// How far an hour goes in points.
     var hour = 48.0
     /// Seconds before the start that new events tell; nil for never.
@@ -156,6 +175,8 @@ struct CalendarSettings: Codable, Equatable {
         showsWeekNumbers = (try? c.decode(Bool.self, forKey: .showsWeekNumbers)) ?? false
         showsBirthdays = (try? c.decode(Bool.self, forKey: .showsBirthdays)) ?? true
         showsSidebar = (try? c.decode(Bool.self, forKey: .showsSidebar)) ?? true
+        showsDoneReminders = (try? c.decode(Bool.self, forKey: .showsDoneReminders)) ?? false
+        reminderList = try? c.decode(String.self, forKey: .reminderList)
         hour = (try? c.decode(Double.self, forKey: .hour)).map { min(max($0, 28), 140) } ?? 48
         alert = try? c.decode(Int.self, forKey: .alert)
     }

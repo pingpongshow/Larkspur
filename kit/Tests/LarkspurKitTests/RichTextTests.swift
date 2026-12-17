@@ -1,0 +1,120 @@
+import Foundation
+import Testing
+@testable import LarkspurKit
+
+private var bold: RichText.Style { var s = RichText.Style(); s.isBold = true; return s }
+
+@Test func newTextTakesTheStyleItIsTypedWith() {
+    var t = RichText("ab")
+    t.follow("aXb", start: 1, oldEnd: 1, newEnd: 2, style: bold)
+    #expect(t.string == "aXb")
+    #expect(t.runs.map(\.range) == [0..<1, 1..<2, 2..<3])
+    #expect(t.style(at: 1).isBold && !t.style(at: 2).isBold)
+}
+
+@Test func aLineBreakMakesAParagraphThatGoesOn() {
+    var t = RichText("Title", paragraph: RichText.Paragraph(.title))
+    t.follow("Title\n", start: 5, oldEnd: 5, newEnd: 6, style: .plain)
+    #expect(t.paragraphs.map(\.kind) == [.title, .body])
+    var list = RichText("one", paragraph: RichText.Paragraph(.checklist))
+    list.setParagraphs(0...0) { $0.isChecked = true }
+    list.follow("one\n", start: 3, oldEnd: 3, newEnd: 4, style: .plain)
+    #expect(list.paragraphs.map(\.kind) == [.checklist, .checklist])
+    #expect(list.paragraphs.map(\.isChecked) == [true, false])
+}
+
+@Test func joiningParagraphsKeepsTheFirst() {
+    var t = RichText("a\nb")
+    t.setParagraphs(1...1) { $0.kind = .heading }
+    t.follow("ab", start: 1, oldEnd: 2, newEnd: 1, style: .plain)
+    #expect(t.paragraphs.map(\.kind) == [.body])
+}
+
+@Test func stylesChangeForARange() {
+    var t = RichText("hello world")
+    t.setStyle(0..<5) { $0.isBold = true }
+    t.setStyle(3..<8) { $0.highlight = .mint }
+    #expect(t.runs.map(\.range) == [0..<3, 3..<5, 5..<8, 8..<11])
+    #expect(t.all(0..<5) { $0.isBold } && !t.all(0..<6) { $0.isBold })
+    #expect(t.typingStyle(at: 5).isBold && t.typingStyle(at: 5).highlight == .mint)
+}
+
+@Test func aLinkDoesNotGrowAtItsEnd() {
+    var t = RichText("see here")
+    t.setStyle(4..<8) { $0.link = "https://example.org" }
+    #expect(t.typingStyle(at: 8).link == nil)
+    #expect(t.typingStyle(at: 6).link == "https://example.org")
+}
+
+@Test func aPartCanBeCopiedAndPutBack() {
+    var t = RichText("one\ntwo\nthree")
+    t.setParagraphs(1...1) { $0.kind = .bullet }
+    t.setStyle(4..<7) { $0.isItalic = true }
+    let part = t.slice(4..<8)
+    #expect(part.string == "two\n" && part.paragraphs.map(\.kind) == [.bullet, .body])
+    var other = RichText("x\n")
+    other.insert(part, at: 2)
+    #expect(other.string == "x\ntwo\n" && other.paragraphs.map(\.kind) == [.body, .bullet, .body] && other.style(at: 3).isItalic)
+}
+
+@Test func plainTextTakesOnItsParagraph() {
+    var t = RichText("ab", paragraph: RichText.Paragraph(.heading))
+    t.insert(RichText("X"), at: 1)
+    #expect(t.string == "aXb" && t.paragraphs.map(\.kind) == [.heading])
+}
+
+@Test func storedAndReadBack() throws {
+    var t = RichText("Shopping\nmilk\nbread")
+    t.setParagraphs(0...0) { $0.kind = .title }
+    t.setParagraphs(1...2) { $0.kind = .checklist }
+    t.setParagraphs(2...2) { $0.isChecked = true }
+    t.setStyle(9..<13) { $0.isBold = true; $0.highlight = .pink }
+    let data = try JSONEncoder().encode(t)
+    let back = try JSONDecoder().decode(RichText.self, from: data)
+    #expect(back == t)
+}
+
+@Test func paragraphsJoin() {
+    var a = RichText("a", paragraph: RichText.Paragraph(.title)), b = RichText("b")
+    b.setStyle(0..<1) { $0.isStruck = true }
+    a.setStyle(0..<1) { $0.isBold = true }
+    let t = RichText.joined([a, b, RichText("", paragraph: RichText.Paragraph(.dash))])
+    #expect(t.string == "a\nb\n" && t.paragraphs.map(\.kind) == [.title, .body, .dash])
+    #expect(t.style(at: 0).isBold && t.style(at: 2).isStruck && !t.style(at: 1).isBold)
+}
+
+@MainActor @Test func undoBringsBackStyles() {
+    let v = RichTextView(RichText("hello"))
+    v.select(0..<5)
+    v.toggle(\.isBold)
+    #expect(v.richText.style(at: 0).isBold)
+    v.select(5..<5)
+    v.insertText("!")
+    #expect(v.richText.string == "hello!" && v.richText.style(at: 5).isBold)
+    v.perform(.undo)
+    #expect(v.richText.string == "hello" && v.richText.style(at: 0).isBold)
+    v.perform(.undo)
+    #expect(!v.richText.style(at: 0).isBold)
+    v.perform(.redo)
+    #expect(v.richText.style(at: 0).isBold)
+}
+
+@MainActor @Test func listsBeginAsWritten() {
+    let v = RichTextView()
+    v.insertText("-")
+    v.insertText(" ")
+    #expect(v.richText.paragraphs[0].kind == .dash && v.richText.string.isEmpty)
+    v.insertText("milk")
+    // An empty item ends the list.
+    _ = v.keyDown(KeyEvent(key: .returnKey, modifiers: [], characters: "\n", isRepeat: false))
+    _ = v.keyDown(KeyEvent(key: .returnKey, modifiers: [], characters: "\n", isRepeat: false))
+    #expect(v.richText.paragraphs.map(\.kind) == [.dash, .body])
+}
+
+@MainActor @Test func checkedItemsGoDown() {
+    var t = RichText("a\nb\nc", paragraph: RichText.Paragraph(.checklist))
+    t.setParagraphs(0...0) { $0.isChecked = true }
+    let v = RichTextView(t)
+    v.moveCheckedToBottom()
+    #expect(v.richText.string == "b\nc\na" && v.richText.paragraphs.map(\.isChecked) == [false, false, true])
+}

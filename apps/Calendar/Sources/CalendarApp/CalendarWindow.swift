@@ -210,7 +210,7 @@ final class CalendarWindow {
         select(shown.key)
         var view: View = board
         if let chip = page.chip(shown.key) { (page as? TimeView)?.reveal(chip); view = chip }
-        if Agenda.shared.isFixed(shown.book) { EventCard.show(shown, beside: view, self) } else { edit(shown, beside: view, isNew: false) }
+        if shown.isReminder { ReminderEdits.show(shown, beside: view, self) } else if Agenda.shared.isFixed(shown.book) { EventCard.show(shown, beside: view, self) } else { edit(shown, beside: view, isNew: false) }
     }
 
     // MARK: Changing events
@@ -223,6 +223,7 @@ final class CalendarWindow {
             return Days.date(Days.index(date) + days, minute: minutes == 0 ? minute : Int((Double(minute) / 15).rounded()) * 15)
         }
         var new = shown.occurrence
+        let grip = shown.isReminder ? .all : grip
         switch grip {
         case .all: new.start = moved(new.start); new.end = shown.isDay ? moved(shown.occurrence.end) : new.start.addingTimeInterval(shown.occurrence.end.timeIntervalSince(shown.occurrence.start))
         case .top: new.start = min(moved(new.start), new.end.addingTimeInterval(-900))
@@ -233,6 +234,12 @@ final class CalendarWindow {
     }
     func drop(_ shown: Shown) {
         guard let draft = Agenda.shared.draft else { return }
+        if shown.isReminder {
+            ReminderEdits.move(shown, to: draft.occurrence.start)
+            Agenda.shared.draft = nil
+            dayMoved(to: draft.days.lowerBound)
+            return refresh()
+        }
         let old = Details(shown, Books.shared[shown.book]?.items[shown.item]?.entry)
         var new = old
         (new.start, new.end) = (draft.occurrence.start, draft.occurrence.end)
@@ -242,12 +249,14 @@ final class CalendarWindow {
             refresh()
         }
     }
-    func delete(_ shown: Shown) { Edits.delete(shown, on: window); if !Agenda.shared.isFixed(shown.book) { takeFocus() } }
-    func duplicate(_ shown: Shown) { if let new = Edits.add({ var d = Edits.copy(shown); if Agenda.shared.isFixed(d.book), let book = CalendarSettings.bookForNew { d.book = book.id }; return d }()) { select(new.key) } }
+    func delete(_ shown: Shown) { if shown.isReminder { ReminderEdits.delete(shown) } else { Edits.delete(shown, on: window) }; if !Agenda.shared.isFixed(shown.book) { takeFocus() } }
+    func duplicate(_ shown: Shown) {
+        guard !shown.isReminder else { return }
+        if let new = Edits.add({ var d = Edits.copy(shown); if Agenda.shared.isFixed(d.book), let book = CalendarSettings.bookForNew { d.book = book.id }; return d }()) { select(new.key) } }
     private(set) var copied: Shown?, copiedText = ""
     func copy(_ shown: Shown) {
         copiedText = [shown.name, shown.when, shown.place].filter { !$0.isEmpty }.joined(separator: "\n")
-        copied = shown
+        copied = shown.isReminder ? nil : shown
         Clipboard.shared.copy(copiedText)
     }
     func paste(on day: Int) {
@@ -267,6 +276,11 @@ final class CalendarWindow {
 
     func menu(of shown: Shown) -> Menu {
         let fixed = Agenda.shared.isFixed(shown.book)
+        if shown.isReminder {
+            return Menu([MenuItem(shown.isDone ? tr("Mark as Not Completed") : tr("Mark as Completed"), isEnabled: !fixed) { ReminderEdits.toggle(shown) },
+                         MenuItem(tr("Show Details")) { [unowned self] in open(shown) }, MenuItem(tr("Show in Reminders")) { ReminderEdits.reveal(shown) }, .separator,
+                         MenuItem(tr("Copy")) { [unowned self] in copy(shown) }, .separator, MenuItem(tr("Delete"), isEnabled: !fixed) { ReminderEdits.delete(shown) }])
+        }
         var items = [MenuItem(fixed ? tr("Show Details") : tr("Edit Event")) { [unowned self] in open(shown) }]
         if let page = shown.occurrence.content["URL"]?.value, page.hasPrefix("http") { items.append(MenuItem(tr("Open Page")) { _ = Launcher.run(["xdg-open", page]) }) }
         if !fixed {
@@ -280,6 +294,7 @@ final class CalendarWindow {
     }
     func menu(ofDay day: Int, minute: Int? = nil) -> Menu {
         Menu([MenuItem(tr("New Event")) { [unowned self] in if let minute { create(day, from: minute, to: minute + 60) } else { create(day...day) } },
+              MenuItem(tr("New Reminder")) { [unowned self] in ReminderEdits.create(on: day, minute: minute, self) },
               MenuItem(tr("Paste"), isEnabled: copied != nil) { [unowned self] in paste(on: day) }, .separator,
               MenuItem(tr("Show Day")) { [unowned self] in showDay(day) }, MenuItem(tr("Go to Today")) { [unowned self] in goToday() }])
     }

@@ -174,14 +174,16 @@ public final class AlertEditor {
 
 /// Dots to choose a colour from.
 public final class ColorPicker: View {
-    public private(set) var color: String
-    private var dots: [Dot] = []
+    /// Set from outside, it chooses the dot of that colour, if there is one.
+    public var color: String { didSet { color = color.uppercased(); let c = Color(color); for (dot, one) in zip(dots, shades) { dot.isOn = Color(one) == c } } }
+    private var dots: [Dot] = [], shades: [String] = []
     public init(_ color: String, _ onChange: @escaping (String) -> Void = { _ in }) {
         self.color = color.uppercased()
         super.init()
         var all = BookInfo.colors
         let own = Color(color)
         if let own, !all.contains(where: { Color($0.color) == own }) { all.append((tr("Own Color"), color)) }
+        shades = all.map(\.color)
         dots = all.map { one in Dot(one.name, Color(one.color)!, Color(one.color) == own) { [unowned self] dot in
             self.color = one.color
             for other in dots { other.isOn = other === dot }

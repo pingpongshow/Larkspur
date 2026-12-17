@@ -12,7 +12,7 @@ def app(id, name, command, **more):
 app("broken-app", "Broken", "/nonexistent/program")
 app("slow-app", "Slow", "sleep 30")
 # DOC_DOCK=1: our own apps, as on a new computer, for pictures in the documentation.
-ours = ["Files", "Browser", "Mail", "Calendar", "Reminders", "Photos", "Music", "Player", "Weather", "Software", "Settings", "Terminal"]
+ours = ["Files", "Browser", "Mail", "Calendar", "Reminders", "Notes", "Photos", "Music", "Player", "Weather", "Software", "Settings", "Terminal"]
 apps = ["org.larkspur." + a for a in ours] if os.environ.get("DOC_DOCK") else ["firefox-esr", "org.gnome.TextEditor", "foot", "broken-app", "slow-app"]
 with open("/tmp/shell/config/larkspur/dock.json", "w") as f:
     json.dump({"apps": apps, "stacks": [{"path": "/tmp/shell/files", "order": "name"}],

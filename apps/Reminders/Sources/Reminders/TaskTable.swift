@@ -15,6 +15,8 @@ final class TaskTable: View {
     /// The room there is to be seen, all of which can be clicked.
     var least = 120.0 { didSet { if least != oldValue { setNeedsLayout() } } }
     var emptyWords = "" { didSet { empty.text = emptyWords } }
+    /// It got the keyboard, or was clicked: one column of several.
+    var onFocus: () -> Void = {}
     /// More are done than are shown.
     var hasOlder = false { didSet { older.isHidden = !hasOlder } }
 
@@ -46,13 +48,17 @@ final class TaskTable: View {
         } else if let draft { new.append(Group(id: draft.group, title: nil, tasks: [draft.task], depth: [draft.task.key: 0])) }
         // One that is written into stays, even if it does not belong here any more.
         groups = new
-        let showsList: Bool = { if case .list = controller.place { false } else { controller.place != .all || controller.isSearching } }()
+        let place = controller.place, byList: Bool = { switch place { case .list, .all, .tag, .tags, .smart: true; default: false } }()
+        let showsList = !byList || controller.isSearching
         var old = rows, oldHeads = heads
         (rows, heads) = ([:], [:])
         for group in groups {
             if let title = group.title {
                 let head = oldHeads.removeValue(forKey: group.id) ?? { let h = GroupHead(); addSubview(h); return h }()
-                head.show(title, group.id == "late" ? Color(hex: 0xD92D20) : controller.place == .all ? Todo.shared.tint(group.id) : nil)
+                head.show(title, group.id == "late" ? Color(hex: 0xD92D20) : place.isGathering && group.book == group.id ? Todo.shared.tint(group.id) : nil)
+                let id = group.id, canAdd = (group.isSection || group.day != nil) && group.book.map { !Todo.shared.isFixed($0) } ?? controller.canAdd
+                head.onPress = canAdd ? { [unowned self] in begin(in: id) } : nil
+                head.menu = group.isSection ? { [unowned self] in controller.menu(ofSection: group.section!) } : nil
                 heads[group.id] = head
             }
             for task in group.tasks {
@@ -139,6 +145,7 @@ final class TaskTable: View {
         defer { isSwitching = false }
         keep()
         guard let row = rows[key] else { return }
+        onFocus()
         select([key])
         editor.removeFromSuperview()
         editor.text = row.task.title
@@ -159,19 +166,23 @@ final class TaskTable: View {
     @discardableResult
     private func keep() -> String? {
         guard let key = editing else { return nil }
-        let text = editor.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        // What is written as #home becomes a tag, as on the Mac.
+        let (text, tags) = Hashtags.take(editor.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces))
         editing = nil
         guard let draft, draft.task.key == key else {
-            if let task = Todo.shared[key], text != task.title {
-                if text.isEmpty { Todo.shared.delete([task]); return nil }
-                Todo.shared.change([task], tr("Change Reminder", context: "undo")) { $1.setText("SUMMARY", text) }
+            if let task = Todo.shared[key], text != task.title || !tags.isEmpty {
+                if text.isEmpty && tags.isEmpty { Todo.shared.delete([task]); return nil }
+                Todo.shared.change([task], tr("Change Reminder", context: "undo")) { one, c in
+                    if !text.isEmpty { c.setText("SUMMARY", text) }
+                    if !tags.isEmpty { c.setTags(one.tags + tags) }
+                }
             }
             return key
         }
         self.draft = nil
         guard !text.isEmpty else { controller.refresh(); return nil }
         var entry = draft.task.entry
-        entry.changeAll { $0.setText("SUMMARY", text) }
+        entry.changeAll { c in c.setText("SUMMARY", text); if !tags.isEmpty { c.setTags(c.tags + tags) } }
         // It goes where it stands. In places that have an order of their own, it goes last.
         let book = draft.task.book, list = Arranging.nested(Todo.shared.all.filter { $0.book == book && !$0.isDone }).tasks
         let parent = draft.task.parent, level = list.filter { $0.parent == parent }
@@ -191,19 +202,27 @@ final class TaskTable: View {
         isSwitching = false
         if controller.window.focusedView == nil { controller.window.focus(self) }
     }
-    /// Begins a new one: behind `key`, or at the end.
-    func begin(after key: String? = nil, depth: Int? = nil) {
+    /// Begins a new one: behind `key`, or at the end of a group, or of all.
+    func begin(after key: String? = nil, depth: Int? = nil, in groupID: String? = nil) {
         isSwitching = true
         defer { isSwitching = false }
-        let key = editing == key && key != nil ? keep() : { keep(); return key }()
-        guard let group = key.flatMap({ k in groups.first { $0.tasks.contains { $0.key == k } } }) ?? groups.last(where: { $0.book != nil || $0.day != nil }) ?? groups.last ?? Optional(Group(id: "new", title: nil, tasks: [])) else { return }
+        var key = editing == key && key != nil ? keep() : { keep(); return key }()
+        if let groupID, let g = groups.first(where: { $0.id == groupID }) { key = g.tasks.last?.key }
+        // At the end it goes into the first group that takes new ones, as in Today, which has the whole day first.
+        let fallback = controller.place == .today ? groups.first : groups.last(where: { $0.book != nil || $0.day != nil }) ?? groups.last
+        guard let group = groupID.flatMap({ id in groups.first { $0.id == id } }) ?? key.flatMap({ k in groups.first { $0.tasks.contains { $0.key == k } } }) ?? fallback ?? Optional(Group(id: "new", title: nil, tasks: [])) else { return }
         let before = key.flatMap { Todo.shared[$0] }
         guard let book = group.book ?? before?.book ?? Todo.shared.listForNew, !Todo.shared.isFixed(book) else { return controller.tellNoList() }
         var entry = Entry(new: .task)
         entry.changeAll { c in
             c["STATUS"] = Property("STATUS", "NEEDS-ACTION")
-            if let day = group.day { c.setDue(Moment(day: day)) } else if controller.place == .today || controller.place == .scheduled { c.setDue(Moment(day: Date())) }
+            if let day = group.day {
+                if let hour = group.hour, let at = Task.calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day) { c.setDue(Moment(at, zone: .current)) } else { c.setDue(Moment(day: day)) }
+            } else if controller.place == .today || controller.place == .scheduled { c.setDue(Moment(day: Date())) }
             if controller.place == .flagged { c.isFlagged = true }
+            if let section = group.section { c.setSection(section) }
+            let tags = controller.tagsForNew
+            if !tags.isEmpty { c.setTags(tags) }
             if let parent = before?.parent, before?.book == book, (group.depth[key!] ?? 0) > 0 { c.belongs(to: parent) }
         }
         let task = Task(book, "new", entry)
@@ -262,7 +281,8 @@ final class TaskTable: View {
         let tasks = selectedTasks, list = groups.flatMap(\.tasks)
         guard let first = tasks.first, let i = list.firstIndex(where: { $0.key == first.key }) else { return }
         if deeper {
-            guard let above = list[..<i].last(where: { $0.book == book && $0.parent == nil || groups[0].depth[$0.key] == nil }), !tasks.contains(where: { $0.uid == above.uid }) else { return }
+            let depth = groups.reduce(into: [String: Int]()) { $0.merge($1.depth) { a, _ in a } }
+            guard let above = list[..<i].last(where: { $0.book == book && $0.parent == nil || depth[$0.key] == nil }), !tasks.contains(where: { $0.uid == above.uid }) else { return }
             Todo.shared.set(parent: above.uid, of: tasks)
         } else { Todo.shared.set(parent: nil, of: tasks) }
     }
@@ -270,7 +290,7 @@ final class TaskTable: View {
     // MARK: Choosing
 
     override var acceptsFocus: Bool { true }
-    override func focusChanged() { rows.values.forEach { $0.setNeedsDisplay() }; if isFocused, selection.isEmpty, let first = order.first, window?.isActive == true, wasTabbed { select([first]) }; wasTabbed = false }
+    override func focusChanged() { if isFocused { onFocus() }; rows.values.forEach { $0.setNeedsDisplay() }; if isFocused, selection.isEmpty, let first = order.first, window?.isActive == true, wasTabbed { select([first]) }; wasTabbed = false }
     private var wasTabbed = false
     override func focusedByKeyboard() { if selection.isEmpty, let first = order.first { select([first]) } }
     override func windowActivityChanged() { rows.values.forEach { $0.setNeedsDisplay() } }
@@ -387,32 +407,51 @@ final class TaskTable: View {
 
     // MARK: Moving
 
-    private var target: (after: String?, depth: Int)?, line: Double?
+    private var target: (after: String?, depth: Int, group: String)?, line: Double?, lastPoint: Point?
     func drag(to p: Point) {
-        (target, line) = (nil, nil)
+        (target, line, lastPoint) = (nil, nil, p)
         controller.side.mark(at: p)
+        controller.columns.mark(at: controller.isColumns ? p : nil, from: self)
         setNeedsDisplay()
         guard case .list = controller.place, !controller.isSearching, !controller.side.isMarked else { return }
-        let q = convertFromWindow(p), moving = Set(Todo.shared.whole(selectedTasks).map(\.key)), others = order.filter { !moving.contains($0) }
-        guard q.x > 0 else { return }
+        let q = convertFromWindow(p), moving = Set(Todo.shared.whole(selectedTasks).map(\.key))
+        guard q.x > 0, bounds.contains(q) else { return }
+        // The group under the pointer: the last that begins above it.
+        func top(_ g: Group) -> Double { heads[g.id]?.frame.y ?? g.tasks.first.flatMap { rows[$0.key]?.frame.y } ?? .infinity }
+        guard let group = groups.enumerated().last(where: { $0.offset == 0 || top($0.element) <= q.y })?.element else { return }
+        let others = group.tasks.map(\.key).filter { !moving.contains($0) }
         let i = others.firstIndex { key in rows[key].map { $0.frame.y + $0.frame.height / 2 > q.y } ?? false } ?? others.count
-        let above = i > 0 ? others[i - 1] : nil, depth = groups[0].depth, below = i < others.count ? depth[others[i]] ?? 0 : 0
+        let above = i > 0 ? others[i - 1] : nil, depth = group.depth, below = i < others.count ? depth[others[i]] ?? 0 : 0
         // Further in it becomes a part of the one above.
         let wanted = above == nil ? 0 : max(below, (Theme.isRightToLeft ? bounds.width - q.x : q.x) > 76 && (depth[above!] ?? 0) > 0 ? 1 : below)
-        target = (above, wanted)
-        line = above.flatMap { rows[$0] }.map { $0.frame.y + $0.frame.height } ?? (others.first.flatMap { rows[$0]?.frame.y } ?? 2)
+        target = (above, wanted, group.id)
+        line = above.flatMap { rows[$0] }.map { $0.frame.y + $0.frame.height } ?? heads[group.id].map { $0.frame.y + $0.frame.height } ?? (others.first.flatMap { rows[$0]?.frame.y } ?? 2)
         scrollToVisible(Rect(0, q.y - 30, 10, 60))
     }
     func drop() {
-        defer { (target, line) = (nil, nil); controller.side.mark(at: nil); setNeedsDisplay() }
+        let point = lastPoint
+        defer { (target, line, lastPoint) = (nil, nil, nil); controller.side.mark(at: nil); controller.columns.mark(at: nil, from: self); setNeedsDisplay() }
         let tasks = selectedTasks
         if let book = controller.side.markedList { return Todo.shared.move(tasks, to: book) }
-        guard let target else { return }
-        let moving = Set(Todo.shared.whole(tasks).map(\.key)), list = groups.flatMap(\.tasks).filter { !moving.contains($0.key) }
+        // Into another column: at its end.
+        if let point, let other = controller.columns.table(at: point), other !== self, let group = other.groups.first {
+            return Books.shared.step(tr("Move to Section", context: "undo")) {
+                Todo.shared.set(section: group.section, of: tasks)
+                if let last = group.tasks.last { Todo.shared.place(tasks.filter { $0.parent == nil }, after: last, in: group.tasks, parent: nil) }
+            }
+        }
+        guard let target, let group = groups.first(where: { $0.id == target.group }) else { return }
+        let moving = Set(Todo.shared.whole(tasks).map(\.key)), list = group.tasks.filter { !moving.contains($0.key) }
         let after = target.after.flatMap { Todo.shared[$0] }, uids = Set(tasks.map(\.uid))
         let parent = target.depth > 0 ? after?.parent ?? after?.uid : nil
+        let tops = tasks.filter { $0.parent == nil || !uids.contains($0.parent!) }
         // Parts go along with their whole.
-        Todo.shared.place(tasks.filter { $0.parent == nil || !uids.contains($0.parent!) }, after: after, in: list, parent: parent)
+        Books.shared.step(tr("Move Reminder", context: "undo")) {
+            Todo.shared.place(tops, after: after, in: list, parent: parent)
+            if case .list(let id) = controller.place, !ListsData.look(id).sections.isEmpty, tops.contains(where: { $0.section != group.section }) {
+                Todo.shared.set(section: group.section, of: tops.compactMap { Todo.shared[$0.key] })
+            }
+        }
     }
     override func draw(_ canvas: Canvas) {
         guard let line else { return }
@@ -438,10 +477,18 @@ final class TaskTable: View {
 
 private final class GroupHead: View {
     private var title = "", color: Color?, text = CachedText()
+    /// A click begins a new one here, where that is possible.
+    var onPress: (() -> Void)?
+    var menu: (() -> Menu?)?
     func show(_ title: String, _ color: Color?) { if self.title != title || self.color != color { (self.title, self.color) = (title, color); setNeedsDisplay(); accessibilityChanged() } }
     override func draw(_ canvas: Canvas) {
         let tint = color.map { Theme.appearance == .dark ? $0.mixed(with: Color(1, 1, 1), 0.25) : $0.mixed(with: Color(0, 0, 0), 0.12) }
         text.draw(title, in: Rect(20, 12, bounds.width - 40, 22), font: Font(size: 15, weight: 700), color: tint ?? theme.text, on: canvas)
     }
-    override var accessibility: Accessibility? { Accessibility(.heading, label: title) }
+    override var acceptsMouse: Bool { onPress != nil || menu != nil }
+    override func mouseDown(_ event: MouseEvent) {}
+    override func mouseUp(_ event: MouseEvent) { if bounds.contains(event.location) { onPress?() } }
+    override func menu(for event: MouseEvent) -> Menu? { menu?() }
+    override var accessibility: Accessibility? { var out = Accessibility(.heading, label: title); if onPress != nil { out.actions = [.press] }; return out }
+    override func accessibilityPress() { onPress?() }
 }

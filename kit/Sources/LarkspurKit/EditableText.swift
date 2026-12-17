@@ -261,8 +261,8 @@ public class EditableText: Control, TextInputClient {
     public override func canPerform(_ command: EditCommand) -> Bool {
         guard isEnabled else { return false }
         return switch command {
-        case .undo: isEditable && editor.canUndo
-        case .redo: isEditable && editor.canRedo
+        case .undo: isEditable && canUndo
+        case .redo: isEditable && canRedo
         case .cut: isEditable && editor.hasSelection && !isSecureEntry
         case .copy: editor.hasSelection && !isSecureEntry
         case .paste: isEditable && Clipboard.shared.hasText
@@ -273,8 +273,8 @@ public class EditableText: Control, TextInputClient {
     public override func perform(_ command: EditCommand) {
         guard canPerform(command) else { return }
         switch command {
-        case .undo: editor.undo(); contentChanged()
-        case .redo: editor.redo(); contentChanged()
+        case .undo: undo()
+        case .redo: redo()
         case .cut: cut()
         case .copy: copy()
         case .paste: paste()
@@ -289,12 +289,17 @@ public class EditableText: Control, TextInputClient {
         case ("c", false): copy()
         case ("x", false): cut()
         case ("v", _): paste()
-        case ("z", false): if isEditable { editor.undo(); contentChanged() }
-        case ("z", true): if isEditable { editor.redo(); contentChanged() }
+        case ("z", false): if isEditable { undo() }
+        case ("z", true): if isEditable { redo() }
         default: return false
         }
         return true
     }
+
+    var canUndo: Bool { editor.canUndo }
+    var canRedo: Bool { editor.canRedo }
+    func undo() { editor.undo(); contentChanged() }
+    func redo() { editor.redo(); contentChanged() }
 
     /// The Control-key editing commands (Emacs style) of every text field.
     func emacs(_ c: Character) -> Bool {

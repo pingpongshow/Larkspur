@@ -109,6 +109,7 @@ build apps/Clock -c release
 build data -c release
 build apps/Calendar -c release
 build apps/Reminders -c release
+build apps/Notes -c release
 build apps/Contacts -c release
 build apps/Player -c release
 build apps/Music -c release

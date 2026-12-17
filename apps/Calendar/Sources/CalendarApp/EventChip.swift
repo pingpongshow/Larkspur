@@ -20,7 +20,7 @@ final class EventChip: Control {
     /// It goes on in the week before or after this one.
     var goesOn = (before: false, after: false) { didSet { if goesOn != oldValue { setNeedsDisplay() } } }
     weak var owner: ChipOwner?
-    private var texts = [CachedText(), CachedText()], layout: TextLayout?, layoutKey = ""
+    fileprivate var texts = [CachedText(), CachedText()], layout: TextLayout?, layoutKey = ""
     private var start: Point?, isMoving = false
     private(set) var grip = Grip.all
     /// Where on it the mouse took it.
@@ -41,7 +41,20 @@ final class EventChip: Control {
         return p.y < 4 && !goesOn.before ? .top : p.y > bounds.height - 6 && !goesOn.after ? .bottom : .all
     }
     override func mouseMoved(_ event: MouseEvent) { let old = near(hover); hover = event.location; if near(hover) != old { cursorChanged() } }
+    /// The round box of a reminder, which ticks it off.
+    var reminderBox: Rect? {
+        guard event.isReminder else { return nil }
+        let rtl = Theme.isRightToLeft, size = 11.0, w = bounds.width
+        switch style {
+        case .bar, .line: return Rect(rtl ? w - 4 - size : 4, ((bounds.height - size) / 2).rounded(), size, size)
+        case .block: return Rect(rtl ? w - 6 - size : 6, min(4, ((bounds.height - size) / 2).rounded()), size, size)
+        }
+    }
     override func mouseDown(_ event: MouseEvent) {
+        if let circle = reminderBox, circle.insetBy(-4).contains(event.location), event.clickCount == 1, !Agenda.shared.isFixed(self.event.book) {
+            start = nil
+            return ReminderEdits.toggle(self.event)
+        }
         (start, isMoving, grip, grabbed) = (event.location, false, near(event.location), event.location)
         owner?.controller.select(self.event.key)
         base?.focus(self)
@@ -66,7 +79,7 @@ final class EventChip: Control {
     override func accessibilityPress() { owner?.controller.select(event.key); owner?.controller.open(event) }
     override var accessibility: Accessibility? {
         let book = event.book == Agenda.birthdays ? tr("Birthdays") : Books.shared[event.book]?.info.name ?? ""
-        var out = Accessibility(.button, label: ([event.name, event.when, event.place.components(separatedBy: "\n")[0], book].filter { !$0.isEmpty }).joined(separator: ", "))
+        var out = Accessibility(.button, label: ([event.name, event.isDone ? tr("Completed", context: "state") : "", event.when, event.place.components(separatedBy: "\n")[0], book].filter { !$0.isEmpty }).joined(separator: ", "))
         (out.actions, out.isSelected) = ([.press], isSelected)
         return out
     }
@@ -78,7 +91,8 @@ final class EventChip: Control {
         let isDraft = Agenda.shared.draft?.key == event.key
         let color = isOn ? Color(1, 1, 1) : tint.strong, w = bounds.width, h = bounds.height
         let back = isOn ? tint.mixed(with: Color(0, 0, 0), isDark ? 0.2 : 0.06) : theme.fieldBackground.mixed(with: tint, isDark ? 0.34 : 0.2)
-        let faint = event.isCancelled ? 0.5 : 1.0
+        let faint = event.isCancelled || event.isDone ? 0.5 : 1.0
+        if event.isReminder { return drawReminder(canvas, tint: tint, isOn: isOn, faint: faint) }
         switch style {
         case .bar:
             // The end that goes on is cut off straight, at the edge of the row.
@@ -114,6 +128,26 @@ final class EventChip: Control {
                 y += 15
             }
         }
+        drawFocusRing(canvas)
+    }
+}
+
+extension EventChip {
+    /// A reminder: its round box and its title, and its time where there is room.
+    fileprivate func drawReminder(_ canvas: Canvas, tint: Color, isOn: Bool, faint: Double) {
+        let rtl = Theme.isRightToLeft, w = bounds.width, h = bounds.height, isDark = Theme.appearance == .dark
+        let color = isOn ? Color(1, 1, 1) : theme.text
+        if isOn { canvas.fill(bounds, radius: 4, tint.mixed(with: Color(0, 0, 0), isDark ? 0.2 : 0.06)) } else if style != .line { canvas.fill(bounds, radius: 4, theme.fieldBackground.mixed(with: tint, isDark ? 0.2 : 0.1)) }
+        guard let circle = reminderBox else { return }
+        canvas.reminderCircle(in: circle, isOn ? Color(1, 1, 1) : tint, isDone: event.isDone, on: isOn ? tint : theme.fieldBackground)
+        let x = rtl ? 4.0 : circle.x + circle.width + 5, room = w - circle.width - 13
+        guard room > 6 else { return drawFocusRing(canvas) }
+        let time = event.isDay ? "" : DateWords.time(event.occurrence.start), size = style == .block ? min(11.5, max(9, h - 4)) : 11.5
+        let timeRoom = time.isEmpty || style == .bar ? 0 : TextLayout(time, font: Font(size: 10.5), color: color).width.rounded(.up) + 4
+        let shows = timeRoom > 0 && room > timeRoom + 50
+        let line = Rect(x + (rtl && shows ? timeRoom : 0), style == .block ? max(0, circle.y + circle.height / 2 - 8) : 0, room - (shows ? timeRoom : 0), style == .block ? 16 : h)
+        texts[0].draw(event.name, in: line, font: Font(size: size, weight: style == .line ? 400 : 500), color: color.opacity(faint), on: canvas)
+        if shows { texts[1].draw(time, in: Rect(rtl ? 2 : w - timeRoom, line.y, timeRoom - 2, line.height), font: Font(size: 10.5), color: isOn ? color : theme.secondaryText, alignment: .trailing, on: canvas) }
         drawFocusRing(canvas)
     }
 }

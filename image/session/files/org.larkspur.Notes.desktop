@@ -1,0 +1,31 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+Name[de]=Notizen
+Name[fr]=Notes
+Name[es]=Notas
+GenericName=Notes
+GenericName[de]=Notizen
+GenericName[fr]=Notes
+GenericName[es]=Notas
+Comment=Write down thoughts, lists and pictures, and keep them in folders
+Comment[de]=Gedanken, Listen und Bilder notieren und in Ordnern aufbewahren
+Comment[fr]=Noter des idées, des listes et des images, et les ranger dans des dossiers
+Comment[es]=Anotar ideas, listas e imágenes, y guardarlas en carpetas
+Keywords=note;notes;notebook;memo;checklist;jot;markdown;
+Keywords[de]=Notiz;Notizen;Notizbuch;Memo;Checkliste;note;notes;notebook;memo;checklist;markdown;
+Keywords[fr]=note;notes;carnet;mémo;liste;note;notes;notebook;memo;checklist;markdown;
+Keywords[es]=nota;notas;cuaderno;memo;lista;note;notes;notebook;memo;checklist;markdown;
+Exec=@bin@/Notes %F
+Icon=org.larkspur.Notes
+Categories=Office;Utility;
+StartupWMClass=Notes
+StartupNotify=true
+Actions=new;
+
+[Desktop Action new]
+Name=New Note
+Name[de]=Neue Notiz
+Name[fr]=Nouvelle note
+Name[es]=Nueva nota
+Exec=@bin@/Notes --new

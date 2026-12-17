@@ -74,6 +74,26 @@ app.launch(app.home + "/Files/invite.ics"); check("a file from outside is asked 
 press_chip("Launch Party"); check("with those who are invited", wait(lambda: any("Sam Lee (accepted)" in t for t in app.said())), app.said()); settle(); pump(0.3); shot("13-invited"); key(e.KEY_ESC); pump(0.3)
 open(app.home + "/Files/bad.ics", "w").write("nothing"); app.launch(app.home + "/Files/bad.ics"); check("one without events says so", wait(lambda: any("no events in “bad.ics”" in t for t in app.said()), 10), app.said()); key(e.KEY_ENTER); pump(0.4)
 key(CMD, e.KEY_COMMA); check("the settings", wait(lambda: "Calendar Settings" in app.titles()), app.titles()); settle(); pump(0.4); shot("14-settings"); key(CMD, e.KEY_W); pump(0.4)
+# --- Reminders with a day, from Reminders
+def put_todo(uid, title, due, *more):
+    when = f"DUE;VALUE=DATE:{due:%Y%m%d}" if not isinstance(due, dt.datetime) else f"DUE:{due:%Y%m%dT%H%M%S}"
+    open(f"{BOOKS}/todo/{uid}.ics", "w").write("\r\n".join(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:test", "BEGIN:VTODO", f"UID:{uid}", "DTSTAMP:20260101T000000Z", when, f"SUMMARY:{title}", "STATUS:NEEDS-ACTION", *more, "END:VTODO", "END:VCALENDAR", ""]))
+book("todo", "Errands", "#F97316", ("tasks",)); put_todo("parcel", "Pick up parcel", T(today, 12)); put_todo("rent", "Pay rent", D(2))
+key(CMD, e.KEY_T); key(CMD, e.KEY_3); there("reminders with a day are among the events", "Pay rent")
+check("the side has Scheduled Reminders", wait(lambda: app.nodes("Scheduled Reminders", ("check box",))), app.said()); settle(); pump(0.4); shot("15-reminders-month")
+key(CMD, e.KEY_1); there("in the day, at their time", "Pick up parcel"); settle(); pump(0.4); shot("16-reminders-day")
+x, y, w, h = app.place(chips("Pick up parcel")[0]); click(x + 11, y + 8.5)
+check("its circle ticks it off", wait(lambda: "STATUS:COMPLETED" in read("todo", "parcel.ics")), read("todo", "parcel.ics")); gone("and what is done is not shown", "Pick up parcel")
+key(CMD, e.KEY_Z); check("undone", wait(lambda: "STATUS:NEEDS-ACTION" in read("todo", "parcel.ics")), read("todo", "parcel.ics")); there("and shown again", "Pick up parcel")
+key(CMD, e.KEY_3); there("the month", "Pay rent"); x, y = where(chips("Pay rent")[0]); day_w = app.place(chips("Pay rent")[0])[2] + 8; way = -1 if D(2).weekday() == 5 else 1
+drag((x + 20, y), (x + 20 + way * day_w, y)); check("dragged to another day", wait(lambda: f"DUE;VALUE=DATE:{D(2 + way):%Y%m%d}" in read("todo", "rent.ics")), read("todo", "rent.ics")); settle(); pump(0.3)
+press_chip("Pay rent"); check("it opens as a card", wait(lambda: app.nodes("Show in Reminders", BUTTON)), app.said()); settle(); pump(0.3); shot("17-reminder-card"); key(e.KEY_ESC); pump(0.3)
+key(CMD, ALT, e.KEY_N); check("a sheet for a new reminder", wait(lambda: app.nodes("Title", TEXT) and app.has("New Reminder")), app.said()); type_text("Buy stamps"); settle(); pump(0.3); shot("18-new-reminder"); key(e.KEY_ENTER)
+check("made in the list", wait(lambda: any("SUMMARY:Buy stamps" in read("todo", f) for f in files("todo"))), files("todo")); there("and shown", "Buy stamps")
+check("for the chosen day, without a time", any(f"DUE;VALUE=DATE:{D(2 + way):%Y%m%d}" in read("todo", f) for f in files("todo") if "Buy stamps" in read("todo", f)), [read("todo", f) for f in files("todo")])
+key(CMD, e.KEY_T); key(CMD, e.KEY_1); there("today", "Pick up parcel")
+app.nodes("Scheduled Reminders", ("check box",))[0].do_action(0); gone("they can be hidden", "Pick up parcel"); app.nodes("Scheduled Reminders", ("check box",))[0].do_action(0); there("and shown", "Pick up parcel")
+
 # Something else writes into the folder, such as the service that syncs.
 put_event("family", "late", "From the Server", T(today, 7), T(today, 8)); there("news from elsewhere come in", "From the Server"); os.remove(f"{BOOKS}/family/late.ics"); gone("and go", "From the Server")
 key(CMD, e.KEY_Q); check("it ends", wait(lambda: run.poll() is not None, 8), run.poll()); check("well", run.poll() == 0, run.poll()); check("nothing crashed", not app.crashed(), app.crashed()); finish()

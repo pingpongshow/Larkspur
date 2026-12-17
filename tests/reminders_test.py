@@ -69,5 +69,55 @@ go("Shared"); check("a list that is only to be read", names() == ["Not ours"], n
 key(CMD, SHIFT, e.KEY_N); check("a new list", wait(lambda: app.has("New List")), app.said()); type_text("Garden"); picture("10-new-list"); key(e.KEY_ENTER); check("is made", wait(lambda: any(json.load(open(f"{BOOKS}/{b}/about.json"))["name"] == "Garden" for b in os.listdir(BOOKS)))); check("and shown", wait(lambda: app.has("No reminders")), app.said())
 key(CMD, e.KEY_F); type_text("quarter"); check("found by its notes", wait(lambda: names() == ["Finish the report"]), names()); picture("11-search"); key(e.KEY_ESC); settle()
 go("Today"); put("work", "late", "From the Server", due(today)); there("news from elsewhere come in", "From the Server"); os.remove(f"{BOOKS}/work/late.ics"); gone("and go", "From the Server")
-key(CMD, e.KEY_COMMA); check("the settings", wait(lambda: "Reminders Settings" in app.titles()), app.titles()); picture("12-settings"); key(CMD, e.KEY_W); pump(0.4)
+# --- As on the Mac now: the parts of a day, sections, columns, sorting, groceries, tags, smart lists, groups, pinning and templates
+LOOKS = app.home + "/.config/larkspur/reminders-lists.json"
+def looks(): return json.load(open(LOOKS)) if os.path.exists(LOOKS) else {}
+def fill(label, text):
+    f = steady(app.nodes)(label, TEXT)
+    if not f: return check(f"there is a field {label}", False, app.said())
+    x, y, w, h = app.place(f[-1]); click(x + w / 2, y + h / 2); key(CMD, e.KEY_A); type_text(text)
+def menu(*path):
+    bar = next(n for n in everything(shell()) if role(n) == "menu bar"); next(n for n in children(bar) if n.get_name() == path[0]).do_action(0)
+    for item in path[1:]:
+        found = lambda: [n for m in everything(shell()) if role(m) == "menu" for n in children(m) if n.get_name() == item]
+        if not wait(found): key(e.KEY_ESC); return check(f"the menu has {item}", False, [n.get_name() for m in everything(shell()) if role(m) == "menu" for n in children(m)])
+        settle(); found()[-1].do_action(0); pump(0.4)
+def side_menu(part, *path):
+    x, y, w, h = app.place([n for n in steady(app.nodes)(None, ("radio button",)) if n.get_name().startswith(part)][-1]); click(x + w / 2, y + h / 2); right_click(); pump(0.4); app.pick(*path); settle()
+def heads(): return [n.get_name() for n in steady(app.nodes)(None, ("heading",))]
+go("Today"); check("the day in its parts", all(h in heads() for h in ("Morning", "Afternoon", "Tonight")), heads())
+key(CMD, e.KEY_N); type_text("Stretch"); key(e.KEY_ESC); check("a new one is for the whole day", wait(lambda: f"DUE;VALUE=DATE:{today:%Y%m%d}" in file("Stretch")), file("Stretch"))
+[n for n in app.nodes("Tonight", ("heading",))][0].do_action(0); type_text("Read a book"); key(e.KEY_ESC); check("one begun under Tonight is due in the evening", wait(lambda: f"{today:%Y%m%d}T190000" in file("Read a book") and "DUE" in file("Read a book")), file("Read a book")); picture("13-today-parts")
+
+go("Work"); key(CMD, ALT, e.KEY_N); check("a name for a section", wait(lambda: app.has("Name", TEXT)), app.said()); key(CMD, e.KEY_A); type_text("Later"); key(e.KEY_ENTER)
+check("a section", wait(lambda: any(sec["name"] == "Later" for sec in looks().get("looks", {}).get("work", {}).get("sections", []))), looks()); later = next(sec["id"] for sec in looks()["looks"]["work"]["sections"] if sec["name"] == "Later")
+check("shown", wait(lambda: "Later" in heads()), heads()); x, y = words("Send it"); click(x + 250, y); right_click(); pump(0.4); app.pick("Move to Section", "Later")
+check("moved into it", wait(lambda: f"X-LARKSPUR-SECTION:{later}" in file("Send it")), file("Send it")); picture("14-section")
+menu("View", "as Columns"); check("as columns", wait(lambda: app.has("Add Section", BUTTON) and app.has("Later", ("heading",))), app.said()); picture("15-columns")
+check("each with its own", wait(lambda: any(r.get_name().startswith("Send it") for r in rows())), names())
+menu("View", "as List"); check("and as a list again", wait(lambda: not app.has("Add Section", BUTTON)), app.said())
+
+go("Shopping"); menu("View", "Sort By", "Title"); check("sorted by title", wait(lambda: names() == sorted(names(), key=str.lower)), names()); menu("View", "Sort By", "Manual"); check("and by hand again", wait(lambda: names()[0] == "Rye bread"), names())
+key(CMD, e.KEY_N); type_text("Paint #diy"); key(e.KEY_ESC); check("a #word becomes a tag", wait(lambda: "CATEGORIES:diy" in file("Paint") and "SUMMARY:Paint\n" in file("Paint")), file("Paint"))
+check("tags at the side", wait(lambda: app.has("#diy", ("radio button",)) and app.has("All Tags", ("radio button",))), app.said()); app.nodes("#diy", ("radio button",))[0].do_action(0); settle()
+check("a tag shows its own", wait(lambda: names() == ["Paint"]), names()); picture("16-tag")
+
+menu("File", "New List…"); check("the list sheet", wait(lambda: app.has("List Name", TEXT) or app.has("Name", TEXT)), app.said()); fill("Name", "Groceries"); app.press("List Type", None); app.pick("Groceries"); picture("17-new-list"); app.press("OK")
+check("a list of groceries", wait(lambda: any(v.get("isGroceries") for v in looks().get("looks", {}).values())), looks()); groc = next(k for k, v in looks()["looks"].items() if v.get("isGroceries"))
+key(CMD, e.KEY_N); type_text("Bananas"); key(e.KEY_ENTER); type_text("Milk"); key(e.KEY_ENTER); type_text("Sourdough bread"); key(e.KEY_ESC)
+def aisles(): return [sec["name"] for sec in looks().get("looks", {}).get(groc, {}).get("sections", [])]
+check("each goes to its aisle", wait(lambda: {"Produce", "Dairy, Eggs & Cheese", "Bread & Bakery"} <= set(aisles())), aisles()); check("which are shown", wait(lambda: "Produce" in heads() and "Bread & Bakery" in heads()), heads()); picture("18-groceries")
+menu("File", "Save as Template…"); check("a name for the template", wait(lambda: app.has("Name", TEXT)), app.said()); key(e.KEY_ENTER); check("a template", wait(lambda: len(looks().get("templates", [])) == 1 and len(looks()["templates"][0]["items"]) == 3), looks().get("templates"))
+
+menu("File", "New Smart List…"); check("the smart list sheet", wait(lambda: app.has("Include reminders matching")), app.said()); fill("Name", "DIY"); app.nodes("Tags", ("check box",))[0].do_action(0); fill("Tags", "#diy"); picture("19-smart-list"); app.press("OK")
+check("a smart list", wait(lambda: [x["name"] for x in looks().get("smart", [])] == ["DIY"]), looks().get("smart")); check("that gathers", wait(lambda: names() == ["Paint"]), names())
+
+side_menu("Work", "Pin List"); check("a pinned list is a tile", wait(lambda: len([n for n in app.nodes(None, ("radio button",)) if n.get_name().startswith("Work, ")]) == 2), app.said())
+menu("File", "New Group…"); check("the group sheet", wait(lambda: app.has("Lists in This Group")), app.said()); fill("Name", "Projects"); app.nodes("Work", ("check box",))[0].do_action(0); app.nodes("Shared", ("check box",))[0].do_action(0); app.press("Create")
+check("a group", wait(lambda: app.has("Projects", BUTTON)), app.said()); picture("20-group"); app.nodes("Projects", BUTTON)[0].do_action(0); check("which closes", wait(lambda: not [n for n in app.nodes(None, ("radio button",)) if n.get_name().startswith("Shared, ")]), app.said()); app.nodes("Projects", BUTTON)[0].do_action(0)
+
+menu("File", "New List…"); wait(lambda: app.has("Start From")); app.press("Start From", None); app.pick("Groceries"); fill("Name", "Next week"); app.press("OK")
+check("a list from the template", wait(lambda: len([t for t in holding("Bananas")]) == 2 and len(holding("Milk")) == 2), (holding("Bananas"), holding("Milk")))
+
+key(CMD, e.KEY_COMMA); check("the settings", wait(lambda: "Reminders Settings" in app.titles()), app.titles()); check("with the template", wait(lambda: app.has("Groceries")), app.said()); picture("12-settings"); key(CMD, e.KEY_W); pump(0.4)
 key(CMD, e.KEY_Q); check("it ends", wait(lambda: run.poll() is not None, 8), run.poll()); check("well", run.poll() == 0, run.poll()); check("nothing crashed", not app.crashed(), app.crashed()); finish()

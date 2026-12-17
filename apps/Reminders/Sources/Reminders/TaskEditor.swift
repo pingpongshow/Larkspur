@@ -9,7 +9,9 @@ final class TaskEditor {
     /// What can be changed here.
     private struct Details: Equatable {
         var title: String, notes: String, page: String, due: Date?, isDay: Bool, rule: Repeat?, early: [Component.Alert], importance: Int, isFlagged: Bool, book: String
+        var tags: [String], section: String?
         init(_ t: Task) {
+            (tags, section) = (t.tags, t.section)
             (title, notes, page) = (t.title, t.notes, t.entry.main["URL"]?.value ?? "")
             (due, isDay, rule, importance, isFlagged, book) = (t.due, t.isDay, t.entry.rule, t.importance, t.isFlagged, t.book)
             // At its own time it is always told.
@@ -23,6 +25,7 @@ final class TaskEditor {
     private(set) var popover: Popover!
     private let title: TextField, page: TextField, notes: (view: ScrollView, text: TextView), card = Card([]), more = Card([])
     private let hasDay: Switch, hasTime: Switch, flag: Switch, day: DateField, time: TimeField, importance: PopUpButton, list: PopUpButton
+    private let tags: TextField, section: PopUpButton
     private let repeats: RepeatEditor, early: AlertEditor
     private var fixed: (day: Row, time: Row)!
 
@@ -40,12 +43,16 @@ final class TaskEditor {
         let books = Todo.shared.lists.filter { !Todo.shared.isFixed($0.id) }
         list = PopUpButton(books.map(\.info.name), selected: books.firstIndex { $0.id == start.book } ?? 0)
         repeats = RepeatEditor(start.rule, start: task.entry.main.due ?? Moment(day: Date()))
+        tags = TextField(start.tags.map { "#" + $0 }.joined(separator: " "), placeholder: tr("Add Tags"))
+        let sections = ListsData.look(start.book).sections
+        section = PopUpButton([tr("None", context: "section")] + sections.map(\.name), selected: start.section.flatMap { s in sections.firstIndex { $0.id == s } }.map { $0 + 1 } ?? 0)
+        (tags.accessibilityLabel, section.accessibilityLabel) = (tr("Tags"), tr("Section", context: "of a list"))
         early = AlertEditor(start.early, isDay: start.isDay, titles: [tr("Early reminder"), tr("Another")], isEarly: true)
 
         (title.accessibilityLabel, notes.text.accessibilityLabel) = (tr("Title"), tr("Notes"))
-        (hasDay.accessibilityLabel, hasTime.accessibilityLabel, day.accessibilityLabel, time.accessibilityLabel) = (tr("On a day"), tr("At a time"), tr("Day"), tr("Time"))
+        (hasDay.accessibilityLabel, hasTime.accessibilityLabel, day.accessibilityLabel, time.accessibilityLabel) = (tr("On a day"), tr("At a time"), tr("Day"), tr("Time", context: "of day"))
         (notes.text.tabMovesOn, notes.text.placeholder, notes.text.textInset) = (true, tr("Notes"), Size(6, 6))
-        fixed = (Row(tr("Day"), day, hasDay), Row(tr("Time"), time, hasTime))
+        fixed = (Row(tr("Day"), day, hasDay), Row(tr("Time", context: "of day"), time, hasTime))
         var tint: () -> Color = { Todo.shared.tint(start.book) }
         let dot = ColorDot { tint() }
         tint = { [unowned self] in Todo.shared.tint(now.book) }
@@ -63,17 +70,24 @@ final class TaskEditor {
         time.onChange = { [unowned self] _ in self.dueChanged() }
         flag.onChange = { [unowned self] in self.now.isFlagged = $0 }
         importance.onChange = { [unowned self] in self.now.importance = $0 }
-        list.onChange = { [unowned self] i in self.now.book = books[i].id; dot.setNeedsDisplay() }
+        list.onChange = { [unowned self] i in
+            self.now.book = books[i].id; dot.setNeedsDisplay()
+            // Sections are those of a list: in another, it has none at first.
+            self.section.isEnabled = self.now.book == start.book
+            self.now.section = self.now.book == start.book ? self.section.selected > 0 ? sections[self.section.selected - 1].id : nil : nil
+        }
+        tags.onChange = { [unowned self] text in self.now.tags = text.split(whereSeparator: { $0 == " " || $0 == "," }).map { Hashtags.clean(String($0)) }.filter { !$0.isEmpty }.uniqued }
+        section.onChange = { [unowned self] i in self.now.section = i > 0 ? sections[i - 1].id : nil }
         repeats.onChange = { [unowned self] in self.now.rule = self.repeats.rule }
         repeats.onRows = { [unowned self] in self.showRows() }
         early.onChange = { [unowned self] in self.now.early = self.early.alerts }
         early.onRows = { [unowned self] in self.now.early = self.early.alerts; self.showRows() }
-        for field in [title, page] { field.onSubmit = { [unowned self] _ in self.popover.close(); return true } }
+        for field in [title, page, tags] { field.onSubmit = { [unowned self] _ in self.popover.close(); return true } }
 
         let done = Button(tr("Done"), style: .prominent) { [unowned self] in popover.close() }
         done.isDefault = true
         let delete = Button(tr("Delete")) { [unowned self] in self.wasDeleted = true; popover.close() }
-        more.show([Row(tr("Flag"), flag), Row(tr("Priority"), importance), Row(tr("List"), dot, list), Row(tr("Page"), share: 0.7, page)])
+        more.show([Row(tr("Tags"), share: 0.7, tags), Row(tr("Flag"), flag), Row(tr("Priority"), importance), Row(tr("List"), dot, list)] + (sections.isEmpty ? [] : [Row(tr("Section", context: "of a list"), section)]) + [Row(tr("Page"), share: 0.7, page)])
         let head = Stack(.vertical, insets: Insets(top: 2, left: 4, bottom: 0, right: 4), alignment: .fill, [title])
         let stack = Stack(.vertical, spacing: 10, insets: Insets(top: 12, left: 14, bottom: 14, right: 14), alignment: .fill, [head, Boxed(notes.view), card, more, Stack(.horizontal, [delete, Spacer(), done])])
         card.show(rows)
@@ -112,10 +126,14 @@ final class TaskEditor {
         let (now, old) = (now, old), moment = now.due != nil ? moment : nil
         Books.shared.step(tr("Change Reminder", context: "undo")) {
             Todo.shared.change([task], "") { _, c in
-                if now.title != old.title, !now.title.isEmpty { c.setText("SUMMARY", now.title) }
+                let (title, typed) = Hashtags.take(now.title)
+                if now.title != old.title, !title.isEmpty { c.setText("SUMMARY", title) }
+                if !typed.isEmpty { c.setTags(now.tags + typed) }
                 if now.notes != old.notes { c.setText("DESCRIPTION", now.notes) }
                 if now.page != old.page { c["URL"] = now.page.isEmpty ? nil : Property("URL", now.page) }
                 if now.isFlagged != old.isFlagged { c.isFlagged = now.isFlagged }
+                if now.tags != old.tags { c.setTags(now.tags) }
+                if now.section != old.section { c.setSection(now.section) }
                 c.importance = now.importance
                 guard let moment else { if old.due != nil { c.clearDue() }; return }
                 if now.due != old.due || now.isDay != old.isDay { c.setDue(moment) }

@@ -7,7 +7,7 @@ one set of shortcuts, and the same open, save and print dialogs. They are in **A
 (⇧⌘A in Home); the tools for looking after the computer are in **Applications › Utilities**.
 
 - [Browser](#browser) · [Mail](#mail) · [Calendar](#calendar) · [Reminders](#reminders) ·
-  [Contacts](#contacts)
+  [Notes](#notes) · [Contacts](#contacts)
 - [Photos](#photos) · [Music](#music) · [Player](#player) · [Books](#books) ·
   [Preview](#preview)
 - [Text Editor](#text-editor) · [Calculator](#calculator) · [Clock](#clock) ·
@@ -102,15 +102,50 @@ Day, week, month and year (⌘1 to ⌘4).
 - Calendars live on this computer or on a CalDAV server (Settings › Internet Accounts). Birthdays
   come from Contacts; other calendars can be subscribed to by address (`webcal:`).
 - `.ics` files open and save.
+- **Reminders** with a day show among the events, with a circle that ticks them off. Drag one to
+  another day or time, or click it to rename it, delete it or open it in Reminders. File › New
+  Reminder (⌥⌘N) or a day's menu makes one. **Scheduled Reminders** at the side hides them; its
+  menu shows those that are done.
 
 ## Reminders
 
 ![Reminders](../images/reminders.png)
 
-Lists of things to do, plus **Today**, **Scheduled**, **Flagged** and **Completed**, which gather
-from all lists. Write line by line; indent to make sub-tasks; drag to reorder. Each reminder can
-have a day, a time, a repeat, a priority, a flag and notes. Reminders sync with CalDAV accounts
-and notify you even when the app is closed.
+Lists of things to do, plus **Today**, **Scheduled**, **All**, **Flagged** and **Completed**,
+which gather from all lists. Write line by line; indent to make sub-tasks; drag to reorder. Each
+reminder can have a day, a time, a repeat, a priority, a flag, tags and notes. Reminders sync with
+CalDAV accounts and notify you even when the app is closed.
+
+- **Today** is split into the morning, afternoon and tonight; a reminder written under one of them
+  gets that time. **Scheduled** shows each of the next seven days, then the rest of the month and
+  the months ahead.
+- **Sections** (⌥⌘N) divide a list. View › as Columns shows each section as a column, and
+  reminders can be dragged between them. View › Sort By orders a list by due date, creation date,
+  priority or title.
+- A **Groceries** list (File › New List…, List Type) sorts what you add into aisles such as
+  Produce, Dairy or Bakery, in English, German, French and Spanish.
+- **Tags**: write `#word` in a reminder to tag it. Tags gather at the side; their menu renames or
+  deletes them.
+- **Smart lists** (File › New Smart List…) gather by tags, date, time, flag, priority and list.
+- Lists can be **pinned** beside Today, put into **groups**, given an icon, and saved as
+  **templates** to start new lists from (Settings lists them).
+
+## Notes
+
+Notes in folders, kept on this computer or in the `Notes` folder of a mail account over IMAP, as
+on other devices.
+
+- The first line is the title. Format › Title, Heading, Subheading, Body, Monostyled, lists and
+  **checklists** (⇧⌘L); tables, links and attached files and pictures.
+- **Math**: end a line with `=` to see its result, such as `12 × 3 =`; names set with `x = 4` can be
+  used below. Settings choose whether results are shown, suggested or off.
+- **Tags**: `#word` tags a note. **Smart folders** gather by tags, dates, checklists, pictures,
+  attachments and locks.
+- **Pin** notes to the top; view them as a list or a **gallery**; search all notes.
+- **Lock** notes with one password for all, with a hint. Locked notes stay encrypted on disk.
+- Deleted notes stay in **Recently Deleted** for 30 days and can be recovered.
+- File › Import to Notes reads text, Markdown and HTML; notes export as Markdown or PDF and can
+  be sent by Mail.
 
 ## Contacts
 
