@@ -119,6 +119,10 @@ open class FilmView: View {
     public var background: Color? = Color(0, 0, 0)
     /// Cuts off what does not fit, instead of showing the background.
     public var fillsView = false { didSet { setNeedsDisplay() } }
+    /// Quarter turns to the right, and mirrors, as it is shown; the file stays as it is.
+    public var turns = 0 { didSet { if turns != oldValue { setNeedsDisplay() } } }
+    public var flipsAcross = false { didSet { setNeedsDisplay() } }
+    public var flipsDown = false { didSet { setNeedsDisplay() } }
     /// How much of the bottom is covered, by which texts are moved up.
     public var covered = 0.0 { didSet { if covered != oldValue, !words.isEmpty { setNeedsDisplay() } } }
 
@@ -149,7 +153,7 @@ open class FilmView: View {
     /// Where the film is in the view.
     public var filmArea: Rect {
         guard let f = player.file, f.width > 0, f.height > 0, bounds.width > 0 else { return bounds }
-        let (w, h) = (Double(f.width), Double(f.height)), fit = fillsView ? max(bounds.width / w, bounds.height / h) : min(bounds.width / w, bounds.height / h)
+        let (w, h) = turns % 2 == 0 ? (Double(f.width), Double(f.height)) : (Double(f.height), Double(f.width)), fit = fillsView ? max(bounds.width / w, bounds.height / h) : min(bounds.width / w, bounds.height / h)
         // Exactly the whole view, if there would be less than a pixel around it.
         let size = Size(abs(w * fit - bounds.width) < 1.01 ? bounds.width : w * fit, abs(h * fit - bounds.height) < 1.01 ? bounds.height : h * fit)
         return Rect((bounds.width - size.width) / 2, (bounds.height - size.height) / 2, size.width, size.height)
@@ -157,7 +161,12 @@ open class FilmView: View {
     open override func draw(_ canvas: Canvas) {
         let area = filmArea
         if let background { canvas.fill(bounds, background) }
-        if let picture { canvas.draw(picture, in: area) }
+        if let picture {
+            let middle = Point(area.x + area.width / 2, area.y + area.height / 2), quarter = ((turns % 4) + 4) % 4
+            // Drawn in the shape of the file, then turned into the shape of the area.
+            let upright = quarter % 2 == 0 ? area : Rect(middle.x - area.height / 2, middle.y - area.width / 2, area.height, area.width)
+            canvas.mirrored(across: flipsAcross, down: flipsDown, around: middle) { canvas.rotated(Double(quarter * 90), around: middle) { canvas.draw(picture, in: upright) } }
+        }
         guard !words.isEmpty else { return }
         let width = bounds.width * 0.86, size = min(max(bounds.height * 0.052, 13), 54)
         if layout_ == nil || wordsWidth != width {

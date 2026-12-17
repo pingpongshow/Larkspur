@@ -236,6 +236,9 @@ Player plays films and sound in nearly every format, using the graphics chip whe
 - **Speed** from half to double without changing the pitch. Long films continue where you left off.
 - **Trim** (⌘T) saves a part without losing quality. **Export As** makes it smaller, or keeps
   only the sound.
+- **Edit › Rotate Left / Right** (⇧⌘L, ⇧⌘R) and **Flip Horizontal / Vertical** turn the film
+  as it is shown; **File › Save…** (⌘S) writes it so, beside the original. **Copy** (⌘C) takes
+  the picture that is shown. **File › Share** sends the file by Mail.
 - **HDR films** (HDR10 and HLG) are shown with correct colours on ordinary screens.
 
 ## Books

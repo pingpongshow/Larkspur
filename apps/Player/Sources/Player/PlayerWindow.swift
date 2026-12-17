@@ -124,16 +124,17 @@ final class PlayerWindow {
         window.onClose = { [unowned self] in closed() }
     }
     /// As large as it is, unless that is more than most of the screen.
-    private static func size(_ file: MediaFile, _ scale: Double, _ times: Double = 1) -> Size {
+    private static func size(_ file: MediaFile, _ scale: Double, _ times: Double = 1, turned: Bool = false) -> Size {
         let pixels = Application.shared.screens.map(\.pixels).filter { $0.width > 0 }.max { $0.width < $1.width } ?? Size(1280 * scale, 800 * scale), area = Size(pixels.width / scale, pixels.height / scale)
-        let (w, h) = (Double(file.width) / scale * times, Double(file.height) / scale * times), fit = min(1, area.width * 0.8 / w, (area.height - 130) * 0.94 / h)
+        let (fw, fh) = turned ? (file.height, file.width) : (file.width, file.height)
+        let (w, h) = (Double(fw) / scale * times, Double(fh) / scale * times), fit = min(1, area.width * 0.8 / w, (area.height - 130) * 0.94 / h)
         let grow = max(1, min(480 / (w * fit), area.height * 0.8 / (h * fit)))
         return Size((w * fit * grow).rounded(), (h * fit * grow).rounded())
     }
     func resize(_ times: Double) {
         guard isFilm else { return }
         if window.isFullscreen { window.toggleFullscreen() }
-        let s = Self.size(file, window.content.pixelScale, times)
+        let s = Self.size(file, window.content.pixelScale, times, turned: turn.quarters % 2 == 1)
         window.resizeContent(to: Size(s.width, s.height - Theme.titleBarHeight))
     }
     private func begin(_ plays: Bool) {
@@ -288,6 +289,42 @@ final class PlayerWindow {
             FileDialog.open(tr("Add Subtitles"), kinds: tr("Subtitles"), endings: ["srt", "ass", "ssa", "vtt", "sub"], several: false, on: window) { $0.forEach(self.addTexts) }
         }]
     }
+    // MARK: Turning
+
+    /// How it is turned and mirrored, until it is saved.
+    private(set) var turn = Exporter.Turn()
+    var isEdited: Bool { turn != Exporter.Turn() }
+    func rotate(right: Bool) { change { $0.quarters = ($0.quarters + (right ? 1 : 3)) % 4 }; resize(1) }
+    func flip(across: Bool) {
+        // A mirror across the film, as it is seen now.
+        change { t in if across == (t.quarters % 2 == 0) { t.flipsAcross.toggle() } else { t.flipsDown.toggle() } }
+    }
+    private func change(_ edit: (inout Exporter.Turn) -> Void) {
+        guard isFilm, let film = stage?.film else { return }
+        edit(&turn)
+        // Two mirrors are half a turn.
+        if turn.flipsAcross, turn.flipsDown { (turn.flipsAcross, turn.flipsDown) = (false, false); turn.quarters = (turn.quarters + 2) % 4 }
+        (film.turns, film.flipsAcross, film.flipsDown) = (turn.quarters, turn.flipsAcross, turn.flipsDown)
+        window.title = isEdited ? tr("\(title) — Edited") : title
+        stage?.name.name = window.title
+    }
+    func saved() { turn = Exporter.Turn(); if let film = stage?.film { (film.turns, film.flipsAcross, film.flipsDown) = (0, false, false) }; window.title = title; stage?.name.name = title }
+    /// Saves it as it is shown, beside the file.
+    func save() { if isEdited, canTrim { Exporter.ask(self, .whole) } }
+    /// The picture that is shown, as it is turned.
+    func copyPicture() {
+        guard isFilm, Self.address(file.path) == nil else { return }
+        let path = file.path, at = player.position, turn = turn
+        Application.shared.loop.inBackground({ Exporter.picture(path, at: at, turn) }) { if let png = $0 { Clipboard.shared.copy(png: png) } else { Sound.alert() } }
+    }
+    func share() -> Menu {
+        let path = file.path
+        return Menu([MenuItem(tr("Mail")) {
+            guard let mail = DesktopEntry.find("org.larkspur.Mail") else { return Sound.alert() }
+            Launcher.open(mail, files: [path])
+        }, MenuItem(tr("Show in Home")) { FilesApp.show([path]) }])
+    }
+
     func exportItems() -> [MenuItem] {
         guard canTrim else { return [] }
         let forms = Exporter.forms(width: file.hasPictures ? file.width : 0, height: file.hasPictures ? file.height : 0, hasSound: player.tracks.contains { $0.kind == .sound })

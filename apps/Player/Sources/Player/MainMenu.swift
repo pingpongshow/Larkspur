@@ -31,7 +31,9 @@ enum MainMenu {
             MenuItem(tr("Open Recent"), submenu: recent), .separator,
             item(tr("Trim…"), Shortcut("t"), if: { window?.canTrim == true }) { window?.beginTrimming() },
             changing(tr("Export As"), { $0.exportItems() }, none: tr("Nothing to Export")),
-            item(tr("Show in Home"), Shortcut("r", shift), if: isFile) { if let window { FilesApp.show([window.file.path]) } },
+            item(tr("Save…"), Shortcut("s"), if: { window?.isEdited == true && window?.canTrim == true }) { window?.save() },
+            MenuItem(tr("Share"), submenu: { let m = Menu(); m.willOpen = { $0.items = window.map { $0.share().items } ?? [] }; return m }()),
+            item(tr("Show in Home"), if: isFile) { if let window { FilesApp.show([window.file.path]) } },
             item(tr("Show Info"), Shortcut("i")) { if let window { InfoWindow.show(window) } },
         ])
         let view = MenuItem.view([
@@ -56,6 +58,12 @@ enum MainMenu {
             item(tr("Volume Down"), Shortcut(.down)) { window?.setVolume(max(0, PlayerSettings.now.volume - 0.1)) },
             item(tr("Mute"), Shortcut(.down, option)) { window?.toggleMute() },
         ]))
-        return Menu([file, MenuItem.edit([]), view, playback, MenuItem.window([])])
+        let edit = MenuItem.edit([
+            item(tr("Rotate Left"), Shortcut("l", shift), if: isFilm) { window?.rotate(right: false) },
+            item(tr("Rotate Right"), Shortcut("r", shift), if: isFilm) { window?.rotate(right: true) },
+            item(tr("Flip Horizontal"), Shortcut("h", [.command, .option, .shift]), if: isFilm) { window?.flip(across: true) },
+            item(tr("Flip Vertical"), Shortcut("v", [.command, .option, .shift]), if: isFilm) { window?.flip(across: false) },
+        ])
+        return Menu([file, edit, view, playback, MenuItem.window([])])
     }
 }

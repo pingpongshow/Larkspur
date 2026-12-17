@@ -35,6 +35,16 @@ public final class Canvas {
         mg_canvas_restore(handle)
     }
 
+    /// Mirrors around a point: left and right, or up and down.
+    public func mirrored(across: Bool, down: Bool, around p: Point, _ body: () -> Void) {
+        mg_canvas_save(handle)
+        mg_canvas_translate(handle, Float(p.x), Float(p.y))
+        mg_canvas_scale(handle, across ? -1 : 1, down ? -1 : 1)
+        mg_canvas_translate(handle, Float(-p.x), Float(-p.y))
+        body()
+        mg_canvas_restore(handle)
+    }
+
     public func clipped(to rect: Rect, radius: Double = 0, _ body: () -> Void) {
         mg_canvas_save(handle)
         mg_canvas_clip(handle, rect.c, Float(radius))

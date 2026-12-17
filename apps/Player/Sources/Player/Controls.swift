@@ -26,7 +26,10 @@ final class ControlBar: FilmGlass {
     override func layout() {
         let y = 10.0, h = 38.0, middle = bounds.width / 2
         func put(_ b: GlyphButton, _ x: Double) { let s = b.naturalSize(); b.frame = Rect(x, y + (h - s.height) / 2, s.width, s.height) }
-        put(mute, 12); volume.frame = Rect(42, y + 9, 84, 20)
+        // The volume line shortens, then goes, before it would touch the buttons in the middle.
+        let room = middle - 69 - 8 - 42
+        put(mute, 12); volume.frame = Rect(42, y + 9, min(84, room), 20)
+        volume.isHidden = room < 40
         put(play, middle - 19); put(back, middle - 69); put(forward, middle + 35)
         put(large, bounds.width - 40); put(more, bounds.width - 74); put(texts, bounds.width - 108)
         line.frame = Rect(14, 50, bounds.width - 28, 20)
@@ -109,6 +112,9 @@ final class Stage: View {
             bar.line.onPoint = { [weak self] time, x in self?.point(time, x) }
         }
     }
+    /// Copy takes the picture that is shown.
+    override func canPerform(_ command: EditCommand) -> Bool { command == .copy && owner.canTrim && owner.isFilm }
+    override func perform(_ command: EditCommand) { if command == .copy { owner.copyPicture() } }
     private var wanted: Double?
     private func point(_ time: Double?, _ x: Double) {
         wanted = time

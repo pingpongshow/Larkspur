@@ -5,13 +5,19 @@ import LarkspurSystem
 
 /// Writes a film smaller, or only its sound, in formats that play everywhere.
 enum Exporter {
+    /// Quarter turns to the right and mirrors.
+    struct Turn: Equatable { var quarters = 0, flipsAcross = false, flipsDown = false }
+    /// What ffmpeg makes of it, in this order: the mirrors are of the film as it is in the file.
+    static func filters(_ t: Turn) -> [String] {
+        (t.flipsAcross ? ["hflip"] : []) + (t.flipsDown ? ["vflip"] : []) + [[], ["transpose=1"], ["hflip", "vflip"], ["transpose=2"]][((t.quarters % 4) + 4) % 4]
+    }
     enum Form: Equatable {
-        case film(lines: Int), sound
-        var title: String { switch self { case .film(let lines): "\(lines)p…"; case .sound: tr("Sound Only…") } }
+        case film(lines: Int), sound, whole
+        var title: String { switch self { case .film(let lines): "\(lines)p…"; case .sound: tr("Sound Only…"); case .whole: tr("Save…") } }
         var ending: String { self == .sound ? "m4a" : "mp4" }
         func name(_ path: String) -> String {
             let bare = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
-            return switch self { case .film(let lines): "\(bare) (\(lines)p).mp4"; case .sound: bare + ".m4a" }
+            return switch self { case .film(let lines): "\(bare) (\(lines)p).mp4"; case .sound: bare + ".m4a"; case .whole: tr("\(bare) edited", context: "file name") + ".mp4" }
         }
     }
     static let sizes = [2160, 1080, 720, 480]
@@ -22,17 +28,34 @@ enum Exporter {
         if lines > 0, !sizes.contains(lines) { forms.insert(.film(lines: lines / 2 * 2), at: 0) }
         return forms + (hasSound ? [.sound] : [])
     }
-    static func arguments(_ path: String, _ form: Form, into out: String) -> [String] {
+    static func arguments(_ path: String, _ form: Form, _ turn: Turn = Turn(), into out: String) -> [String] {
+        let turned = filters(turn).map { "," + $0 }.joined()
         let start = ["-y", "-nostdin", "-loglevel", "error", "-progress", "pipe:1", "-i", "file:" + path]
         let end = ["-c:a", "aac", "-b:a", "192k", "-map_metadata", "0", "-movflags", "+faststart", "file:" + out]
         switch form {
         case .sound: return start + ["-vn", "-sn", "-map", "0:a:0"] + end
+        case .whole:
+            return start + ["-map", "0:V:0", "-map", "0:a:0?", "-sn", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1" + turned,
+                            "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p"] + end
         case .film(let lines):
             // V leaves out covers. Both sides have to be even.
             return start + ["-map", "0:V:0", "-map", "0:a:0?", "-sn",
-                            "-vf", "scale='if(gt(iw,ih),-2,trunc(min(iw,\(lines))/2)*2)':'if(gt(iw,ih),trunc(min(ih,\(lines))/2)*2,-2)':flags=bicubic,setsar=1",
+                            "-vf", "scale='if(gt(iw,ih),-2,trunc(min(iw,\(lines))/2)*2)':'if(gt(iw,ih),trunc(min(ih,\(lines))/2)*2,-2)':flags=bicubic,setsar=1" + turned,
                             "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"] + end
         }
+    }
+    /// One picture as PNG, turned as it is shown. Slow: not on the main thread.
+    static func picture(_ path: String, at time: Double, _ turn: Turn) -> Data? {
+        guard let program = Launcher.find("ffmpeg") else { return nil }
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: program)
+        p.arguments = ["-nostdin", "-loglevel", "error", "-ss", String(format: "%.3f", max(0, time)), "-i", "file:" + path, "-map", "0:V:0", "-frames:v", "1",
+                       "-vf", (["setsar=1"] + filters(turn)).joined(separator: ","), "-f", "image2pipe", "-c:v", "png", "pipe:1"]
+        (p.standardInput, p.standardOutput, p.standardError) = (FileHandle.nullDevice, out, FileHandle.nullDevice)
+        guard (try? p.run()) != nil else { return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return p.terminationStatus == 0 && data.starts(with: [0x89, 0x50, 0x4E, 0x47]) ? data : nil
     }
     /// How far it is, from a line of what the program tells.
     static func seconds(_ line: Substring) -> Double? {
@@ -41,7 +64,7 @@ enum Exporter {
     }
 
     static func ask(_ owner: PlayerWindow, _ form: Form) {
-        let path = owner.file.path, length = owner.duration
+        let path = owner.file.path, length = owner.duration, turn = owner.turn
         FileDialog.save(tr("Export"), name: form.name(path), in: (path as NSString).deletingLastPathComponent, on: owner.window) { answer in
             guard var out = answer?.files.first else { return }
             if (out as NSString).pathExtension.lowercased() != form.ending {
@@ -61,10 +84,10 @@ enum Exporter {
             alert.extra = bar
             let sheet = alert.button(tr("Cancel"), role: .cancel) { writer.cancel() }.show(on: owner.window)
             writer.onTime = { if length > 0 { bar.value = min(1, $0 / length) } }
-            writer.write(into: out, { arguments(path, form, into: $0) }) { problem in
+            writer.write(into: out, { arguments(path, form, turn, into: $0) }) { problem in
                 sheet.close()
                 if let problem { Alert(tr("“\((out as NSString).lastPathComponent)” could not be exported."), message: problem, style: .warning).show(on: owner.window) }
-                else if !writer.isCancelled { FilesApp.show([out]) }
+                else if !writer.isCancelled { if form == .whole { owner.saved() }; FilesApp.show([out]) }
             }
         }
     }

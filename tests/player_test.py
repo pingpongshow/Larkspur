@@ -82,6 +82,12 @@ app.launch(f"{D}/Short.mkv"); wait(lambda: app.titles() == ["Short.mkv"], 8); se
 check("it shows how far it is", wait(lambda: app.has("Exporting “Small.mp4”…"), 5), app.said()); shot("export"); check("a smaller film is written", wait(lambda: os.path.exists(f"{D}/Small.mp4"), 60), os.listdir(D))
 said = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,height", "-of", "csv=p=0", f"{D}/Small.mp4"], capture_output=True, text=True).stdout.split(); check("with picture and sound", said[:2] == ["h264,480", "aac"], said)
 pump(1.5); settle(); app.press("More"); app.pick("Export As", "Sound Only…"); app.answer_dialog(f"{D}/Only.m4a"); check("the sound alone is written", wait(lambda: os.path.exists(f"{D}/Only.m4a"), 30), os.listdir(D))
+# Turned as QuickTime Player turns it, and saved so.
+pump(1.5); settle(); x, y, w0, h0 = rect(); click(x + 40, y + h0 / 2); pump(0.5); key(CMD, e.KEY_LEFTSHIFT, e.KEY_R); check("Rotate Right stands the film up", wait(lambda: rect()[3] > rect()[2] and h0 < w0, 4), (w0, h0, rect()))
+check("and says it is edited", wait(lambda: app.titles() == ["Short.mkv — Edited"]), app.titles()); pump(0.6); settle(); shot("turned")
+key(CMD, e.KEY_S); app.answer_dialog(f"{D}/Turned.mp4"); check("Save writes it turned", wait(lambda: os.path.exists(f"{D}/Turned.mp4"), 60), os.listdir(D))
+size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", f"{D}/Turned.mp4"], capture_output=True, text=True).stdout.strip(); check("upright", size == "540,960", size)
+check("and it is no longer edited", wait(lambda: app.titles() == ["Short.mkv"], 4), app.titles())
 pump(1.5); settle(); app.press("Close"); check("the window closes after an export", wait(lambda: not app.titles()), app.titles())
 # Music has a small window.
 app.launch(song); check("music has its title", wait(lambda: app.titles() == ["Quiet River"], 8), app.titles()); settle(); pump(0.5); shot("music")

@@ -52,5 +52,20 @@ import Testing
         #expect(Exporter.arguments("-x", .sound, into: "/o.m4a").contains("file:-x") && Exporter.Form.sound.name("/a/B.c.mkv") == "B.c.m4a")
         #expect(Exporter.seconds("out_time_us=2500000") == 2.5 && Exporter.seconds("out_time_us=N/A") == nil && Exporter.seconds("frame=3") == nil)
     }
+    @Test func turnsAsShown() throws {
+        #expect(Exporter.filters(.init()) == [] && Exporter.filters(.init(quarters: 1)) == ["transpose=1"] && Exporter.filters(.init(quarters: 3, flipsAcross: true)) == ["hflip", "transpose=2"])
+        let whole = Exporter.arguments("/f.mkv", .whole, .init(quarters: 2), into: "/o.mp4")
+        #expect(whole[whole.firstIndex(of: "-vf")! + 1].hasSuffix(",hflip,vflip") && Exporter.Form.whole.name("/a/Walk.mkv").hasSuffix(".mp4"))
+        // A picture of a film 64 wide and 32 high, turned, is 32 wide.
+        let film = NSTemporaryDirectory() + "turn-\(getpid()).mp4"
+        defer { unlink(film) }
+        let make = Process()
+        make.executableURL = URL(fileURLWithPath: "/usr/bin/ffmpeg")
+        make.arguments = ["-y", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=64x32:duration=1", "-pix_fmt", "yuv420p", film]
+        try make.run(); make.waitUntilExit()
+        let png = try #require(Exporter.picture(film, at: 0.5, .init(quarters: 1)))
+        let width = png[16..<20].reduce(0) { $0 << 8 | Int($1) }, height = png[20..<24].reduce(0) { $0 << 8 | Int($1) }
+        #expect(width == 32 && height == 64)
+    }
     @Test func writesExactTimes() { #expect(TrimBar.exact(65.37) == "1:05.3" && TrimBar.exact(0) == "0:00.0") }
 }
