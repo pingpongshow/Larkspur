@@ -128,6 +128,33 @@ own. **Edit Controls** at the bottom adds, removes and arranges the tiles.
 - **Do Not Disturb** in Control Center holds notifications back for an hour, until this evening,
   until tomorrow morning, or until you turn it off. Urgent notifications and alarms still come through.
 
+## Touch screens and pens
+
+On a computer with a touch screen, a finger does what the mouse and the trackpad do:
+
+- **Tap** to click, and tap twice to double-click. **Hold** a finger still for half a second for
+  what a right-click shows. A tap with **two fingers** does that too.
+- **Swipe** to scroll. Lists and pages glide on and bounce at their ends as they do with a
+  trackpad; a tap stops them. Sliders, switches, scroll bars and the lines between the parts of a
+  window follow the finger at once.
+- **Pinch** with two fingers to zoom where an app zooms, such as Photos, Preview and Calendar.
+- **Drag** a window by its title bar, or a file to another place, as with the mouse. Tap twice on
+  a title bar to zoom the window.
+- The pointer hides while a finger is on the screen and comes back with the next move of the
+  mouse or the trackpad.
+
+A **pen**, such as the Surface Pen, is the pointer: it moves it while it hovers over the screen,
+its tip clicks, and the button on its side right-clicks.
+
+When the keyboard of a tablet is folded back or taken off, or the computer has none, a
+**keyboard on the screen** comes up when you tap a place to type. Its keys follow your keyboard
+layout. Shift, Control, Option and Command hold for the next key; tap Shift twice for capitals
+until you tap it again. The key at the bottom left puts it away until you tap a place to type
+again. To have it at all times, turn on **Settings › Accessibility › Accessibility Keyboard**.
+
+On such a tablet the screen also turns as you hold it, while the keyboard is away. Turn this off
+in **Settings › Displays › Rotate Automatically**.
+
 ## Locking, logging out and turning off
 
 | | |

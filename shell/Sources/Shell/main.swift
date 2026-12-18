@@ -37,6 +37,12 @@ KeyringQuestions.shared.start()
 ScreenReader.shared.start()
 Levels.shared.screen = { app.screens.first { $0.name == server.screen } ?? app.screens.first }
 server.onMediaKey = { Levels.shared.key($0, pressed: $1, fine: $2) }
+ScreenKeyboard.shared.screen = Levels.shared.screen
+ScreenKeyboard.shared.measure = { menuBar.measure($0) }
+ScreenKeyboard.shared.onShown = { dock.givesWayToKeyboard = $0 }
+ScreenKeyboard.shared.start(server)
+let autoRotation = AutoRotation()
+autoRotation.start(server)
 search.measure = { menuBar.measure($0) }
 search.announce = { menuBar.announce($0) }
 search.actions = { menuBar.systemActions }
@@ -55,6 +61,7 @@ app.onScreensChange = {
     dock.updateScreens()
     search.updateScreens()
     overviewScreen.refresh()
+    ScreenKeyboard.shared.update()
 }
 Theme.onChange = {
     menuBar.themeChanged()

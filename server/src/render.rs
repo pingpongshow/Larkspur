@@ -724,6 +724,9 @@ impl Larkspur {
     }
 
     fn pointer_elements(&mut self, view: View) -> Result<Vec<SceneElement>, GlesError> {
+        if self.touch.hides_cursor {
+            return Ok(vec![]);
+        }
         let pos = self.seat.get_pointer().unwrap().current_location();
         let renderer = &mut self.backend.renderer;
         if let Some(icon) = self.grab_cursor.or(self.edge_cursor) {

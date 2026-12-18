@@ -230,7 +230,24 @@ public final class Work {
         guard let linux = values("linux").first, !values("initrd").isEmpty else { throw Trouble(tr("The USB stick has no system to start.")) }
         return Entry(linux: linux, initrds: values("initrd"))
     }
-    static let usualOptions = "rw rootflags=noatime,compress=zstd:1 quiet splash plymouth.ignore-serial-consoles fbcon=map:9 loglevel=3 systemd.show_status=no systemd.tpm2_wait=false systemd.default_device_timeout_sec=infinity panic=15"
+    static var usualOptions: String {
+        "rw rootflags=noatime,compress=zstd:1 quiet splash plymouth.ignore-serial-consoles fbcon=map:9 loglevel=3 systemd.show_status=no systemd.tpm2_wait=false systemd.default_device_timeout_sec=infinity panic=15"
+            + (hasTouchController ? " intremap=nosid" : "")
+    }
+
+    /// Intel's touch controller of the Surface Pro 7+ and 8 and others of their time sends its interrupts
+    /// under another device's name, and the kernel refuses them unless it is told not to check that. On
+    /// the USB stick the driver asks the controller instead, which is slower.
+    static var hasTouchController: Bool {
+        let ids: Set<String> = ["0x98d0", "0x98d1", "0xa0d0", "0xa0d1", "0x43d0", "0x43d1", "0x7ad8", "0x7ad9",
+                                "0x51d0", "0x51d1", "0x54d0", "0x54d1", "0x7a58", "0x7a59"]
+        let devices = (try? FileManager.default.contentsOfDirectory(atPath: "/sys/bus/pci/devices")) ?? []
+        return devices.contains { name in
+            let folder = URL(fileURLWithPath: "/sys/bus/pci/devices").appendingPathComponent(name)
+            let read = { (file: String) in (try? String(contentsOf: folder.appendingPathComponent(file), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            return read("vendor") == "0x8086" && read("device").map(ids.contains) == true
+        }
+    }
     /// The same system, but the way it runs from the stick: in memory, without anything from the disk.
     static let recoveryFile = "larkspur-recovery.conf"
     static func recoveryText(_ entry: Entry, hash: String, version: String) -> String {

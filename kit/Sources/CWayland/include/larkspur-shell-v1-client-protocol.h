@@ -201,6 +201,11 @@ enum larkspur_shell_v1_media_key {
 	LARKSPUR_SHELL_V1_MEDIA_KEY_STOP = 7,
 	LARKSPUR_SHELL_V1_MEDIA_KEY_NEXT = 8,
 	LARKSPUR_SHELL_V1_MEDIA_KEY_PREVIOUS = 9,
+	/**
+	 * the light under the keys of a laptop
+	 */
+	LARKSPUR_SHELL_V1_MEDIA_KEY_KEYBOARD_LIGHT_UP = 10,
+	LARKSPUR_SHELL_V1_MEDIA_KEY_KEYBOARD_LIGHT_DOWN = 11,
 };
 #endif /* LARKSPUR_SHELL_V1_MEDIA_KEY_ENUM */
 
@@ -442,6 +447,37 @@ struct larkspur_shell_v1_listener {
 	 */
 	void (*done)(void *data,
 		     struct larkspur_shell_v1 *larkspur_shell_v1);
+	/**
+	 * a finger touched the screen, or the mouse is used again
+	 *
+	 * While `on` is 1 no pointer is shown.
+	 * @since 3
+	 */
+	void (*touched)(void *data,
+			struct larkspur_shell_v1 *larkspur_shell_v1,
+			uint32_t on);
+	/**
+	 * the keyboard was folded away or taken off, or is back
+	 *
+	 * Sent once when the shell binds, and whenever it changes.
+	 * Computers that cannot tell always say 0.
+	 * @param keyboard 1 while a keyboard with letters is plugged in or attached
+	 * @since 3
+	 */
+	void (*tablet_mode)(void *data,
+			    struct larkspur_shell_v1 *larkspur_shell_v1,
+			    uint32_t on,
+			    uint32_t keyboard);
+	/**
+	 * a place to type in an app has the keyboard, or no longer
+	 *
+	 * `touched` is 1 when a finger put it there.
+	 * @since 3
+	 */
+	void (*typing)(void *data,
+		       struct larkspur_shell_v1 *larkspur_shell_v1,
+		       uint32_t active,
+		       uint32_t touched);
 };
 
 /**
@@ -467,6 +503,7 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 #define LARKSPUR_SHELL_V1_ADD_SPACE 9
 #define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 10
 #define LARKSPUR_SHELL_V1_WAKE 11
+#define LARKSPUR_SHELL_V1_PRESS_KEY 12
 
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -572,6 +609,18 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_DONE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_TOUCHED_SINCE_VERSION 3
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_TABLET_MODE_SINCE_VERSION 3
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_TYPING_SINCE_VERSION 3
 
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -621,6 +670,10 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_WAKE_SINCE_VERSION 1
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_PRESS_KEY_SINCE_VERSION 3
 
 /** @ingroup iface_larkspur_shell_v1 */
 static inline void
@@ -777,6 +830,20 @@ larkspur_shell_v1_wake(struct larkspur_shell_v1 *larkspur_shell_v1)
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
 			 LARKSPUR_SHELL_V1_WAKE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * As a key of a real keyboard, numbered as the kernel numbers keys, so that
+ * it types in the user's layout and works in shortcuts. Every key that went
+ * down is let go of again.
+ */
+static inline void
+larkspur_shell_v1_press_key(struct larkspur_shell_v1 *larkspur_shell_v1, uint32_t key, uint32_t pressed)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_PRESS_KEY, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, key, pressed);
 }
 
 #ifndef LARKSPUR_SHELL_APP_V1_KIND_ENUM

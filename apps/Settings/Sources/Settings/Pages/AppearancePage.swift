@@ -122,17 +122,20 @@ final class AccessibilityPage: Page {
     private let store = AppearanceSettings.store
     private lazy var reader = Switch { [unowned self] on in store.change { $0.screenReader = on } }
     private lazy var motion = Switch { [unowned self] on in store.change { $0.reduceMotion = on } }
+    private lazy var keyboard = Switch { [unowned self] on in store.change { $0.screenKeyboard = on } }
     override func build() {
         if Launcher.find("orca") != nil {
             add(tr("Screen Reader"), [Row(tr("Read the screen aloud"), note: tr("It says what is on the screen and what the keyboard does, also with a braille display."), reader)])
         }
         add(tr("Display"), [Row(tr("Reduce motion"), note: tr("Windows, menus and desktops fade or change at once instead of moving."), motion),
                         LinkRow(tr("Larger text and controls")) { [unowned self] in owner.go(to: .displays) }])
-        add(tr("Keyboard and Pointer"), [LinkRow(tr("Key repeat and shortcuts")) { [unowned self] in owner.go(to: .keyboard) }, LinkRow(tr("Pointer speed")) { [unowned self] in owner.go(to: PointerSettings.devices.hasTrackpad ? .trackpad : .mouse) }],
+        add(tr("Keyboard and Pointer"), [Row(tr("Accessibility Keyboard"), note: tr("A keyboard on the screen, to type with the pointer or a finger. Without it, the keyboard shows by itself when a finger taps a place to type and no keyboard is at hand."), keyboard),
+                                       LinkRow(tr("Key repeat and shortcuts")) { [unowned self] in owner.go(to: .keyboard) }, LinkRow(tr("Pointer speed")) { [unowned self] in owner.go(to: PointerSettings.devices.hasTrackpad ? .trackpad : .mouse) }],
             note: tr("Tab moves to every control of a window, and the space bar presses it."))
     }
     override func refresh() {
         motion.isOn = Theme.reducesMotion
         reader.isOn = store.settings.screenReader == true
+        keyboard.isOn = store.settings.screenKeyboard == true
     }
 }

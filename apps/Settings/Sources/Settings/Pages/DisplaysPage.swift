@@ -32,6 +32,8 @@ final class DisplaysPage: Page {
     private lazy var rateRow = Row(tr("Refresh rate"), rate)
     private lazy var mainRow = Row(tr("Main display"), note: tr("It has the Dock, and new windows open there."), main)
     private static let rotations = [0, 90, 180, 270]
+    private lazy var turns = Switch { on in RotationSettings.store.change { $0.automatic = on } }
+    private lazy var turnsRow = Row(tr("Rotate Automatically"), turns)
     private lazy var rotation = PopUpButton([tr("Standard"), "90°", "180°", "270°"]) { [unowned self] i in choose(rotation: Self.rotations[i]) }
     private lazy var useAs = PopUpButton([]) { [unowned self] i in choose(useAs: i) }
     private lazy var useAsRow = Row(tr("Use as"), useAs)
@@ -54,12 +56,13 @@ final class DisplaysPage: Page {
         arrangement = Arrangement { [unowned self] in chosen = $0; refresh() } onMove: { [unowned self] in move($0, $1, $2) }
         arrangementCard = add(nil, [Inset(Tall(arrangement, 190), Insets(0)), hint])
         (rotation.accessibilityLabel, useAs.accessibilityLabel, schedule.accessibilityLabel, nightNow.accessibilityLabel, warmth.accessibilityLabel) = (tr("Rotation"), tr("Use as"), tr("Schedule"), tr("Night Light now"), tr("Colour temperature"))
-        add(nil, [whichRow, useAsRow, Row(tr("Size of text and controls"), size), Row(tr("Resolution"), resolution), rateRow, Row(tr("Rotation"), rotation), lightRow, mainRow],
+        add(nil, [whichRow, useAsRow, Row(tr("Size of text and controls"), size), Row(tr("Resolution"), resolution), rateRow, Row(tr("Rotation"), rotation), turnsRow, lightRow, mainRow],
             note: tr("The resolution that a display suggests looks sharpest. To make everything larger or smaller, change the size instead."))
         nightCard = add(tr("Night Light"), [Row(tr("Schedule"), schedule), fromRow, toRow, nightNowRow, Row(tr("Colour temperature"), share: 0.6, ends(warmth, tr("Less warm"), tr("More warm")))])
         nightNote = Note("")
         add(nightNote)
         watch(Backlight.shared.observe { [unowned self] in refresh() })
+        watch(MotionSensor.shared.observe { [unowned self] in refresh() })
         Backlight.shared.look()
     }
     private var current: Displays.Display? { displays.all.first { $0.identity == chosen } }
@@ -98,6 +101,9 @@ final class DisplaysPage: Page {
         // Another one has to be chosen instead.
         main.isEnabled = !now.isMain
         rotation.selected = Self.rotations.firstIndex(of: now.rotation) ?? 0
+        // Tablets turn their screen as they are held, while the keyboard is away.
+        turnsRow.isHidden = !(now.isInternal || all.count == 1) || !MotionSensor.shared.exists
+        turns.isOn = RotationSettings.store.settings.automatic != false
         // Only one that is a place of its own can be shown by another.
         let others = all.filter { d in d.identity != now.identity && d.mirrors.isEmpty && !all.contains(where: { o in o.mirrors == now.identity && o.identity == d.identity }) }
         mirrorChoices = others.map(\.identity)

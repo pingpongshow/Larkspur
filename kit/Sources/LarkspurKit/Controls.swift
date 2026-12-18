@@ -252,6 +252,9 @@ public final class RadioButton: MarkControl {
 
 /// Turns something on or off at once. It can be clicked or slid.
 public final class Switch: Control {
+    /// Its knob follows a finger.
+    public override func takesTouchDrag(at point: Point) -> Bool { true }
+
     // Screen readers are told also when the app changes it.
     public var isOn: Bool { didSet { if isOn != oldValue { position.target = isOn ? 1 : 0; setNeedsDisplay(); accessibilityChanged() } } }
     public var onChange: (Bool) -> Void
@@ -337,6 +340,9 @@ extension Control {
 }
 
 public final class Slider: Control {
+    /// Its knob follows a finger.
+    public override func takesTouchDrag(at point: Point) -> Bool { true }
+
     public let range: ClosedRange<Double>
     /// The distance between the values it can have; 0 for any value.
     public let step: Double

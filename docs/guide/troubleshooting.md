@@ -55,6 +55,16 @@ longer recognizes the computer. Type the recovery key once, then choose a passwo
   Broadcom's driver from starting. Turn Secure Boot off in the computer's firmware settings, or
   use Ethernet or a USB Wi-Fi adapter. See [What a computer needs](install.md#what-a-computer-needs).
 
+## The touch screen or the pen doesn't respond
+
+- On a Surface, Secure Boot must be off for the touch controller's driver; see
+  [What a computer needs](install.md#what-a-computer-needs). `lsmod | grep ithc` in Terminal says
+  whether it started, and `systemctl status 'iptsd@*'` whether the program for touch and the pen
+  runs.
+- If touch lands in the wrong place on a computer with two screens, it belongs to the built-in one.
+- If the keyboard on the screen doesn't come up, the computer may think a keyboard is at hand. Turn
+  on **Settings › Accessibility › Accessibility Keyboard**.
+
 ## The camera of a MacBook doesn't work
 
 - The FaceTime HD camera of Intel MacBooks from 2013 to 2017 needs Apple's firmware, which

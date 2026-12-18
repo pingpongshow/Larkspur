@@ -28,7 +28,8 @@ final class InputMethod {
         restart()
     }
 
-    /// It is another kind of text now, or there is none any more.
+    /// It is another kind of text now, or there is none any more. Also when a finger
+    /// taps the text: the window server hears that it is in use anew.
     func kindChanged(_ view: TextInputClient) { if client === view { restart() } }
     private func restart() {
         guard surfaceEntered else { return }

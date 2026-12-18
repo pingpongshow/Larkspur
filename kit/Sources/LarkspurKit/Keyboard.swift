@@ -46,6 +46,25 @@ final class Keyboard {
         state = xkb_state_new(new)
     }
 
+    /// What a key types in one of the layouts, plain or with Shift. The key is numbered
+    /// as the kernel numbers keys. Nil for keys that type nothing.
+    func label(of code: UInt32, layout: Int, shifted: Bool) -> String? {
+        guard let keymap else { return nil }
+        let key = code + 8
+        let layouts = xkb_keymap_num_layouts_for_key(keymap, key)
+        guard layouts > 0 else { return nil }
+        let index = UInt32(max(0, layout)) < layouts ? UInt32(layout) : 0
+        let level: UInt32 = shifted && xkb_keymap_num_levels_for_key(keymap, key, index) > 1 ? 1 : 0
+        var symbols: UnsafePointer<xkb_keysym_t>?
+        guard xkb_keymap_key_get_syms_by_level(keymap, key, index, level, &symbols) > 0, let symbol = symbols?.pointee else { return nil }
+        // Accents that wait for the next letter show as themselves.
+        let dead: [UInt32: String] = [0xfe50: "`", 0xfe51: "´", 0xfe52: "^", 0xfe53: "~", 0xfe57: "¨", 0xfe58: "°", 0xfe5b: "¸"]
+        if let accent = dead[symbol] { return accent }
+        var buffer = [CChar](repeating: 0, count: 16)
+        guard xkb_keysym_to_utf8(symbol, &buffer, 16) > 1, buffer[0] >= 32 || buffer[0] < 0 else { return nil }
+        return String(cString: buffer)
+    }
+
     func updateModifiers(depressed: UInt32, latched: UInt32, locked: UInt32, group: UInt32) {
         guard let state else { return }
         xkb_state_update_mask(state, depressed, latched, locked, 0, 0, group)

@@ -30,6 +30,18 @@ computer, and install it when you are ready. The installer copies exactly the sy
   and NVIDIA (which runs NVIDIA's cards since 2018 with the open driver), films decoded by the
   graphics chip, Thunderbolt docks, and firmware updates of the computer and its devices
   (`fwupdmgr` in Terminal).
+- **Touch screens and pens** work on computers where Linux drives them, as most laptops and
+  tablets with Windows do: see [Touch screens and pens](desktop.md#touch-screens-and-pens).
+- **Microsoft Surface:** the Surface Pro 8 works with its touch screen, the Surface Pen, the Type
+  Cover and turning the screen; so do the Pro 7+, the Laptop 4 and 5, the Laptop Studio and others
+  with Intel's touch controller. The touch controller's driver comes from the linux-surface project
+  and isn't signed, so turn Secure Boot off first: in the Surface's own settings (hold the
+  volume-up button while turning it on), **Security › Secure Boot › Disabled**. The Surface then
+  shows a red bar at every start; that is expected. On the USB stick, touch responds a little more
+  slowly; the installed system has the full speed. The cameras of the Surface Pro 8 and later have
+  no driver in Linux yet.
+- **Apple's MacBooks with a touch screen** have Apple's own processors, which Larkspur doesn't
+  start on yet; neither do the other Macs with Apple's processors.
 - A security chip (TPM 2.0) is used when there is one, but is not required.
 
 ## Getting Larkspur

@@ -39,9 +39,15 @@ public struct MouseEvent: Sendable {
     public let modifiers: Modifiers
     /// 2 for the second press of a double-click, and so on.
     public let clickCount: Int
+    /// A finger on a touch screen stands for the mouse: there was no pointer over the place before.
+    public var isTouch = false
 
     /// The same somewhere else.
-    @_spi(Shell) public func moved(to p: Point) -> MouseEvent { MouseEvent(location: p, modifiers: modifiers, clickCount: clickCount) }
+    @_spi(Shell) public func moved(to p: Point) -> MouseEvent {
+        var out = MouseEvent(location: p, modifiers: modifiers, clickCount: clickCount)
+        out.isTouch = isTouch
+        return out
+    }
 }
 
 /// Two fingers on a trackpad, or a wheel.

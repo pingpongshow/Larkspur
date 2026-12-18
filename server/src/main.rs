@@ -49,6 +49,7 @@ mod spring;
 mod state;
 mod switcher;
 mod text_input;
+mod touch;
 mod film;
 mod wallpaper;
 mod window;

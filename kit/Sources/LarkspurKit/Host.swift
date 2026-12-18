@@ -253,7 +253,9 @@ public class SurfaceHost {
     // MARK: Mouse
 
     private func event(_ view: View, _ p: Point, _ modifiers: Modifiers, _ clicks: Int) -> MouseEvent {
-        MouseEvent(location: view.convertFromWindow(p), modifiers: modifiers, clickCount: clicks)
+        var out = MouseEvent(location: view.convertFromWindow(p), modifiers: modifiers, clickCount: clicks)
+        out.isTouch = Application.shared.isDeliveringTouch
+        return out
     }
 
     func contentScrolled() { didScroll = true }
@@ -322,6 +324,19 @@ public class SurfaceHost {
     }
 
     private func haltScrolling() { root.forEachView { ($0 as? ScrollView)?.halt() } }
+
+    /// A view took the beginning of a movement and gets the rest.
+    var isScrolling: Bool { scrolling != nil }
+
+    /// A finger came down: content that glides stops, as a finger on it would stop it.
+    /// Returns whether any did.
+    func stopGliding() -> Bool {
+        var any = false
+        root.forEachView { view in
+            if let scroller = view as? ScrollView, scroller.isGliding { any = true; scroller.halt() }
+        }
+        return any
+    }
 
     func magnify(_ event: MagnifyEvent) {
         func deliver(_ view: View) -> Bool {

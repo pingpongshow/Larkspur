@@ -5,6 +5,7 @@ use smithay::{
             AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, GestureBeginEvent, GestureEndEvent,
             GesturePinchUpdateEvent as _, GestureSwipeUpdateEvent as _, InputBackend, InputEvent,
             KeyState, KeyboardKeyEvent, Keycode, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
+            TabletToolButtonEvent, TabletToolTipEvent, TabletToolTipState,
         },
         session::Session,
     },
@@ -99,7 +100,10 @@ impl Larkspur {
         let is_input = !matches!(event, InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. });
         // What is let go of was pressed before, so apps have to hear of it.
         let is_end = matches!(&event, InputEvent::Keyboard { event } if event.state() == KeyState::Released)
-            || matches!(&event, InputEvent::PointerButton { event } if event.state() == ButtonState::Released);
+            || matches!(&event, InputEvent::PointerButton { event } if event.state() == ButtonState::Released)
+            || matches!(&event, InputEvent::TouchUp { .. } | InputEvent::TouchCancel { .. } | InputEvent::TouchFrame { .. } | InputEvent::SwitchToggle { .. })
+            || matches!(&event, InputEvent::TabletToolTip { event } if event.tip_state() == TabletToolTipState::Up)
+            || matches!(&event, InputEvent::TabletToolButton { event } if event.button_state() == ButtonState::Released);
         if is_input && self.somebody_is_there() && !is_end {
             return;
         }
@@ -111,17 +115,30 @@ impl Larkspur {
                     self.press_key((code + 8).into(), event.state(), event.time_msec());
                 }
             }
+            InputEvent::TouchDown { event } => self.touch_down::<I>(event),
+            InputEvent::TouchMotion { event } => self.touch_motion::<I>(event),
+            InputEvent::TouchUp { event } => self.touch_up::<I>(event),
+            InputEvent::TouchFrame { .. } => self.touch_frame(),
+            InputEvent::TouchCancel { .. } => self.touch_cancel(),
+            InputEvent::SwitchToggle { event } => self.switch_toggled::<I>(event),
+            InputEvent::TabletToolProximity { event } => self.pen_moved::<I>(&event),
+            InputEvent::TabletToolAxis { event } => self.pen_moved::<I>(&event),
+            InputEvent::TabletToolTip { event } => self.pen_tip::<I>(&event),
+            InputEvent::TabletToolButton { event } => self.pen_button::<I>(&event),
             InputEvent::PointerMotion { event } => {
+                self.show_pointer();
                 let pos = self.seat.get_pointer().unwrap().current_location() + event.delta();
                 self.pointer_moved(pos, event.time_msec());
             }
             InputEvent::PointerMotionAbsolute { event } => {
-                // Touch screens and virtual machines stand for the main screen.
+                self.show_pointer();
+                // Virtual machines stand for the main screen.
                 let screen = self.screen();
                 let pos = event.position_transformed(screen.size) + screen.loc.to_f64();
                 self.pointer_moved(pos, event.time_msec());
             }
             InputEvent::PointerButton { event } => {
+                self.show_pointer();
                 self.press_button(event.button_code(), event.state(), event.time_msec())
             },
             InputEvent::PointerAxis { event } => self.scroll::<I>(event),

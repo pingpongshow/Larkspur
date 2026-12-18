@@ -87,6 +87,9 @@ pub fn init(event_loop: &mut EventLoop<Larkspur>) -> Result<Backend, Box<dyn std
             InputEvent::DeviceRemoved { device } => state.devices.removed(device),
             _ => {}
         }
+        if matches!(event, InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. }) {
+            state.tell_tablet_mode();
+        }
         state.process_input_event(event)
     })?;
 

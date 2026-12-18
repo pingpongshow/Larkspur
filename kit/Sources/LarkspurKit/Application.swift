@@ -65,6 +65,11 @@ public final class Application {
     private let keyboard = Keyboard()
     private var keyboardHandle: OpaquePointer?
     private var pointerHandle: OpaquePointer?
+    private var touchHandle: OpaquePointer?
+    private lazy var touches = TouchTracker(app: self)
+    /// Where the mouse is, while a finger stands in for it.
+    private var mouseHost: SurfaceHost?
+    private var mouseLocation = Point(0, 0)
     private var gestures: OpaquePointer?
     private var pinch: OpaquePointer?
     private var hold: OpaquePointer?
@@ -369,6 +374,15 @@ public final class Application {
             (pointerHandle, cursorDevice) = (nil, nil)
             pointerLeft()
         }
+        let hasTouch = capabilities & WL_SEAT_CAPABILITY_TOUCH.rawValue != 0
+        if hasTouch, touchHandle == nil {
+            touchHandle = wl_seat_get_touch(seat)
+            wl_touch_add_listener(touchHandle, Self.touchListener, me)
+        } else if !hasTouch, let handle = touchHandle {
+            touches.cancel()
+            wl_touch_release(handle)
+            touchHandle = nil
+        }
         let hasKeyboard = capabilities & WL_SEAT_CAPABILITY_KEYBOARD.rawValue != 0
         if hasKeyboard, keyboardHandle == nil {
             keyboardHandle = wl_seat_get_keyboard(seat)
@@ -384,11 +398,16 @@ public final class Application {
         lastSerial = serial
         pointerSerial = serial
         shownCursor = nil
-        pointerHost = surface.flatMap { hosts[$0] }
+        mouseHost = surface.flatMap { hosts[$0] }
+        mouseLocation = p
+        guard !touches.isActive else { return }
+        pointerHost = mouseHost
         pointerLocation = p
         pointerHost?.pointerMoved(to: p, keyboard.modifiers)
     }
     private func pointerMoved(_ p: Point) {
+        mouseLocation = p
+        guard !touches.isActive else { return }
         pointerLocation = p
         pointerHost?.pointerMoved(to: p, keyboard.modifiers)
     }
@@ -423,6 +442,8 @@ public final class Application {
     }
 
     private func pointerLeft() {
+        mouseHost = nil
+        guard !touches.isActive else { return }
         if fingersScroll {
             fingersScroll = false
             pointerHost?.scroll(ScrollEvent(phase: .ended, location: pointerLocation, delta: Point(0, 0), modifiers: [], time: .infinity))
@@ -432,7 +453,7 @@ public final class Application {
     }
     /// Whether a button of the mouse was used after the last key.
     @_spi(Shell) public private(set) var lastEventWasMouse = false
-    private func pointerButton(_ button: UInt32, pressed: Bool, _ serial: UInt32, _ time: UInt32) {
+    private func pointerButton(_ button: UInt32, pressed: Bool, _ serial: UInt32, _ time: UInt32, clicks: Int? = nil) {
         lastSerial = serial
         lastEventWasMouse = true
         if pressed { pressSerial = serial }
@@ -456,7 +477,9 @@ public final class Application {
             return
         }
         guard isLeft || isRight && pointerHost is MenuPopup else { return }
-        if pressed {
+        if let clicks {
+            lastClick = (time, pointerLocation, clicks)
+        } else if pressed {
             // Presses close together in time and place count as one click run.
             if let last = lastClick, time &- last.time < 400,
                abs(last.location.x - pointerLocation.x) < 4, abs(last.location.y - pointerLocation.y) < 4 {
@@ -467,6 +490,71 @@ public final class Application {
         }
         pointerHost?.pointerButton(pressed: pressed, at: pointerLocation, keyboard.modifiers, clickCount: lastClick?.count ?? 1)
     }
+
+    // MARK: Touch
+
+    /// What a finger does in place of the mouse.
+    enum TouchPointer { case pressed(clicks: Int), released, moved, secondary }
+
+    func touchSerial(_ serial: UInt32) {
+        lastSerial = serial
+        pressSerial = serial
+        lastEventWasMouse = true
+    }
+
+    /// The mouse events that are made now stand for a finger.
+    private(set) var isDeliveringTouch = false
+
+    func touchPointer(_ what: TouchPointer, on host: SurfaceHost, at p: Point) {
+        isDeliveringTouch = true
+        defer { isDeliveringTouch = false }
+        if pointerHost !== host { pointerHost?.pointerLeft() }
+        pointerHost = host
+        pointerLocation = p
+        host.pointerMoved(to: p, keyboard.modifiers)
+        let left: UInt32 = 0x110, right: UInt32 = 0x111
+        switch what {
+        case .moved: break
+        case .pressed(let clicks): pointerButton(left, pressed: true, lastSerial, 0, clicks: clicks)
+        case .released: pointerButton(left, pressed: false, lastSerial, 0, clicks: lastClick?.count ?? 1)
+        case .secondary:
+            pointerButton(right, pressed: true, lastSerial, 0)
+            pointerButton(right, pressed: false, lastSerial, 0)
+        }
+    }
+
+    var hasMenuOpen: Bool { MenuSession.current != nil }
+
+    /// What a key types in one of the user's layouts, for a keyboard drawn on the screen.
+    @_spi(Shell) public func keyLabel(_ code: UInt32, layout: Int, shifted: Bool) -> String? {
+        keyboard.label(of: code, layout: layout, shifted: shifted)
+    }
+    func closeMenus() { MenuSession.current?.close() }
+
+    /// All fingers left: the mouse is where it was, if it is over the app at all.
+    func touchEnded(on host: SurfaceHost) {
+        if pointerHost === host, !host.isClosed { host.pointerLeft() }
+        pointerHost = mouseHost
+        pointerLocation = mouseLocation
+    }
+
+    private static let touchListener = Listeners.make({
+        var l = wl_touch_listener()
+        l.down = { data, _, serial, time, surface, id, x, y in
+            let app = app(data)
+            app.touches.down(id, on: surface.flatMap { app.hosts[$0] }, at: Point(wl_fixed_to_double(x), wl_fixed_to_double(y)),
+                             serial: serial, time: Double(time) / 1000)
+        }
+        l.up = { data, _, _, time, id in app(data).touches.up(id, time: Double(time) / 1000) }
+        l.motion = { data, _, time, id, x, y in
+            app(data).touches.motion(id, to: Point(wl_fixed_to_double(x), wl_fixed_to_double(y)), time: Double(time) / 1000)
+        }
+        l.frame = { _, _ in }
+        l.cancel = { data, _ in app(data).touches.cancel() }
+        l.shape = { _, _, _, _, _ in }
+        l.orientation = { _, _, _, _ in }
+        return l
+    }())
 
     private static func app(_ data: UnsafeMutableRawPointer?) -> Application {
         Unmanaged.fromOpaque(data!).takeUnretainedValue()

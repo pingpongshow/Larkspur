@@ -147,6 +147,8 @@ open class ScrollView: View {
 
     /// Stops content that glides on.
     func halt() { x.halt(); y.halt() }
+    var isGliding: Bool { x.isMoving || y.isMoving }
+
 
     // MARK: Input
 
@@ -270,6 +272,9 @@ open class ScrollView: View {
 
 /// A scroll bar that lies over the content and goes away when not in use.
 final class Scroller: View {
+    /// A finger on a bar that shows drags it, as the mouse does.
+    override func takesTouchDrag(at point: Point) -> Bool { true }
+
     enum Axis { case horizontal, vertical }
     static let thickness = 15.0
 

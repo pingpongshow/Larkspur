@@ -264,7 +264,9 @@ impl XdgShellHandler for Larkspur {
 impl Larkspur {
     fn start_grab(&mut self, surface: &ToplevelSurface, seat: WlSeat, serial: Serial, action: Action) {
         let Some(seat) = Seat::<Self>::from_resource(&seat) else { return };
-        let Some(start) = active_press(&seat, surface.wl_surface(), serial) else { return };
+        // A finger is the mouse from now on, when it is a finger that drags.
+        let pressed = active_press(&seat, surface.wl_surface(), serial);
+        let Some(start) = pressed.or_else(|| self.touch_as_mouse(surface.wl_surface(), serial)) else { return };
         let Some(window) = self.window_for(surface.wl_surface()) else { return };
         // A sheet can only be moved together with its window.
         let window = if let Action::Move = action { self.base_of(&window) } else { window };

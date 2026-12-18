@@ -318,6 +318,8 @@ impl Larkspur {
             }
             ("animating", _) => format!("{}\n", self.animating || self.needs_redraw || self.screens.iter().any(|s| s.needs_redraw)),
             ("cursor", _) => format!("{:?}\n", self.cursor_icon()),
+            // Whether the pointer gave way to a finger, and the keyboard was folded away.
+            ("touch", _) => format!("{} {} {}\n", self.touch.hides_cursor, self.touch.is_tablet, self.touch.typing_count()),
             ("screenshot", path) if !path.is_empty() => {
                 // `PATH SCREEN`, or the main screen.
                 let (path, name) = path.split_once(' ').unwrap_or((path, &self.screens[0].name));

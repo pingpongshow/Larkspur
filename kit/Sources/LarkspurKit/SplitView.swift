@@ -110,6 +110,9 @@ public final class SplitView: View {
         override var cursor: CursorShape { isVertical ? .resizeHorizontal : .resizeVertical }
         private func along(_ p: Point) -> Double { let q = Point(p.x + frame.x, p.y + frame.y); return isVertical ? q.x : q.y }
         private var middle: Double { isVertical ? frame.x + frame.width / 2 : frame.y + frame.height / 2 }
+        /// It follows a finger.
+        override func takesTouchDrag(at point: Point) -> Bool { true }
+
         override func mouseDown(_ event: MouseEvent) {
             grip = along(event.location) - middle
             if let split { split.lengthBeforeDrag = split.length }

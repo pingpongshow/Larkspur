@@ -12,7 +12,7 @@ use smithay::{
         },
         wayland_server::{
             backend::ClientId, delegate_dispatch, delegate_global_dispatch, Client, DataInit, Dispatch, DisplayHandle,
-            WEnum,
+            Resource, WEnum,
         },
     },
     wayland::text_input::{TextInputManagerState, TextInputUserData},
@@ -32,10 +32,24 @@ impl Dispatch<ZwpTextInputV3, TextInputUserData> for Larkspur {
         state: &mut Self, client: &Client, object: &ZwpTextInputV3, request: Request, data: &TextInputUserData,
         dh: &DisplayHandle, init: &mut DataInit<'_, Self>,
     ) {
+        // The on-screen keyboard comes up while a place to type is in use.
+        let id = object.id();
+        match &request {
+            Request::Enable => state.touch.typing_pending.push((id, true)),
+            Request::Disable => state.touch.typing_pending.push((id, false)),
+            Request::Commit => {
+                let mut changes = std::mem::take(&mut state.touch.typing_pending);
+                changes.retain(|(other, on)| if *other == id { state.typed_in(id.clone(), *on); false } else { true });
+                state.touch.typing_pending = changes;
+            }
+            _ => {}
+        }
         <TextInputManagerState as Dispatch<_, _, Self>>::request(state, client, object, clean(request), data, dh, init);
     }
 
     fn destroyed(state: &mut Self, client: ClientId, object: &ZwpTextInputV3, data: &TextInputUserData) {
+        state.touch.typing_pending.retain(|(id, _)| *id != object.id());
+        state.typed_in(object.id(), false);
         <TextInputManagerState as Dispatch<_, _, Self>>::destroyed(state, client, object, data);
     }
 }

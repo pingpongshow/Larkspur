@@ -121,6 +121,8 @@ public class EditableText: Control, TextInputClient {
     // MARK: Mouse
 
     public override func mouseDown(_ event: MouseEvent) {
+        // A finger in the text asks for the keyboard on the screen again, if it was put away.
+        if event.isTouch { Application.shared.inputMethod?.kindChanged(self) }
         commitComposition()
         let hit = offset(at: event.location)
         switch event.clickCount {

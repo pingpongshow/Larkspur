@@ -67,6 +67,7 @@ static const struct wl_message larkspur_shell_v1_requests[] = {
 	{ "add_space", "s", larkspur_shell_v1_types + 0 },
 	{ "place_new_space", "offff", larkspur_shell_v1_types + 11 },
 	{ "wake", "", larkspur_shell_v1_types + 0 },
+	{ "press_key", "3uu", larkspur_shell_v1_types + 0 },
 };
 
 static const struct wl_message larkspur_shell_v1_events[] = {
@@ -96,12 +97,15 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 	{ "switcher_app", "o", larkspur_shell_v1_types + 20 },
 	{ "switcher", "?o", larkspur_shell_v1_types + 21 },
 	{ "done", "", larkspur_shell_v1_types + 0 },
+	{ "touched", "3u", larkspur_shell_v1_types + 0 },
+	{ "tablet_mode", "3uu", larkspur_shell_v1_types + 0 },
+	{ "typing", "3uu", larkspur_shell_v1_types + 0 },
 };
 
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
-	"larkspur_shell_v1", 2,
-	12, larkspur_shell_v1_requests,
-	26, larkspur_shell_v1_events,
+	"larkspur_shell_v1", 3,
+	13, larkspur_shell_v1_requests,
+	29, larkspur_shell_v1_events,
 };
 
 static const struct wl_message larkspur_shell_app_v1_requests[] = {

@@ -140,6 +140,8 @@ final class WindowServer {
     /// Where there is a lock screen to ask for the password.
     let canLock = ProcessInfo.processInfo.environment["LARKSPUR_LOCK"].map { !$0.isEmpty } ?? false
     func lock() { larkspur_shell_v1_lock(object) }
+    /// A key of the keyboard on the screen, numbered as the kernel numbers keys.
+    func pressKey(_ code: UInt32, _ pressed: Bool) { larkspur_shell_v1_press_key(object, code, pressed ? 1 : 0) }
     /// Displays come on for something urgent.
     func wake() { larkspur_shell_v1_wake(object) }
     /// Everything ends, and the login screen comes back.
@@ -152,6 +154,12 @@ final class WindowServer {
     enum MediaKey: UInt32 { case volumeUp, volumeDown, mute, muteMicrophone, brightnessUp, brightnessDown, play, stop, next, previous, keyboardLightUp, keyboardLightDown }
     var onStatus: (StatusPart) -> Void = { _ in }
     var onMediaKey: (MediaKey, _ pressed: Bool, _ fine: Bool) -> Void = { _, _, _ in }
+    /// A finger touched the screen, or the mouse is used again.
+    var onTouched: (Bool) -> Void = { _ in }
+    /// The keyboard was folded away or taken off; whether a keyboard with letters is there at all.
+    var onTabletMode: (_ on: Bool, _ keyboard: Bool) -> Void = { _, _ in }
+    /// A place to type is in use, and whether a finger put it there.
+    var onTyping: (_ active: Bool, _ touched: Bool) -> Void = { _, _ in }
     var onMoveDock: (_ screen: String) -> Void = { _ in }
     /// The keyboard layouts, and the one in use.
     private(set) var layouts: [KeyboardLayout] = [], layout = 0
@@ -173,7 +181,7 @@ final class WindowServer {
         Self.current = self
         Application.shared.forEachGlobal { [unowned self] registry, name, interface in
             guard interface == "larkspur_shell_v1", object == nil else { return }
-            object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_shell_v1(), 2))
+            object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_shell_v1(), 3))
             larkspur_shell_v1_add_listener(object, Self.listener, Unmanaged.passUnretained(self).toOpaque())
         }
     }
@@ -290,7 +298,10 @@ final class WindowServer {
             server.switcher = (chosen == nil ? [] : server.switcher.apps, chosen)
             server.onSwitcher()
         },
-        done: { data, _ in from(data).onChange() }))
+        done: { data, _ in from(data).onChange() },
+        touched: { data, _, on in from(data).onTouched(on != 0) },
+        tablet_mode: { data, _, on, keyboard in from(data).onTabletMode(on != 0, keyboard != 0) },
+        typing: { data, _, active, touched in from(data).onTyping(active != 0, touched != 0) }))
 
     private static let spaceListener = Listeners.make(larkspur_shell_space_v1_listener(
         position: { data, object, screen, index in

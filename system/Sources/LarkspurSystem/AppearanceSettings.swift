@@ -16,6 +16,8 @@ public struct AppearanceSettings: Codable, Equatable {
     }
     /// None of them is there until it was chosen.
     public var mode: Mode?, accent: String?, reduceMotion: Bool?, screenReader: Bool?
+    /// The keyboard on the screen shows at all times, not only for typing by touch.
+    public var screenKeyboard: Bool?
 
     public static let store = SettingsStore<AppearanceSettings>("appearance", initial: .init())
 
@@ -26,6 +28,7 @@ public struct AppearanceSettings: Codable, Equatable {
         accent = try? c.decode(String.self, forKey: .accent)
         screenReader = try? c.decode(Bool.self, forKey: .screenReader)
         reduceMotion = try? c.decode(Bool.self, forKey: .reduceMotion)
+        screenKeyboard = try? c.decode(Bool.self, forKey: .screenKeyboard)
     }
 }
 

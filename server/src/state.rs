@@ -121,6 +121,7 @@ pub struct Larkspur {
     /// Apps that the user has hidden.
     pub hidden_apps: Vec<AppKey>,
     pub shell: Shell,
+    pub touch: crate::touch::Touch,
     pub lock: Lock,
     pub switcher: crate::switcher::Switcher,
     pub shortcuts: crate::shortcuts::Shortcuts,
@@ -200,6 +201,7 @@ impl Larkspur {
         let mut seat = seat_state.new_wl_seat(&dh, "seat0");
         seat.add_keyboard(Default::default(), 400, 30)?;
         seat.add_pointer();
+        seat.add_touch();
 
         let mut dmabuf_state = DmabufState::new();
         let feedback =
@@ -219,7 +221,7 @@ impl Larkspur {
         dh.create_global::<Self, LarkspurDisplaysV1, _>(2, ());
         dh.create_global::<Self, LarkspurMaterialManagerV1, _>(1, ());
         dh.create_global::<Self, LarkspurWindowManagerV1, _>(4, ());
-        dh.create_global::<Self, LarkspurShellV1, _>(2, ());
+        dh.create_global::<Self, LarkspurShellV1, _>(3, ());
         dh.create_global::<Self, GtkShell1, _>(4, ());
         let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, |client| is_shell(client) || is_lock(client) || capture::is_capture(client) || desktop::is_desktop_app(client));
         let has_shell = std::env::var("LARKSPUR_SHELL").is_ok_and(|command| !command.is_empty());
@@ -252,6 +254,7 @@ impl Larkspur {
             front_app: None,
             hidden_apps: Vec::new(),
             shell: Shell::new(layers, has_shell),
+            touch: Default::default(),
             lock: Lock::new(&dh, &event_loop.handle()),
             switcher: Default::default(),
             shortcuts: crate::shortcuts::Shortcuts::load(),

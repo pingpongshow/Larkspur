@@ -21,6 +21,15 @@ impl<D: SeatHandler> TouchHandle<D> {
         let mut guard = self.known_instances.lock().unwrap();
         guard.push((touch.downgrade(), None));
     }
+
+    /// Whether the client of a surface asked for touches.
+    pub fn listens(&self, surface: &WlSurface) -> bool {
+        self.known_instances
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(touch, _)| touch.upgrade().is_ok_and(|touch| touch.id().same_client_as(&surface.id())))
+    }
 }
 
 impl<D: SeatHandler + 'static> TouchHandle<D> {

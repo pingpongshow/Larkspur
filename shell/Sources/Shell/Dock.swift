@@ -61,11 +61,18 @@ final class Dock: DockActions {
         old?.close()
     }
 
+    /// The keyboard on the screen takes the bottom edge: a Dock there hides meanwhile,
+    /// and comes out at the edge as when it hides by itself.
+    var givesWayToKeyboard = false {
+        didSet { if givesWayToKeyboard != oldValue { geometryChanged() } }
+    }
+    private var hides: Bool { settings.hides || givesWayToKeyboard && settings.edge.screen == .bottom }
+
     func geometryChanged() {
         guard let strip else { return }
         let m = view.metrics
-        server.setDock(strip, thickness: m.margin + m.thickness, hides: settings.hides)
-        strip.setReserved(settings.hides ? 0 : m.reserved)
+        server.setDock(strip, thickness: m.margin + m.thickness, hides: hides)
+        strip.setReserved(hides ? 0 : m.reserved)
         strip.setNeedsCommit()
     }
 

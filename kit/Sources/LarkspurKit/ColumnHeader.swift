@@ -25,6 +25,9 @@ public final class ColumnLayout {
 
 /// The titles of columns. A click sorts by one; its edge makes it wider.
 public final class ColumnHeader: View {
+    /// Columns are made wider or moved by a finger.
+    public override func takesTouchDrag(at point: Point) -> Bool { true }
+
     public static let height = 25.0
     public let places: ColumnLayout
     public var sorting: (column: Int, ascending: Bool)? { didSet { setNeedsDisplay(); window?.accessibilityNeedsUpdate() } }

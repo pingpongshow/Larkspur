@@ -9,6 +9,10 @@
   describes itself to it: its role, name, value and actions.
 - **Reduce motion:** windows, menus and desktops fade or change at once instead of moving. Moving
   wallpapers stay still.
+- **Accessibility Keyboard** shows a keyboard on the screen at all times, to type with the
+  pointer, a finger or a pen. Without it, the keyboard on the screen comes up by itself only when a
+  finger taps a place to type and no keyboard is at hand. See
+  [Touch screens and pens](desktop.md#touch-screens-and-pens).
 - **Larger text and controls** leads to Settings › Displays, where the scale makes everything
   larger.
 - **Key repeat and shortcuts** and **Pointer speed** lead to their pages.

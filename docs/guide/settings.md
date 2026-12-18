@@ -42,7 +42,8 @@ or opens Downloads to look through. Sizes are measured on your computer when the
 
 Resolution, refresh rate, size of everything (scale), rotation, mirroring, arrangement of several
 screens, the main screen, and **Night Light** (warmer colours in the evening, on a schedule or
-from sunset to sunrise). A change that makes the screen unreadable goes back by itself after
+from sunset to sunrise). Tablets and computers whose screen folds back have **Rotate
+Automatically**: the screen turns as you hold it while the keyboard is away. A change that makes the screen unreadable goes back by itself after
 15 seconds unless you keep it.
 
 ## Accessibility

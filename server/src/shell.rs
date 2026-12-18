@@ -219,6 +219,26 @@ impl Shell {
         }
     }
 
+    /// A finger touched the screen, or the mouse is used again.
+    pub fn touched(&self, on: bool) {
+        if let Some(object) = self.object.as_ref().filter(|o| o.version() >= 3) {
+            object.touched(on as u32);
+        }
+    }
+
+    pub fn tablet_mode(&self, on: bool, keyboard: bool) {
+        if let Some(object) = self.object.as_ref().filter(|o| o.version() >= 3) {
+            object.tablet_mode(on as u32, keyboard as u32);
+        }
+    }
+
+    /// A place to type has the keyboard, or no longer.
+    pub fn typing(&self, active: bool, touched: bool) {
+        if let Some(object) = self.object.as_ref().filter(|o| o.version() >= 3) {
+            object.typing(active as u32, touched as u32);
+        }
+    }
+
     pub fn toggle_dock_hiding(&self) {
         if let Some(object) = &self.object {
             object.toggle_dock_hiding();
@@ -745,6 +765,7 @@ impl GlobalDispatch<LarkspurShellV1, ()> for Larkspur {
         state.devices.forget_told();
         state.close_overview();
         state.shell.recording(state.capture.is_recording());
+        state.tell_tablet_mode();
     }
 
     fn can_view(client: Client, _: &()) -> bool {
@@ -760,6 +781,7 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
         match &request {
             larkspur_shell_v1::Request::UseLayout { index } => state.use_layout(*index),
             larkspur_shell_v1::Request::Lock => state.lock(),
+            larkspur_shell_v1::Request::PressKey { key, pressed } => state.press_screen_key(*key, *pressed != 0),
             larkspur_shell_v1::Request::Wake => {
                 state.somebody_is_there();
             }

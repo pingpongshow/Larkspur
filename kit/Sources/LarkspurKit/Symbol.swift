@@ -47,6 +47,15 @@ public struct Symbol: Equatable, Sendable {
     public static let microphoneMuted = Symbol(path: "M10 3 A2.4 2.4 0 0 1 12.4 5.4 V9.4 A2.4 2.4 0 0 1 7.6 9.4 V5.4 A2.4 2.4 0 0 1 10 3 Z M5 9.4 A5 5 0 0 0 15 9.4 M10 14.4 V17 M7.4 17 H12.6 M3.6 3.6 L16.4 16.4")
     public static let sun = Symbol(path: "M13.2 10 A3.2 3.2 0 1 1 6.8 10 A3.2 3.2 0 1 1 13.2 10 M10 2.6 V4.2 M10 15.8 V17.4 M2.6 10 H4.2 M15.8 10 H17.4 M4.8 4.8 L5.9 5.9 M14.1 14.1 L15.2 15.2 M15.2 4.8 L14.1 5.9 M5.9 14.1 L4.8 15.2")
     /// The light under the keys: a sun rising from them.
+    /// Keys of the keyboard on the screen.
+    public static let deleteBackward = Symbol(path: "M7 5 H16 A1.5 1.5 0 0 1 17.5 6.5 V13.5 A1.5 1.5 0 0 1 16 15 H7 L2.5 10 Z M9.5 7.8 L13.5 12.2 M13.5 7.8 L9.5 12.2")
+    public static let shift = Symbol(path: "M10 3 L17 10.5 H13.2 V16.5 H6.8 V10.5 H3 Z")
+    public static let shiftLocked = Symbol(path: "M10 2.5 L17 9.5 H13.2 V13.2 H6.8 V9.5 H3 Z M6.8 16.5 H13.2")
+    public static let keyboardHide = Symbol(path: "M3 3.5 H17 V11.5 H3 Z M5.8 6 H5.9 M8.6 6 H8.7 M11.4 6 H11.5 M14.2 6 H14.3 M7 9 H13 M7.5 14 L10 16.5 L12.5 14")
+    public static let arrowLeft = Symbol(path: "M15 10 H5 M9 6 L5 10 L9 14")
+    public static let arrowRight = Symbol(path: "M5 10 H15 M11 6 L15 10 L11 14")
+    public static let arrowUp = Symbol(path: "M10 15 V5 M6 9 L10 5 L14 9")
+    public static let arrowDown = Symbol(path: "M10 5 V15 M6 11 L10 15 L14 11")
     public static let keyboardLight = Symbol(path: "M3.5 15 H16.5 M6.4 15 A3.6 3.6 0 0 1 13.6 15 M10 6.6 V8.4 M4.9 8.7 L6.1 9.9 M15.1 8.7 L13.9 9.9 M2.8 12.6 H4.4 M15.6 12.6 H17.2")
     public static let bluetooth = Symbol(path: "M6 6.4 L14 13.6 L10 17 V3 L14 6.4 L6 13.6")
     public static let wiFi = Symbol(path: "M2.6 8 A10.6 10.6 0 0 1 17.4 8 M5.2 10.8 A6.9 6.9 0 0 1 14.8 10.8 M7.8 13.4 A3.2 3.2 0 0 1 12.2 13.4 M10 15.9 H10.1")

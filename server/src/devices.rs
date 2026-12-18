@@ -167,6 +167,12 @@ impl Devices {
     pub fn removed(&mut self, device: &Device) {
         self.all.retain(|other| other != device);
     }
+    /// Whether a keyboard with letters is there to type on. Power buttons and
+    /// the like count as keyboards too.
+    pub fn has_letters(&self) -> bool {
+        const KEY_A: u32 = 30;
+        self.all.iter().any(|d| d.has_capability(DeviceCapability::Keyboard) && d.keyboard_has_key(KEY_A) == Ok(true))
+    }
     /// For tests.
     pub fn describe(&self) -> String {
         self.all

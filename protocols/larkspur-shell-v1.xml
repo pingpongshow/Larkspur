@@ -8,7 +8,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_shell_v1" version="2">
+  <interface name="larkspur_shell_v1" version="3">
     <description summary="the state of the desktop">
       Everything is sent when this is bound and again when it changes. A group
       of changes that belong together ends with `done`.
@@ -265,6 +265,36 @@
     <event name="done">
       <description summary="all changes were sent"/>
     </event>
+    <event name="touched" since="3">
+      <description summary="a finger touched the screen, or the mouse is used again">
+        While `on` is 1 no pointer is shown.
+      </description>
+      <arg name="on" type="uint"/>
+    </event>
+    <event name="tablet_mode" since="3">
+      <description summary="the keyboard was folded away or taken off, or is back">
+        Sent once when the shell binds, and whenever it changes. Computers that
+        cannot tell always say 0.
+      </description>
+      <arg name="on" type="uint"/>
+      <arg name="keyboard" type="uint" summary="1 while a keyboard with letters is plugged in or attached"/>
+    </event>
+    <event name="typing" since="3">
+      <description summary="a place to type in an app has the keyboard, or no longer">
+        `touched` is 1 when a finger put it there.
+      </description>
+      <arg name="active" type="uint"/>
+      <arg name="touched" type="uint"/>
+    </event>
+    <request name="press_key" since="3">
+      <description summary="a key of the on-screen keyboard goes down or up">
+        As a key of a real keyboard, numbered as the kernel numbers keys, so that
+        it types in the user's layout and works in shortcuts. Every key that went
+        down is let go of again.
+      </description>
+      <arg name="key" type="uint"/>
+      <arg name="pressed" type="uint"/>
+    </request>
   </interface>
 
   <interface name="larkspur_shell_app_v1" version="2">

@@ -327,6 +327,7 @@ where
         data: &InputMethodUserData<D>,
     ) {
         data.handle.inner.lock().unwrap().instance = None;
-        data.text_input_handle.leave();
+        // Larkspur: the places to type stay in use without it, for the keyboard on the screen.
+        let _ = &data.text_input_handle;
     }
 }

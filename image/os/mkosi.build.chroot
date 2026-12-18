@@ -1,7 +1,8 @@
 #!/bin/bash
 # Compiles the drivers that Debian doesn't have for the kernel of the image, on x86-64, the only
-# kind of computer they are made for: Broadcom's for Wi-Fi, and that of the FaceTime HD camera
-# of MacBooks. build.sh fetched their sources with broadcom/fetch.sh and facetimehd/fetch.sh.
+# kind of computer they are made for: Broadcom's for Wi-Fi, that of the FaceTime HD camera of
+# MacBooks, and those of Microsoft's Surface computers. build.sh fetched their sources with
+# broadcom/fetch.sh, facetimehd/fetch.sh and surface/fetch.sh.
 set -euo pipefail
 [ "$ARCHITECTURE" = x86-64 ] || exit 0
 kernels=(/usr/lib/modules/*/)
@@ -29,4 +30,27 @@ install -Dm644 "$camera/facetimehd.rules" "$DESTDIR/usr/lib/udev/rules.d/70-lark
 install -Dm644 "$camera/larkspur-facetimehd.service" "$DESTDIR/usr/lib/systemd/system/larkspur-facetimehd.service"
 install -Dm755 "$camera/larkspur-facetimehd" "$DESTDIR/usr/lib/larkspur/bin/larkspur-facetimehd"
 install -Dm644 "$work/LICENSE" "$DESTDIR/usr/share/doc/facetimehd/copyright"
+rm -rf "$work"
+
+# Microsoft's Surface computers: the touch controller of the Pro 7+ and 8 and others of their time,
+# the Type Cover of the Pro 8 and later, and the switch that tells when it is folded back.
+surface=$SRCDIR/surface-source
+for driver in ithc aggregator; do
+  echo "Compiling the Surface driver $driver"
+  work=$(mktemp -d); cp -r "$surface/$driver/." "$work/"
+  make -s -C "/usr/lib/modules/$kver/build" M="$work" -j"$(nproc)" modules
+  for module in "$work"/*.ko; do
+    [ "$(modinfo -F vermagic "$module" | cut -d' ' -f1)" = "$kver" ] || { echo "$(basename "$module") was not made for $kver."; exit 1; }
+    install -Dm644 "$module" "$DESTDIR/usr/lib/modules/$kver/updates/surface/$(basename "$module")"
+  done
+  rm -rf "$work"
+done
+install -Dm644 "$SRCDIR/surface/ithc.conf" "$DESTDIR/usr/lib/modprobe.d/larkspur-ithc.conf"
+# What the touch screens and pens of Surface computers send, as touches and strokes of the pen.
+work=$(mktemp -d)
+echo "Compiling iptsd"
+meson setup "$work" "$surface/iptsd" --prefix=/usr --wrap-mode=nofallback -Ddebug_tools= -Dsample_config=false -Db_lto=false
+ninja -C "$work"
+DESTDIR="$DESTDIR" meson install -C "$work" --no-rebuild --quiet
+install -Dm644 "$surface/iptsd/LICENSE" "$DESTDIR/usr/share/doc/iptsd/copyright"
 rm -rf "$work"

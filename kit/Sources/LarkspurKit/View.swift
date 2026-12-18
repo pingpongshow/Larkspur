@@ -131,6 +131,9 @@ open class View {
     /// of a movement gets all of it.
     open func scroll(_ event: ScrollEvent) -> Bool { false }
     open func magnify(_ event: MagnifyEvent) -> Bool { false }
+    /// Whether a finger that moves here drags as the mouse does, rather than scroll
+    /// what is around. For sliders, dividers and drawing.
+    open func takesTouchDrag(at point: Point) -> Bool { false }
 
     /// The menu for a click with the right button, or with two fingers.
     open func menu(for event: MouseEvent) -> Menu? { nil }

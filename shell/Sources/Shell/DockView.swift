@@ -300,9 +300,11 @@ final class DockView: View {
 
     // MARK: Mouse
 
-    private func follow(_ p: Point) {
+    private func follow(_ p: Point, isTouch: Bool = false) {
         isInside = true
         guard !isFrozen else { return }
+        // A finger has no pointer to follow: the icons stay where they are under it.
+        guard !isTouch else { return }
         let along = measure(p).along
         if chosen != nil, press == nil { choose(nil) }
         guard pointer != along else { return }
@@ -326,8 +328,9 @@ final class DockView: View {
     }
 
     override func mouseDown(_ event: MouseEvent) {
-        follow(event.location)
-        guard !isFrozen, let item = item(at: pointer), !item.isLeaving else { return }
+        follow(event.location, isTouch: event.isTouch)
+        let at = event.isTouch ? measure(event.location).along : pointer
+        guard !isFrozen, let item = item(at: at), !item.isLeaving else { return }
         if event.modifiers == .control { return openMenu(of: item) }
         if item.key == .divider {
             press = .divider(event.location, wanted)
@@ -362,8 +365,9 @@ final class DockView: View {
         let was = press
         if drag != nil { return endDrag() }
         cancelPress()
-        pointer = measure(event.location).along
-        if case .item(let item, _) = was, self.item(at: pointer) === item, measure(event.location).away <= metrics.base + zoomed + 8 {
+        let along = measure(event.location).along
+        if !event.isTouch { pointer = along }
+        if case .item(let item, _) = was, self.item(at: along) === item, measure(event.location).away <= metrics.base + zoomed + 8 {
             actions?.press(item, event.modifiers)
         }
         if case .divider = was { setNeedsLayout() }
@@ -371,8 +375,8 @@ final class DockView: View {
     }
 
     override func menu(for event: MouseEvent) -> Menu? {
-        follow(event.location)
-        if let item = item(at: pointer), !item.isLeaving { openMenu(of: item) }
+        follow(event.location, isTouch: event.isTouch)
+        if let item = item(at: event.isTouch ? measure(event.location).along : pointer), !item.isLeaving { openMenu(of: item) }
         return nil
     }
 
