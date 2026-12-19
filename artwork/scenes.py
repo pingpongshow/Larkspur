@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Paints Larkspur's wallpapers that move: scenes.py DIRECTORY [WIDTH [NAME...]]
+"""Paints Larkspur's scenes: scenes.py DIRECTORY [WIDTH [NAME...]]
 
-Each is a film without a seam, NAME.mp4 and NAME-dark.mp4, and its first picture as
-NAME.jpg and NAME-dark.jpg. Needs ffmpeg with x264.
+Each was drawn to move, as a film without a seam. Wallpapers stand still now, so only
+its first picture is painted, as NAME.jpg and NAME-dark.jpg.
 """
-import math, os, subprocess, sys
-from concurrent.futures import ProcessPoolExecutor
+import math, os, sys
 import numpy as np
 from PIL import Image
 import wallpapers as w
 from wallpapers import f32, lab, light, mix, ramp, smooth
 
-RATE = 30
 TAU = 2 * math.pi
 
 def wave(t, times, phase=0):
@@ -30,7 +28,6 @@ def shifted(image, dx):
 
 class Meadow:
     """The evening meadow, with wind in the flowers and slow clouds."""
-    seconds = 24
     def __init__(self, dark):
         parts = {}; w.larkspur(dark, parts)
         x, y = w.space(); self.x, self.y = x, y
@@ -71,7 +68,6 @@ class Meadow:
 
 class Flow:
     """Cloth that waves go through."""
-    seconds = 30
     def __init__(self, dark):
         noise = w.Noise(23); x, y = w.space(); a = w.W / w.H
         self.dark, self.n1, self.n2 = dark, noise.cloud(2, 2, 2, .35), noise.cloud(2, 2, 2, .35)
@@ -92,7 +88,6 @@ class Flow:
 
 class Drift:
     """Fields of colour that go around each other."""
-    seconds = 40
     spots = (((.12, .15), "#3450C8", "#7FB2FF"), ((.95, .05), "#5A35B0", "#C6B4FF"), ((1.5, .30), "#B0417F", "#FFB5CB"),
              ((.30, .95), "#147C86", "#8FE6D8"), ((1.0, .80), "#1B1F58", "#FFF0DC"), ((1.55, 1.0), "#C45A4A", "#FFC79A"))
     def __init__(self, dark):
@@ -125,21 +120,9 @@ def paint(t): return (np.clip(scene.frame(t) + grain, 0, 1) * 255 + .5).astype(n
 
 def main(to, width=2560, *names):
     wide = int(width); high = wide * 5 // 8; os.makedirs(to, exist_ok=True)
-    count = min(os.cpu_count() or 1, 10)
     for name in names or SCENES:
         for dark in (False, True):
-            path = f"{to}/{name}{'-dark' if dark else ''}"; total = SCENES[name].seconds * RATE
-            film = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{wide}x{high}", "-r", str(RATE), "-i", "-",
-                "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-tune", "animation",
-                "-x264-params", "aq-mode=3:open-gop=0:keyint=240", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-                "-movflags", "+faststart", path + ".mp4"], stdin=subprocess.PIPE)
-            with ProcessPoolExecutor(count, initializer=begin, initargs=(name, dark, wide, high)) as pool:
-                # A few at a time, as they are large.
-                for start in range(0, total, count * 2):
-                    for k, data in enumerate(pool.map(paint, [n / total for n in range(start, min(total, start + count * 2))])):
-                        if start + k == 0: Image.frombytes("RGB", (wide, high), data).save(path + ".jpg", quality=93, subsampling=0)
-                        film.stdin.write(data)
-            film.stdin.close()
-            if film.wait(): sys.exit(f"{path} could not be written")
+            begin(name, dark, wide, high)
+            Image.frombytes("RGB", (wide, high), paint(0)).save(f"{to}/{name}{'-dark' if dark else ''}.jpg", quality=93, subsampling=0)
 
 if __name__ == "__main__": main(*sys.argv[1:])

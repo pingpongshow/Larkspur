@@ -135,6 +135,29 @@ final class NetworkPage: Page {
     private var links: [Network.Link]?, card: Card!, vpns: Card!, vpnRows: [(vpn: Network.VPN, toggle: Switch, row: Row)] = []
     private let empty = Row(tr("No network is set up"))
     private var cards: [(title: Heading, card: Card)] = []
+    // Tailscale, which this system comes with.
+    private let tailscale = Tailscale.shared
+    private var tailscaleCard: Card!, tailscaleHeading: Heading!, isTurning = false, exitChoices: [Tailscale.Device] = []
+    private lazy var tailscaleOn = Switch { [unowned self] on in turnTailscale(on) }
+    private lazy var tailscaleRow = Row(tr("Tailscale"), icon: Mark { canvas, r, theme in
+        let isOn = Tailscale.shared.state == .connected
+        canvas.fill(r, radius: r.width / 2, isOn ? theme.accent : theme.text.opacity(0.09))
+        canvas.draw(.tailnet, in: r, size: 17, weight: 1.4, isOn ? theme.onAccent : theme.text)
+    }, tailscaleOn)
+    private lazy var signInButton = Button(tr("Sign In…")) { [unowned self] in signInOrStop() }
+    private lazy var signOutButton = Button(tr("Sign Out…")) { [unowned self] in askToSignOut() }
+    private lazy var accountRow = Row(tr("Account"), signInButton, signOutButton)
+    private lazy var connected = Switch { [unowned self] on in tailscaleDo(on ? tailscale.connect : tailscale.disconnect) }
+    private lazy var connectedRow = Row(tr("Connected"), connected)
+    private lazy var subnets = Switch { [unowned self] on in tailscaleDo { self.tailscale.setUsesSubnets(on, $0) } }
+    private lazy var subnetsRow = Row(tr("Use Tailscale subnets"), note: tr("Reach the networks that devices of your tailnet share, such as your home network. The network this computer is on is still reached directly."), subnets)
+    private lazy var exitNode = PopUpButton([tr("None")]) { [unowned self] index in
+        let node = index > 0 && exitChoices.indices.contains(index - 1) ? exitChoices[index - 1] : nil
+        tailscaleDo { self.tailscale.setExitNode(node, $0) }
+    }
+    private lazy var exitRow = Row(tr("Exit node"), note: tr("All traffic goes through this device of your tailnet, as through a VPN."), exitNode)
+    private lazy var localNetwork = Switch { [unowned self] on in tailscaleDo { self.tailscale.setAllowsLocalNetwork(on, $0) } }
+    private lazy var localRow = Row(tr("Allow local network access"), note: tr("Printers and other devices next to this computer stay reachable while an exit node is used."), localNetwork)
     private lazy var addRow: View = {
         let button = Button(tr("Add VPN…")) { [unowned self] in
             FileDialog.open(tr("Add VPN"), kinds: tr("VPN Settings"), endings: ["conf", "ovpn"], several: false) { [weak self] files in
@@ -153,6 +176,14 @@ final class NetworkPage: Page {
             add(title)
             cards.append((title, add(nil, [])))
         }
+        tailscaleHeading = Heading(tr("Tailscale"))
+        add(tailscaleHeading)
+        tailscaleCard = add(nil, [tailscaleRow, accountRow, connectedRow, subnetsRow, exitRow, localRow],
+                            note: tr("Tailscale joins this computer to your tailnet: a private network of your own devices, wherever they are. Turning it on asks for an administrator; you sign in to Tailscale in your browser."))
+        (connected.accessibilityLabel, subnets.accessibilityLabel, exitNode.accessibilityLabel, localNetwork.accessibilityLabel, tailscaleOn.accessibilityLabel) =
+            (tr("Connected"), tr("Use Tailscale subnets"), tr("Exit node"), tr("Allow local network access"), tr("Tailscale"))
+        watch(tailscale.observe { [unowned self] in showTailscale() })
+        showTailscale()
         vpns = add(tr("VPN"), [addRow], note: tr("A VPN is added with the file that its administrator or provider gives you, for WireGuard (.conf) or OpenVPN (.ovpn)."))
         (fireOn.accessibilityLabel, blockAll.accessibilityLabel, stealth.accessibilityLabel, remoteLogin.accessibilityLabel) = (tr("Firewall"), tr("Block all incoming connections"), tr("Stealth mode"), tr("Allow remote login"))
         firewallCard = add(tr("Firewall"), [Row(tr("Firewall"), icon: Mark(.lock), fireOn), blockAllRow, stealthRow, remoteRow],
@@ -190,6 +221,79 @@ final class NetworkPage: Page {
             toggle.isOn = state != .none
             let kind = vpn.kind
             row.setNote(state == .connecting ? tr("\(kind), connecting…") : state == .connected ? tr("\(kind), connected") : kind)
+        }
+    }
+    private func showTailscale() {
+        let state = tailscale.state, isOn = tailscale.isTurnedOn
+        tailscaleHeading.isHidden = !tailscale.isInstalled
+        tailscaleCard.isHidden = !tailscale.isInstalled
+        if !isTurning { tailscaleOn.isOn = isOn }
+        tailscaleOn.isEnabled = !isTurning
+        let signedIn = [.connected, .connecting, .disconnected].contains(state)
+        tailscaleRow.icon?.setNeedsDisplay()
+        let note: String = switch state {
+        case .off: ""
+        case .starting: tr("Starting…")
+        case .signedOut: tailscale.isSigningIn ? tr("Sign in to Tailscale in your browser.") : tr("Not signed in")
+        case .waitingForApproval: tr("An administrator of your tailnet has to approve this computer first.")
+        case .disconnected: tr("Not connected")
+        case .connecting: tr("Connecting…")
+        case .connected: tailscale.me.map { tr("Connected as \($0.name), \($0.address)") } ?? tr("Connected")
+        }
+        tailscaleRow.setNote(note)
+        accountRow.isHidden = !isOn || state == .starting
+        // A tailnet of one's own is named after one's account.
+        let account = [tailscale.account, tailscale.tailnet].filter { !$0.isEmpty }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        accountRow.setNote(signedIn || state == .waitingForApproval ? account.joined(separator: " · ") : "")
+        signInButton.title = tailscale.isSigningIn ? tr("Cancel") : tr("Sign In…")
+        signInButton.isHidden = state != .signedOut
+        signOutButton.isHidden = state == .signedOut
+        for row in [connectedRow, subnetsRow] { row.isHidden = !isOn || !signedIn }
+        connected.isOn = state == .connected || state == .connecting
+        subnets.isOn = tailscale.usesSubnets
+        exitChoices = tailscale.devices.filter(\.offersExitNode)
+        exitNode.choices = [tr("None")] + exitChoices.map { $0.isOnline ? $0.name : tr("\($0.name) (offline)") }
+        exitNode.selected = tailscale.exitNode.flatMap { node in exitChoices.firstIndex { $0.id == node.id }.map { $0 + 1 } } ?? 0
+        exitRow.isHidden = !isOn || !signedIn || exitChoices.isEmpty
+        localNetwork.isOn = tailscale.allowsLocalNetwork
+        localRow.isHidden = exitRow.isHidden || tailscale.exitNode == nil
+        setNeedsLayout()
+    }
+    private func turnTailscale(_ on: Bool) {
+        isTurning = true
+        showTailscale()
+        tailscale.turn(on: on) { [weak self] problem in
+            guard let self else { return }
+            isTurning = false
+            showTailscale()
+            if let problem, !problem.isEmpty {
+                Alert(on ? tr("Tailscale could not be turned on.") : tr("Tailscale could not be turned off."), message: problem, style: .warning).show(on: owner.window)
+            }
+        }
+    }
+    private func signInOrStop() {
+        if tailscale.isSigningIn { return tailscale.stopSigningIn() }
+        tailscale.signIn(open: { [weak self] address in
+            FileApps.open([address]) { title, message in
+                guard let self else { return }
+                Alert(title, message: message, style: .warning).show(on: self.owner.window)
+            }
+        }) { [weak self] problem in
+            guard let self, let problem else { return }
+            Alert(tr("You could not be signed in to Tailscale."), message: problem, style: .warning).show(on: owner.window)
+        }
+    }
+    private func askToSignOut() {
+        Alert(tr("Sign out of Tailscale?"), message: tr("This computer leaves your tailnet until you sign in again."))
+            .button(tr("Sign Out"), role: .destructive) { [weak self] in self?.tailscaleDo { self?.tailscale.signOut($0) } }
+            .button(tr("Cancel"), role: .cancel).show(on: owner.window)
+    }
+    /// Changes something of Tailscale, and says what went wrong.
+    private func tailscaleDo(_ work: @escaping (@escaping (String?) -> Void) -> Void) {
+        work { [weak self] problem in
+            guard let self else { return }
+            showTailscale()
+            if let problem { Alert(tr("Tailscale refused the change."), message: problem, style: .warning).show(on: owner.window) }
         }
     }
     private func showFirewall() {

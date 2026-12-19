@@ -1,5 +1,6 @@
 //! The picture behind all windows. It is read and cut to the size of each screen
-//! in the background, and a new one fades in over the old one.
+//! in the background, and a new one fades in over the old one. Wallpapers stand
+//! still: films are not played, which would keep the processor busy.
 
 use std::{
     io::Write,
@@ -21,10 +22,9 @@ use smithay::{
 
 use crate::{
     elements::Clip,
-    film::{self, is_film, Film},
     frame::Picture,
     graphics::{self, Color},
-    settings::{calm, dark},
+    settings::dark,
     shortcuts::read_settings,
     state::Larkspur,
 };
@@ -105,14 +105,11 @@ struct Choice {
     placement: Placement,
     /// Such as `#1d2b5c`.
     color: String,
-    /// A film rests while the computer runs on its battery.
-    #[serde(rename = "pausesOnBattery")]
-    pauses_on_battery: bool,
 }
 
 impl Default for Choice {
     fn default() -> Self {
-        Self { picture: USUAL.into(), placement: Placement::Fill, color: "#2b3a67".into(), pauses_on_battery: true }
+        Self { picture: USUAL.into(), placement: Placement::Fill, color: "#2b3a67".into() }
     }
 }
 
@@ -138,10 +135,15 @@ impl Choice {
 
 fn ours(name: &str, dark: bool) -> Vec<PathBuf> {
     let shared = std::env::var("XDG_DATA_DIRS").ok().filter(|v| !v.is_empty()).unwrap_or("/usr/local/share:/usr/share".into());
-    // One that moves has a still picture besides.
-    let names = ["-dark.mp4", "-dark.jpg", ".mp4", ".jpg"].map(|end| (dark || !end.starts_with('-')).then(|| format!("{name}{end}")));
+    let names = ["-dark.jpg", ".jpg"].map(|end| (dark || !end.starts_with('-')).then(|| format!("{name}{end}")));
     let folders: Vec<_> = shared.split(':').map(|folder| Path::new(folder).join("backgrounds/larkspur")).collect();
     names.into_iter().flatten().flat_map(|name| folders.iter().map(move |folder| folder.join(&name))).collect()
+}
+
+/// Films, chosen as wallpapers before, are not shown: the picture of Larkspur is in their place.
+fn is_film(file: &Path) -> bool {
+    let ending = file.extension().and_then(|e| e.to_str()).map(str::to_lowercase);
+    ending.is_some_and(|e| ["mp4", "m4v", "mov", "mkv", "webm", "avi", "ogv"].contains(&e.as_str()))
 }
 
 /// What a screen should show: which choice, and how large.
@@ -152,18 +154,6 @@ pub struct Wallpapers {
     choice: Choice,
     /// Counts the choices.
     version: u32,
-    /// Those that play, one for each size of screen.
-    films: Vec<Playing>,
-    is_on_battery: bool,
-}
-
-struct Playing {
-    wish: Wish,
-    film: Film,
-    size: Size<i32, Buffer>,
-    /// Two take turns, as the graphics card may still be drawing the last one.
-    textures: [Option<GlesTexture>; 2],
-    count: usize,
 }
 
 impl Wallpapers {
@@ -173,15 +163,6 @@ impl Wallpapers {
             self.choice = choice;
             self.version += 1;
         }
-    }
-
-    pub fn check_power(&mut self) {
-        self.is_on_battery = film::is_on_battery();
-    }
-
-    /// What plays, for tests: the pictures so far, and whether it goes on.
-    pub fn describe_films(&self) -> String {
-        self.films.iter().map(|p| format!("{}x{} {} {}\n", p.size.w, p.size.h, p.count, p.film.is_playing())).collect()
     }
 
     /// Some pictures have a version for the dark.
@@ -248,14 +229,6 @@ impl Wallpaper {
         self.shown.is_none()
     }
 
-    /// The next picture of a film. Returns false if nothing shows yet.
-    fn go_on(&mut self, texture: &GlesTexture, size: Size<i32, Buffer>) -> bool {
-        let Some(shown) = &mut self.shown else { return false };
-        self.changes += 1;
-        (shown.texture, shown.size, shown.commit) = (texture.clone(), size, CommitCounter::from(self.changes));
-        true
-    }
-
     /// Returns whether it still changes.
     pub fn advance(&mut self, dt: f64) -> bool {
         let Some(shown) = self.shown.as_mut().filter(|_| self.fade < 1.0) else { return false };
@@ -301,82 +274,13 @@ impl Larkspur {
             }
         }
         for wish in wanted {
-            self.read_wallpaper(wish, true);
-        }
-        self.watch_films();
-    }
-
-    /// They play only where they can be seen.
-    fn watch_films(&mut self) {
-        if self.wallpapers.films.is_empty() {
-            return;
-        }
-        let rests = calm() || self.lock.is_dark || self.graphics_lost
-            || self.wallpapers.is_on_battery && self.wallpapers.choice.pauses_on_battery;
-        let seen: Vec<_> = (0..self.screens.len()).filter(|i| !self.is_covered(*i)).map(|i| self.screens[i].wallpaper.wish).collect();
-        let wished = |wish: Wish| self.screens.iter().any(|screen| screen.wallpaper.wish == Some(wish));
-        self.wallpapers.films.retain(|playing| wished(playing.wish));
-        for playing in &mut self.wallpapers.films {
-            playing.film.set_playing(!rests && seen.contains(&Some(playing.wish)));
+            self.read_wallpaper(wish);
         }
     }
 
-    fn play_wallpaper(&mut self, wish: Wish, file: PathBuf) {
-        let size = film::size_for((wish.1.w, wish.1.h).into());
-        let (sender, receiver) = channel::channel();
-        let added = self.loop_handle.insert_source(receiver, move |event, _, state: &mut Larkspur| match event {
-            Event::Msg(Some(pixels)) => state.show_film(wish, pixels),
-            // Then at least a still picture.
-            Event::Msg(None) => {
-                state.wallpapers.films.retain(|playing| playing.wish != wish);
-                state.read_wallpaper(wish, false);
-            }
-            Event::Closed => {}
-        });
-        if let Err(err) = added {
-            return tracing::error!("no wallpaper: {err}");
-        }
-        // It may start anew, such as after the graphics card was reset.
-        self.wallpapers.films.retain(|playing| playing.wish != wish);
-        let choice = &self.wallpapers.choice;
-        let film = Film::play(file, size, choice.placement, choice.color(), sender);
-        self.wallpapers.films.push(Playing { wish, film, size, textures: [None, None], count: 0 });
-    }
-
-    fn show_film(&mut self, wish: Wish, pixels: Vec<u8>) {
-        let Some(playing) = self.wallpapers.films.iter_mut().find(|playing| playing.wish == wish) else { return };
-        let (size, turn, is_first) = (playing.size, playing.count % 2, playing.count == 0);
-        playing.count += 1;
-        let renderer = &mut self.backend.renderer;
-        let shown = if self.graphics_lost {
-            None
-        } else {
-            let texture = match playing.textures[turn].clone() {
-                Some(texture) => renderer.update_memory(&texture, &pixels, Rectangle::from_size(size)).map(|_| texture),
-                None => renderer.import_memory(&pixels, Fourcc::Argb8888, size, false),
-            };
-            texture.inspect_err(|err| tracing::error!("cannot show the wallpaper: {err}")).ok()
-        };
-        // Now and then is enough to know what can be read on it.
-        let is_dark = (playing.count % 60 == 1).then(|| is_dark(&pixels, size));
-        playing.film.recycle(pixels);
-        let Some(texture) = shown else { return };
-        playing.textures[turn] = Some(texture.clone());
-        for screen in self.screens.iter_mut().filter(|screen| screen.wallpaper.wish == Some(wish)) {
-            if is_first || !screen.wallpaper.go_on(&texture, size) {
-                screen.wallpaper.change(texture.clone(), size);
-            }
-            screen.wallpaper.is_dark = is_dark.unwrap_or(screen.wallpaper.is_dark);
-        }
-        self.needs_redraw = true;
-    }
-
-    fn read_wallpaper(&mut self, wish: Wish, may_move: bool) {
+    fn read_wallpaper(&mut self, wish: Wish) {
         let (mut files, color, placement) = (self.wallpapers.choice.files(dark()), self.wallpapers.choice.color(), self.wallpapers.choice.placement);
-        files.retain(|file| file.exists() && (may_move || !is_film(file)));
-        if let Some(film) = files.first().filter(|file| is_film(file)) {
-            return self.play_wallpaper(wish, film.clone());
-        }
+        files.retain(|file| file.exists() && !is_film(file));
         let (sender, receiver) = channel::channel();
         let added = self.loop_handle.insert_source(receiver, move |event, _, state: &mut Larkspur| {
             if let Event::Msg((pixels, size)) = event {
@@ -433,10 +337,17 @@ mod tests {
         assert_eq!(choice("{}"), Choice::default());
         let names = |choice: Choice, dark| -> Vec<String> { choice.files(dark).iter().map(|f| f.file_name().unwrap().to_string_lossy().into()).collect() };
         let dark = names(choice(r#"{"picture": "Silk"}"#), true);
-        assert!(dark[0] == "Silk-dark.mp4" && dark.contains(&"Silk-dark.jpg".into()) && dark.contains(&"Silk.jpg".into()) && dark.last().unwrap() == "Larkspur.jpg");
+        assert!(dark[0] == "Silk-dark.jpg" && dark.contains(&"Silk.jpg".into()) && dark.last().unwrap() == "Larkspur.jpg");
+        assert!(dark.iter().all(|name| name.ends_with(".jpg")));
         assert_eq!(choice(r#"{"picture": "/home/me/cat.png"}"#).files(false)[0], Path::new("/home/me/cat.png"));
         assert!(names(choice(r#"{"picture": "../../secret"}"#), false).iter().all(|name| name.starts_with("Larkspur.")));
         assert!(choice(r##"{"picture": "", "color": "#ff0000", "placement": "fit"}"##).files(true).is_empty());
+    }
+
+    #[test]
+    fn films_stand_aside() {
+        assert!(is_film(Path::new("/a/Sea.MP4")) && is_film(Path::new("b.webm")));
+        assert!(!is_film(Path::new("/a/Sea.jpg")) && !is_film(Path::new("/a/mp4")));
     }
 
     #[test]

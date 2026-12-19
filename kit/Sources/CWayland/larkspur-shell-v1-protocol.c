@@ -68,6 +68,11 @@ static const struct wl_message larkspur_shell_v1_requests[] = {
 	{ "place_new_space", "offff", larkspur_shell_v1_types + 11 },
 	{ "wake", "", larkspur_shell_v1_types + 0 },
 	{ "press_key", "3uu", larkspur_shell_v1_types + 0 },
+	{ "remote_point", "4sffuu", larkspur_shell_v1_types + 0 },
+	{ "remote_move", "4ff", larkspur_shell_v1_types + 0 },
+	{ "remote_button", "4uu", larkspur_shell_v1_types + 0 },
+	{ "remote_scroll", "4ffiiu", larkspur_shell_v1_types + 0 },
+	{ "remote_key", "4uuu", larkspur_shell_v1_types + 0 },
 };
 
 static const struct wl_message larkspur_shell_v1_events[] = {
@@ -103,8 +108,8 @@ static const struct wl_message larkspur_shell_v1_events[] = {
 };
 
 WL_PRIVATE const struct wl_interface larkspur_shell_v1_interface = {
-	"larkspur_shell_v1", 3,
-	13, larkspur_shell_v1_requests,
+	"larkspur_shell_v1", 4,
+	18, larkspur_shell_v1_requests,
 	29, larkspur_shell_v1_events,
 };
 

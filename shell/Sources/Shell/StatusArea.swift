@@ -21,7 +21,7 @@ final class StatusArea {
         banners = Banners(server)
         banners.isCovered = { [unowned self] in list != nil }
         let soon = { [unowned self] in refreshSoon() }
-        observations = [Network.shared.observe(soon), Bluetooth.shared.observe(soon), Audio.shared.observe(soon), Weather.shared.observe(soon), Battery.shared.observe { [unowned self] in warn(); refreshSoon() }]
+        observations = [Network.shared.observe(soon), Bluetooth.shared.observe(soon), Audio.shared.observe(soon), Weather.shared.observe(soon), Tailscale.shared.observe(closely: false, soon), Battery.shared.observe { [unowned self] in warn(); refreshSoon() }]
         Notifications.shared.observe { [unowned self] in list?.refresh(); refreshSoon() }
         store.onChange = soon
         tray.onChange = soon
@@ -75,6 +75,7 @@ final class StatusArea {
         case .bluetooth: Bluetooth.shared.exists
         case .battery: Battery.shared.exists
         case .wiFi: Network.shared.hasWiFi
+        case .tailscale: Tailscale.shared.isTurnedOn
         case .control: true
         }
     }
@@ -307,6 +308,8 @@ final class StatusView: View {
             case .bluetooth:
                 let blue = Bluetooth.shared
                 canvas.draw(.bluetooth, in: bounds, size: 16, weight: 1.6, blue.isOn ? color : color.opacity(0.4))
+            case .tailscale:
+                canvas.draw(.tailnet, in: bounds, size: 17, weight: 1.5, Tailscale.shared.state == .connected ? color : color.opacity(0.4))
             case .wiFi:
                 let network = Network.shared
                 let strength = network.wiFiState == .connected ? network.currentWiFi?.strength ?? 1 : 0
@@ -372,6 +375,7 @@ final class StatusView: View {
             switch part {
             case .page(.wiFi): StatusText.wiFi(.shared)
             case .page(.bluetooth): StatusText.bluetooth(.shared)
+            case .page(.tailscale): Tailscale.shared.summary
             case .page(.battery): "\(Battery.shared.percent), \(Battery.shared.summary)"
             case .page(.weather): now.map { "\(Weather.shared.places[0].name), \(degrees), \($0.sky.title(isDay: $0.isDay))" } ?? ""
             case .page(.sound): tr("\(Int(((Audio.shared.output?.loudness ?? 0) * 100).rounded()))%")

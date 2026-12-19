@@ -37,9 +37,10 @@ Turning it on or off doesn't move your files and you can keep working, but it ta
 |---|---|
 | **Screen pictures and recordings** | Only Larkspur's Screenshot. Other apps can't even see that it is possible |
 | **Showing your screen** (video calls) | Any app, after you pick a screen or window each time. A sign in the menu bar shows it; click it to stop |
+| **Controlling the computer from afar** (RustDesk and other remote-control apps) | Any app, after you pick the screen. A Flathub app may be allowed to come back without asking (*Allow without asking again*); take that back under Remote Control in Settings › Privacy & Security. A sign in the menu bar shows it; click it to stop |
 | **Camera and microphone** | Flathub apps and websites, after a question. Change your answers in Settings › Privacy & Security |
 | **Your files** | Flathub apps see only what you pick in an open or save dialog |
-| **Keys and the clipboard of other apps** | Nobody. Only the window in front gets keys and the clipboard |
+| **Keys and the clipboard of other apps** | Nobody, except an app you let control the computer. Only the window in front gets keys and the clipboard |
 | **Opening at login and running in the background** | Apps you allow; see Settings › Login Items |
 
 **Apps that are not in a container**, such as programs you build or install from a `.deb`, can do

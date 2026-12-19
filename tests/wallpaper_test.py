@@ -24,7 +24,7 @@ check("a picture is there", len(set(usual)) == 3 and all(sum(c) > 0 for c in usu
 
 # --- The window
 start_settings("wallpaper")
-check("the page opens", wait(lambda: node("Photos and Videos"))); settle(); time.sleep(2); shot("1-window")
+check("the page opens", wait(lambda: node("Photos"))); settle(); time.sleep(2); shot("1-window")
 w = windows()[-1]; room = int(dock()["rooms"].split(",")[2].split()[0])
 check("it does not reach under the Dock", w[1] >= 24 and w[1] + w[3] <= HEIGHT - room, (w, dock()))
 tiles = [n.get_name() for n in all_nodes() if n.get_role_name() == "radio button"]
@@ -41,7 +41,7 @@ for _ in range(12):
     if steady(focused)() == "Dunes": break
     key(e.KEY_TAB); pump(0.25)
 check("Tab reaches the one in use", steady(focused)() == "Dunes", steady(focused)())
-key(e.KEY_LEFT); time.sleep(0.2); shot("3-keys"); key(e.KEY_SPACE); check("the keyboard can choose", kept(lambda s: s["picture"] not in ("Dunes", "Larkspur")), chosen())
+key(e.KEY_RIGHT); time.sleep(0.2); shot("3-keys"); key(e.KEY_SPACE); check("the keyboard can choose", kept(lambda s: s["picture"] not in ("Dunes", "Larkspur")), chosen())
 
 # --- Colours
 node("Teal", "radio button").do_action(0); kept(lambda s: s["picture"] == ""); time.sleep(1.2); settle()
@@ -66,37 +66,18 @@ if opened:
     key(e.KEY_SLASH); time.sleep(0.5); type_text("tmp"); key(e.KEY_SLASH); type_text("shell"); key(e.KEY_SLASH); type_text("photos"); key(e.KEY_SLASH); type_text("Half and Half.png"); time.sleep(0.5); shot("8-typed"); key(e.KEY_ENTER); time.sleep(1); settle(); key(e.KEY_ENTER)
     check("and the one opened is used", wait(lambda: chosen()["picture"] == photo, 5), chosen()); time.sleep(1); shot("9-added")
 
-# --- What moves
-def films(): return [(size, int(count), playing == "true") for size, count, playing in (line.split() for line in mdbg.send("films").splitlines())]
-def plays(seconds=1.0):
-    """How many pictures came in that time."""
-    if not films(): return 0
-    before = films()[0][1]; time.sleep(seconds); now = films(); return now[0][1] - before if now else 0
-check("nothing plays behind a still picture", films() == [], films())
+# --- Wallpapers stand still: films are neither played nor offered
+def ffmpeg(): return subprocess.run(["pgrep", "-x", "ffmpeg"], capture_output=True).returncode == 0
 film = "/tmp/shell/photos/Colors.mp4"
-subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=red:size=640x400:rate=60:duration=2,format=rgb24,hue=H=PI*t", "-pix_fmt", "yuv420p", film], check=True)
-write(picture=film, photos=[film]); check("a film plays", wait(lambda: films() and films()[0][1] > 10, 15), films())
-count = plays(2); check("with about thirty pictures each second", 40 <= count <= 66, count)
-check("and starts again at its end", plays(3) > 50)
-a = at(*SPOTS, (WIDTH * .5, HEIGHT * .2)); time.sleep(0.5); b = at(*SPOTS, (WIDTH * .5, HEIGHT * .2)); check("and is seen to move", a != b, (a, b))
-check("it is in the window", wait(lambda: node("Colors", "radio button"))); time.sleep(1); shot("10-film")
-LOOKS = "/tmp/shell/config/larkspur/appearance.json"; before = open(LOOKS).read() if os.path.exists(LOOKS) else "{}"
-def look(**more):
-    with open(LOOKS + ".new", "w") as f: json.dump({**json.loads(before), **more}, f)
-    os.rename(LOOKS + ".new", LOOKS); time.sleep(0.6)
-look(reduceMotion=True); check("it stands still while motion is reduced", plays() == 0, films()); look(); check("and goes on after", plays() > 10, films())
-power = os.environ.get("LARKSPUR_POWER", "/tmp/shell/power"); os.makedirs(power + "/BAT0", exist_ok=True)
-def battery(state):
-    for name, text in (("type", "Battery"), ("status", state)): open(f"{power}/BAT0/{name}", "w").write(text + "\n")
-    mdbg.send("power"); time.sleep(0.6)
-battery("Discharging"); check("it rests on battery", plays() == 0, films())
-write(picture=film, photos=[film], pausesOnBattery=False); time.sleep(1); check("unless told not to", plays() > 10, films())
-battery("Charging"); write(picture=film, photos=[film]); time.sleep(1); check("and plays while charging", plays() > 10, films())
-write(picture="/tmp/shell/photos/broken.mp4"); open("/tmp/shell/photos/broken.mp4", "wb").write(os.urandom(9000)); write(picture="/tmp/shell/photos/broken.mp4", color="#2f7f87"); time.sleep(3); settle()
-check("a damaged one gives way to ours", distance(at(*SPOTS), usual) <= 3 and films() == [], (at(*SPOTS), usual, films()))
-write(picture="Meadow"); check("ours play too", wait(lambda: films() and films()[0][1] > 10, 20), films()); time.sleep(1); shot("11-meadow")
-write(picture="Larkspur"); check("a still one ends it", wait(lambda: films() == [], 10), films()); time.sleep(1)
-check("and its process", wait(lambda: subprocess.run(["pgrep", "-x", "ffmpeg"], capture_output=True).returncode == 1, 5))
+subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=red:size=640x400:rate=30:duration=2", "-pix_fmt", "yuv420p", film], check=True)
+write(picture=film, photos=[film]); time.sleep(2.5); settle()
+check("a film chosen before gives way to ours", distance(at(*SPOTS), usual) <= 3, (at(*SPOTS), usual))
+check("and nothing decodes it", not ffmpeg())
+check("the window does not offer it", not any(n.get_name() == "Colors" and n.get_role_name() == "radio button" for n in all_nodes()), texts())
+check("nor anything that moves", "Moving" not in texts() and "Rest while on battery" not in texts(), texts()); shot("10-no-film")
+write(picture="", color="#2f7f86"); time.sleep(1.5); settle(); plain = at(*SPOTS)
+write(picture="Meadow"); time.sleep(2.5); settle(); a = at(*SPOTS, (WIDTH * .5, HEIGHT * .2)); time.sleep(1); b = at(*SPOTS, (WIDTH * .5, HEIGHT * .2))
+check("ours that moved before stand still", a == b and distance(a[:3], plain) > 12, (a, b, plain)); check("without a process for it", not ffmpeg()); shot("11-meadow")
 
 # --- Both at once, and after the graphics were lost
 write(picture="Silk"); time.sleep(0.02); write(picture="Aurora"); time.sleep(2.5); settle(); aurora = at(*SPOTS)

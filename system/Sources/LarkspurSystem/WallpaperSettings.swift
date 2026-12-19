@@ -1,7 +1,8 @@
 import Foundation
 import LarkspurKit
 
-/// What is behind all windows. The window server reads this.
+/// What is behind all windows. The window server reads this. Wallpapers stand still:
+/// films are not offered, and one chosen before gives way to Larkspur's picture.
 public struct WallpaperSettings: Codable, Equatable {
     public enum Placement: String, Codable, CaseIterable {
         case fill, fit, center
@@ -19,8 +20,6 @@ public struct WallpaperSettings: Codable, Equatable {
     public var color = "#2b3a67"
     /// Those the user added, the latest first.
     public var photos: [String] = []
-    /// One that moves rests while the computer runs on its battery.
-    public var pausesOnBattery = true
 
     public static let store = SettingsStore<WallpaperSettings>("wallpaper", initial: .init())
 
@@ -29,7 +28,8 @@ public struct WallpaperSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let new = try? c.decode(T.self, forKey: key) { value = new } }
         read(.picture, &picture); read(.placement, &placement); read(.color, &color); read(.photos, &photos)
-        read(.pausesOnBattery, &pausesOnBattery)
+        photos.removeAll(where: Self.isFilm)
+        if picture.hasPrefix("/"), Self.isFilm(picture) { picture = "Larkspur" }
     }
 
     public static let colors: [(name: String, hex: String)] = [
@@ -37,23 +37,23 @@ public struct WallpaperSettings: Codable, Equatable {
         (tr("Moss"), "#5d7f5a"), (tr("Teal"), "#2f7f86"), (tr("Sky"), "#6ba3d6"), (tr("Silver"), "#a9aeb8"), (tr("Graphite"), "#3a3d45"),
     ]
 
-    /// What moves. The window server knows the same endings.
-    public static let films: Set = ["mp4", "m4v", "mov", "mkv", "webm", "avi", "ogv", "gif"]
+    /// Films are no wallpapers. The window server knows the same endings.
+    public static let films: Set = ["mp4", "m4v", "mov", "mkv", "webm", "avi", "ogv"]
     public static func isFilm(_ path: String) -> Bool { films.contains((path as NSString).pathExtension.lowercased()) }
-    public static var endings: Set<String> { Thumbnail.endings.union(films.filter(Thumbnail.canDraw)) }
+    /// A moving GIF shows its first picture.
+    public static var endings: Set<String> { Thumbnail.endings.subtracting(films) }
 
-    /// Ours, with their still pictures, Larkspur first.
-    public static func ours(isDark: Bool) -> [(name: String, file: String, isMoving: Bool)] {
+    /// Ours, Larkspur first.
+    public static func ours(isDark: Bool) -> [(name: String, file: String)] {
         let folders = DesktopEntry.folders.map { $0.replacingOccurrences(of: "/applications", with: "/backgrounds/larkspur") }
-        var found: [String: String] = [:], moving: Set<String> = []
+        var found: [String: String] = [:]
         for folder in folders.reversed() {
             for file in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where file.hasSuffix(".jpg") && !file.hasSuffix("-dark.jpg") {
                 let name = String(file.dropLast(4)), dark = "\(folder)/\(name)-dark.jpg"
-                if FileManager.default.fileExists(atPath: "\(folder)/\(name).mp4") { moving.insert(name) }
                 found[name] = isDark && FileManager.default.fileExists(atPath: dark) ? dark : "\(folder)/\(file)"
             }
         }
-        return found.sorted { ($0.key != "Larkspur" ? 1 : 0, $0.key) < ($1.key != "Larkspur" ? 1 : 0, $1.key) }.map { ($0.key, $0.value, moving.contains($0.key)) }
+        return found.sorted { ($0.key != "Larkspur" ? 1 : 0, $0.key) < ($1.key != "Larkspur" ? 1 : 0, $1.key) }.map { ($0.key, $0.value) }
     }
 
     public mutating func add(photos new: [String]) {

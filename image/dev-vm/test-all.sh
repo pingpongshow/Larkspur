@@ -172,6 +172,7 @@ run "Alarms that wake the computer" SHELL_BAR=1 APP="sleep infinity" ./test.sh w
 run "Printing web pages" SHELL_BAR=1 FILES=1 ./test.sh browser_print_test
 run "screenshots" SHELL_BAR=1 PREVIEW_HOME=1 CAPTURE=1 ARGS=Pictures/Scene.png ./test.sh screenshot_test
 run "another app shows the screen" SHELL_BAR=1 CAPTURE=1 APP="sleep infinity" ./test.sh sharing_test
+run "another app controls the computer" SHELL_BAR=1 STATUS=1 CAPTURE=1 APP="sleep infinity" ./test.sh remote_control_test
 run "Applications and Utilities" SHELL_BAR=1 FILES=1 FILES_CONFIG=/tmp/shell/config SHELL_ENV="HOME=/tmp/files-home CFFIXED_USER_HOME=/tmp/files-home" ./test.sh apps_folder_test
 run "apps at rest" SHELL_BAR=1 APP="sleep infinity" ./test.sh idle_test
 monitor='XDG_CONFIG_HOME=/tmp/shell/config exec $HOME/larkspur/apps/ActivityMonitor/.build/release/ActivityMonitor'

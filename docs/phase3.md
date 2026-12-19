@@ -150,6 +150,8 @@ screen light have only been tried with a pretended computer; real devices wait f
 
 ## Wallpapers that move
 
+*Taken out on 2026-12-18: wallpapers stand still (see the decision log in PLAN.md). What follows is how they worked.*
+
 Three come with the system: **Meadow, Flow and Drift**, each in a light and a dark version. Any film or moving GIF of your own works too (Settings, Wallpaper).
 
 - They play 30 pictures a second, and stand still while a window covers the screen, while it is locked or off, with reduced motion, and on battery if you like.

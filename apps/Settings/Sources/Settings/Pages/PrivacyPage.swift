@@ -8,6 +8,7 @@ final class PrivacyPage: Page {
     private var diskTitle: Heading!
     private let permissions = Permissions()
     private var devices: [(device: Permissions.Device, card: Card)] = []
+    private var controlCard: Card!
     private lazy var questions = DiskQuestions(owner.window)
 
     override func build() {
@@ -17,7 +18,8 @@ final class PrivacyPage: Page {
             let card = add(device.title, [Row(device.none)])
             devices.append((device, card))
         }
-        add(Note(tr("Websites and apps in containers ask first, and can be stopped here at any time. Other apps, like those of Larkspur, reach them without asking. To show your screen, every app has to ask each time, and you choose what it sees. The menu bar tells when the microphone is used or the screen is shown.")))
+        controlCard = add(tr("Remote Control"), [Row(tr("No app may control this computer without asking"))])
+        add(Note(tr("Websites and apps in containers ask first, and can be stopped here at any time. Other apps, like those of Larkspur, reach the camera and the microphone without asking. To show your screen or control the computer, every app has to ask, and you choose what it sees. Apps for remote control, like RustDesk, may be allowed to come back without asking; they are listed under Remote Control. The menu bar tells when the microphone is used or the screen is shown.")))
         permissions.onChange = { [weak self] in self?.showPermissions() }
         permissions.read()
         diskTitle = Heading(tr("Disk Encryption"))
@@ -41,6 +43,11 @@ final class PrivacyPage: Page {
                 return Row(name, icon: AppMark(app.id, name: name), button)
             })
         }
+        controlCard.show(permissions.controllers.isEmpty ? [Row(tr("No app may control this computer without asking"))] : permissions.controllers.map { app in
+            let button = Button(tr("Remove")) { [unowned self] in permissions.forgetController(app.id) }
+            button.accessibilityLabel = tr("\(app.name) may no longer control this computer without asking")
+            return Row(app.name, note: tr("May see and control this computer without asking"), icon: AppMark(app.id, name: app.name), button)
+        })
         setNeedsLayout()
     }
     override func refresh() {
@@ -73,6 +80,10 @@ final class Permissions {
     }
     struct App { var id: String, name: String, isAllowed: Bool }
     private(set) var apps: [Device: [App]] = [:]
+    /// Apps let see and control the computer without asking again, such as RustDesk.
+    private(set) var controllers: [App] = []
+    /// Where the shell keeps them.
+    private static let controlTable = "larkspur", controlID = "remote-control"
     var onChange: () -> Void = {}
     private static let name = "org.freedesktop.impl.portal.PermissionStore", path = "/org/freedesktop/impl/portal/PermissionStore"
     private var changes: Bus.Subscription?
@@ -80,9 +91,10 @@ final class Permissions {
     func read() {
         if changes == nil {
             changes = Bus.session.subscribe(Self.name, Self.path, Self.name, "Changed") { [weak self] signal in
-                if signal.arguments.first?.string == "devices" { self?.read() }
+                if signal.arguments.first?.string == "devices" || signal.arguments.first?.string == Self.controlTable { self?.read() }
             }
         }
+        readControllers()
         for device in Device.allCases {
             Bus.session.call(Self.name, Self.path, Self.name, "Lookup", [.string("devices"), .string(device.rawValue)]) { [weak self] result in
                 guard let self else { return }
@@ -96,6 +108,20 @@ final class Permissions {
                 onChange()
             }
         }
+    }
+    private func readControllers() {
+        Bus.session.call(Self.name, Self.path, Self.name, "Lookup", [.string(Self.controlTable), .string(Self.controlID)]) { [weak self] result in
+            guard let self else { return }
+            var all: [App] = []
+            if case .success(let a) = result, let list = a.first {
+                all = list.dictionary.filter { !$0.key.isEmpty && $0.value.items.first?.string == "yes" }.map { App(id: $0.key, name: DesktopEntry.find($0.key)?.name ?? $0.key, isAllowed: true) }
+            }
+            controllers = all.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            onChange()
+        }
+    }
+    func forgetController(_ app: String) {
+        Bus.session.call(Self.name, Self.path, Self.name, "DeletePermission", [.string(Self.controlTable), .string(Self.controlID), .string(app)]) { [weak self] _ in self?.readControllers() }
     }
     func set(_ device: Device, _ app: String, _ isAllowed: Bool) {
         Bus.session.call(Self.name, Self.path, Self.name, "SetPermission", [.string("devices"), .bool(true), .string(device.rawValue), .string(app), .array("s", [.string(isAllowed ? "yes" : "no")])]) { [weak self] result in

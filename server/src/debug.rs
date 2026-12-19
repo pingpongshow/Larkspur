@@ -124,11 +124,6 @@ impl Larkspur {
             }
             ("devices", _) => self.devices.describe(),
             ("bar", _) => format!("{}\n", self.space.elements().last().map_or(0, |w| w.bar())),
-            ("films", _) => self.wallpapers.describe_films(),
-            ("power", _) => {
-                self.wallpapers.check_power();
-                "ok\n".into()
-            }
             ("tempo", factor) => {
                 self.tempo = factor.parse().unwrap_or(1.0);
                 "ok\n".into()

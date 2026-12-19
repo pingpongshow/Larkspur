@@ -4,6 +4,9 @@
 //! its private connection. It speaks the interfaces that `wayvnc` knows. What
 //! it types and clicks takes the same path as the PC's own keyboard and mouse,
 //! so that shortcuts, menus and window edges work the same from afar.
+//!
+//! Apps let control the computer through the desktop portal, such as RustDesk,
+//! come the same way through the shell, which asked the user first.
 
 use std::{
     collections::HashSet,
@@ -522,7 +525,7 @@ impl Dispatch<ZwpVirtualKeyboardV1, KeyboardData> for Larkspur {
 impl Larkspur {
     /// Some viewers send "A" without ever pressing Shift. The program then asks
     /// for Shift during this key alone.
-    fn remote_key(&mut self, key: u32, pressed: bool, modifiers: Option<u32>, time: u32) {
+    pub fn remote_key(&mut self, key: u32, pressed: bool, modifiers: Option<u32>, time: u32) {
         self.somebody_is_there();
         let keyboard = self.seat.get_keyboard().unwrap();
         let before = keyboard.modifier_state();
@@ -549,5 +552,95 @@ impl Larkspur {
             let seat = self.seat.clone();
             KeyboardTarget::modifiers(&focus, &seat, self, keyboard.modifier_state(), SERIAL_COUNTER.next_serial());
         }
+    }
+}
+
+// ---- Apps let control the computer through the portal ----
+
+impl Larkspur {
+    fn now(&self) -> u32 {
+        self.start_time.elapsed().as_millis() as u32
+    }
+
+    /// To a place of a picture of a screen, as large as the app was sent it.
+    pub fn remote_point(&mut self, screen: &str, x: f64, y: f64, width: u32, height: u32) {
+        self.somebody_is_there();
+        let Some(screen) = self.screens.iter().find(|s| s.name == screen) else { return };
+        let Some(area) = self.space.output_geometry(&screen.output) else { return };
+        if width == 0 || height == 0 {
+            return;
+        }
+        let at = (x.clamp(0.0, width as f64) / width as f64 * area.size.w as f64, y.clamp(0.0, height as f64) / height as f64 * area.size.h as f64);
+        let time = self.now();
+        self.pointer_moved(area.loc.to_f64() + Point::from(at), time);
+    }
+
+    pub fn remote_move(&mut self, dx: f64, dy: f64) {
+        self.somebody_is_there();
+        let pos = self.seat.get_pointer().unwrap().current_location() + Point::from((dx, dy));
+        let time = self.now();
+        self.pointer_moved(pos, time);
+    }
+
+    pub fn remote_button(&mut self, button: u32, pressed: bool) {
+        self.somebody_is_there();
+        let time = self.now();
+        self.press_button(button, if pressed { ButtonState::Pressed } else { ButtonState::Released }, time);
+    }
+
+    /// As a trackpad does, or by steps of a wheel.
+    pub fn remote_scroll(&mut self, dx: f64, dy: f64, steps: (i32, i32), finished: bool) {
+        self.somebody_is_there();
+        let mut frame = AxisFrame::new(self.now());
+        if steps != (0, 0) {
+            frame = frame.source(AxisSource::Wheel);
+            for (axis, n) in [(Axis::Horizontal, steps.0), (Axis::Vertical, steps.1)] {
+                if n != 0 {
+                    let n = n.clamp(-100, 100);
+                    frame = frame.value(axis, n as f64 * 15.0).v120(axis, n * 120);
+                }
+            }
+        } else {
+            frame = frame.source(AxisSource::Finger);
+            for (axis, value) in [(Axis::Horizontal, dx), (Axis::Vertical, dy)] {
+                if value != 0.0 {
+                    frame = frame.value(axis, value);
+                }
+                if finished {
+                    frame = frame.stop(axis);
+                }
+            }
+        }
+        self.scroll_by(frame);
+    }
+
+    /// A key as the kernel numbers it, or the key of the user's layout with a symbol.
+    pub fn remote_typed(&mut self, key: u32, is_symbol: bool, pressed: bool) {
+        let time = self.now();
+        if !is_symbol {
+            if key < 0x300 {
+                self.remote_key(key, pressed, None, time);
+            }
+            return;
+        }
+        let Some((code, modifiers)) = self.key_with_symbol(key) else { return };
+        self.remote_key(code, pressed, Some(modifiers), time);
+    }
+
+    /// The key of the layout in use that types a symbol, with Shift and Option as it needs.
+    fn key_with_symbol(&mut self, symbol: u32) -> Option<(u32, u32)> {
+        let keyboard = self.seat.get_keyboard().unwrap();
+        keyboard.with_xkb_state(self, |context| {
+            let xkb = context.xkb().lock().unwrap();
+            // SAFETY: the keymap does not outlive the lock.
+            let (keymap, layout) = (unsafe { xkb.keymap() }, xkb.active_layout());
+            // Plain keys first, then with Shift, with Option, with both.
+            [0, SHIFT, LEVEL3, SHIFT | LEVEL3].into_iter().enumerate().find_map(|(level, modifiers)| {
+                (1..0x300u32).find_map(|code| {
+                    let symbols = keymap.key_get_syms_by_level((code + 8).into(), layout.0, level as u32);
+                    (symbols.len() == 1 && symbols[0].raw() == symbol).then_some((code, modifiers))
+                })
+            })
+        })
     }
 }

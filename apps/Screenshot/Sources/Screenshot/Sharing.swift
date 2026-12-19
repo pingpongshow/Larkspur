@@ -5,10 +5,17 @@ import LarkspurSystem
 
 /// Another app wants to show the screen to somebody. The shell hears that from the
 /// desktop portal, and has the window server start us. Here the user chooses what
-/// is shown, and that is passed on as long as it is needed.
+/// is shown, and that is passed on as long as it is needed. An app that also wants to
+/// control the computer, such as RustDesk, is asked for that in the same place.
 final class Sharing {
     static let name = "org.larkspur.Shell", path = "/org/larkspur/Sharing", interface = "org.larkspur.Sharing"
-    struct Request { var id: UInt32, app: String, kinds: UInt32, showsPointer: Bool }
+    struct Request {
+        var id: UInt32, app: String, kinds: UInt32, showsPointer: Bool
+        /// It may also use the keyboard and the pointer; the answer may be kept for the next time.
+        var controls = false, mayRemember = false
+        /// The screen it was let see before, without asking again.
+        var screen = ""
+    }
     private let connection: Connection
     private var pickers: [UInt32: SharePicker] = [:], streams: [UInt32: ShareStream] = [:], ending: Bus.Subscription?, asking = 0
     /// Something has begun or ended.
@@ -31,8 +38,9 @@ final class Sharing {
         Bus.session.call(Self.name, Self.path, Self.interface, "Next") { [self] result in
             asking -= 1
             defer { onChange() }
-            guard case .success(let a) = result, a.count == 4, case .uint32(let id) = a[0], let app = a[1].string, case .uint32(let kinds) = a[2], let pointer = a[3].bool else { return }
-            ask(Request(id: id, app: app, kinds: kinds, showsPointer: pointer))
+            guard case .success(let a) = result, a.count == 7, case .uint32(let id) = a[0], let app = a[1].string, case .uint32(let kinds) = a[2], let pointer = a[3].bool,
+                  let controls = a[4].bool, let mayRemember = a[5].bool, let screen = a[6].string else { return }
+            ask(Request(id: id, app: app, kinds: kinds, showsPointer: pointer, controls: controls, mayRemember: mayRemember, screen: screen))
         }
     }
     func stop() {
@@ -44,19 +52,26 @@ final class Sharing {
 
     private func tell(_ what: String, _ id: UInt32, _ more: [BusValue] = []) { Bus.session.call(Self.name, Self.path, Self.interface, what, [.uint32(id)] + more) { _ in } }
     private func ask(_ request: Request) {
+        // Let before, with nobody there to ask: the same screen again, while it is there.
+        if !request.screen.isEmpty, let screen = Application.shared.screens.first(where: { $0.name == request.screen }) {
+            return begin(SharePicker.Choice(screen: screen, window: nil, title: ""), request, remember: true)
+        }
         connection.listWindows { [self] windows in
-            pickers[request.id] = SharePicker(connection, request, request.kinds & 2 == 0 ? [] : windows) { [self] choice in
+            pickers[request.id] = SharePicker(connection, request, request.kinds & 2 == 0 ? [] : windows) { [self] choice, remember in
                 pickers[request.id] = nil
-                if let choice { begin(choice, request) } else { tell("Refused", request.id) } // never shown
+                if let choice { begin(choice, request, remember: remember) } else { tell("Refused", request.id) } // never shown
                 onChange()
             }
             onChange()
         }
     }
-    private func begin(_ choice: SharePicker.Choice, _ request: Request) {
+    private func begin(_ choice: SharePicker.Choice, _ request: Request, remember: Bool) {
         let stream = ShareStream(connection, choice, pointer: request.showsPointer)
         streams[request.id] = stream
-        stream.onStart = { [unowned self, unowned stream] node in tell("Shared", request.id, [.uint32(node), .int32(Int32(stream.width)), .int32(Int32(stream.height)), .uint32(choice.window == nil ? 1 : 2)]) } // never shown
+        let screen = choice.window == nil ? choice.screen.name : ""
+        stream.onStart = { [unowned self, unowned stream] node in
+            tell("Shared", request.id, [.uint32(node), .int32(Int32(stream.width)), .int32(Int32(stream.height)), .uint32(choice.window == nil ? 1 : 2), .string(screen), .bool(remember)]) // never shown
+        }
         stream.onEnd = { [unowned self, unowned stream] in
             guard streams[request.id] === stream else { return }
             streams[request.id] = nil
@@ -143,25 +158,31 @@ final class ShareStream {
 /// "Firefox wants to share your screen", with all there is as small pictures.
 final class SharePicker {
     struct Choice { var screen: Screen, window: Connection.Window?, title: String }
-    private let window: Window, done: (Choice?) -> Void, tiles: [ShareTile], share = Button(tr("Share"), style: .prominent) {}
-    private var isOver = false, chosen: Int?
+    private let window: Window, done: (Choice?, Bool) -> Void, tiles: [ShareTile], share: Button
+    private var isOver = false, chosen: Int?, remember: Checkbox?
 
-    init(_ connection: Connection, _ request: Sharing.Request, _ windows: [Connection.Window], _ done: @escaping (Choice?) -> Void) {
+    init(_ connection: Connection, _ request: Sharing.Request, _ windows: [Connection.Window], _ done: @escaping (Choice?, Bool) -> Void) {
         self.done = done
         let screens = Application.shared.screens
         var choices = request.kinds & 1 == 0 ? [] : screens.enumerated().map { Choice(screen: $1, window: nil, title: screens.count == 1 ? tr("Entire Screen") : tr("Screen \($0 + 1)")) }
         for w in windows { if let screen = screens.first(where: { $0.name == w.screen }) { choices.append(Choice(screen: screen, window: w, title: w.title.isEmpty ? tr("Window") : w.title)) } }
         tiles = choices.map(ShareTile.init)
-        window = Window(title: tr("Share Your Screen"), size: Size(660, 480), minimumSize: Size(480, 360))
-        let cancel = Button(tr("Don’t Allow")) {}, title = Label(tr("“\(request.app)” wants to show your screen to others."), font: Font(size: 15, weight: 650), maxLines: 2)
+        share = Button(request.controls ? tr("Allow") : tr("Share"), style: .prominent) {}
+        window = Window(title: request.controls ? tr("Control This Computer") : tr("Share Your Screen"), size: Size(660, 480), minimumSize: Size(480, 360))
+        let cancel = Button(tr("Don’t Allow")) {}
+        let title = Label(request.controls ? tr("“\(request.app)” wants to see and control this computer.") : tr("“\(request.app)” wants to show your screen to others."), font: Font(size: 15, weight: 650), maxLines: 2)
         title.isHeading = true
-        let text = Label(tr("Choose what they can see. The menu bar shows it as long as it goes on, and ends it."), font: Font(size: 12.5), isSecondary: true, maxLines: 2)
-        window.content.addSubview(Filling(PickerBody(title, text, tiles, [cancel, share])))
+        let text = Label(request.controls ? tr("Whoever uses it from afar can type and use the pointer as you can. Choose the screen. The menu bar shows it as long as it goes on, and ends it.")
+                                          : tr("Choose what they can see. The menu bar shows it as long as it goes on, and ends it."), font: Font(size: 12.5), isSecondary: true, maxLines: 3)
+        if request.mayRemember { remember = Checkbox(tr("Allow without asking again"), state: .on) }
+        window.content.addSubview(Filling(PickerBody(title, text, tiles, [cancel, share], remember)))
         share.isEnabled = false
         for (i, tile) in tiles.enumerated() {
             tile.onPress = { [unowned self] in choose(i) }
             tile.onOpen = { [unowned self] in choose(i); finish(choices[i]) }
         }
+        // One screen to control is the answer already; only Allow is left.
+        if request.controls, tiles.count == 1 { choose(0) }
         cancel.action = { [unowned self] in finish(nil) }
         share.action = { [unowned self] in if let chosen { finish(choices[chosen]) } }
         window.onClose = { [unowned self] in finish(nil) }
@@ -177,6 +198,7 @@ final class SharePicker {
         window.activate()
     }
     func close() { guard !isOver else { return }; isOver = true; window.close() }
+    private var remembers: Bool { remember?.state == .on }
     private func choose(_ i: Int) {
         chosen = i
         for (n, tile) in tiles.enumerated() { tile.isChosen = n == i }
@@ -188,7 +210,8 @@ final class SharePicker {
         isOver = true
         window.close()
         // Its button is still at work.
-        Application.shared.loop.post { [done] in withExtendedLifetime(self) { done(choice) } }
+        let remembers = remembers
+        Application.shared.loop.post { [done] in withExtendedLifetime(self) { done(choice, remembers) } }
     }
 }
 
@@ -226,7 +249,7 @@ private final class ShareTile: PressControl {
     }
 }
 private final class PickerBody: View {
-    private let title: Label, text: Label, grid: Grid, scroller: ScrollView, buttons: [Button]
+    private let title: Label, text: Label, grid: Grid, scroller: ScrollView, buttons: [Button], option: Checkbox?
     private final class Grid: View {
         let tiles: [ShareTile]
         init(_ tiles: [ShareTile]) { self.tiles = tiles; super.init(); tiles.forEach(addSubview) }
@@ -237,17 +260,21 @@ private final class PickerBody: View {
             for (i, tile) in tiles.enumerated() { let col = Theme.isRightToLeft ? n - 1 - i % n : i % n; tile.frame = Rect(Double(col) * (w + 12), 4 + Double(i / n) * 162, w, 150) }
         }
     }
-    init(_ title: Label, _ text: Label, _ tiles: [ShareTile], _ buttons: [Button]) {
-        (self.title, self.text, self.buttons, grid) = (title, text, buttons, Grid(tiles))
+    init(_ title: Label, _ text: Label, _ tiles: [ShareTile], _ buttons: [Button], _ option: Checkbox? = nil) {
+        (self.title, self.text, self.buttons, self.option, grid) = (title, text, buttons, option, Grid(tiles))
         scroller = ScrollView(grid)
         super.init()
-        for view in [title, text, scroller] + buttons as [View] { addSubview(view) }
+        for view in [title, text, scroller] + buttons + [option].compactMap { $0 } as [View] { addSubview(view) }
     }
     override func layout() {
-        let w = bounds.width - 40
+        let w = bounds.width - 40, top = text.naturalSize(forWidth: w).height > 36 ? 100.0 : 84.0
         title.frame = Rect(20, 16, w, 22)
-        text.frame = Rect(20, 42, w, 34)
-        scroller.frame = Rect(20, 84, w, max(0, bounds.height - 84 - 60))
+        text.frame = Rect(20, 42, w, top - 50)
+        scroller.frame = Rect(20, top, w, max(0, bounds.height - top - 60))
+        if let option {
+            let size = option.naturalSize()
+            option.frame = Rect(Theme.isRightToLeft ? bounds.width - 20 - size.width : 20, bounds.height - 18 - 28 + (28 - size.height) / 2, size.width, size.height)
+        }
         var x = bounds.width - 20
         for button in buttons.reversed() {
             let size = button.naturalSize()

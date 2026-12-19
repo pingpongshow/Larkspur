@@ -782,6 +782,13 @@ impl Dispatch<LarkspurShellV1, ()> for Larkspur {
             larkspur_shell_v1::Request::UseLayout { index } => state.use_layout(*index),
             larkspur_shell_v1::Request::Lock => state.lock(),
             larkspur_shell_v1::Request::PressKey { key, pressed } => state.press_screen_key(*key, *pressed != 0),
+            larkspur_shell_v1::Request::RemotePoint { screen, x, y, width, height } => state.remote_point(screen, *x, *y, *width, *height),
+            larkspur_shell_v1::Request::RemoteMove { dx, dy } => state.remote_move(*dx, *dy),
+            larkspur_shell_v1::Request::RemoteButton { button, pressed } => state.remote_button(*button, *pressed != 0),
+            larkspur_shell_v1::Request::RemoteScroll { dx, dy, steps_x, steps_y, finished } => {
+                state.remote_scroll(*dx, *dy, (*steps_x, *steps_y), *finished != 0)
+            }
+            larkspur_shell_v1::Request::RemoteKey { key, is_symbol, pressed } => state.remote_typed(*key, *is_symbol != 0, *pressed != 0),
             larkspur_shell_v1::Request::Wake => {
                 state.somebody_is_there();
             }

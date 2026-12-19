@@ -142,6 +142,28 @@ final class WindowServer {
     func lock() { larkspur_shell_v1_lock(object) }
     /// A key of the keyboard on the screen, numbered as the kernel numbers keys.
     func pressKey(_ code: UInt32, _ pressed: Bool) { larkspur_shell_v1_press_key(object, code, pressed ? 1 : 0) }
+    /// What an app that was let control the computer does with the pointer and the keyboard.
+    enum Remote {
+        /// To a place of a picture of a screen that was so large.
+        case point(screen: String, x: Double, y: Double, width: Int, height: Int)
+        case move(dx: Double, dy: Double)
+        case button(UInt32, pressed: Bool)
+        /// By so much as a trackpad, or by steps of a wheel.
+        case scroll(dx: Double, dy: Double, finished: Bool)
+        case steps(x: Int32, y: Int32)
+        /// Numbered as the kernel numbers keys, or an xkb key symbol.
+        case key(UInt32, isSymbol: Bool, pressed: Bool)
+    }
+    func remote(_ what: Remote) {
+        switch what {
+        case let .point(screen, x, y, width, height): larkspur_shell_v1_remote_point(object, screen, wl_fixed_from_double(x), wl_fixed_from_double(y), UInt32(clamping: width), UInt32(clamping: height))
+        case let .move(dx, dy): larkspur_shell_v1_remote_move(object, wl_fixed_from_double(dx), wl_fixed_from_double(dy))
+        case let .button(button, pressed): larkspur_shell_v1_remote_button(object, button, pressed ? 1 : 0)
+        case let .scroll(dx, dy, finished): larkspur_shell_v1_remote_scroll(object, wl_fixed_from_double(dx), wl_fixed_from_double(dy), 0, 0, finished ? 1 : 0)
+        case let .steps(x, y): larkspur_shell_v1_remote_scroll(object, 0, 0, x, y, 0)
+        case let .key(key, isSymbol, pressed): larkspur_shell_v1_remote_key(object, key, isSymbol ? 1 : 0, pressed ? 1 : 0)
+        }
+    }
     /// Displays come on for something urgent.
     func wake() { larkspur_shell_v1_wake(object) }
     /// Everything ends, and the login screen comes back.
@@ -181,7 +203,7 @@ final class WindowServer {
         Self.current = self
         Application.shared.forEachGlobal { [unowned self] registry, name, interface in
             guard interface == "larkspur_shell_v1", object == nil else { return }
-            object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_shell_v1(), 3))
+            object = OpaquePointer(wl_registry_bind(registry, name, cwl_larkspur_shell_v1(), 4))
             larkspur_shell_v1_add_listener(object, Self.listener, Unmanaged.passUnretained(self).toOpaque())
         }
     }

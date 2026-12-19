@@ -3,12 +3,13 @@ import Foundation
 
 /// What can be opened from the end of the menu bar, besides the notifications.
 public enum StatusPage: String, CaseIterable, Codable {
-    case weather, sound, bluetooth, battery, wiFi, control
+    case weather, sound, bluetooth, tailscale, battery, wiFi, control
     public var title: String {
         switch self {
         case .weather: tr("Weather")
         case .sound: tr("Sound")
         case .bluetooth: tr("Bluetooth")
+        case .tailscale: tr("Tailscale")
         case .battery: tr("Battery")
         case .wiFi: tr("Wi-Fi")
         case .control: tr("Control Center")
@@ -31,6 +32,7 @@ public struct StatusSettings: Codable, Equatable {
         showsPercent = (try? c.decode(Bool.self, forKey: .showsPercent)) ?? true
         controls = try? c.decode([String].self, forKey: .controls)
     }
-    public static func isUsual(_ page: StatusPage) -> Bool { page == .wiFi || page == .battery || page == .control }
+    /// Tailscale shows once it is turned on.
+    public static func isUsual(_ page: StatusPage) -> Bool { page == .wiFi || page == .battery || page == .control || page == .tailscale }
     public func shows(_ page: StatusPage) -> Bool { page == .control || shown[page.rawValue] ?? Self.isUsual(page) }
 }

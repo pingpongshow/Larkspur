@@ -50,7 +50,6 @@ mod state;
 mod switcher;
 mod text_input;
 mod touch;
-mod film;
 mod wallpaper;
 mod window;
 mod windows;
@@ -72,7 +71,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .init();
 
-    film::decode_if_asked();
     if wallpaper::read_if_asked() {
         return Ok(());
     }

@@ -27,6 +27,7 @@ final class ControlCenter: View, PanelContent {
         case .sound: SoundPage()
         case .battery: BatteryPage()
         case .weather: WeatherPage()
+        case .tailscale: TailscalePage()
         }
         content.center = self
         addSubview(content)
@@ -496,10 +497,131 @@ final class WiFiPage: ControlPage {
         override func layout() { stack.frame = bounds }
     }
     /// As high as what is in it, up to a point.
-    private final class Limited: View {
-        private let inner: View, document: View, most: Double
-        init(_ inner: View, _ document: View, most: Double) { (self.inner, self.document, self.most) = (inner, document, most); super.init(); addSubview(inner) }
-        override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 280, min(most, document.naturalSize(forWidth: width).height)) }
-        override func layout() { inner.frame = bounds }
+}
+
+/// A list that scrolls once it is taller than `most`.
+final class Limited: View {
+    private let inner: View, document: View, most: Double
+    init(_ inner: View, _ document: View, most: Double) { (self.inner, self.document, self.most) = (inner, document, most); super.init(); addSubview(inner) }
+    override func naturalSize(forWidth width: Double? = nil) -> Size { Size(width ?? 280, min(most, document.naturalSize(forWidth: width).height)) }
+    override func layout() { inner.frame = bounds }
+}
+
+/// Tailscale: connected or not, this computer and the others of the tailnet, and the exit node.
+/// A device is clicked to copy its address, as in Tailscale's own menu on the Mac.
+final class TailscalePage: ControlPage {
+    private let tailscale = Tailscale.shared, list = Stack(.vertical, spacing: 2), scroller: ScrollView
+    private var toggle: Switch!, problem = "", copied: String?, busy = false
+    /// What is shown now, so that the list changes only when something in it does.
+    private struct Shown: Equatable { var state: Tailscale.State, me: Tailscale.Device?, devices: [Tailscale.Device], exitNode: Tailscale.Device?, isSigningIn: Bool, problem: String, copied: String?, busy: Bool }
+    private var shown: Shown?
+
+    override init(frame: Rect = Rect(0, 0, 0, 0)) { scroller = ScrollView(list); super.init(frame: frame) }
+
+    override func build() {
+        toggle = Switch(isOn: false) { [unowned self] on in act(on ? tailscale.connect : tailscale.disconnect) }
+        addTitle(tr("Tailscale"), toggle)
+        stack.addSubview(Limited(scroller, list, most: 400))
+        addSettings(tr("Tailscale Settings…"), .network)
+        watch(tailscale.observe { [unowned self] in refresh() })
+    }
+
+    override func refresh() {
+        let state = tailscale.state
+        toggle.isOn = state == .connected || state == .connecting
+        toggle.isEnabled = !busy && [.connected, .connecting, .disconnected].contains(state)
+        let new = Shown(state: state, me: tailscale.me, devices: tailscale.devices, exitNode: tailscale.exitNode, isSigningIn: tailscale.isSigningIn, problem: problem, copied: copied, busy: busy)
+        guard new != shown else { return }
+        shown = new
+        fill()
+    }
+    private func fill() {
+        var rows: [View] = []
+        func note(_ text: String) { rows.append(Stack(.vertical, insets: Insets(top: 2, left: 6, bottom: 6, right: 6), [Label(text, font: Font(size: 13), isSecondary: true, maxLines: 4)])) }
+        switch tailscale.state {
+        case .off: note(tr("Tailscale is off. Turn it on in Network settings."))
+        case .starting: note(tr("Starting…"))
+        case .signedOut:
+            if tailscale.isSigningIn {
+                note(tr("Sign in to Tailscale in your browser."))
+                rows.append(buttonRow(tr("Cancel")) { [unowned self] in tailscale.stopSigningIn() })
+            } else {
+                note(tr("Sign in to join this computer to your tailnet."))
+                rows.append(buttonRow(tr("Sign In…"), isProminent: true) { [unowned self] in signIn() })
+            }
+        case .waitingForApproval: note(tr("An administrator of your tailnet has to approve this computer first."))
+        case .disconnected: note(tr("Not connected. The devices of your tailnet can’t be reached."))
+        case .connecting, .connected:
+            if let me = tailscale.me {
+                rows.append(heading(tr("This Computer")))
+                rows.append(device(me, symbol: .computer))
+            }
+            let exits = tailscale.devices.filter(\.offersExitNode)
+            if !exits.isEmpty {
+                rows.append(heading(tr("Exit Node")))
+                let current = tailscale.exitNode
+                rows.append(ChoiceRow(tr("None"), detail: tr("Direct"), symbol: .globe, isChosen: current == nil) { [unowned self] in
+                    if current != nil { act { self.tailscale.setExitNode(nil, $0) } }
+                })
+                for node in exits {
+                    let isCurrent = current?.id == node.id
+                    rows.append(ChoiceRow(node.name, detail: node.isOnline ? "" : tr("Offline"), symbol: .globe, isChosen: isCurrent) { [unowned self] in
+                        if !isCurrent { act { self.tailscale.setExitNode(node, $0) } }
+                    })
+                }
+            }
+            rows.append(heading(tr("Devices")))
+            for one in tailscale.devices { rows.append(device(one, symbol: .tailnet)) }
+            if tailscale.devices.isEmpty { note(tr("No other devices are in your tailnet yet.")) }
+        }
+        if !problem.isEmpty { note(problem) }
+        list.subviews.forEach { $0.removeFromSuperview() }
+        rows.forEach(list.addSubview)
+        list.setNeedsLayout()
+        stack.setNeedsLayout()
+    }
+    /// A device of the tailnet; clicking it copies its address.
+    private func device(_ device: Tailscale.Device, symbol: Symbol) -> View {
+        let detail = copied == device.id ? tr("Copied") : device.isOnline || device.id == tailscale.me?.id ? device.address : tr("Offline")
+        let row = ChoiceRow(device.name, detail: detail, symbol: symbol, isChosen: false) { [unowned self] in copy(device.address, of: device) }
+        row.menuOf = { [unowned self] in
+            Menu(device.addresses.map { address in MenuItem(tr("Copy \(address)")) { [unowned self] in copy(address, of: device) } }
+                 + (device.dnsName.isEmpty ? [] : [MenuItem(tr("Copy \(device.dnsName)")) { [unowned self] in copy(device.dnsName, of: device) }]))
+        }
+        return row
+    }
+    private func copy(_ text: String, of device: Tailscale.Device) {
+        guard !text.isEmpty else { return }
+        Clipboard.shared.copy(text)
+        copied = device.id
+        refresh()
+        Application.shared.loop.schedule(after: 1.5) { [weak self] in
+            guard let self, copied == device.id else { return }
+            copied = nil
+            refresh()
+        }
+    }
+    private func buttonRow(_ title: String, isProminent: Bool = false, _ action: @escaping () -> Void) -> View {
+        Stack(.horizontal, insets: Insets(top: 0, left: 6, bottom: 4, right: 6), [Button(title, style: isProminent ? .prominent : .standard, action: action), Spacer()])
+    }
+    private func signIn() {
+        problem = ""
+        tailscale.signIn(open: { address in FileApps.open([address]) { _, _ in } }) { [weak self] failure in
+            guard let self else { return }
+            problem = failure ?? ""
+            refresh()
+        }
+    }
+    /// Does something that takes a moment, and says what went wrong.
+    private func act(_ work: @escaping (@escaping (String?) -> Void) -> Void) {
+        problem = ""
+        busy = true
+        refresh()
+        work { [weak self] failure in
+            guard let self else { return }
+            busy = false
+            problem = failure ?? ""
+            refresh()
+        }
     }
 }

@@ -1,0 +1,10 @@
+# The image has no SSH host keys, so that no two computers share them. They are made here, the
+# first time remote login is turned on.
+[Unit]
+Description=Make this computer's SSH host keys
+ConditionPathExists=!/etc/ssh/ssh_host_ed25519_key
+Before=ssh.service ssh.socket
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ssh-keygen -A
