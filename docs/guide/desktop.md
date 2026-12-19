@@ -27,8 +27,9 @@ there, including Linux apps made with GTK or Qt, and Firefox.
 - **The flower menu** at the far left has About This Computer, Settings, Recent Items, Force
   Quit, Sleep, Restart, Shut Down, Lock Screen and Log Out.
 - **The app menu**, named after the app, has its settings, Hide and Quit.
-- **The right end** has the keyboard layout (if you use several), Wi-Fi, sound, battery,
-  weather, Control Center and the clock. Right-click there to choose what it shows.
+- **The right end** has the keyboard layout (if you use several), Wi-Fi, sound, Tailscale (when
+  it is on), battery, weather, Control Center and the clock. Right-click there to choose what it
+  shows.
 - ⌃F2 opens the menus from the keyboard; the arrows move between them.
 - Menus always open quickly, even when an app is busy. Hide, Quit, Minimize, Zoom and Full Screen
   work for an app that has stopped responding.
@@ -174,7 +175,6 @@ without input; on mains only if you choose that.
 
 - **Settings › Appearance:** light, dark, or automatic with the time of day; an accent colour;
   reduced motion.
-- **Settings › Wallpaper:** Larkspur's still and moving wallpapers, your own photos, a film or
-  a moving GIF, or a plain colour. Moving wallpapers pause while a window covers the screen,
-  while the screen is locked, and on battery if you choose that.
+- **Settings › Wallpaper:** Larkspur's pictures, your own photos, or a plain colour. Wallpapers
+  stand still, so they cost no processor time; a moving GIF shows its first picture.
 - **Night light** (Settings › Displays) warms the colours in the evening.

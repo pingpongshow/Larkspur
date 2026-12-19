@@ -420,6 +420,7 @@ OS/
 | 2026-12-14 | The computer sleeps by itself on battery, not on mains | Saves the battery; a computer at a desk stays reachable |
 | 2026-12-14 | A declarative layer of the kit comes after 1.0 | None of our apps needs it, and it is for apps of others |
 | 2026-12-14 | Our own browser on WebKit instead of Firefox | Looks and works like the other apps. The cost: we build its security updates |
+| 2026-12-18 | Wallpapers stand still; moving ones were taken out | On an 11-inch MacBook Air from 2013 a moving wallpaper kept the processor busy. Meadow, Flow and Drift stay as pictures |
 
 **Why not a theme on an existing desktop?** A theme is ready today, but Larkspur is worth the effort only for what a theme cannot change: how windows, menus, shortcuts and motion behave, one set of controls in every app of ours, and updates that can always be undone.
 

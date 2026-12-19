@@ -504,6 +504,11 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
 #define LARKSPUR_SHELL_V1_PLACE_NEW_SPACE 10
 #define LARKSPUR_SHELL_V1_WAKE 11
 #define LARKSPUR_SHELL_V1_PRESS_KEY 12
+#define LARKSPUR_SHELL_V1_REMOTE_POINT 13
+#define LARKSPUR_SHELL_V1_REMOTE_MOVE 14
+#define LARKSPUR_SHELL_V1_REMOTE_BUTTON 15
+#define LARKSPUR_SHELL_V1_REMOTE_SCROLL 16
+#define LARKSPUR_SHELL_V1_REMOTE_KEY 17
 
 /**
  * @ingroup iface_larkspur_shell_v1
@@ -674,6 +679,26 @@ larkspur_shell_v1_add_listener(struct larkspur_shell_v1 *larkspur_shell_v1,
  * @ingroup iface_larkspur_shell_v1
  */
 #define LARKSPUR_SHELL_V1_PRESS_KEY_SINCE_VERSION 3
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_REMOTE_POINT_SINCE_VERSION 4
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_REMOTE_MOVE_SINCE_VERSION 4
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_REMOTE_BUTTON_SINCE_VERSION 4
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_REMOTE_SCROLL_SINCE_VERSION 4
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+#define LARKSPUR_SHELL_V1_REMOTE_KEY_SINCE_VERSION 4
 
 /** @ingroup iface_larkspur_shell_v1 */
 static inline void
@@ -844,6 +869,69 @@ larkspur_shell_v1_press_key(struct larkspur_shell_v1 *larkspur_shell_v1, uint32_
 {
 	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
 			 LARKSPUR_SHELL_V1_PRESS_KEY, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, key, pressed);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * The place is given in a picture of the screen `width` by `height`
+ * pixels, as the app was sent it, and lands on the same place of the screen.
+ */
+static inline void
+larkspur_shell_v1_remote_point(struct larkspur_shell_v1 *larkspur_shell_v1, const char *screen, wl_fixed_t x, wl_fixed_t y, uint32_t width, uint32_t height)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_REMOTE_POINT, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, screen, x, y, width, height);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ */
+static inline void
+larkspur_shell_v1_remote_move(struct larkspur_shell_v1 *larkspur_shell_v1, wl_fixed_t dx, wl_fixed_t dy)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_REMOTE_MOVE, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, dx, dy);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * Numbered as the kernel numbers buttons. Every button that went down is
+ * let go of again.
+ */
+static inline void
+larkspur_shell_v1_remote_button(struct larkspur_shell_v1 *larkspur_shell_v1, uint32_t button, uint32_t pressed)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_REMOTE_BUTTON, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, button, pressed);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * By `dx` and `dy` as a trackpad does, or by whole steps of a mouse
+ * wheel. `finished` is 1 when the fingers came off.
+ */
+static inline void
+larkspur_shell_v1_remote_scroll(struct larkspur_shell_v1 *larkspur_shell_v1, wl_fixed_t dx, wl_fixed_t dy, int32_t steps_x, int32_t steps_y, uint32_t finished)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_REMOTE_SCROLL, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, dx, dy, steps_x, steps_y, finished);
+}
+
+/**
+ * @ingroup iface_larkspur_shell_v1
+ *
+ * `key` is numbered as the kernel numbers keys when `is_symbol` is 0. Else
+ * it is an xkb key symbol, typed with the key of the user's layout that has
+ * it, and with Shift or Option if it needs them.
+ */
+static inline void
+larkspur_shell_v1_remote_key(struct larkspur_shell_v1 *larkspur_shell_v1, uint32_t key, uint32_t is_symbol, uint32_t pressed)
+{
+	wl_proxy_marshal_flags((struct wl_proxy *) larkspur_shell_v1,
+			 LARKSPUR_SHELL_V1_REMOTE_KEY, NULL, wl_proxy_get_version((struct wl_proxy *) larkspur_shell_v1), 0, key, is_symbol, pressed);
 }
 
 #ifndef LARKSPUR_SHELL_APP_V1_KIND_ENUM

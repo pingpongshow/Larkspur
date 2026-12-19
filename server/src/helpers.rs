@@ -68,7 +68,10 @@ impl Larkspur {
         files: Vec<OwnedFd>,
         ended: impl FnOnce(&mut Larkspur, String) + 'static,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let mut process = session::command(&format!("exec {command}"), &self.socket_name, None);
+        // The shell starts apps, and they inherit what it has: older apps need the X display. The
+        // X helper itself makes that display, so it must not be told one.
+        let x11 = self.x11.as_ref().filter(|_| role != Role::X11).map(|display| display.name());
+        let mut process = session::command(&format!("exec {command}"), &self.socket_name, x11.as_deref());
         let mut keep: Vec<RawFd> = files.iter().map(|f| f.as_raw_fd()).collect();
         let (mut theirs, mut door) = (None, None);
         if role == Role::X11 {

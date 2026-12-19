@@ -8,7 +8,7 @@
     This is a draft. Until it is declared stable, any version may break clients.
   </description>
 
-  <interface name="larkspur_shell_v1" version="3">
+  <interface name="larkspur_shell_v1" version="4">
     <description summary="the state of the desktop">
       Everything is sent when this is bound and again when it changes. A group
       of changes that belong together ends with `done`.
@@ -293,6 +293,51 @@
         down is let go of again.
       </description>
       <arg name="key" type="uint"/>
+      <arg name="pressed" type="uint"/>
+    </request>
+    <request name="remote_point" since="4">
+      <description summary="an app that was let control the computer moves the pointer to a place">
+        The place is given in a picture of the screen `width` by `height`
+        pixels, as the app was sent it, and lands on the same place of the screen.
+      </description>
+      <arg name="screen" type="string" summary="the name of the screen, as in `screen`"/>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="uint"/>
+      <arg name="height" type="uint"/>
+    </request>
+    <request name="remote_move" since="4">
+      <description summary="an app that was let control the computer moves the pointer by so much"/>
+      <arg name="dx" type="fixed"/>
+      <arg name="dy" type="fixed"/>
+    </request>
+    <request name="remote_button" since="4">
+      <description summary="an app that was let control the computer presses or lets go of a mouse button">
+        Numbered as the kernel numbers buttons. Every button that went down is
+        let go of again.
+      </description>
+      <arg name="button" type="uint"/>
+      <arg name="pressed" type="uint"/>
+    </request>
+    <request name="remote_scroll" since="4">
+      <description summary="an app that was let control the computer scrolls">
+        By `dx` and `dy` as a trackpad does, or by whole steps of a mouse
+        wheel. `finished` is 1 when the fingers came off.
+      </description>
+      <arg name="dx" type="fixed"/>
+      <arg name="dy" type="fixed"/>
+      <arg name="steps_x" type="int"/>
+      <arg name="steps_y" type="int"/>
+      <arg name="finished" type="uint"/>
+    </request>
+    <request name="remote_key" since="4">
+      <description summary="an app that was let control the computer types">
+        `key` is numbered as the kernel numbers keys when `is_symbol` is 0. Else
+        it is an xkb key symbol, typed with the key of the user's layout that has
+        it, and with Shift or Option if it needs them.
+      </description>
+      <arg name="key" type="uint"/>
+      <arg name="is_symbol" type="uint"/>
       <arg name="pressed" type="uint"/>
     </request>
   </interface>

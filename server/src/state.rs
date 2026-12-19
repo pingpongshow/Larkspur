@@ -221,7 +221,7 @@ impl Larkspur {
         dh.create_global::<Self, LarkspurDisplaysV1, _>(2, ());
         dh.create_global::<Self, LarkspurMaterialManagerV1, _>(1, ());
         dh.create_global::<Self, LarkspurWindowManagerV1, _>(4, ());
-        dh.create_global::<Self, LarkspurShellV1, _>(3, ());
+        dh.create_global::<Self, LarkspurShellV1, _>(4, ());
         dh.create_global::<Self, GtkShell1, _>(4, ());
         let layers = WlrLayerShellState::new_with_filter::<Self, _>(&dh, |client| is_shell(client) || is_lock(client) || capture::is_capture(client) || desktop::is_desktop_app(client));
         let has_shell = std::env::var("LARKSPUR_SHELL").is_ok_and(|command| !command.is_empty());

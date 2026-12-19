@@ -57,5 +57,10 @@
   "{0} by {1} pixels, {2} from the left, {3} from the top": "{0} × {1} Pixel, {2} vom linken Rand, {3} vom oberen Rand",
   "{0} {1} at {2}": "{0} {1} um {2}",
   "“{0}” can’t be moved to the Trash.": "„{0}“ kann nicht in den Papierkorb gelegt werden.",
-  "“{0}” wants to show your screen to others.": "„{0}“ möchte Ihren Bildschirm anderen zeigen."
+  "“{0}” wants to show your screen to others.": "„{0}“ möchte Ihren Bildschirm anderen zeigen.",
+  "Allow": "Erlauben",
+  "Control This Computer": "Diesen Computer steuern",
+  "“{0}” wants to see and control this computer.": "„{0}“ möchte diesen Computer sehen und steuern.",
+  "Whoever uses it from afar can type and use the pointer as you can. Choose the screen. The menu bar shows it as long as it goes on, and ends it.": "Wer ihn aus der Ferne verwendet, kann tippen und den Zeiger verwenden wie Sie. Wählen Sie den Bildschirm. Die Menüleiste zeigt es an, solange es andauert, und beendet es.",
+  "Allow without asking again": "Ohne erneute Frage erlauben"
 }

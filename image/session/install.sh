@@ -85,11 +85,12 @@ if ! cmp -s ../../artwork/wallpapers.py $pictures/.source; then
   python3 ../../artwork/wallpapers.py "$theme/wallpapers"; cp ../../artwork/wallpapers.py "$theme/wallpapers/.source"
   sudo rsync -rc --mkpath "$theme/wallpapers/" $pictures/
 fi
-# Those that move take some minutes.
-moving=$pictures/.scenes
-if ! cat ../../artwork/{scenes,wallpapers}.py | cmp -s - $moving; then
-  python3 ../../artwork/scenes.py "$theme/scenes"; cat ../../artwork/{scenes,wallpapers}.py > "$theme/scenes/.scenes"
+# The scenes take a moment. Wallpapers stand still: films of older versions go.
+scenes=$pictures/.scenes
+if ! cat ../../artwork/{scenes,wallpapers}.py | cmp -s - $scenes; then
+  rm -rf "$theme/scenes"; python3 ../../artwork/scenes.py "$theme/scenes"; cat ../../artwork/{scenes,wallpapers}.py > "$theme/scenes/.scenes"
   sudo rsync -rc --mkpath "$theme/scenes/" $pictures/
 fi
+sudo rm -f $pictures/*.mp4
 schemas=/usr/share/glib-2.0/schemas
 [ -z "$changed" ] && [ $schemas/gschemas.compiled -nt $schemas/90_larkspur.gschema.override ] || { sudo glib-compile-schemas --strict $schemas; systemctl --user daemon-reload; }

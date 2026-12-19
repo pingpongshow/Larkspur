@@ -25,6 +25,14 @@ or opens Downloads to look through. Sizes are measured on your computer when the
 - **Bluetooth:** find and pair devices. Pairing shows a code to compare on both devices.
 - **Network:** each connection's details, with addresses set by hand (IP address, subnet mask,
   router, DNS) or automatic. **VPN:** add WireGuard or OpenVPN connections from their files.
+- **Tailscale:** Tailscale comes with Larkspur. Turn it on (it asks for an administrator), click
+  **Sign In…** and sign in in your browser: the computer joins your tailnet, the private network
+  of your own devices. **Use Tailscale subnets** reaches the networks your devices share, such as
+  your home network, while the network the computer is on is still reached directly. **Exit node**
+  sends all traffic through one of your devices, and **Allow local network access** keeps
+  printers and other devices nearby reachable meanwhile. Turned on, Tailscale shows in the menu
+  bar: its menu has the switch to connect, this computer, the exit node and your devices; click a
+  device to copy its address.
 - **Firewall:** see [Security and privacy](security.md#firewall).
 
 ![Network settings](../images/settings-network.png)
@@ -33,7 +41,7 @@ or opens Downloads to look through. Sizes are measured on your computer when the
 
 - **Appearance:** light, dark, or automatic; nine accent colours; reduce motion. Open windows
   change at once, Linux apps included.
-- **Wallpaper:** still and moving wallpapers, your own photos and films, or a plain colour.
+- **Wallpaper:** Larkspur's pictures, your own photos, or a plain colour.
 - **Desktop & Dock:** the Dock's size, zoom, position, hiding and minimize effect; whether a
   click on the wallpaper shows the desktop; desktops and Overview.
 - **Menu Bar:** what the right end shows, and the clock's format.

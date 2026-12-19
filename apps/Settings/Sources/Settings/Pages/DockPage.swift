@@ -62,6 +62,7 @@ final class MenuBarPage: Page {
             case .wiFi: Network.shared.hasWiFi
             case .bluetooth: Bluetooth.shared.exists
             case .battery: Battery.shared.exists
+            case .tailscale: Tailscale.shared.isTurnedOn
             }
         }
         switches = pages.map { page in (page, Switch { [unowned self] on in store.change { $0.shown[page.rawValue] = on == StatusSettings.isUsual(page) ? nil : on } }) }

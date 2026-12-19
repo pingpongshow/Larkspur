@@ -145,7 +145,7 @@ python3 $src/artwork/icons.py $pkg/usr/share/icons/Larkspur
 # The same for every processor, so the copy for this VM can draw them.
 $(ls $src/server/target/{release,debug}/larkspur-server 2>/dev/null | head -1) --write-pointers $pkg/usr/share/icons/Larkspur
 python3 $src/artwork/wallpapers.py $pkg/usr/share/backgrounds/larkspur
-# Those that move take some minutes, so they are kept until their programs change.
+# The scenes take a moment, so they are kept until their programs change.
 scenes=/var/tmp/larkspur-scenes-$(cat $src/artwork/{scenes,wallpapers}.py | sha256sum | cut -c1-16)
 [ -d $scenes ] || { rm -rf $scenes.new; python3 $src/artwork/scenes.py $scenes.new; mv $scenes.new $scenes; }
 cp $scenes/* $pkg/usr/share/backgrounds/larkspur/

@@ -11,8 +11,9 @@ disable getty@.service
 # Nobody gets in from the network before the user turns that on.
 disable ssh.service
 disable ssh.socket
-disable sshd-keygen.service
 disable rsync.service
+# Settings › Network turns it on.
+disable tailscaled.service
 # NetworkManager does this, and nothing waits for it.
 disable systemd-networkd*
 disable systemd-network-generator.service
