@@ -4,7 +4,7 @@
 #   connect.sh ssh [COMMAND]     log in, or run one command
 #   connect.sh screen            see and use its screen (Screen Sharing)
 #   connect.sh picture FILE.png  save a picture of its screen
-# HOST=192.168.1.20 names it by address, for networks that hide larkspur.local.
+# HOST=192.0.2.20 names it by address, for networks that hide larkspur.local.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; host=${HOST:-larkspur.local}
 if [ "${HOST:-}" = emulated ]; then

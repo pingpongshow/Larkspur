@@ -14,7 +14,7 @@ or change the PC's own drives. It is for testing, not for daily use.
 | Run tests on it | `image/usb/test.sh session_test material_test` |
 | Run a whole new image in its memory | `image/usb/memory.sh` |
 
-`HOST=192.168.1.20` in front of a command names the PC by address.
+`HOST=192.0.2.20` in front of a command names the PC by address.
 
 - **`memory.sh`** sends the image from `image/os/build.sh x86-64` to a PC that runs from the stick and changes over
   to it. No drive is written to, and a restart brings back the stick. It needs about 8 GB of memory. The kernel
