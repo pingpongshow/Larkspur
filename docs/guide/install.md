@@ -30,6 +30,11 @@ computer, and install it when you are ready. The installer copies exactly the sy
   and NVIDIA (which runs NVIDIA's cards since 2018 with the open driver), films decoded by the
   graphics chip, Thunderbolt docks, and firmware updates of the computer and its devices
   (`fwupdmgr` in Terminal).
+- **Vulkan**, which some games and apps draw with, runs on graphics from AMD, on Intel's since about
+  2015 and on NVIDIA's with the open driver. On Intel graphics of 2012 to 2014, as in MacBooks of
+  2013 and 2014, its driver is incomplete, and some apps pass over it: they then draw with the
+  processor, which is slow, or with OpenGL if they can. Apps made with wgpu use it anyway when
+  started with `WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1` before their name in Terminal.
 - **Touch screens and pens** work on computers where Linux drives them, as most laptops and
   tablets with Windows do: see [Touch screens and pens](desktop.md#touch-screens-and-pens).
 - **Microsoft Surface:** the Surface Pro 8 works with its touch screen, the Surface Pen, the Type
