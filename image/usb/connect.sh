@@ -11,7 +11,7 @@ if [ "${HOST:-}" = emulated ]; then
   run() { "$here/boot-test.sh" ssh "$@"; }
 else
   # Each stick has an identity of its own, noted at the first connection.
-  run() { ssh ${OPTIONS:-} -i "$here/../dev-vm/.local/id_ed25519" -o IdentitiesOnly=yes -o ConnectTimeout=8 -o LogLevel=ERROR \
+  run() { ssh ${OPTIONS:-} -i "${VM_KEYS:-$HOME/.larkspur/dev-vm}/id_ed25519" -o IdentitiesOnly=yes -o ConnectTimeout=8 -o LogLevel=ERROR \
     -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$here/.local/known_hosts" "larkspur@$host" "$@"; }
 fi
 case "${1:-status}" in

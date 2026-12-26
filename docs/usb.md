@@ -19,7 +19,7 @@ or change the PC's own drives. It is for testing, not for daily use.
 - **`memory.sh`** sends the image from `image/os/build.sh x86-64` to a PC that runs from the stick and changes over
   to it. No drive is written to, and a restart brings back the stick. It needs about 8 GB of memory. The kernel
   stays that of the stick, so a new kernel has to be tried another way.
-- **Getting in:** only the key in `image/dev-vm/.local` opens it. The remote
+- **Getting in:** only the key in `~/.larkspur/dev-vm` opens it. The remote
   desktop listens inside the PC only and travels through SSH.
 - **Kept on the stick:** Wi-Fi networks, logs, its identity and the remote
   desktop password. Everything else is forgotten at a restart.

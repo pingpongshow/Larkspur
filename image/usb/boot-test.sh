@@ -35,7 +35,7 @@ start)
   echo started' </dev/null ;;
 ssh)
   shift
-  key="$vm/.local/id_ed25519"; known="-o UserKnownHostsFile=$vm/.local/known_hosts"
+  keys=${VM_KEYS:-$HOME/.larkspur/dev-vm}; key="$keys/id_ed25519"; known="-o UserKnownHostsFile=$keys/known_hosts"
   exec ssh ${OPTIONS:-} -q -i "$key" -p 2223 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=60 \
     -o ProxyCommand="ssh -q -i $key -p 2222 $known -W %h:%p dev@127.0.0.1" larkspur@127.0.0.1 "$@" ;;
 shot)

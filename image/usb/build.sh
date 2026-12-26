@@ -11,7 +11,7 @@ if [ "${1:-}" != package ]; then
   if [ $arch = x86-64 ]; then "$vm/ssh.sh" 'bash larkspur/image/x86-64/build.sh' </dev/null
   else "$vm/build.sh"; "$vm/ssh.sh" 'cd larkspur/server && ~/.cargo/bin/cargo build -q --release' </dev/null; fi
 fi
-key=$(cat "$vm/.local/id_ed25519.pub")
+key=$(cat "${VM_KEYS:-$HOME/.larkspur/dev-vm}/id_ed25519.pub")
 "$vm/ssh.sh" "KEY=$(printf %q "$key") ARCH=$arch bash -s" <<'R'
 set -euo pipefail
 export PATH=$PATH:/usr/sbin:/sbin

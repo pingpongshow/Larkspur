@@ -55,7 +55,8 @@ HTTPS; its address is given to the build as `UPDATE_ADDRESS`. **There is no such
 server yet**, so builds have no address, and Settings says so.
 
 The key for signing is made in the dev VM at `~/larkspur-keys/update.pem`, outside
-of the project. It is for tests. Before anything is published, a key has to be
+of the project. Keep a copy of it elsewhere: without it, no installed Larkspur can be
+updated any more. It is for tests. Before anything is published, a key has to be
 made that stays on a device that is not on the network, and `UPDATE_KEY` names it.
 
 ## Recovery

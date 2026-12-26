@@ -44,7 +44,8 @@ rsync -a --delete --exclude .local ~/larkspur/image/os/ $work/config/
 install -Dm755 $work/config/mkosi.images/initrd/mkosi.extra/usr/lib/larkspur/larkspur-root $work/config/mkosi.extra/usr/lib/larkspur/bin/larkspur-root
 # The same pictures in both systems, as the second one takes over from the first.
 theme=$work/config/mkosi.extra/usr/share/plymouth/themes/larkspur; pictures=/var/tmp/larkspur-boot-$(cat ~/larkspur/artwork/{boot,wallpapers}.py | sha256sum | cut -c1-16)
-[ -d $pictures ] || python3 ~/larkspur/artwork/boot.py $pictures /usr/local/share/backgrounds/larkspur/Larkspur.jpg
+# Whole or not at all: a run that failed must not leave half of them for the next.
+[ -d $pictures ] || { rm -rf $pictures.part; python3 ~/larkspur/artwork/boot.py $pictures.part /usr/local/share/backgrounds/larkspur/Larkspur.jpg; mv $pictures.part $pictures; }
 mkdir -p $theme $work/config/mkosi.extra/etc/plymouth; cp $pictures/* ~/larkspur/image/os/plymouth/* $theme/
 # Computers whose graphics driver starts later use the picture that the firmware left.
 printf "[Daemon]\nTheme=larkspur\nShowDelay=0\nDeviceTimeout=3\n" >$work/config/mkosi.extra/etc/plymouth/plymouthd.conf

@@ -16,6 +16,10 @@ sudo apt-get install -yq --no-install-recommends python3-evdev gir1.2-atspi-2.0 
 sudo apt-get install -yq --no-install-recommends accountsservice locales pkexec cups cups-client cups-filters cups-ipp-utils avahi-daemon libnss-mdns
 # What Preview reads documents and pictures with, and what its tests make some with.
 sudo apt-get install -yq --no-install-recommends libpoppler-glib-dev libgdk-pixbuf-2.0-dev libavformat-dev libavcodec-dev libavfilter-dev libswscale-dev libswresample-dev libavutil-dev qpdf ffmpeg libarchive-tools python3-cairo heif-gdk-pixbuf libavif-gdk-pixbuf libjxl-gdk-pixbuf
+# What Software, Screenshot, the data of the apps and Browser are compiled with.
+sudo apt-get install -yq --no-install-recommends libflatpak-dev libpipewire-0.3-dev libsqlite3-dev libsoup-3.0-dev libglib2.0-dev lld patchelf
+# What tells programs which app opens what.
+sudo apt-get install -yq --no-install-recommends desktop-file-utils shared-mime-info xdg-utils
 # Lets the tests create a virtual mouse and keyboard. Dev VM only.
 echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/70-uinput-tests.rules >/dev/null
 echo uinput | sudo tee /etc/modules-load.d/uinput.conf >/dev/null

@@ -1,12 +1,14 @@
 #!/bin/bash
 # Creates the "larkspur-dev" Debian 13 arm64 VM in UTM. Never touches other VMs.
+# NAME=... gives it another name. The key to it is kept in ~/.larkspur/dev-vm, outside the project.
 set -euo pipefail
 cd "$(dirname "$0")"
-NAME=larkspur-dev
+NAME=${NAME:-larkspur-dev}
+KEYS=${VM_KEYS:-$HOME/.larkspur/dev-vm}
 UTMCTL=${UTMCTL:-utmctl}   # UTM's command-line tool, on the PATH
 BASE=https://cloud.debian.org/images/cloud/trixie/latest
 IMG=debian-13-generic-arm64.qcow2
-mkdir -p .local/seed
+mkdir -p .local/seed; mkdir -p -m 700 "$KEYS"
 
 if "$UTMCTL" list | awk '{print $NF}' | grep -qx "$NAME"; then
   echo "VM $NAME already exists; nothing to do." >&2; exit 1
@@ -16,8 +18,9 @@ fi
 curl -fsSL "$BASE/SHA512SUMS" -o .local/SHA512SUMS
 (cd .local && grep " $IMG\$" SHA512SUMS | shasum -a 512 -c -)
 
-[ -f .local/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C larkspur-dev -f .local/id_ed25519
-sed "s|@SSH_KEY@|$(cat .local/id_ed25519.pub)|" user-data.in > .local/seed/user-data
+[ -f "$KEYS/id_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -C larkspur-dev -f "$KEYS/id_ed25519"
+rm -f "$KEYS/known_hosts"
+sed "s|@SSH_KEY@|$(cat "$KEYS/id_ed25519.pub")|" user-data.in > .local/seed/user-data
 printf 'instance-id: larkspur-dev-1\nlocal-hostname: larkspur-dev\n' > .local/seed/meta-data
 rm -f .local/seed.iso
 hdiutil makehybrid -quiet -iso -joliet -default-volume-name cidata -o .local/seed.iso .local/seed

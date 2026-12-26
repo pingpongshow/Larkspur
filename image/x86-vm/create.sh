@@ -12,11 +12,11 @@ PASST_SHA256=dfbca023b20c84a3345e36bbbe182c18bf262583d31386fc7e3050a708850f0d
 
 if on_host "[ -e $VM_ROOT ]"; then echo "$VM_HOST:$VM_ROOT already exists; nothing to do." >&2; exit 1; fi
 
-rm -rf .local/seed .local/passt; mkdir -p .local/seed .local/passt
-[ -f .local/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C larkspur-x86 -f .local/id_ed25519
-sed "s|@SSH_KEY@|$(cat .local/id_ed25519.pub)|" ../dev-vm/user-data.in > .local/seed/user-data
+rm -rf .local/seed .local/passt; mkdir -p .local/seed .local/passt; KEYS=${VM_KEYS:-$HOME/.larkspur/x86-vm}; mkdir -p -m 700 "$KEYS"
+[ -f "$KEYS/id_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -C larkspur-x86 -f "$KEYS/id_ed25519"
+sed "s|@SSH_KEY@|$(cat "$KEYS/id_ed25519.pub")|" ../dev-vm/user-data.in > .local/seed/user-data
 printf 'instance-id: larkspur-x86-1\nlocal-hostname: larkspur-x86\n' > .local/seed/meta-data
-rm -f .local/seed.iso .local/known_hosts
+rm -f .local/seed.iso "$KEYS/known_hosts"
 hdiutil makehybrid -quiet -iso -joliet -default-volume-name cidata -o .local/seed.iso .local/seed
 
 curl -fsSL -o .local/passt.deb "$PASST"

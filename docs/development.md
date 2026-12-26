@@ -44,7 +44,7 @@ The scripts in `image/dev-vm` run on the computer you edit on and work in a Debi
 
 | Script | What it does |
 |---|---|
-| `create.sh` | Makes the arm64 VM `larkspur-dev` in [UTM](https://mac.getutm.app/) from Debian's cloud image, with an SSH key in `image/dev-vm/.local` |
+| `create.sh` | Makes the arm64 VM `larkspur-dev` in [UTM](https://mac.getutm.app/) from Debian's cloud image, with an SSH key in `~/.larkspur/dev-vm`, outside the project |
 | `provision.sh`, `toolchains.sh` | Run inside the VM once: packages, Swift and Rust |
 | `sync.sh` | Copies the source into the VM (`~/larkspur`); build results stay there |
 | `ssh.sh 'command'` | Runs a command in the VM |
